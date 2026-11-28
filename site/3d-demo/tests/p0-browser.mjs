@@ -136,17 +136,22 @@ for(const width of [320,375,390,430,1280]){
     // the implementation functions directly. Verify page direction and position.
     // P0 #171: measure synchronous gesture-to-state feedback, not animation completion.
     // This is a browser-emulated latency guard; physical device frame timing is separate.
-    const gestureFeedback=await stage.evaluate(el=>{
+    // Time the actual DOM handlers inside one browser evaluation. Measuring across
+    // separate Playwright commands includes protocol/runner latency and is misleading.
+    const feedback=await stage.evaluate(el=>{
       const before=binderPage;
+      const startEvent=new Event('touchstart',{bubbles:true});
+      Object.defineProperty(startEvent,'touches',{value:[{clientX:230,clientY:200}]});
+      el.dispatchEvent(startEvent);
+      const endEvent=new Event('touchend',{bubbles:true});
+      Object.defineProperty(endEvent,'changedTouches',{value:[{clientX:140,clientY:202}]});
       const start=performance.now();
-       return {before,start};
+      el.dispatchEvent(endEvent);
+      return {before,after:binderPage,elapsedMs:performance.now()-start};
     });
-    await stage.dispatchEvent('touchstart',{touches:[{clientX:230,clientY:200}]});
-    const gestureStart=await page.evaluate(()=>performance.now());
-    await stage.dispatchEvent('touchend',{changedTouches:[{clientX:140,clientY:202}]});
-    const feedback=await page.evaluate(()=>({now:performance.now(),page:binderPage}));
-    assert.notEqual(feedback.page,gestureFeedback.before,'Swipe did not update binder state immediately');
-    assert(feedback.now-gestureStart<150,'Swipe-to-state feedback exceeded 150ms in browser emulation');
+    assert.notEqual(feedback.after,feedback.before,'Swipe did not update binder state immediately');
+    assert(feedback.elapsedMs<150,
+      'Swipe-to-state feedback exceeded 150ms in browser emulation: '+feedback.elapsedMs);
     await page.waitForTimeout(210);
     const swipedLabel=await page.locator('.binder-page').first().getAttribute('aria-label');
     assert.notEqual(swipedLabel,stableLabel,'Horizontal touch swipe did not turn page');
