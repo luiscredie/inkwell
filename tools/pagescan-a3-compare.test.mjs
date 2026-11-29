@@ -136,7 +136,7 @@ test('a complete, real set (sections 1 and 6.1): the gain is judged; OS and time
   assert.equal(p.meets_gain_rule, true); assert.equal(p.gain, true); assert.equal(p.judgement, 'ganho');
   const md = markdown(r); assert.match(md, /Conjunto completo/); assert.match(md, /\*\*Evidência de ganho\.\*\*/);
 });
-test('not evaluable: synthetic photos, a missing item of section 1, no iPhone on iOS 18.4, a record without gabarito', () => {
+test('not evaluable: synthetic photos, a missing item of section 1, no iPhone on iOS 18.4, a record without gabarito, a page not fully annotated', () => {
   const judge = (t, recs) => { const r = compare(recs, t); return [r.evaluable, r.paired.find((x) => x.a === 'foto').judgement, r.coverage.missing.join('; ')]; };
   let s = fullSet(); s.truth.real = false; assert.deepEqual(judge(s.truth, s.recs).slice(0, 2), [false, 'não avaliável']);
   s = fullSet(); s.truth.pages = s.truth.pages.slice(1); s.recs = s.recs.slice(1);
@@ -144,4 +144,5 @@ test('not evaluable: synthetic photos, a missing item of section 1, no iPhone on
   s = fullSet(IOS17); [ev, j, why] = judge(s.truth, s.recs); assert.equal(ev, false); assert.match(why, /iOS ≥ 18\.4/);
   s = fullSet(); s.recs.push(rec('a3-pextra', V, F)); [ev, j, why] = judge(s.truth, s.recs); assert.equal(ev, false); assert.match(why, /sem gabarito/);
   s = fullSet(); s.recs.forEach((x) => { x.ua = 'Mozilla/5.0 (Windows NT 10.0)'; }); [ev, , why] = judge(s.truth, s.recs); assert.equal(ev, false); assert.match(why, /sistema/);
+  s = fullSet(); s.truth.pages[3].cards = s.truth.pages[3].cards.slice(0, 7); [ev, j, why] = judge(s.truth, s.recs); assert.equal(ev, false); assert.equal(j, 'não avaliável'); assert.match(why, /gabarito incompleto/);
 });

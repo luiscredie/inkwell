@@ -91,6 +91,10 @@ export function setCoverage(scored, truth, missingTruth = []) {
   add('iPhone real com iOS ≥ 18.4', pages.some((p) => p._ua.os === 'ios' && p._ua.ios >= 18.4), 'nenhuma página de iPhone com iOS ≥ 18.4 (seção 6.1)');
   add('Android real com Chrome', pages.some((p) => p._ua.os === 'android' && p._ua.chrome), 'nenhuma página de Android com Chrome (seção 6.1)');
   if (missingTruth.length) add('Gabarito de todos os registros', false, `${missingTruth.length} registro(s) sem gabarito`);
+  // every pocket annotated: 9 entries, each a card id or an explicit empty (null); a shorter list would count the
+  // missing pockets as empty without anyone having said so
+  const partial = pages.filter((p) => !Array.isArray(p.cards) || p.cards.length !== 9 || p.cards.some((c) => c === undefined || (c !== null && typeof c !== 'string')));
+  if (partial.length) add('Gabarito completo (9 posições por página)', false, `${partial.length} página(s) com gabarito incompleto: ${partial.slice(0, 3).map((p) => p.file).join(', ')}`);
   cov.complete = cov.missing.length === 0;
   return cov;
 }
