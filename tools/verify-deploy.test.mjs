@@ -151,3 +151,19 @@ test('after a deploy: no guard line, another commit checked out, no deploy succe
   assert.match(pub({ 'repos/o/r/actions/jobs/4/logs': LOG(['Metadata: read'], 'x Reported success!') }).text, /FALHA deploy sem Pages: write/);
   assert.match(pub({}, { conclusion: 'failure' }).text, /FALHA não concluiu/);
 });
+
+// every GitHub API error refuses the deploy, with the reason (no step may pass because a read failed)
+test('fails closed on API errors: manual guard, automatic guard, rollback approval', () => {
+  const drop = (api, key) => { const a = { ...api }; delete a[key]; return a; };
+  const m = (api) => run('verify-deploy-sha.sh', { REF: 'refs/heads/main', SHA: HEAD, ROLLBACK_AUTH: '', ROLLBACK_CONFIRM: '' }, api);
+  for (const [key, why] of [['repos/o/r/commits/main', /topo da main/], [`repos/o/r/actions/workflows/validate.yml/runs?head_sha=${HEAD}&event=push&branch=main&per_page=20`, /execuções de "Inkwell release checks"/],
+    ['repos/o/r/actions/runs/7/jobs?filter=latest&per_page=50', /jobs da execução 7/]]) {
+    const r = m(drop(base, key)); assert.notEqual(r.code, 0, key); assert.match(r.text, why); assert.doesNotMatch(r.output, /rollback=/);
+  }
+  const old = run('verify-deploy-sha.sh', { REF: 'refs/heads/main', SHA: OLD, ROLLBACK_AUTH: 'x', ROLLBACK_CONFIRM: OLD }, drop(base, `repos/o/r/compare/${OLD}...main`));
+  assert.notEqual(old.code, 0); assert.match(old.text, /comparar/);
+  const a = auto({}, { 'repos/o/r/actions/runs/5/jobs?filter=latest&per_page=50': undefined });
+  assert.notEqual(a.code, 0); assert.match(a.text, /jobs da execução 5/);
+  const ap = approve({ ...ENV(reviewers) });
+  assert.notEqual(ap.code, 0); assert.match(ap.text, /aprovações da execução 9/);
+});

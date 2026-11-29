@@ -19,11 +19,12 @@ no() { say "RECUSADO: $*"; exit 1; }
 [ "${REF:-}" = "refs/heads/main" ] || no "o deploy manual só pode ser disparado a partir da main (veio de ${REF:-?})."
 [[ "${SHA:-}" =~ ^[0-9a-f]{40}$ ]] || no "informe o SHA completo (40 caracteres hexadecimais)."
 
-head=$(gh api "repos/$REPO/commits/main" --jq .sha)
+head=$(gh api "repos/$REPO/commits/main" --jq .sha) || no "não foi possível ler o topo da main."
+[[ "$head" =~ ^[0-9a-f]{40}$ ]] || no "topo da main ilegível (${head:-vazio})."
 rollback=false
 if [ "$SHA" != "$head" ]; then
   rollback=true
-  st=$(gh api "repos/$REPO/compare/$SHA...main" --jq .status)
+  st=$(gh api "repos/$REPO/compare/$SHA...main" --jq .status) || no "não foi possível comparar $SHA com a main."
   [ "$st" = "ahead" ] || no "$SHA não está na main (compare: $st)."
   [ -n "${ROLLBACK_AUTH// /}" ] || no "$SHA não é o topo da main ($head): rollback exige autorização escrita (campo rollback_authorization)."
   [ "${ROLLBACK_CONFIRM:-}" = "$SHA" ] || no "rollback: redigite o SHA completo em rollback_confirm."
@@ -32,10 +33,10 @@ fi
 
 # the official run: "Inkwell release checks" (validate.yml), push to main, this exact commit, concluded with success
 runs=$(gh api "repos/$REPO/actions/workflows/validate.yml/runs?head_sha=$SHA&event=push&branch=main&per_page=20" \
-  --jq '[.workflow_runs[] | select(.name == "Inkwell release checks" and .head_sha == "'"$SHA"'" and .status == "completed" and .conclusion == "success")] | sort_by(.id) | last | if . == null then "" else "\(.id) \(.run_attempt) \(.html_url)" end')
+  --jq '[.workflow_runs[] | select(.name == "Inkwell release checks" and .head_sha == "'"$SHA"'" and .status == "completed" and .conclusion == "success")] | sort_by(.id) | last | if . == null then "" else "\(.id) \(.run_attempt) \(.html_url)" end') || no "não foi possível ler as execuções de \"Inkwell release checks\" para $SHA."
 [ -n "$runs" ] || no "nenhuma execução oficial de \"Inkwell release checks\" (push na main) concluída com sucesso para $SHA."
 read -r run attempt url <<<"$runs"
-jobs=$(gh api "repos/$REPO/actions/runs/$run/jobs?filter=latest&per_page=50" --jq '[.jobs[] | "\(.name)=\(.conclusion)"] | join(" ")')
+jobs=$(gh api "repos/$REPO/actions/runs/$run/jobs?filter=latest&per_page=50" --jq '[.jobs[] | "\(.name)=\(.conclusion)"] | join(" ")') || no "não foi possível ler os jobs da execução $run."
 for j in js python smoke journeys-webkit; do
   [[ " $jobs " == *" $j=success "* ]] || no "na execução $run, o job $j não concluiu com sucesso ($jobs)."
 done

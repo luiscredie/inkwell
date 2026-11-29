@@ -19,7 +19,8 @@ n=$(jq '.reviewers | length' <<<"$rule")
 [ "$(jq -r '.prevent_self_review // false' <<<"$rule")" = "true" ] || no "o ambiente \"rollback\" permite que quem disparou aprove a si mesmo (\"Prevent self-review\" desligado)."
 
 who=$(gh api "repos/$REPO/actions/runs/$RUN_ID/approvals" \
-  --jq '[.[] | select(.state == "approved") | select([.environments[]?.name] | index("rollback")) | .user.login] | unique | join(" ")')
+  --jq '[.[] | select(.state == "approved") | select([.environments[]?.name] | index("rollback")) | .user.login] | unique | join(" ")') \
+  || no "não foi possível ler as aprovações da execução $RUN_ID."
 [ -n "$who" ] || no "nenhuma aprovação registrada para o ambiente \"rollback\" nesta execução."
 # GitHub logins ignore letter case: compare them lowercased
 actor=$(tr '[:upper:]' '[:lower:]' <<<"$ACTOR")

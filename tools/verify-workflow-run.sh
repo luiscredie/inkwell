@@ -24,7 +24,8 @@ IFS='|' read -r name wpath event branch hrepo hsha status concl <<<"$r"
 [ "$hsha" = "$SHA" ] || no "a execução $RUN_ID testou $hsha, não $SHA."
 [ "$status" = "completed" ] && [ "$concl" = "success" ] || no "a execução $RUN_ID não concluiu com sucesso ($status/$concl)."
 
-jobs=$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs?filter=latest&per_page=50" --jq '[.jobs[] | "\(.name)=\(.conclusion)"] | join(" ")')
+jobs=$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs?filter=latest&per_page=50" --jq '[.jobs[] | "\(.name)=\(.conclusion)"] | join(" ")') \
+  || no "não foi possível ler os jobs da execução $RUN_ID."
 for j in js python smoke journeys-webkit; do
   [[ " $jobs " == *" $j=success "* ]] || no "na execução $RUN_ID, o job $j não concluiu com sucesso ($jobs)."
 done
