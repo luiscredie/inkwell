@@ -10,10 +10,10 @@ const IDS = ['LOR10-1', 'LOR10-10', 'LOR10-11', 'LOR10-12', 'LOR10-13', 'LOR10-1
   'LOR10-17', 'LOR10-18', 'LOR10-2', 'LOR10-21', 'LOR10-22', 'LOR10-23'];   // Amber, 14 × 4 = 56 cards
 const AMBER = { id: 'deck-a', name: 'Amber Test', format: 'core', colors: ['Amber'], cards: Object.fromEntries(IDS.map((id) => [id, 4])), created_at: '2026-10-01' };
 
-async function setup(page, { deck = AMBER, coll } = {}) {
+async function setup(page, { deck = AMBER, coll, holdSaves = false } = {}) {
   const collection = coll || Object.fromEntries(IDS.map((id) => [id, { n: id === 'LOR10-1' ? 2 : 4, f: 0 }]));
   const db = { profiles: [{ profile: 'luiscredie', updated_at: '2026-10-20T10:00:00Z', collection, decks: [JSON.parse(JSON.stringify(deck))] }] };
-  const calls = [], texts = [];
+  const calls = [], texts = [], held = [];
   await page.addInitScript((me) => {
     localStorage.setItem('inkwell-lang', 'pt');
     const exp = Math.floor(Date.now() / 1000) + 3600;
@@ -28,6 +28,7 @@ async function setup(page, { deck = AMBER, coll } = {}) {
     if (path === 'inkwell_profiles') return json(db.profiles);
     if (path === 'profiles') return json([{ user_id: ME, display_name: 'Luis' }]);
     if (path === 'rpc/save_deck') {   // kept, so a reload reads back what was saved
+      if (holdSaves) await new Promise((go) => held.push(go));   // the answer waits until the test lets it go
       const saved = { ...body.p_deck, updated_at: '2026-10-21T10:00:00Z' }, ds = db.profiles[0].decks;
       ds.splice(Math.max(0, ds.findIndex((x) => x.id === saved.id)), 1, JSON.parse(JSON.stringify(saved)));
       return json(saved);
@@ -35,7 +36,7 @@ async function setup(page, { deck = AMBER, coll } = {}) {
     if (path === 'rpc/my_duels_sync') return json(null);
     return json([]);
   });
-  return { calls, texts };
+  return { calls, texts, release: () => { const n = held.length; held.splice(0).forEach((go) => go()); return n; }, waiting: () => held.length };
 }
 const saves = (calls) => calls.filter((c) => c.path === 'rpc/save_deck');
 const lastDeck = (calls) => saves(calls).at(-1)?.body.p_deck;
@@ -519,4 +520,31 @@ test('contrast of the compact line: at least 4.5:1 in both themes', async ({ pag
     });
     expect(Math.min(...ratios)).toBeGreaterThanOrEqual(4.5);
   }
+});
+
+// A save answered after a newer edit (slow network): the answer describes the deck as it was sent and must not undo the
+// edit made meanwhile, on screen or in the save that follows. Before the fix, the answer overwrote the deck: the "−"
+// came back as 4/4, the "+" stayed disabled, and the next save stored the old count (found 29/11 through the WebKit
+// timeout of "panel: no request beyond the deck saves…", traced to this).
+test('an edit made while a save is on its way survives the answer, on screen and in the next save', async ({ page }) => {
+  const { calls, release, waiting } = await setup(page, { coll: P2_COLL, holdSaves: true });
+  await openBuilder(page);
+  await page.locator('#addQ').fill('gurgi apple');
+  await expect(tile(page, 'Gurgi')).toHaveCount(1);
+  const g = tile(page, 'Gurgi'), n = g.locator('[data-bn]');
+  await expect(n).toHaveText('4/4');
+  await g.locator('[data-bq$=":-1"]').click();                              // 3: its save leaves 0.7 s later…
+  await expect.poll(waiting).toBe(1);                                       // …and is still on its way
+  await g.locator('[data-bq$=":-1"]').click();                              // 2, while the first save waits
+  await expect(n).toHaveText('2/4');
+  expect(release()).toBe(1);                                                // the first answer (3 copies) arrives now
+  await page.waitForTimeout(300);
+  await expect(n).toHaveText('2/4');                                        // not put back to 3
+  await expect(g.locator('[data-bq$=":1"]')).toBeEnabled();
+  await expect.poll(waiting).toBe(1);                                       // the newer edit's own save
+  const id = Object.keys(saves(calls)[0].body.p_deck.cards).find((k) => saves(calls)[0].body.p_deck.cards[k] === 3);
+  expect(saves(calls).at(-1).body.p_deck.cards[id]).toBe(2);                // it stores 2, not the old 3
+  release();
+  await page.waitForTimeout(300);
+  await expect(n).toHaveText('2/4');
 });
