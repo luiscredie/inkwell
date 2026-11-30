@@ -2653,9 +2653,15 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","sets":[{"code":"D100"
     const p = prof(); if (!p) return Promise.resolve();
     const snap = before; before = null;
     const body = { id: d.id, name: d.name, format: d.format || "core", colors: (d.colors || []).length || inkOff(d.id) ? d.colors || [] : measure(d).inks.slice(0, 2), cards: d.cards || {}, notes: d.notes || "", ...(typeof d.public === "boolean" ? { public: d.public } : {}) };
+    // what the person had when this save left: an edit made while it is on its way must survive its answer
+    const EDIT = ["cards", "colors", "name", "format", "notes", "public"], sent = Object.fromEntries(EDIT.map((k) => [k, JSON.stringify(d[k])]));
     queue = queue.then(() => CLOUD.api("rpc/save_deck", { method: "POST", body: { p_profile: p.profile, p_deck: body } }))
       .then((saved) => {
-        if (saved && typeof saved === "object") Object.assign(d, saved);
+        if (saved && typeof saved === "object") {
+          // the answer describes the deck as sent; a field changed since keeps the newer value (its own save follows)
+          const newer = Object.fromEntries(EDIT.filter((k) => JSON.stringify(d[k]) !== sent[k]).map((k) => [k, d[k]]));
+          Object.assign(d, saved, newer);
+        }
         if (!quiet && snap) toast(Tx("Saved"), () => { Object.assign(d, { cards: snap.cards, colors: snap.colors, name: snap.name, format: snap.format }, typeof d.public === "boolean" ? { public: !!snap.public } : {}); flush(d, true); render(); });
         render();
       })
