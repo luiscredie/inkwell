@@ -1,16 +1,44 @@
 {
-  "_comment": "Fontes aprovadas pelo titular (30/11/2026): InkDecks, só link. terms_url e terms_checked_at ficam vazios até uma pessoa conferir os termos de uso; até lá o contrato recusa qualquer lote desta fonte.",
+  "_comment": "Status real de autorização de cada fonte. Só uma fonte com authorization.status = granted (com data, evidência e permissão de armazenar) entra num conjunto; ler os termos (terms_checked_at) não é permissão. Atualizado em 30/11/2026.",
   "sources": [
+    {
+      "id": "lorcanahunter",
+      "name": "Lorcanahunter",
+      "url": "https://lorcanahunter.com/",
+      "kind": "tournament_results",
+      "role": "primary_intended",
+      "api": { "docs_url": "https://lorcanahunter.com/developers", "base_url": "https://lorcanahunter.com/api/v1" },
+      "terms_url": null,
+      "terms_checked_at": null,
+      "redistribution": "unknown",
+      "authorization": {
+        "status": "pending_approval",
+        "requested_at": "2026-11-30",
+        "requested_scopes": ["tournaments:read", "decks:read"],
+        "basis": null,
+        "granted_at": null,
+        "evidence": null,
+        "permits": { "store": null, "cache": null, "derived_stats": null, "lists": null }
+      },
+      "notes": "Cadastro de desenvolvedor pedido pelo titular em 30/11/2026. Sem credenciais e sem confirmação de armazenamento, cache ou divulgação de estatísticas derivadas. Nenhuma integração real executa antes da aprovação e da verificação dessas permissões."
+    },
     {
       "id": "inkdecks",
       "name": "InkDecks",
       "url": "https://inkdecks.com/",
       "kind": "decklists",
-      "terms_url": null,
-      "terms_checked_at": null,
+      "role": "reference_links_only",
+      "terms_url": "https://inkdecks.com/pages/terms",
+      "terms_checked_at": "2026-11-30",
       "redistribution": "link_only",
-      "approved_by_owner_at": "2026-11-30",
-      "notes": "Resultados informados por colaboradores do site; o evento costuma trazer o link do Ravensburger Play Hub (RPH)."
+      "authorization": {
+        "status": "not_authorized",
+        "basis": null,
+        "granted_at": null,
+        "evidence": null,
+        "permits": { "store": false, "cache": false, "derived_stats": false, "lists": "link_only" }
+      },
+      "notes": "Termos consultados pelo titular em 30/11/2026: extração automatizada exige autorização escrita, e a reutilização e a republicação de conteúdo são restritas. Só referência e links às páginas originais; não importar dados, nem à mão nem por automação, sem uma autorização aplicável."
     }
   ]
 }

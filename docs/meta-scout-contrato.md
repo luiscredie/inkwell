@@ -1,6 +1,6 @@
 # Meta Scout competitivo (P0) — contrato técnico de evidência
 
-Situação: **contrato e validador, sem coleta e sem interface.** Nada aqui muda o site, `site/data/**` ou o banco. Faz
+Situação: **contrato, validador, pipeline, Most Played e adaptador Lorcanahunter inativo; sem coleta e sem interface.** Nada aqui muda o site, `site/data/**` ou o banco. Faz
 parte do ciclo "Inteligência competitiva Core" (#353). Escopo exclusivo: **Core Constructed**; Coconut e Infinity ficam
 fora.
 
@@ -23,7 +23,13 @@ afirmar a partir dela.
     "id": "org", "name": "…", "url": "https://…",
     "kind": "tournament_results | decklists | community",
     "terms_url": "https://…", "terms_checked_at": "AAAA-MM-DD",   // termos conferidos por uma pessoa
-    "redistribution": "allowed | link_only | unknown"             // unknown: nada desta fonte vai para o site
+    "redistribution": "allowed | link_only | unknown",            // unknown: nada desta fonte vai para o site
+    "authorization": {                                            // permissão efetiva; termos lidos não bastam
+      "status": "granted | pending_approval | not_authorized | not_requested",
+      "basis": "api_agreement | written_permission | organizer_license | open_license",
+      "granted_at": "AAAA-MM-DD", "evidence": "onde está a autorização (sem segredos)",
+      "permits": { "store": true, "cache": true, "derived_stats": true, "lists": "allowed | link_only | none" }
+    }
   }],
   "events": [{
     "event_id": "…", "name": "…", "date": "AAAA-MM-DD", "format": "core",
@@ -51,7 +57,7 @@ números são **calculados** pelo validador.
 | Regra | Referência |
 |---|---|
 | Só Core; `schema_version` 2 | — |
-| Fonte identificada, com termos conferidos; evento não pode vir de fonte `community` | — |
+| Fonte identificada, com termos conferidos **e autorização efetiva** (`granted`, data, evidência, permissão de armazenar); evento não pode vir de fonte `community` | sem `permits.derived_stats`: calcular localmente, não publicar |
 | Evento com data ≤ `generated_at`, tipo e página do resultado | — |
 | Lista com colocação ou campanha (senão não é evidência de torneio); colocação ≤ número de jogadores | — |
 | Cartas no catálogo | `site/data/cards.json` |
@@ -74,57 +80,96 @@ O comando também gera a entrada do manifesto (`sha256` e `bytes`) que o site ex
 As listas populares (Dreamborn) continuam sendo **sinal de popularidade**, sempre rotuladas como tal e nunca misturadas
 à contagem de torneios. A semente atual (schema 1) é recusada por este contrato, como esperado.
 
-## Decisões do titular (30/11/2026)
+## Fontes e autorização (status real em 30/11/2026)
 
-1. **Fonte:** InkDecks, **só link** (`redistribution: link_only`), registrada em `tools/meta-scout/sources.json`.
-   Os termos de uso ainda **não foram conferidos**: o site não abriu a página de termos e o ambiente de trabalho não
-   alcança o domínio. Por isso `terms_url` e `terms_checked_at` estão vazios e o contrato recusa todo lote desta
-   fonte até uma pessoa conferir os termos e preencher os dois campos. Os resultados do InkDecks são informados por
-   colaboradores do site; o evento costuma trazer o link do Ravensburger Play Hub, que deve ir em `source_url`
-   quando existir.
-2. **Amostras mínimas:** mantidas como propostas (`MIN`: tier com 12 listas de 3 eventos; taxa de vitória com 100
-   partidas de 3 eventos).
-3. **Nome de jogador:** não é guardado (`player: null`), mesmo que o lote traga um.
+Ler os termos (`terms_checked_at`) **não é permissão**. Uma fonte só entra num conjunto com
+`authorization.status = "granted"`, com `basis`, `granted_at`, `evidence` (onde está a autorização: contrato,
+e-mail, termos da API) e `permits.store = true`. Sem `permits.derived_stats = true`, os números são calculados
+só localmente e marcados como não publicáveis. Registro: `tools/meta-scout/sources.json`.
 
-## Pipeline P0 (`tools/meta-scout/ingest.mjs`)
+| Fonte | Papel | Autorização | O que pode |
+|---|---|---|---|
+| **Lorcanahunter** | fonte principal pretendida de torneios e listas | `pending_approval`: cadastro de desenvolvedor pedido em 30/11/2026; escopos pretendidos `tournaments:read` e `decks:read` | nada ainda: sem credenciais e sem confirmação de armazenamento, cache ou divulgação de estatísticas derivadas; nenhuma integração real executa antes disso |
+| **InkDecks** | complementar, só referência e links às páginas originais | `not_authorized`: termos consultados em 30/11/2026 (https://inkdecks.com/pages/terms); extração automatizada exige autorização escrita, e a reutilização e a republicação são restritas | só links; não importar dados, nem à mão nem por automação, sem uma autorização aplicável |
 
-Ferramenta local, sem rede e sem raspagem: lê um **lote** preparado por uma pessoa a partir da fonte aprovada e gera
-o conjunto schema 2, já validado por este contrato. Não escreve em `site/` (recusa a saída), não publica e não muda o
-manifesto.
+Decisões mantidas (provisórias): tier com 12 listas de 3 eventos; taxa de vitória com 100 partidas de 3 eventos;
+nome de jogador nunca guardado (`player: null`). Esses mínimos **não garantem confiabilidade estatística**: além
+deles, um arquétipo com mais de 50% das listas vindas de um só evento não recebe tier (`MAX_EVENT_SHARE`), e o
+relatório mostra a concentração. Representatividade, período e vieses de seleção (só listas publicadas, só eventos
+que a fonte cobre) continuam a ser lidos junto com os números; sem evidência suficiente, nada de tier ou win rate.
+
+## Pipeline (`tools/meta-scout/ingest.mjs`)
+
+Genérico, sem fonte embutida: lê um **lote** vindo de uma API autorizada (o adaptador abaixo), de um organizador que
+forneça dados com permissão ou de outro provedor futuro, e gera o conjunto schema 2 já validado por este contrato.
+Sem rede, sem raspagem; recusa gravar em `site/`; saída em `build/meta-scout/` (fora do Git).
 
 ```jsonc
 // LOTE.json
 {
   "events": [{ "event_id": "…", "name": "…", "date": "AAAA-MM-DD", "kind": "store_championship", "region": "BR-SP",
-               "players": 32, "source_id": "inkdecks", "source_url": "https://…" }],
+               "players": 32, "source_id": "<fonte autorizada>", "source_url": "https://…", "source_ref": "id no provedor" }],
   "decklists": [{ "list_id": "…", "event_id": "…", "placement": "Top8", "record": "4-1-0",
-                  "list_text": "4 Woody - Helping a Friend\n…",            // como a lista aparece na página
-                  "archetype": null,                                         // opcional: id manual; senão, pelas tintas
-                  "source_id": "inkdecks", "source_url": "https://…" }]
+                  "cards": [{ "card_id": "LOR13-1", "count": 4 }, { "name": "Woody - Helping a Friend", "count": 4 }],
+                  // ou "list_text": "4 Woody - Helping a Friend\n…"
+                  "archetype": null, "source_id": "<fonte autorizada>", "source_url": "https://…", "source_ref": "…" }]
 }
 ```
 
-```
-node tools/meta-scout/ingest.mjs LOTE.json --out build/meta-scout/dataset.json
-```
+- Fonte não registrada ou sem autorização efetiva: o lote dela é recusado inteiro, com o motivo.
+- Nome da carta → `card_id` pela impressão legal na data do evento (impressões alternativas contam como a mesma carta).
+- Cartas de duas tintas gravadas com hífen (`Amber-Ruby`) contam como as duas tintas.
+- Eventos e listas repetidos no lote: mantido o primeiro, com aviso. Proveniência: `source_url` e `source_ref`.
+- Tudo que não é reconhecido vira problema listado; nada é adivinhado. Nenhum nome de jogador é guardado.
 
-- Nome da carta → `card_id` pela impressão legal na data do evento (nomes comparados como no contrato).
-- Colocação `1st`, `Top8` ou número; campanha `5-1-0`.
-- Arquétipo por regra = as tintas do deck (`amber-steel`), salvo id manual no lote.
-- Tudo que não é reconhecido vira **problema listado** (fonte não aprovada, carta fora do catálogo, linha estranha,
-  campanha ou colocação ilegível, evento ausente); nada é adivinhado.
-- A saída (`build/meta-scout/`) fica fora do Git.
+## Adaptador Lorcanahunter (`tools/meta-scout/lorcanahunter.mjs`): pronto, inativo
 
-Testes: `tools/meta-scout/ingest.test.mjs`, com lotes **sintéticos** (example.org) e o catálogo e a legalidade
-reais. Nenhum dado de torneio foi coletado.
+- **Portão antes de qualquer requisição:** `assertAuthorized()` exige a autorização efetiva e os dois escopos no
+  registro; com o registro atual (`pending_approval`) nenhuma requisição é feita, nem de token.
+- **OAuth2:** `client_credentials`; quando o provedor entregar `refresh_token`, ele é rotacionado (o novo substitui o
+  antigo num armazenamento protegido). Segredos só no ambiente de um job protegido
+  (`LORCANAHUNTER_CLIENT_ID`, `_CLIENT_SECRET`, `_TOKEN_URL`); `redact()` em todo log e erro.
+- **Limites:** intervalo mínimo entre requisições; pausa quando `X-RateLimit-Remaining` chega a 0; `429` espera
+  `Retry-After`; `5xx` e falhas de rede com espera crescente e número máximo de tentativas; `401` renova o token uma vez.
+- **Paginação e retomada:** cursor (`meta.next_cursor`, `next_cursor`, `links.next`) ou página
+  (`meta.current_page`/`last_page`); o estado da sincronização (`done` por torneio e `updated_at`, `cursor`) é JSON sem
+  segredos e permite continuar de onde parou sem importar duas vezes.
+- **Dados:** só Core; listas sem cartas ou sem colocação/campanha vão para o relatório de incompletos; dados de
+  jogador nunca são lidos para o lote; o arquétipo do provedor fica em `provider_archetype`, separado do nosso.
+- **A confirmar na aprovação:** os nomes de campo das respostas e os parâmetros de filtro (`format`,
+  `updated_since`) ficam só na camada de mapeamento, com `MAPPING_CONFIRMED = false`. A página de desenvolvedores
+  não abriu deste ambiente em 30/11; os endpoints seguem a lista do titular:
+  `GET /api/v1/tournaments`, `/tournaments/{id}`, `/tournaments/{id}/decklists`, `/decks/{id}`, `/archetypes`.
 
-Correção no contrato: cartas de duas tintas gravadas com hífen no catálogo (`Amber-Ruby`) passavam a contar como
-uma terceira tinta e recusavam a lista; agora contam como as duas tintas.
+## Most Played Cards (`tools/meta-scout/most-played.mjs`)
+
+Mede **inclusão de cartas em listas de torneio**, não cartas efetivamente jogadas em partidas, e não é desempenho
+da carta nem causa de resultado (presença no Top 8 é correlação com os decks que se classificaram).
+
+Para janelas de 15, 30, 60 e 90 dias até a data de referência, a partir de um conjunto que passou no contrato:
+
+1. ranking das cartas mais presentes (impressões alternativas somadas);
+2. percentual de listas que usam cada carta (numerador/denominador);
+3. média de cópias entre as listas que usam a carta;
+4. frequência por arquétipo e por combinação de tintas;
+5. inclusão em listas do Top 8;
+6. evolução de popularidade entre as janelas;
+7. cartas em crescimento ou queda: últimos 30 dias contra os 30 anteriores, só com 20 listas de 3 eventos em cada
+   lado e mudança além do acaso (|z| ≥ 1,96, duas proporções); o resto é "estável".
+
+Cada janela traz período, eventos, listas analisadas, listas de Top 8, fontes, data da última atualização e a
+concentração por evento. Com menos de 12 listas de 3 eventos, ou mais de 50% das listas de um só evento, a janela
+não tem ranking, só o motivo. Limites provisórios em `MP_MIN`.
+
+## Testes
+
+`node --test tools/meta-scout/*.test.mjs`: contrato, pipeline, Most Played e adaptador, com lotes e respostas de API
+**simulados** (example.org) e o catálogo e a legalidade reais. Nenhum dado de torneio foi coletado.
 
 ## Próximas etapas (cada uma em PR separado e em rascunho)
 
-- **P0, primeiro lote:** depois de conferidos os termos do InkDecks, montar um lote pequeno e rastreável com o
-  pipeline acima; a entrada no manifesto e a publicação só com autorização.
+- **P0, primeiro lote:** depois da aprovação do Lorcanahunter e da verificação das permissões, confirmar o
+  mapeamento e sincronizar um lote pequeno num job protegido; a entrada no manifesto e a publicação só com autorização.
 - **P0, interface:** a aba "Meta" mostra procedência, amostra, data e ausências; "tier" e taxa de vitória só quando
   `tier_eligible` ou `win_rate` existirem.
 - **P1, Deck Fit:** comparar o deck salvo com as listas do arquétipo (frequência de inclusão com denominador, cartas em

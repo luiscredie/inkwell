@@ -15,7 +15,8 @@ const CTX = { cards, legality };
 // Amber/Steel from Set 13 (legal in Core since 2026-10-23): 15 cards × 4 = 60
 const AMBER = Array.from({ length: 8 }, (_, i) => `LOR13-${[1, 10, 11, 12, 13, 14, 15, 16][i]}`), STEEL = Array.from({ length: 7 }, (_, i) => `LOR13-${176 + i}`);
 const LIST = () => [...AMBER, ...STEEL].map((card_id) => ({ card_id, count: 4 }));
-const SRC = (over = {}) => ({ id: 'org', name: 'Organizador X', url: 'https://example.org/results', kind: 'tournament_results', terms_url: 'https://example.org/terms', terms_checked_at: '2026-11-28', redistribution: 'link_only', ...over });
+const AUTH = (over = {}) => ({ status: 'granted', basis: 'api_agreement', granted_at: '2026-11-28', evidence: 'teste sintético', scopes: ['tournaments:read'], permits: { store: true, cache: true, derived_stats: true, lists: 'link_only' }, ...over });
+const SRC = (over = {}) => ({ id: 'org', name: 'Organizador X', url: 'https://example.org/results', kind: 'tournament_results', terms_url: 'https://example.org/terms', terms_checked_at: '2026-11-28', redistribution: 'link_only', authorization: AUTH(), ...over });
 const EVENT = (i, over = {}) => ({ event_id: `ev${i}`, name: `Store Championship ${i}`, date: `2026-11-${String(10 + i).padStart(2, '0')}`, format: 'core', kind: 'store_championship', region: 'BR-SP', players: 32, source_id: 'org', source_url: `https://example.org/results/${i}`, ...over });
 const DECK = (i, ev, over = {}) => ({ list_id: `l${i}`, event_id: ev, placement: (i % 8) + 1, record: { w: 4, l: 1, d: 0 }, player: null, archetype: { id: 'amber-steel', method: 'manual' }, cards: LIST(), source_id: 'org', source_url: `https://example.org/lists/${i}`, ...over });
 const DS = (over = {}) => ({ schema_version: 2, generated_at: '2026-11-28T12:00:00Z', format: 'core', sources: [SRC()], events: [EVENT(1)], decklists: [DECK(1, 'ev1')], ...over });
@@ -118,4 +119,24 @@ test('a dual-ink card written "Amber-Ruby" counts as its two inks, not as a thir
   const v2025 = { effective_from: '2025-03-07', effective_until: '2025-08-28', minimum_deck_size: 60, maximum_ink_colors: 2, default_copy_limit: 4, legal_sets: ['LOR1', 'LOR2', 'LOR3', 'LOR4', 'LOR5', 'LOR6', 'LOR7'] };
   const r = validate(DS({ events: [EVENT(1, { date: '2025-05-10' })], decklists: [DECK(1, 'ev1', { archetype: { id: 'amber-ruby', method: 'manual' }, cards: ids.map((card_id) => ({ card_id, count: 4 })) })], legality_versions: [v2025] }), CTX);
   assert.equal(r.errors.some((e) => /tintas/.test(e)), false, r.errors.join('\n'));
+});
+
+test('reading the terms is not permission: without an effective authorization the source is refused', () => {
+  for (const [a, re] of [[undefined, /autorização da fonte ausente/], [AUTH({ status: 'pending_approval' }), /sem autorização efetiva \(status: pending_approval\)/],
+    [AUTH({ status: 'not_authorized' }), /sem autorização efetiva/], [AUTH({ granted_at: null }), /granted_at/], [AUTH({ evidence: '' }), /evidence/],
+    [AUTH({ permits: { store: false } }), /não permite armazenar/]]) {
+    const r = validate(DS({ sources: [SRC({ authorization: a })] }), CTX);
+    assert.equal(r.ok, false); assert.match(r.errors.join(), re);
+  }
+  const noStats = validate(DS({ sources: [SRC({ authorization: AUTH({ permits: { store: true, derived_stats: null } }) })] }), CTX);
+  assert.equal(noStats.ok, true); assert.match(noStats.warnings.join(), /não publicar/);
+  assert.equal(noStats.derived.archetypes[0].publishable, false);
+});
+
+test('enough lists but concentrated in one event: no tier', () => {
+  const events = [1, 2, 3].map((i) => EVENT(i)), decks = [];
+  for (let i = 0; i < 14; i++) decks.push(DECK(i, i < 10 ? 'ev1' : `ev${(i % 2) + 2}`));
+  const a = validate(DS({ events, decklists: decks }), CTX).derived.archetypes[0];
+  assert.equal(a.lists, 14); assert.equal(a.events, 3); assert.equal(a.tier_eligible, false);
+  assert.match(a.tier_reason, /concentrada em um evento: 71%/);
 });

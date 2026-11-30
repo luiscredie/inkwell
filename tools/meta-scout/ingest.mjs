@@ -1,12 +1,14 @@
-// Meta Scout P0 pipeline: a local batch (events + decklists as text) -> a schema 2 dataset, validated by contract.mjs.
-// Offline and outside the site: no network, no scraping, nothing written under site/. The batch is prepared by a
-// person from the approved source (tools/meta-scout/sources.json); player names are never kept (player: null).
+// Meta Scout P0 pipeline: a batch (events + decklists) -> a schema 2 dataset, validated by contract.mjs.
+// Provider-neutral: the batch comes from an authorized API adapter (tools/meta-scout/lorcanahunter.mjs), an organizer
+// who provides data with permission, or a future provider. Only sources with an effective authorization in
+// tools/meta-scout/sources.json are accepted (reading the terms is not permission). Offline and outside the site:
+// no network, no scraping, nothing written under site/; player names are never kept (player: null).
 //
 //   node tools/meta-scout/ingest.mjs LOTE.json [--out build/meta-scout/dataset.json] [--generated-at ISO]
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { validate, canonical, legalityOn, manifestEntry } from './contract.mjs';
+import { validate, canonical, legalityOn, manifestEntry, authorizationProblem } from './contract.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const INKS = ['Amber', 'Amethyst', 'Emerald', 'Ruby', 'Sapphire', 'Steel'];
@@ -67,28 +69,44 @@ export function ingest(batch, { cards, legality, registry, generatedAt }) {
   const problems = [];
   const P = (m) => problems.push(m);
   const SRC = new Map((registry?.sources || []).map((s) => [s.id, s]));
-  const used = new Set();
+  const denied = new Map();
+  const allowed = (sid, what) => {
+    if (!SRC.has(sid)) { P(`${what}: fonte "${sid}" não está registrada em sources.json`); return false; }
+    const why = authorizationProblem(SRC.get(sid));
+    if (why) { if (!denied.has(sid)) { denied.set(sid, why); P(`fonte "${sid}" recusada: ${why}`); } return false; }
+    return true;
+  };
+  const used = new Set(), seenEvents = new Set(), seenLists = new Set();
   const resolve = resolver(cards, legality, batch.legality_versions || []);
+  const CAT = new Map((Array.isArray(cards) ? cards : cards?.cards || Object.values(cards || {})).map((c) => [c.card_id, c]));
+  const byId = (id) => CAT.get(id) || null;
   const events = [], decklists = [];
   for (const [i, e] of (batch.events || []).entries()) {
-    if (!SRC.has(e.source_id)) { P(`evento ${e.event_id || i}: fonte "${e.source_id}" não está aprovada em sources.json`); continue; }
-    used.add(e.source_id);
+    if (!allowed(e.source_id, `evento ${e.event_id || i}`)) continue;
+    const ek = `${e.source_id}|${e.event_id}`;
+    if (seenEvents.has(ek)) { P(`evento ${e.event_id}: repetido no lote; mantido o primeiro`); continue; }
+    seenEvents.add(ek); used.add(e.source_id);
     events.push({ event_id: e.event_id, name: e.name, date: e.date, format: e.format || 'core', kind: e.kind, region: e.region ?? null,
-      players: e.players ?? null, source_id: e.source_id, source_url: e.source_url });
+      players: e.players ?? null, source_id: e.source_id, source_url: e.source_url, ...(e.source_ref ? { source_ref: String(e.source_ref) } : {}) });
   }
   const evDate = new Map(events.map((e) => [e.event_id, e.date]));
   for (const [i, d] of (batch.decklists || []).entries()) {
     const id = d.list_id || `#${i}`;
-    if (!SRC.has(d.source_id)) { P(`lista ${id}: fonte "${d.source_id}" não está aprovada em sources.json`); continue; }
+    if (!allowed(d.source_id, `lista ${id}`)) continue;
     const date = evDate.get(d.event_id);
     if (!date) { P(`lista ${id}: evento ${d.event_id} ausente do lote`); continue; }
-    used.add(d.source_id);
-    const { lines, bad } = parseListText(d.list_text);
-    for (const b of bad) P(`lista ${id}: linha não reconhecida: "${b}"`);
+    const lk = `${d.source_id}|${d.list_id}`;
+    if (seenLists.has(lk)) { P(`lista ${id}: repetida no lote; mantida a primeira`); continue; }
+    seenLists.add(lk); used.add(d.source_id);
+    // the cards: structured ({ card_id | name, count }) from an API, or text as published
+    let lines;
+    if (Array.isArray(d.cards)) lines = d.cards.map((c) => ({ count: c.count, name: c.name, card_id: c.card_id }));
+    else { const t = parseListText(d.list_text); lines = t.lines; for (const b of t.bad) P(`lista ${id}: linha não reconhecida: "${b}"`); }
     const out = new Map(), found = [];
-    for (const { count, name } of lines) {
-      const c = resolve(name, date);
-      if (!c) { P(`lista ${id}: carta não encontrada no catálogo: "${name}"`); continue; }
+    for (const { count, name, card_id } of lines) {
+      if (!Number.isInteger(count) || count < 1) { P(`lista ${id}: contagem inválida para "${name || card_id}"`); continue; }
+      const c = card_id ? byId(card_id) : resolve(name, date);
+      if (!c) { P(`lista ${id}: carta não encontrada no catálogo: "${name || card_id}"`); continue; }
       found.push(c); out.set(c.card_id, (out.get(c.card_id) || 0) + count);
     }
     const record = parseRecord(d.record), placement = parsePlacement(d.placement);
@@ -97,9 +115,9 @@ export function ingest(batch, { cards, legality, registry, generatedAt }) {
     decklists.push({ list_id: d.list_id, event_id: d.event_id, placement: placement ?? null, record: record ?? null,
       player: null,   // decisão do titular (30/11): nome de jogador não é guardado
       archetype: archetypeOf(found, d.archetype), cards: [...out].map(([card_id, count]) => ({ card_id, count })),
-      source_id: d.source_id, source_url: d.source_url });
+      source_id: d.source_id, source_url: d.source_url, ...(d.source_ref ? { source_ref: String(d.source_ref) } : {}) });
   }
-  const sources = [...used].map((k) => { const { approved_by_owner_at, notes, ...s } = SRC.get(k); return s; });
+  const sources = [...used].map((k) => { const { notes, role, api, ...s } = SRC.get(k); return s; });
   const dataset = { schema_version: 2, generated_at: generatedAt || new Date().toISOString(), format: 'core', sources, events, decklists,
     ...(batch.legality_versions?.length ? { legality_versions: batch.legality_versions } : {}) };
   const report = validate(dataset, { cards, legality });
