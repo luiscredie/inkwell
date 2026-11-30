@@ -127,7 +127,7 @@ export function validate(ds, { cards, legality }) {
       if (!card) { bad(`carta ${c.card_id} fora do catálogo`); catalogueOk = false; continue; }
       total += c.count;
       const k = canonical(card.name_en); copies.set(k, (copies.get(k) || 0) + c.count);
-      if (card.ink_color) for (const ink of String(card.ink_color).split(/[\/,]\s*|\s+and\s+/i)) if (ink) inks.add(ink.trim());
+      if (card.ink_color) for (const ink of String(card.ink_color).split(/\s*[\/,-]\s*|\s+and\s+/i)) if (ink) inks.add(ink.trim());
     }
     const L = ev._legal;
     const min = L?.minimum_deck_size ?? 60, lim = L?.default_copy_limit ?? 4, maxInks = L?.maximum_ink_colors ?? 2;

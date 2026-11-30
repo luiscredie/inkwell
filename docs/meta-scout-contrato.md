@@ -74,18 +74,57 @@ O comando também gera a entrada do manifesto (`sha256` e `bytes`) que o site ex
 As listas populares (Dreamborn) continuam sendo **sinal de popularidade**, sempre rotuladas como tal e nunca misturadas
 à contagem de torneios. A semente atual (schema 1) é recusada por este contrato, como esperado.
 
-## Decisões que dependem do titular
+## Decisões do titular (30/11/2026)
 
-1. **Fontes permitidas:** quais organizadores e sites de resultados e listas, depois de conferir os termos de uso e de
-   redistribuição. Sem isso, não há coleta.
-2. **Amostras mínimas** (`MIN` em `contract.mjs`): os valores acima são a proposta inicial; mudá-los é mudar o
-   contrato.
-3. **Nome de jogador:** usar só o nome público como publicado, ou não guardar (`null`). A proposta é `null`.
+1. **Fonte:** InkDecks, **só link** (`redistribution: link_only`), registrada em `tools/meta-scout/sources.json`.
+   Os termos de uso ainda **não foram conferidos**: o site não abriu a página de termos e o ambiente de trabalho não
+   alcança o domínio. Por isso `terms_url` e `terms_checked_at` estão vazios e o contrato recusa todo lote desta
+   fonte até uma pessoa conferir os termos e preencher os dois campos. Os resultados do InkDecks são informados por
+   colaboradores do site; o evento costuma trazer o link do Ravensburger Play Hub, que deve ir em `source_url`
+   quando existir.
+2. **Amostras mínimas:** mantidas como propostas (`MIN`: tier com 12 listas de 3 eventos; taxa de vitória com 100
+   partidas de 3 eventos).
+3. **Nome de jogador:** não é guardado (`player: null`), mesmo que o lote traga um.
+
+## Pipeline P0 (`tools/meta-scout/ingest.mjs`)
+
+Ferramenta local, sem rede e sem raspagem: lê um **lote** preparado por uma pessoa a partir da fonte aprovada e gera
+o conjunto schema 2, já validado por este contrato. Não escreve em `site/` (recusa a saída), não publica e não muda o
+manifesto.
+
+```jsonc
+// LOTE.json
+{
+  "events": [{ "event_id": "…", "name": "…", "date": "AAAA-MM-DD", "kind": "store_championship", "region": "BR-SP",
+               "players": 32, "source_id": "inkdecks", "source_url": "https://…" }],
+  "decklists": [{ "list_id": "…", "event_id": "…", "placement": "Top8", "record": "4-1-0",
+                  "list_text": "4 Woody - Helping a Friend\n…",            // como a lista aparece na página
+                  "archetype": null,                                         // opcional: id manual; senão, pelas tintas
+                  "source_id": "inkdecks", "source_url": "https://…" }]
+}
+```
+
+```
+node tools/meta-scout/ingest.mjs LOTE.json --out build/meta-scout/dataset.json
+```
+
+- Nome da carta → `card_id` pela impressão legal na data do evento (nomes comparados como no contrato).
+- Colocação `1st`, `Top8` ou número; campanha `5-1-0`.
+- Arquétipo por regra = as tintas do deck (`amber-steel`), salvo id manual no lote.
+- Tudo que não é reconhecido vira **problema listado** (fonte não aprovada, carta fora do catálogo, linha estranha,
+  campanha ou colocação ilegível, evento ausente); nada é adivinhado.
+- A saída (`build/meta-scout/`) fica fora do Git.
+
+Testes: `tools/meta-scout/ingest.test.mjs`, com lotes **sintéticos** (example.org) e o catálogo e a legalidade
+reais. Nenhum dado de torneio foi coletado.
+
+Correção no contrato: cartas de duas tintas gravadas com hífen no catálogo (`Amber-Ruby`) passavam a contar como
+uma terceira tinta e recusavam a lista; agora contam como as duas tintas.
 
 ## Próximas etapas (cada uma em PR separado e em rascunho)
 
-- **P0, pipeline:** com as fontes aprovadas, montar um lote pequeno e rastreável, validado por este contrato, gerado
-  fora do site e sem raspagem no navegador; depois, a entrada no manifesto.
+- **P0, primeiro lote:** depois de conferidos os termos do InkDecks, montar um lote pequeno e rastreável com o
+  pipeline acima; a entrada no manifesto e a publicação só com autorização.
 - **P0, interface:** a aba "Meta" mostra procedência, amostra, data e ausências; "tier" e taxa de vitória só quando
   `tier_eligible` ou `win_rate` existirem.
 - **P1, Deck Fit:** comparar o deck salvo com as listas do arquétipo (frequência de inclusão com denominador, cartas em

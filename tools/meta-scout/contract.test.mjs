@@ -112,3 +112,10 @@ test('CLI: report with the manifest entry; exit 1 when invalid', () => {
   fs.writeFileSync(f, JSON.stringify(DS({ format: 'infinity' })));
   assert.throws(() => execFileSync('node', [path.join(ROOT, 'tools/meta-scout/contract.mjs'), f], { stdio: 'pipe' }));
 });
+
+test('a dual-ink card written "Amber-Ruby" counts as its two inks, not as a third', () => {
+  const ids = ['LOR7-22', ...["LOR7-121", "LOR7-122", "LOR7-123", "LOR7-125", "LOR7-127", "LOR7-128", "LOR7-129", "LOR7-130", "LOR7-131", "LOR7-134", "LOR7-135", "LOR7-138", "LOR7-139", "LOR7-14"]];
+  const v2025 = { effective_from: '2025-03-07', effective_until: '2025-08-28', minimum_deck_size: 60, maximum_ink_colors: 2, default_copy_limit: 4, legal_sets: ['LOR1', 'LOR2', 'LOR3', 'LOR4', 'LOR5', 'LOR6', 'LOR7'] };
+  const r = validate(DS({ events: [EVENT(1, { date: '2025-05-10' })], decklists: [DECK(1, 'ev1', { archetype: { id: 'amber-ruby', method: 'manual' }, cards: ids.map((card_id) => ({ card_id, count: 4 })) })], legality_versions: [v2025] }), CTX);
+  assert.equal(r.errors.some((e) => /tintas/.test(e)), false, r.errors.join('\n'));
+});
