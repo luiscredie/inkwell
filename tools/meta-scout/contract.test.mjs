@@ -15,7 +15,7 @@ const CTX = { cards, legality };
 // Amber/Steel from Set 13 (legal in Core since 2026-10-23): 15 cards × 4 = 60
 const AMBER = Array.from({ length: 8 }, (_, i) => `LOR13-${[1, 10, 11, 12, 13, 14, 15, 16][i]}`), STEEL = Array.from({ length: 7 }, (_, i) => `LOR13-${176 + i}`);
 const LIST = () => [...AMBER, ...STEEL].map((card_id) => ({ card_id, count: 4 }));
-const AUTH = (over = {}) => ({ status: 'granted', basis: 'api_agreement', granted_at: '2026-11-28', evidence: 'teste sintético', scopes: ['tournaments:read'], permits: { store: true, cache: true, derived_stats: true, lists: 'link_only' }, ...over });
+const AUTH = (over = {}) => ({ status: 'granted', basis: 'api_agreement', granted_at: '2026-11-28', evidence: { type: 'api_approval', ref: 'https://example.org/aprovacao', date: '2026-11-28' }, scopes: ['tournaments:read'], permits: { store: true, cache: true, derived_stats: true, lists: 'link_only' }, ...over });
 const SRC = (over = {}) => ({ id: 'org', name: 'Organizador X', url: 'https://example.org/results', kind: 'tournament_results', terms_url: 'https://example.org/terms', terms_checked_at: '2026-11-28', redistribution: 'link_only', authorization: AUTH(), ...over });
 const EVENT = (i, over = {}) => ({ event_id: `ev${i}`, name: `Store Championship ${i}`, date: `2026-11-${String(10 + i).padStart(2, '0')}`, format: 'core', kind: 'store_championship', region: 'BR-SP', players: 32, source_id: 'org', source_url: `https://example.org/results/${i}`, ...over });
 const DECK = (i, ev, over = {}) => ({ list_id: `l${i}`, event_id: ev, placement: (i % 8) + 1, record: { w: 4, l: 1, d: 0 }, player: null, archetype: { id: 'amber-steel', method: 'manual' }, cards: LIST(), source_id: 'org', source_url: `https://example.org/lists/${i}`, ...over });
@@ -128,7 +128,8 @@ test('reading the terms is not permission: without an effective authorization th
     const r = validate(DS({ sources: [SRC({ authorization: a })] }), CTX);
     assert.equal(r.ok, false); assert.match(r.errors.join(), re);
   }
-  const noStats = validate(DS({ sources: [SRC({ authorization: AUTH({ permits: { store: true, derived_stats: null } }) })] }), CTX);
+  assert.match(validate(DS({ sources: [SRC({ authorization: AUTH({ permits: { store: true, derived_stats: null } }) })] }), CTX).errors.join(), /explicitamente.*derived_stats/);
+  const noStats = validate(DS({ sources: [SRC({ authorization: AUTH({ permits: { store: true, derived_stats: false } }) })] }), CTX);
   assert.equal(noStats.ok, true); assert.match(noStats.warnings.join(), /não publicar/);
   assert.equal(noStats.derived.archetypes[0].publishable, false);
 });
@@ -139,4 +140,19 @@ test('enough lists but concentrated in one event: no tier', () => {
   const a = validate(DS({ events, decklists: decks }), CTX).derived.archetypes[0];
   assert.equal(a.lists, 14); assert.equal(a.events, 3); assert.equal(a.tier_eligible, false);
   assert.match(a.tier_reason, /concentrada em um evento: 71%/);
+});
+
+test('a written permission or organizer licence without a public terms page: accepted with a verifiable kept document', () => {
+  const doc = { type: 'signed_document', ref: 'permissão assinada do organizador X (arquivo do titular)', date: '2026-11-29', sha256: 'b'.repeat(64) };
+  const priv = (ev, over = {}) => SRC({ terms_url: null, terms_checked_at: null, authorization: AUTH({ basis: 'written_permission', evidence: ev, ...over }) });
+  const ok = validate(DS({ sources: [priv(doc)] }), CTX);
+  assert.equal(ok.ok, true, ok.errors.join('\n'));
+  assert.match(validate(DS({ sources: [priv({ ...doc, sha256: undefined })] }), CTX).errors.join(), /evidence.sha256/);
+  assert.match(validate(DS({ sources: [priv({ ...doc, date: 'ontem' })] }), CTX).errors.join(), /evidence verificável/);
+  assert.match(validate(DS({ sources: [priv(doc, { permits: { store: false, derived_stats: true } })] }), CTX).errors.join(), /não permite armazenar/);
+  // a public basis still needs its terms and an address as evidence
+  assert.match(validate(DS({ sources: [SRC({ terms_url: null })] }), CTX).errors.join(), /termos de uso conferidos/);
+  assert.match(validate(DS({ sources: [SRC({ authorization: AUTH({ evidence: { type: 'email', ref: 'um e-mail', date: '2026-11-28' } }) })] }), CTX).errors.join(), /evidence.ref deve ser o endereço/);
+  // without terms and not granted: still refused (pending is not permission)
+  assert.equal(validate(DS({ sources: [priv(doc, { status: 'pending_approval' })] }), CTX).ok, false);
 });

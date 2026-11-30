@@ -83,9 +83,17 @@ As listas populares (Dreamborn) continuam sendo **sinal de popularidade**, sempr
 ## Fontes e autorização (status real em 30/11/2026)
 
 Ler os termos (`terms_checked_at`) **não é permissão**. Uma fonte só entra num conjunto com
-`authorization.status = "granted"`, com `basis`, `granted_at`, `evidence` (onde está a autorização: contrato,
-e-mail, termos da API) e `permits.store = true`. Sem `permits.derived_stats = true`, os números são calculados
-só localmente e marcados como não publicáveis. Registro: `tools/meta-scout/sources.json`.
+`authorization.status = "granted"` e com:
+
+- `basis` (`api_agreement`, `written_permission`, `organizer_license` ou `open_license`) e `granted_at`;
+- `evidence` **verificável**: `{ type, ref, date }`. Numa base pública (API, licença aberta), `ref` é o endereço
+  dos termos ou da aprovação, e `terms_url`/`terms_checked_at` continuam obrigatórios. Numa **permissão escrita ou
+  licença de organizador sem página pública**, os termos podem faltar, mas `evidence.sha256` (o hash do documento
+  guardado fora do repositório) é obrigatório;
+- `permits.store = true` e `permits.derived_stats` explícito (`true` ou `false`). Com `false`, os números são
+  calculados só localmente e marcados como não publicáveis.
+
+Registro: `tools/meta-scout/sources.json`.
 
 | Fonte | Papel | Autorização | O que pode |
 |---|---|---|---|
@@ -124,22 +132,39 @@ Sem rede, sem raspagem; recusa gravar em `site/`; saída em `build/meta-scout/` 
 
 ## Adaptador Lorcanahunter (`tools/meta-scout/lorcanahunter.mjs`): pronto, inativo
 
-- **Portão antes de qualquer requisição:** `assertAuthorized()` exige a autorização efetiva e os dois escopos no
-  registro; com o registro atual (`pending_approval`) nenhuma requisição é feita, nem de token.
-- **OAuth2:** `client_credentials`; quando o provedor entregar `refresh_token`, ele é rotacionado (o novo substitui o
-  antigo num armazenamento protegido). Segredos só no ambiente de um job protegido
-  (`LORCANAHUNTER_CLIENT_ID`, `_CLIENT_SECRET`, `_TOKEN_URL`); `redact()` em todo log e erro.
-- **Limites:** intervalo mínimo entre requisições; pausa quando `X-RateLimit-Remaining` chega a 0; `429` espera
-  `Retry-After`; `5xx` e falhas de rede com espera crescente e número máximo de tentativas; `401` renova o token uma vez.
-- **Paginação e retomada:** cursor (`meta.next_cursor`, `next_cursor`, `links.next`) ou página
-  (`meta.current_page`/`last_page`); o estado da sincronização (`done` por torneio e `updated_at`, `cursor`) é JSON sem
-  segredos e permite continuar de onde parou sem importar duas vezes.
-- **Dados:** só Core; listas sem cartas ou sem colocação/campanha vão para o relatório de incompletos; dados de
-  jogador nunca são lidos para o lote; o arquétipo do provedor fica em `provider_archetype`, separado do nosso.
-- **A confirmar na aprovação:** os nomes de campo das respostas e os parâmetros de filtro (`format`,
-  `updated_since`) ficam só na camada de mapeamento, com `MAPPING_CONFIRMED = false`. A página de desenvolvedores
-  não abriu deste ambiente em 30/11; os endpoints seguem a lista do titular:
-  `GET /api/v1/tournaments`, `/tournaments/{id}`, `/tournaments/{id}/decklists`, `/decks/{id}`, `/archetypes`.
+Confirmado pelo titular na referência oficial (30/11/2026): token em `POST /api/oauth/token`; refresh token
+**rotativo**, e reutilizar um antigo revoga todos os tokens da aplicação; paginação por `page` e `limit` (máximo
+100); filtros `eventType`, `country`, `format`, `dateFrom`, `dateTo`; endpoints `GET /api/v1/tournaments`,
+`/tournaments/{id}`, `/tournaments/{id}/decklists`, `/decks/{id}`, `/archetypes`. A referência e a OpenAPI não
+abriram deste ambiente; por isso **os nomes de campo das respostas, o valor do filtro de Core e os nomes da
+metadata de paginação continuam a confirmar** (`MAPPING_CONFIRMED = false`, `FORMAT_CORE`), isolados na camada
+de mapeamento.
+
+- **Portão antes de qualquer requisição:** `assertAuthorized()` exige a autorização efetiva e os dois escopos;
+  com o registro atual (`pending_approval`) nenhuma requisição é feita, nem de token.
+- **OAuth2 e rotação:**
+  - renovação **single-flight** no processo e **trava entre processos** (arquivo de lock);
+  - sob a trava, o refresh token guardado é **relido**, porque outro processo pode já ter rotacionado;
+  - o token novo é salvo de forma **atômica** (arquivo temporário, `fsync`, `rename`, permissão 0600, fora do
+    repositório, versão com compare-and-swap) **antes** de o access token novo ser usado;
+  - qualquer resultado que deixe a rotação incerta (falha de rede, 5xx, `invalid_grant`, resposta sem refresh
+    token, falha ao salvar) interrompe a execução, marca `needs_reauth` e bloqueia o processo: o refresh token
+    antigo nunca é reenviado;
+  - segredos só no ambiente de um job protegido; `redact()` em todo log e erro.
+- **Limites e erros:** intervalo mínimo entre requisições; pausa quando a cota chega a 0; `429` espera
+  `Retry-After`; `5xx` e falhas de rede com espera crescente; `401` renova o token uma vez; `403` interrompe.
+- **Sincronização (`sync`):**
+  - só parâmetros oficiais (`format`, `dateFrom`, `dateTo`, `eventType`, `country`, `page`, `limit`);
+  - cada execução relê uma janela desde a anterior menos 14 dias, porque listas chegam atrasadas;
+  - um torneio só é marcado **concluído** quando todas as listas estão completas e verificadas (cartas válidas,
+    60 ou mais, colocação ou campanha) e o número de listas anunciado foi atingido;
+  - caso contrário, vai para a **fila de pendências** (uma entrada por torneio, com motivo e tentativas), que é
+    reprocessada primeiro na execução seguinte; depois de 5 tentativas, passa para `unresolved`, para uma pessoa
+    analisar, e nunca é emitido;
+  - nada de um torneio pendente entra no lote;
+  - o estado (`done`, `pending`, `unresolved`, `page`, `last_run`) é JSON sem segredos e permite retomar;
+  - erro fatal (token, 401, 403) devolve o estado como está, sem perder o que já foi concluído;
+  - dados de jogador nunca entram no lote; o arquétipo do provedor fica em `provider_archetype`.
 
 ## Most Played Cards (`tools/meta-scout/most-played.mjs`)
 
@@ -154,8 +179,16 @@ Para janelas de 15, 30, 60 e 90 dias até a data de referência, a partir de um 
 4. frequência por arquétipo e por combinação de tintas;
 5. inclusão em listas do Top 8;
 6. evolução de popularidade entre as janelas;
-7. cartas em crescimento ou queda: últimos 30 dias contra os 30 anteriores, só com 20 listas de 3 eventos em cada
-   lado e mudança além do acaso (|z| ≥ 1,96, duas proporções); o resto é "estável".
+7. cartas em crescimento ou queda: últimos 30 dias contra os 30 anteriores. Toda carta recebe a **variação
+   descritiva** (pontos percentuais, numeradores e denominadores). Uma direção ("subindo" ou "caindo") só aparece
+   quando:
+   - os dois períodos têm 20 listas de 3 eventos, e a carta aparece em pelo menos 5 listas;
+   - a variância é estimada **por torneio** (listas do mesmo evento não são independentes; um salto dentro de um
+     único torneio não vira tendência);
+   - a mudança sobrevive à correção de comparações múltiplas **Benjamini-Hochberg** (FDR 5%) sobre todas as cartas
+     testadas.
+
+   Fora disso, só a variação descritiva, sem afirmar significância.
 
 Cada janela traz período, eventos, listas analisadas, listas de Top 8, fontes, data da última atualização e a
 concentração por evento. Com menos de 12 listas de 3 eventos, ou mais de 50% das listas de um só evento, a janela
@@ -163,8 +196,8 @@ não tem ranking, só o motivo. Limites provisórios em `MP_MIN`.
 
 ## Testes
 
-`node --test tools/meta-scout/*.test.mjs`: contrato, pipeline, Most Played e adaptador, com lotes e respostas de API
-**simulados** (example.org) e o catálogo e a legalidade reais. Nenhum dado de torneio foi coletado.
+`node --test tools/meta-scout/*.test.mjs`: contrato, pipeline, Most Played e adaptador (50 testes; `python3 tools/meta-scout/mutation-check.py` confere 26 mutações), com lotes, respostas de
+API e servidor de token **simulados** (example.org) e o catálogo e a legalidade reais. Nenhum dado de torneio foi coletado.
 
 ## Próximas etapas (cada uma em PR separado e em rascunho)
 

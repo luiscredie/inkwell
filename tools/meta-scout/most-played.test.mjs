@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { mostPlayed, twoProportionZ, MEASURE, WINDOWS } from './most-played.mjs';
+import { mostPlayed, twoProportionZ, MEASURE, WINDOWS, benjaminiHochberg, clusterShare, twoSidedP } from './most-played.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (p) => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'));
@@ -15,7 +15,7 @@ const BASE = ['LOR13-1', 'LOR13-10', 'LOR13-11', 'LOR13-12', 'LOR13-13', 'LOR13-
 const X = 'LOR13-16', Y = 'LOR13-183';   // the 15th card: X or Y
 const deck = (fifth, xCopies = 4) => [...BASE.map((card_id) => ({ card_id, count: 4 })), { card_id: fifth, count: xCopies }, ...(xCopies < 4 ? [{ card_id: 'LOR13-184', count: 4 - xCopies }] : [])];
 const SRC = { id: 'org', name: 'Organizador sintético', url: 'https://example.org/', kind: 'tournament_results', terms_url: 'https://example.org/terms', terms_checked_at: '2026-11-01', redistribution: 'link_only',
-  authorization: { status: 'granted', basis: 'organizer_license', granted_at: '2026-11-01', evidence: 'teste sintético', permits: { store: true, cache: true, derived_stats: true, lists: 'link_only' } } };
+  authorization: { status: 'granted', basis: 'organizer_license', granted_at: '2026-11-01', evidence: { type: 'license', ref: 'licença sintética', date: '2026-11-01', sha256: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }, permits: { store: true, cache: true, derived_stats: true, lists: 'link_only' } } };
 // events: [{ date, lists: [cards…] }] → dataset
 function DS(events, generated = '2026-11-30T12:00:00Z') {
   const ev = [], dl = [];
@@ -23,7 +23,7 @@ function DS(events, generated = '2026-11-30T12:00:00Z') {
     ev.push({ event_id: `ev${i}`, name: `Evento sintético ${i}`, date: e.date, format: 'core', kind: 'store_championship', region: 'BR-SP', players: 64, source_id: 'org', source_url: `https://example.org/t/${i}` });
     e.lists.forEach((cs, j) => dl.push({ list_id: `l${i}-${j}`, event_id: `ev${i}`, placement: j + 1, record: { w: 4, l: 1, d: 0 }, player: null, archetype: { id: 'amber-steel', method: 'rules' }, cards: cs, source_id: 'org', source_url: `https://example.org/d/${i}/${j}` }));
   });
-  return { schema_version: 2, generated_at: generated, format: 'core', sources: [SRC], events: ev, decklists: dl };
+  return { schema_version: 2, generated_at: generated, format: 'core', sources: [structuredClone(SRC)], events: ev, decklists: dl };
 }
 const rep = (n, f) => Array.from({ length: n }, (_, i) => f(i));
 
@@ -62,18 +62,51 @@ test('windows count only events inside them', () => {
   assert.deepEqual(r.windows[90].ranking.find((c) => c.card === NAME.get(X)).decks, { numerator: 15, denominator: 30, value: 0.5 });
 });
 
-test('trends: growth and decline only when the change is beyond chance, with both periods sufficient', () => {
+test('trends: a direction only when the change survives the tournament-clustered test and Benjamini-Hochberg', () => {
   // events on or after 2026-10-23 (Core legality in site/data); previous 30 days: X in 2 of 24 lists; last 30 days: X in 22 of 24
   const prev = rep(3, (i) => ({ date: `2026-10-2${4 + i}`, lists: rep(8, (j) => (i === 0 && j < 2 ? deck(X) : deck(Y))) }));
   const cur = rep(3, (i) => ({ date: `2026-11-1${i}`, lists: rep(8, (j) => (j < 7 || i === 0 ? deck(X) : deck(Y))) }));
   const r = mostPlayed(DS([...prev, ...cur]), CTX, { asOf: '2026-11-30' });
-  assert.equal(r.trends.sufficient, true);
-  const tx = r.trends.cards.find((c) => c.card === NAME.get(X)), ty = r.trends.cards.find((c) => c.card === NAME.get(Y));
-  assert.equal(tx.direction, 'subindo'); assert.deepEqual([tx.previous.numerator, tx.current.numerator], [2, 22]);
-  assert.equal(ty.direction, 'caindo');
-  assert.equal(r.trends.cards.some((c) => c.card === NAME.get('LOR13-1')), false);   // in every list both times: stable, not listed
-  const thin = mostPlayed(DS(cur), CTX, { asOf: '2026-11-30' });
-  assert.equal(thin.trends.sufficient, false); assert.match(thin.trends.reason, /anterior 0\/0/);
+  assert.equal(r.trends.sufficient, true); assert.match(r.trends.rule, /Benjamini-Hochberg/);
+  const row = (id) => r.trends.cards.find((c) => c.card === NAME.get(id));
+  assert.equal(row(X).direction, 'subindo'); assert.equal(row(X).significant, true); assert.ok(row(X).q <= 0.05);
+  assert.deepEqual([row(X).previous.numerator, row(X).current.numerator], [2, 22]);
+  assert.equal(row(Y).direction, 'caindo');
+  // in every list both times: no variance, not tested, only the descriptive change
+  assert.deepEqual([row('LOR13-1').testable, row('LOR13-1').direction, row('LOR13-1').delta_pp], [false, null, 0]);
+  assert.equal(r.trends.cards[0].significant, true);
+});
+
+test('a jump inside a single tournament is not a trend: the variance is by tournament, not by list', () => {
+  const prev = rep(3, (i) => ({ date: `2026-10-2${4 + i}`, lists: rep(8, () => deck(Y)) }));
+  const cur = rep(3, (i) => ({ date: `2026-11-1${i}`, lists: rep(8, () => (i === 0 ? deck(X) : deck(Y))) }));   // X: 8 lists, all from one event
+  const r = mostPlayed(DS([...prev, ...cur]), CTX, { asOf: '2026-11-30' });
+  const x = r.trends.cards.find((c) => c.card === NAME.get(X));
+  assert.equal(x.delta_pp, 33.3); assert.equal(x.testable, true);
+  assert.ok(twoProportionZ(0, 24, 8, 24) > 1.96);                            // a list-level test would call it
+  assert.ok(Math.abs(x.z) < 1.96); assert.equal(x.significant, false); assert.equal(x.direction, null);
+});
+
+test('thin periods: descriptive change only, no significance claimed', () => {
+  const prev = [{ date: '2026-10-25', lists: rep(6, () => deck(Y)) }];
+  const cur = [{ date: '2026-11-20', lists: rep(6, () => deck(X)) }];
+  const r = mostPlayed(DS([...prev, ...cur]), CTX, { asOf: '2026-11-30' });
+  assert.equal(r.trends.sufficient, false); assert.match(r.trends.reason, /só variação descritiva/);
+  const x = r.trends.cards.find((c) => c.card === NAME.get(X));
+  assert.equal(x.delta_pp, 100); assert.deepEqual([x.testable, x.significant, x.direction, x.q], [false, false, null, null]);
+  assert.equal(r.trends.tested, 0);
+  const none = mostPlayed(DS(cur), CTX, { asOf: '2026-11-30' });
+  assert.deepEqual(none.trends.cards, []); assert.match(none.trends.reason, /anterior 0\/0/);
+});
+
+test('Benjamini-Hochberg and the cluster variance', () => {
+  assert.deepEqual(benjaminiHochberg([0.01, 0.04, 0.03, 0.005]).map((q) => Math.round(q * 1000) / 1000), [0.02, 0.04, 0.04, 0.02]);
+  const q = benjaminiHochberg([0.04, 0.5, 0.6, 0.7, 0.8]);
+  assert.ok(q[0] > 0.05);                                                    // p = 0.04 alone passes 1.96; among 5 cards it does not
+  assert.ok(Math.abs(twoSidedP(1.96) - 0.05) < 0.001);
+  assert.equal(clusterShare([{ n: 8, y: 8 }]).variance, null);              // one tournament: no variance estimate
+  assert.equal(clusterShare([{ n: 8, y: 4 }, { n: 8, y: 4 }]).variance, 0);
+  assert.ok(clusterShare([{ n: 8, y: 8 }, { n: 8, y: 0 }, { n: 8, y: 0 }]).variance > 0.1);
 });
 
 test('an invalid dataset gives no numbers', () => {
@@ -85,4 +118,28 @@ test('an invalid dataset gives no numbers', () => {
 test('two-proportion z', () => {
   assert.equal(twoProportionZ(0, 0, 1, 1), null);
   assert.ok(twoProportionZ(2, 24, 22, 24) > 1.96); assert.ok(Math.abs(twoProportionZ(10, 24, 11, 24)) < 1.96);
+});
+
+// six cards tested at once: the X card alone would pass (p ≈ 0.025 < 0.05), but not after Benjamini-Hochberg
+test('many cards tested at once: a raw p below 0.05 is not a trend after the false-discovery correction', () => {
+  const AS = LIST.filter((c) => c.set_code === 'LOR13' && ['Amber', 'Steel'].includes(c.ink_color)).map((c) => c.card_id);
+  const B9 = AS.slice(0, 9), PAIRS = [[AS[9], AS[10]], [AS[11], AS[12]], [AS[13], AS[14]], [AS[15], AS[16]], [AS[17], AS[18]]], XX = AS[19], XA = AS[20];
+  const dk = (bits, x) => [...B9.map((card_id) => ({ card_id, count: 4 })), ...PAIRS.map((p, i) => ({ card_id: p[(bits >> i) & 1], count: 4 })), { card_id: x ? XX : XA, count: 4 }];
+  const per = (dates, xs) => dates.map((date, e) => ({ date, lists: rep(8, (j) => dk((j * 7 + e * 3) % 32, j < xs[e])) }));
+  const r = mostPlayed(DS([...per(['2026-10-24', '2026-10-25', '2026-10-26', '2026-10-27'], [0, 3, 4, 0]), ...per(['2026-11-10', '2026-11-11', '2026-11-12', '2026-11-13'], [4, 3, 7, 5])]), CTX, { asOf: '2026-11-30' });
+  const x = r.trends.cards.find((c) => c.card === NAME.get(XX));
+  assert.equal(r.trends.tested, 6);
+  assert.ok(x.p < 0.05 && x.p > 0.01, `p ${x.p}`);                          // a single test would call it
+  assert.ok(x.q > 0.05, `q ${x.q}`); assert.equal(x.significant, false); assert.equal(x.direction, null);
+  assert.ok(x.delta_pp > 0);                                                 // the descriptive change is still shown
+});
+
+test('three events per side but fewer than 20 lists: not tested, even with a large change', () => {
+  const prev = rep(3, (i) => ({ date: `2026-10-2${4 + i}`, lists: rep(5, () => deck(Y)) }));
+  const cur = rep(3, (i) => ({ date: `2026-11-1${i}`, lists: rep(5, (j) => (j < 5 - i ? deck(X) : deck(Y))) }));   // X in 5, 4, 3 lists
+  const r = mostPlayed(DS([...prev, ...cur]), CTX, { asOf: '2026-11-30' });
+  const x = r.trends.cards.find((c) => c.card === NAME.get(X));
+  assert.equal(r.trends.sufficient, false); assert.equal(x.delta_pp, 80);
+  assert.equal(r.trends.tested, 0);
+  assert.deepEqual([x.testable, x.significant, x.direction], [false, false, null]);
 });

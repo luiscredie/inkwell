@@ -28,6 +28,10 @@ export const AUTH_STATUS = ['granted', 'pending_approval', 'not_authorized', 'no
 export const AUTH_BASIS = ['api_agreement', 'written_permission', 'organizer_license', 'open_license'];
 // evidence quality beyond the minimums: an archetype whose lists come mostly from one event is not a tier
 export const MAX_EVENT_SHARE = 0.5;
+// a written permission or an organizer's licence may have no public terms page: then the evidence must be a kept,
+// verifiable document (its SHA-256), not a URL
+export const PRIVATE_BASIS = ['written_permission', 'organizer_license'];
+export const EVIDENCE_TYPES = ['api_terms', 'api_approval', 'email', 'contract', 'signed_document', 'license'];
 export function authorizationProblem(s) {
   const a = s?.authorization;
   if (!a || typeof a !== 'object') return 'autorização da fonte ausente (authorization)';
@@ -35,10 +39,18 @@ export function authorizationProblem(s) {
   if (a.status !== 'granted') return `fonte sem autorização efetiva (status: ${a.status}); termos lidos não são permissão`;
   if (!AUTH_BASIS.includes(a.basis)) return `authorization.basis deve ser ${AUTH_BASIS.join(' | ')}`;
   if (!isDate(a.granted_at)) return 'authorization.granted_at (data da autorização) é obrigatório';
-  if (!a.evidence) return 'authorization.evidence (onde está a autorização: e-mail, contrato, termos da API) é obrigatório';
+  const ev = a.evidence;
+  if (!ev || typeof ev !== 'object' || !EVIDENCE_TYPES.includes(ev.type) || !ev.ref || !isDate(ev.date))
+    return `authorization.evidence verificável é obrigatória: { type: ${EVIDENCE_TYPES.join(' | ')}, ref, date }`;
+  if (PRIVATE_BASIS.includes(a.basis) && !/^[0-9a-f]{64}$/.test(String(ev.sha256 || '')))
+    return 'permissão escrita ou licença de organizador: evidence.sha256 do documento guardado (fora do repositório) é obrigatório';
+  if (!PRIVATE_BASIS.includes(a.basis) && !isUrl(ev.ref)) return 'evidence.ref deve ser o endereço dos termos ou da aprovação (basis público)';
   if (a.permits?.store !== true) return 'a autorização não permite armazenar os dados (permits.store)';
+  if (![true, false].includes(a.permits?.derived_stats)) return 'a autorização deve dizer explicitamente se permite estatísticas derivadas (permits.derived_stats: true | false)';
   return null;
 }
+// terms: required for public bases; a written permission or licence without a public page is covered by its evidence
+const termsRequired = (s) => !(s?.authorization?.status === 'granted' && PRIVATE_BASIS.includes(s.authorization.basis));
 const DERIVED_KEYS = ['tier', 'win_rate', 'winrate', 'share', 'meta_share'];
 
 const isDate = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s + 'T00:00:00Z'));
@@ -89,7 +101,7 @@ export function validate(ds, { cards, legality }) {
     S.set(s.id, s);
     if (!s.name || !isUrl(s.url)) E(`${at} (${s.id}): nome e URL obrigatórios`);
     if (!['tournament_results', 'decklists', 'community'].includes(s.kind)) E(`${at} (${s.id}): kind inválido (${s.kind})`);
-    if (!isDate(s.terms_checked_at) || !isUrl(s.terms_url)) E(`${at} (${s.id}): termos de uso conferidos (terms_url, terms_checked_at) são obrigatórios`);
+    if (termsRequired(s) && (!isDate(s.terms_checked_at) || !isUrl(s.terms_url))) E(`${at} (${s.id}): termos de uso conferidos (terms_url, terms_checked_at) são obrigatórios`);
     if (!REDISTRIBUTION.includes(s.redistribution)) E(`${at} (${s.id}): redistribution deve ser ${REDISTRIBUTION.join(' | ')}`);
     else if (s.redistribution === 'unknown') W(`${s.id}: redistribuição desconhecida — as listas desta fonte não podem ir para o site`);
     const ap = authorizationProblem(s); if (ap) E(`${at} (${s.id}): ${ap}`);

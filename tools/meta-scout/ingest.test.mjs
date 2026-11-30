@@ -16,7 +16,7 @@ const BY = new Map(LIST.map((c) => [c.card_id, c]));
 // a SYNTHETIC source with an effective authorization, only for these tests: the pipeline is provider-neutral
 const ORG = { id: 'org-teste', name: 'Organizador sintético', url: 'https://example.org/', kind: 'tournament_results', terms_url: 'https://example.org/terms',
   terms_checked_at: '2026-11-30', redistribution: 'link_only', authorization: { status: 'granted', basis: 'organizer_license', granted_at: '2026-11-30',
-    evidence: 'teste sintético', permits: { store: true, cache: true, derived_stats: true, lists: 'link_only' } }, notes: 'sintético' };
+    evidence: { type: 'license', ref: 'licença sintética guardada fora do repositório', date: '2026-11-28', sha256: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }, permits: { store: true, cache: true, derived_stats: true, lists: 'link_only' } }, notes: 'sintético' };
 const GRANTED = { sources: [ORG] };
 const IDS = ['LOR13-1', 'LOR13-10', 'LOR13-11', 'LOR13-12', 'LOR13-13', 'LOR13-14', 'LOR13-15', 'LOR13-16', 'LOR13-176', 'LOR13-177', 'LOR13-178', 'LOR13-179', 'LOR13-180', 'LOR13-181', 'LOR13-182'];
 const TEXT = IDS.map((id) => `4 ${BY.get(id).name_en}`).join('\n');
