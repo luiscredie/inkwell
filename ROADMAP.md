@@ -2136,19 +2136,24 @@ uma nova medição independente nesta revisão. **Não declarar ganho de precis�
 | #350 | Número de colecionador e filtro experimental de reflexo | Integrado na main (cc9ad19) |
 | #351 | Captura fotográfica opt-in e medição A3 | Integrado na main (8599c76) |
 | #352 | Comparação vídeo × foto e roteiro de aparelho | Integrado na main (e52400d) |
+| #358 | Relatório A3 "não avaliável" sem o conjunto completo e real (a parte restante do #344) | Integrado na main (5082e55, 30/11) |
+| #356 | Teste de gestos: toque só depois que a rolagem do deslize para (#342) | Integrado na main (aec3c20, 30/11) |
 
-O PR original #344 continua em rascunho e **não deve ser mesclado
-novamente** sem auditar se restou alguma alteração exclusiva; decidir fechamento
-por substituição apenas depois de comparar os diffs. A separação dos PRs
+**Atualização 30/11:** os diffs foram comparados (#344, comentários de 27 e 29/11):
+não restou alteração exclusiva, e o #344 foi **fechado como substituído** pelos
+#349–#352 e #358. A separação dos PRs
 evitou misturar revisão, publicação e medição, e preservou o modo-padrão.
 
 **Deploy e CI:** o relatório do Claude registra checks obrigatórios e
 deploys aprovados e revisão do site após cada merge. A política de deploy
 recebeu correções adicionais por #348 (build e deploy em jobs separados) e
 #340 (deploy manual limitado a SHA da main validado, rollback com autorização
-independente). Uma observação anterior de aparente deploy antes dos checks
-precisa ser reconciliada por IDs de execução e por SHA; não deduzir falha
-nem garantia apenas de timestamps de runs distintos.
+independente). A observação anterior de aparente deploy antes dos checks
+foi **reconciliada por IDs de execução e SHA** (27/11): o rótulo de um run de
+deploy mostra o topo da main quando ele começou, e o commit publicado é o do
+log do build ("HEAD is now at"); todos os deploys conferidos publicaram commits
+aprovados. Desde o #355 (30/11), `tools/verify-published-deploy.sh` faz essa
+conferência a partir dos logs do run, inclusive as permissões por job.
 
 ### Padrões de comportamento e evidência disponível
 
