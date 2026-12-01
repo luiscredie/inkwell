@@ -198,6 +198,14 @@ for(const width of [320,375,390,430,1280]){
       if(binderPointerId!==null||binderTouchX!==null||binderPage!==before)
         throw Error('Lost pointer capture left stale binder drag state');
     });
+    // At the first page, an outward swipe cannot turn a page and must not block a card tap.
+    await page.evaluate(()=>{
+      binderPage=0;binderTurning=false;binderDragClickUntil=0;
+      binderGestureStart({clientX:140,clientY:150});
+      binderGestureEnd({clientX:230,clientY:150});
+      if(binderPage!==0||binderDragClickUntil!==0)
+        throw Error('Outward edge swipe suppressed a legitimate tap');
+    });
     // A horizontal swipe must not also activate the card under the pointer.
     await page.evaluate(()=>{
       binderGestureStart({clientX:230,clientY:150});
