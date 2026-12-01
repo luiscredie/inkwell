@@ -68,8 +68,11 @@ function binderGestureEnd(e){
   // Ignore vertical scrolling and ordinary taps. A fast, intentional horizontal flick turns a page.
   if(!binderOpen||binderTurning||Math.abs(dx)<48||Math.abs(dx)<Math.abs(dy)*1.35)return;
   if(Date.now()-binderGestureAt>1200&&Math.abs(dx)<100)return;
+  const delta=dx<0?1:-1;
+  // At the first/last page there is no turn: do not suppress a legitimate card tap.
+  if(binderPage+delta<0||binderPage+delta>=binderPageCount())return;
   binderDragClickUntil=Date.now()+350;
-  changeBinderPage(dx<0?1:-1);
+  changeBinderPage(delta);
 }
 function binderGestureCancel(){
   // A cancelled touch is not a completed swipe; never turn the page.
