@@ -1915,6 +1915,8 @@ self.onmessage = async (e) => {
     return { x: (g.x + ox) / k, y: (g.y + oy) / k, w: g.w / k, h: g.h / k };
   }
   window.__inkwellScanSession = () => scan.added.map((a) => ({ id: a.id, foil: a.foil, at: a.at || null, choose: a.choose || null }));   // used by the browser test
+  // browser tests (WebKit has no fake camera): fill the session list in memory, as scanning would; nothing is saved
+  window.__inkwellScanSeed = (list) => { if (!$("scan").open) return false; scan.added = list.filter((x) => BY.has(x.id)).map((x) => ({ id: x.id, foil: !!x.foil, lang: x.lang || null, at: performance.now(), ...(x.choose ? { choose: x.choose } : {}) })); scan.last = scan.added[scan.added.length - 1] || null; drawLast(); return scan.added.length; };
   window.__inkwellScanGuide = () => ($("scan").open && $("scanVideo").videoWidth ? videoRect(guideRect()) : null);   // used by the browser test
   function scanSay(text, err) { const el = $("scanSay"); if (el) { el.textContent = text; el.className = `say${err ? " err" : ""}`; } }
   function drawScan() {   // the camera stage, built once per opening
@@ -1990,7 +1992,29 @@ self.onmessage = async (e) => {
     return [...m].map(([k, n]) => { const [id, f, lg] = k.split(":"); return { id, foil: f === "1", lang: lg || null, n }; });
   }
   const scanPlace = () => { let x = "binder"; try { x = localStorage.getItem("inkwell-scan-place") || "binder"; } catch { /* */ } return x === "home" || (x === "trade" && tradeReady) ? x : "binder"; };
-  function showReview() {
+  // #376: an action in the review (−/+, foil, language, printing, removing a pending card) redraws it without moving
+  // the list: the scroll of .items is kept, the row acted on stays where it was on screen, and focus goes back to the
+  // same control (or, when the row is gone, to the row that took its place) without scrolling.
+  function reviewAct(el, mutate, ctl) {
+    const box = $("scanReview"), items = box?.querySelector(".items");
+    if (!box || !items) { mutate(); return showReview(true); }
+    const top = items.scrollTop, ref = el.closest("[data-rev],[data-pend]");
+    const rows = [...items.querySelectorAll("[data-rev],[data-pend]")], at = rows.indexOf(ref);
+    const ident = (r) => (r.dataset.rev != null ? { rev: r.dataset.rev } : { pend: scan.added[+r.dataset.pend] });
+    const order = at < 0 ? [] : [...rows.slice(at + 1), ...rows.slice(0, at).reverse()].map(ident);   // where focus goes if the row is gone
+    const y0 = ref ? ref.getBoundingClientRect().top : null;
+    const refAfter = mutate();   // the row's identity after the change ({ rev } or { pend }), when it still exists
+    showReview(true);
+    const nb = $("scanReview"), it = nb.querySelector(".items");
+    const find = (x) => (x.rev != null ? it.querySelector(`[data-rev="${CSS.escape(x.rev)}"]`) : x.pend && scan.added.indexOf(x.pend) >= 0 ? it.querySelector(`[data-pend="${scan.added.indexOf(x.pend)}"]`) : null);
+    it.scrollTop = top;
+    const same = refAfter ? find(refAfter) : null;
+    if (same && y0 != null) it.scrollTop += same.getBoundingClientRect().top - y0;   // the row stays under the finger
+    const row = same || order.map(find).find(Boolean);
+    const target = (row && (row.querySelector(ctl) || row.querySelector("button, select"))) || nb.querySelector("#revAdd:not(:disabled)") || nb.querySelector("#revMore");
+    target?.focus({ preventScroll: true });
+  }
+  function showReview(redraw) {
     scan.review = true; scan.discardArmed = false;
     const stage = $("scan").querySelector(".stage"); let box = $("scanReview");
     if (!box) { box = document.createElement("div"); box.className = "review"; box.id = "scanReview"; box.setAttribute("data-testid", "scan-review"); stage.appendChild(box); }
@@ -2012,30 +2036,43 @@ self.onmessage = async (e) => {
         <div class="row between"><button type="button" class="btn" id="revMore"><i class="ic i-camera"></i>${Tx("Keep scanning")}</button><button type="button" class="btn ghost" id="revDrop">${Tx("Discard the list")}</button></div></footer>`;
     const back = () => { scan.review = false; box.remove(); scan.wait = false; drawLast(); scanSay(Tx("Point the camera at one card inside the frame.")); };
     $("revBack").onclick = back; $("revMore").onclick = back;
-    box.querySelectorAll("[data-splace]").forEach((b) => b.onclick = () => { try { localStorage.setItem("inkwell-scan-place", b.dataset.splace); } catch { /* */ } showReview(); });
+    box.querySelectorAll("[data-splace]").forEach((b) => b.onclick = () => {
+      try { localStorage.setItem("inkwell-scan-place", b.dataset.splace); } catch { /* */ }
+      const top = box.querySelector(".items").scrollTop, k = b.dataset.splace; showReview(true);
+      const nb = $("scanReview"); nb.querySelector(".items").scrollTop = top; nb.querySelector(`[data-splace="${k}"]`)?.focus({ preventScroll: true });
+    });
     const same = (a, id, foil, lg) => a.id === id && a.foil === foil && (a.lang || "") === lg;
-    box.querySelectorAll("[data-rlang]").forEach((sel) => sel.onchange = () => {
+    const revKey = (id, foil, lg) => `${id}:${foil ? 1 : 0}${lg ? `:${lg}` : ""}`;
+    box.querySelectorAll("[data-rlang]").forEach((sel) => sel.onchange = () => reviewAct(sel, () => {
       const [id, f, lg = ""] = sel.closest("[data-rev]").dataset.rev.split(":");
       for (const a of scan.added) if (same(a, id, f === "1", lg)) a.lang = sel.value;
-      scan.lang = sel.value; showReview(); box.querySelector(`[data-rev="${CSS.escape(`${id}:${f}:${sel.value}`)}"] [data-rlang]`)?.focus();
-    });
-    box.querySelectorAll("[data-choose]").forEach((b) => b.onclick = () => {   // the person picks the printing
-      const a = scan.added[+b.closest("[data-pend]").dataset.pend]; if (!a) return;
-      a.id = b.dataset.choose; delete a.choose; window.INKWELL_TRACK?.("scan_printing_picked"); showReview();
-    });
-    box.querySelectorAll("[data-unpend]").forEach((b) => b.onclick = () => { scan.added.splice(+b.closest("[data-pend]").dataset.pend, 1); scan.last = scan.added[scan.added.length - 1] || null; showReview(); });
-    box.querySelectorAll("[data-rfoil]").forEach((b) => b.onclick = () => {   // foil is set by hand: fix it here for this row
+      scan.lang = sel.value; return { rev: revKey(id, f === "1", sel.value) };
+    }, "[data-rlang]"));
+    box.querySelectorAll("[data-choose]").forEach((b) => b.onclick = () => reviewAct(b, () => {   // the person picks the printing
+      const a = scan.added[+b.closest("[data-pend]").dataset.pend]; if (!a) return null;
+      a.id = b.dataset.choose; delete a.choose; window.INKWELL_TRACK?.("scan_printing_picked"); return null;   // the pending row is gone: focus the next
+    }, "[data-choose]"));
+    box.querySelectorAll("[data-unpend]").forEach((b) => b.onclick = () => reviewAct(b, () => {
+      scan.added.splice(+b.closest("[data-pend]").dataset.pend, 1); scan.last = scan.added[scan.added.length - 1] || null; return null;
+    }, "[data-choose]"));
+    box.querySelectorAll("[data-rfoil]").forEach((b) => b.onclick = () => reviewAct(b, () => {   // foil is set by hand: fix it here for this row
       const [id, f, lg = ""] = b.closest("[data-rev]").dataset.rev.split(":"), foil = f === "1";
       for (const a of scan.added) if (same(a, id, foil, lg)) a.foil = !foil;
-      window.INKWELL_TRACK?.("scan_foil_fixed"); showReview(); box.querySelector(`[data-rev="${CSS.escape(`${id}:${foil ? 0 : 1}${lg ? `:${lg}` : ""}`)}"] [data-rfoil]`)?.focus();
+      window.INKWELL_TRACK?.("scan_foil_fixed"); return { rev: revKey(id, !foil, lg) };
+    }, "[data-rfoil]"));
+    $("revLangAll")?.addEventListener("change", (e) => {
+      if (!e.target.value) return;
+      const top = box.querySelector(".items").scrollTop;
+      for (const a of scan.added) a.lang = e.target.value; scan.lang = e.target.value; showReview(true);
+      const nb = $("scanReview"); nb.querySelector(".items").scrollTop = top; nb.querySelector("#revLangAll")?.focus({ preventScroll: true });
     });
-    $("revLangAll")?.addEventListener("change", (e) => { if (!e.target.value) return; for (const a of scan.added) a.lang = e.target.value; scan.lang = e.target.value; showReview(); });
-    box.querySelectorAll("[data-rq]").forEach((b) => b.onclick = () => {
-      const [id, f, lg = ""] = b.closest("[data-rev]").dataset.rev.split(":"), foil = f === "1";
+    box.querySelectorAll("[data-rq]").forEach((b) => b.onclick = () => reviewAct(b, () => {
+      const key = b.closest("[data-rev]").dataset.rev, [id, f, lg = ""] = key.split(":"), foil = f === "1";
       if (b.dataset.rq === "1") scan.added.push({ id, foil, lang: lg || null });
       else { const i = scan.added.map((a) => same(a, id, foil, lg)).lastIndexOf(true); if (i >= 0) scan.added.splice(i, 1); window.INKWELL_TRACK?.("scan_fixed"); }   // took a scanned card off the list before saving
-      scan.last = scan.added[scan.added.length - 1] || null; showReview();
-    });
+      scan.last = scan.added[scan.added.length - 1] || null;
+      return { rev: key };   // gone when the last copy was removed: then the row that took its place gets the focus
+    }, `[data-rq="${b.dataset.rq}"]`));
     $("revDrop").onclick = (e) => {
       if (!scan.added.length) { $("scan").close(); return; }
       if (!scan.discardArmed) { scan.discardArmed = true; e.currentTarget.textContent = Tx("Tap again to discard"); return; }
@@ -2049,7 +2086,7 @@ self.onmessage = async (e) => {
       window.INKWELL_TRACK?.("scan_saved");
       clearTimeout(pendingTimer); $("scan").close();
     };
-    $("revAdd").focus();
+    if (!redraw) $("revAdd").focus({ preventScroll: true });   // opening the review; a redraw keeps its own focus (#376)
   }
   function askWhich(group) {
     scan.askOpen = true; $("scanGuide")?.classList.add("ask"); window.INKWELL_TRACK?.("scan_asked");
