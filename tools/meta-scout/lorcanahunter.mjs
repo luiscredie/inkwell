@@ -4,14 +4,18 @@
 // tools/meta-scout/sources.json says authorization.status = "granted" (with storage permission and both scopes):
 // assertAuthorized() runs before any request, token requests included, and the CLI refuses without it.
 //
-// What the owner confirmed from the official reference (30/11/2026):
-//   token     POST /api/oauth/token; refresh tokens ROTATE and reusing an old one revokes every token of the app
+// What the owner confirmed from the official documentation (30/11/2026):
+//   grant     client_credentials, POST /api/oauth/token with HTTP Basic (client id + secret)
+//   lifetimes access token 86 400 s; refresh token 7 776 000 s; refresh tokens ROTATE and reusing an old one
+//             revokes the application's tokens
+//   limits    60 requests/minute, 10 000/day; 20/minute on the OAuth endpoint
 //   paging    page + limit (limit at most 100)
-//   filters   eventType, country, format, dateFrom, dateTo
-//   endpoints GET /api/v1/tournaments · /tournaments/{id} · /tournaments/{id}/decklists · /decks/{id} · /archetypes
-// NOT confirmed yet (the reference did not open from this environment): the response field names, the value of the
-// Core format filter and the paging metadata names. They live only in the mapping layer (MAPPING_CONFIRMED = false)
-// and in the tolerant page reader; the tests use fixtures built on what was confirmed.
+//   filters   GET /api/v1/tournaments: page, limit, search, eventType, country, format, dateFrom, dateTo
+//   endpoints /tournaments/{id}/decklists; /archetypes (periods of 15, 30, 60 and 90 days)
+// NOT confirmed yet (the OpenAPI file did not download in this environment: the proxy refuses the host): the
+// response field names of tournaments, standings, decklists and cards, the identifiers, the paging metadata and
+// the value of the Core format filter. They live only in the mapping layer (MAPPING_CONFIRMED = false) and in the
+// tolerant page reader; the tests use fixtures built on what was confirmed, not an invented schema.
 //
 // Security: secrets only from the environment of a protected job; the refresh token lives in a file store OUTSIDE
 // the repository (0600, atomic write, cross-process lock); every log line and error goes through redact().
@@ -29,7 +33,12 @@ export const API_BASE = 'https://lorcanahunter.com/api/v1';
 export const TOKEN_URL = 'https://lorcanahunter.com/api/oauth/token';
 export const SCOPES = ['tournaments:read', 'decks:read'];
 export const MAX_LIMIT = 100;
-export const FORMAT_CORE = 'core';          // value of the "format" filter for Core: TO CONFIRM against the reference
+export const FORMAT_CORE = 'core';          // value of the "format" filter for Core: TO CONFIRM against the OpenAPI
+export const ACCESS_TTL_S = 86_400, REFRESH_TTL_S = 7_776_000;
+export const LIMITS = { perMinute: 60, perDay: 10_000, oauthPerMinute: 20 };
+export const DAILY_BUDGET = 9_000;          // stop with the state saved before the daily quota, leaving a reserve
+// renew early: when less than 10% of the access token's life is left (2 h 24 min of 24 h), never under 5 minutes
+export const renewMarginMs = (lifetimeS) => Math.max(300, lifetimeS * 0.1) * 1000;
 export const ENDPOINTS = {
   tournaments: '/tournaments', tournament: (id) => `/tournaments/${encodeURIComponent(id)}`,
   decklists: (id) => `/tournaments/${encodeURIComponent(id)}/decklists`, deck: (id) => `/decks/${encodeURIComponent(id)}`, archetypes: '/archetypes',
@@ -59,15 +68,15 @@ export function assertAuthorized(registry) {
 }
 
 // ---------- token stores ----------
-// A store keeps { refresh_token, version, needs_reauth }. save() is compare-and-swap on version; lock() serialises
+// A store keeps { refresh_token, refresh_expires_at, in_flight_since, version }. save() is compare-and-swap on version; lock() serialises
 // renewals between processes. memoryStore is for tests; fileTokenStore for a protected job.
 export function memoryStore(initial = null) {
-  let v = initial ? { version: 1, needs_reauth: false, ...initial } : null, chain = Promise.resolve();
+  let v = initial ? { version: 1, refresh_expires_at: Infinity, ...initial } : null, chain = Promise.resolve();
   return {
     load: () => (v ? { ...v } : null),
     save(next, expectedVersion) {
       if ((v?.version ?? 0) !== (expectedVersion ?? 0)) throw new ApiError('token alterado por outro processo durante a renovação', { fatal: true });
-      v = { needs_reauth: false, ...next, version: (v?.version ?? 0) + 1 };
+      v = { ...next, version: (v?.version ?? 0) + 1 };
     },
     lock(fn) { const run = chain.then(fn, fn); chain = run.catch(() => {}); return run; },
   };
@@ -84,7 +93,7 @@ export function fileTokenStore(dir, { staleMs = 120_000, waitMs = 50, timeoutMs 
     save(next, expectedVersion) {
       const cur = load();
       if ((cur?.version ?? 0) !== (expectedVersion ?? 0)) throw new ApiError('token alterado por outro processo durante a renovação', { fatal: true });
-      const data = JSON.stringify({ needs_reauth: false, ...next, version: (cur?.version ?? 0) + 1 });
+      const data = JSON.stringify({ ...next, version: (cur?.version ?? 0) + 1 });
       const tmp = `${file}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`;
       const fd = fs.openSync(tmp, 'wx', 0o600);
       try { fs.writeSync(fd, data); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
@@ -108,60 +117,94 @@ export function fileTokenStore(dir, { staleMs = 120_000, waitMs = 50, timeoutMs 
 }
 
 // ---------- OAuth2 ----------
-// Renewal is single-flight inside the process and locked across processes; under the lock the stored refresh token
-// is read again (another process may have rotated it). The rotated token is saved atomically BEFORE the new access
-// token is used. Any answer that leaves the rotation uncertain (network failure, 5xx, refused grant, failed save)
-// stops the run and marks the store needs_reauth, so the old refresh token is never sent again (a reuse would
-// revoke every token of the app).
-export function oauthTokenProvider({ fetch, tokenUrl = TOKEN_URL, clientId, clientSecret, scopes = SCOPES, store = memoryStore(), initialGrant = 'client_credentials', now = () => Date.now(), log = () => {} }) {
+// client_credentials is the confirmed grant; a refresh token, when issued, is used while valid and is never sent
+// twice. Write-ahead: before a refresh request the stored token is marked in_flight; only a successful answer, saved
+// atomically with the rotated token, clears the mark. A marked, expired or missing refresh token is never sent:
+// the provider falls back to client_credentials, which reuses nothing. Renewal is single-flight in the process and
+// locked across processes (the stored token is read again under the lock). Token requests respect 20/minute.
+export function oauthTokenProvider({ fetch, tokenUrl = TOKEN_URL, clientId, clientSecret, scopes = SCOPES, store = memoryStore(), now = () => Date.now(), sleep = (ms) => new Promise((r) => setTimeout(r, ms)), log = () => {} }) {
   if (!tokenUrl || !clientId || !clientSecret) throw new ApiError('credenciais OAuth ausentes (LORCANAHUNTER_CLIENT_ID e LORCANAHUNTER_CLIENT_SECRET no ambiente protegido)', { fatal: true });
-  let access = null, expires = 0, inflight = null, blocked = null;   // blocked: this process never renews again
+  let access = null, renewAt = 0, expiresAt = 0, inflight = null, blocked = null, lastTokenCall = -Infinity;
   const secrets = () => [clientSecret, access, store.load()?.refresh_token];
-  const halt = (cur, msg) => {
-    blocked = msg;
-    try { store.save({ ...(cur || {}), refresh_token: cur?.refresh_token ?? null, needs_reauth: true, reason: msg }, cur?.version ?? 0); } catch { /* already fatal */ }
-    return new ApiError(`${msg}. Execução interrompida; o refresh token antigo não será reenviado. Reautorize a aplicação.`, { fatal: true });
+  const block = (msg) => { blocked = msg; return new ApiError(`${msg}. Este processo não renova mais o token; o refresh token não será reenviado.`, { fatal: true }); };
+  const basic = 'Basic ' + Buffer.from(`${clientId}:${clientSecret}`).toString('base64');
+  async function post(params) {
+    const gap = 60_000 / LIMITS.oauthPerMinute - (now() - lastTokenCall);
+    if (gap > 0) await sleep(gap);
+    lastTokenCall = now();
+    return fetch(tokenUrl, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', authorization: basic }, body: new URLSearchParams(params).toString() });
+  }
+  const accept = (j) => {
+    const life = Number(j.expires_in) || ACCESS_TTL_S;
+    access = j.access_token; expiresAt = now() + life * 1000; renewAt = expiresAt - renewMarginMs(life);
+    log(redact(`token obtido (expira em ${life}s; renovação a partir de ${new Date(renewAt).toISOString()})`, secrets()));
+    return access;
   };
+  const refreshFields = (j) => ({ refresh_token: j.refresh_token, refresh_expires_at: now() + (Number(j.refresh_expires_in) || REFRESH_TTL_S) * 1000, in_flight_since: null, rotated_at: new Date(now()).toISOString() });
+  async function viaRefresh(cur) {
+    try { store.save({ ...cur, in_flight_since: new Date(now()).toISOString() }, cur.version); }      // write-ahead
+    catch (e) { throw block(`não foi possível marcar o refresh token antes de usá-lo (${e.message})`); }
+    const marked = store.load();
+    let res, j = null;
+    try { res = await post({ grant_type: 'refresh_token', refresh_token: cur.refresh_token }); if (res.ok) j = await res.json(); }
+    catch { res = null; }
+    if (!res?.ok || !j?.access_token || !j?.refresh_token) {
+      // uncertain or refused: the old token stays marked (never sent again); fall back to client_credentials
+      const why = !res ? 'sem resposta' : !res.ok ? `HTTP ${res.status}` : !j?.access_token ? 'sem access_token' : 'sem novo refresh token';
+      try { store.save({ ...marked, refresh_token: null, in_flight_since: null, discarded: { at: new Date(now()).toISOString(), reason: why } }, marked.version); } catch { /* the mark stays: still never resent */ }
+      log(`renovação por refresh token falhou (${why}); token descartado, usando client_credentials`);
+      return null;
+    }
+    try { store.save({ ...refreshFields(j) }, marked.version); }
+    catch (e) { throw block(`o token rotacionado não pôde ser salvo (${e.message})`); }   // the mark stays for the next run
+    return accept(j);
+  }
+  async function viaClientCredentials() {
+    for (let attempt = 0; ; attempt++) {
+      let res;
+      try { res = await post({ grant_type: 'client_credentials', scope: scopes.join(' ') }); }
+      catch { if (attempt < 3) { await sleep(2000 * 2 ** attempt); continue; } throw new ApiError('falha de rede ao obter o token', { fatal: true }); }
+      if (res.status === 429 && attempt < 3) { const h = Number(res.headers?.get?.('retry-after')); await sleep(Number.isFinite(h) && h > 0 ? h * 1000 : 3000 * 2 ** attempt); continue; }
+      if (!res.ok) throw new ApiError(`token OAuth recusado (HTTP ${res.status})`, { status: res.status, fatal: true });
+      const j = await res.json();
+      if (!j?.access_token) throw new ApiError('resposta de token sem access_token', { fatal: true });
+      if (j.refresh_token) { const cur = store.load(); try { store.save(refreshFields(j), cur?.version ?? 0); } catch (e) { log(`refresh token novo não salvo (${e.message}); só o access token será usado`); } }
+      return accept(j);
+    }
+  }
   async function renew() {
     if (blocked) throw new ApiError(`renovação bloqueada neste processo (${blocked})`, { fatal: true });
     return store.lock(async () => {
       const cur = store.load();
-      if (cur?.needs_reauth) throw new ApiError('o token precisa de nova autorização (needs_reauth); nenhuma renovação foi tentada', { fatal: true });
-      const refresh = cur?.refresh_token || null;
-      if (!refresh && !initialGrant) throw new ApiError('sem refresh token guardado: autorize a aplicação primeiro', { fatal: true });
-      const body = new URLSearchParams(refresh ? { grant_type: 'refresh_token', refresh_token: refresh } : { grant_type: initialGrant, scope: scopes.join(' ') });
-      let res;
-      try { res = await fetch(tokenUrl, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', authorization: 'Basic ' + Buffer.from(`${clientId}:${clientSecret}`).toString('base64') }, body: body.toString() }); }
-      catch { if (refresh) throw halt(cur, 'renovação sem resposta (o servidor pode ter rotacionado o token)'); throw new ApiError('falha de rede ao obter o token', { retryable: true }); }
-      if (!res.ok) {
-        if (refresh && res.status !== 429) throw halt(cur, `renovação recusada ou incerta (HTTP ${res.status})`);
-        throw new ApiError(`token OAuth recusado (HTTP ${res.status})`, { status: res.status, retryable: res.status === 429 });
-      }
-      let j; try { j = await res.json(); } catch { if (refresh) throw halt(cur, 'resposta de token ilegível'); throw new ApiError('resposta de token ilegível'); }
-      if (!j?.access_token) { if (refresh) throw halt(cur, 'resposta de token sem access_token'); throw new ApiError('resposta de token sem access_token'); }
-      if (j.refresh_token) {
-        try { store.save({ refresh_token: j.refresh_token, rotated_at: new Date(now()).toISOString() }, cur?.version ?? 0); }
-        catch (e) { throw halt(store.load() || cur, `o token rotacionado não pôde ser salvo (${e.message})`); }
-      } else if (refresh) throw halt(cur, 'renovação sem novo refresh token (rotação esperada)');
-      access = j.access_token; expires = now() + Math.max(0, (Number(j.expires_in) || 300) - 30) * 1000;
-      log(redact(`token obtido (expira em ${j.expires_in ?? '?'}s)`, secrets()));
-      return access;
+      const usable = cur?.refresh_token && !cur.in_flight_since && now() < (cur.refresh_expires_at ?? 0) - 60_000;
+      if (cur?.refresh_token && !usable) log(cur.in_flight_since ? 'refresh token em estado incerto (marcado): não será enviado' : 'refresh token expirado: não será enviado');
+      if (usable) { const t = await viaRefresh(cur); if (t) return t; }
+      return viaClientCredentials();
     });
   }
   return {
     async get() {
-      if (access && now() < expires) return access;
-      if (!inflight) inflight = renew().finally(() => { inflight = null; });   // single-flight
+      if (access && now() < renewAt) return access;
+      if (!inflight) inflight = renew().catch((e) => { if (access && now() < expiresAt && !e.fatal) return access; throw e; }).finally(() => { inflight = null; });   // single-flight
       return inflight;
     },
-    invalidate() { access = null; expires = 0; },
+    invalidate() { access = null; renewAt = 0; expiresAt = 0; },
     secrets,
+    get state() { return { renewAt, expiresAt, blocked }; },
   };
 }
 
 // ---------- client: rate limit, retries, 429, page + limit ----------
-export function createClient({ fetch, baseUrl = API_BASE, tokens, minIntervalMs = 1000, maxRetries = 4, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = () => Date.now(), log = () => {} }) {
+export function createClient({ fetch, baseUrl = API_BASE, tokens, budget = null, minIntervalMs = 60_000 / LIMITS.perMinute, maxRetries = 4, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = () => Date.now(), log = () => {} }) {
   let last = 0;
+  // daily quota: the caller keeps { date, used, limit } between runs (state.budget); a new UTC day starts at zero
+  const B = budget || { date: null, used: 0, limit: DAILY_BUDGET };
+  const spend = () => {
+    const today = new Date(now()).toISOString().slice(0, 10);
+    if (B.date !== today) { B.date = today; B.used = 0; }
+    if (B.used >= (B.limit ?? DAILY_BUDGET)) throw new ApiError(`cota diária do Meta Scout atingida (${B.used}/${B.limit ?? DAILY_BUDGET}); retomar amanhã`, { fatal: true, status: 429 });
+    B.used++;
+  };
   async function pace() { const wait = last + minIntervalMs - now(); if (wait > 0) await sleep(wait); last = now(); }
   const retryAfter = (res, attempt) => {
     const h = res.headers?.get?.('retry-after');
@@ -177,6 +220,7 @@ export function createClient({ fetch, baseUrl = API_BASE, tokens, minIntervalMs 
     for (let attempt = 0; ; attempt++) {
       await pace();
       const token = await tokens.get();
+      spend();
       let res;
       try { res = await fetch(url.toString(), { headers: { authorization: `Bearer ${token}`, accept: 'application/json' } }); }
       catch (e) { if (attempt < maxRetries) { await sleep(Math.min(60000, 1000 * 2 ** attempt)); continue; } throw new ApiError(redact(`falha de rede em ${url.pathname}: ${e.message}`, tokens.secrets?.()), { retryable: true }); }
@@ -206,7 +250,7 @@ export function createClient({ fetch, baseUrl = API_BASE, tokens, minIntervalMs 
       if (last) return;
     }
   }
-  return { get, paginate };
+  return { get, paginate, budget: B };
 }
 
 // ---------- mapping (field names TO CONFIRM on approval: MAPPING_CONFIRMED = false) ----------
@@ -224,6 +268,8 @@ export function mapTournament(t) {
     region: pick(t, 'country', 'countryCode', 'country_code', 'region') ?? null,
     players: Number.isInteger(pick(t, 'players', 'playerCount', 'player_count', 'playersCount')) ? pick(t, 'players', 'playerCount', 'player_count', 'playersCount') : null,
     decklists_expected: Number.isInteger(expected) ? expected : null,
+    status: pick(t, 'status', 'state') ? String(pick(t, 'status', 'state')).toLowerCase() : null,
+    end_date: pick(t, 'endDate', 'end_date', 'endedAt') ? String(pick(t, 'endDate', 'end_date', 'endedAt')).slice(0, 10) : null,
     fingerprint: String(pick(t, 'updatedAt', 'updated_at') ?? `${date}|${expected ?? ''}`),
     source_id: SOURCE_ID, source_url: pick(t, 'url', 'publicUrl', 'public_url') || `https://lorcanahunter.com/tournaments/${encodeURIComponent(id)}`,
   };
@@ -252,20 +298,25 @@ export function listProblem(d) {
 
 // ---------- sync: Core tournaments → a batch for ingest.mjs ----------
 // state (kept by the caller; JSON, no secrets):
-//   done        { tournamentId: fingerprint }       complete and verified: emitted once
+//   done        { tournamentId: fingerprint }       complete, verified and COMMITTED (the batch was saved)
+//   staged      { tournamentId: fingerprint }       emitted in this run's batch; becomes done only through
+//               commitSync() after the caller saved the batch, so a crash between the two re-imports, never loses
 //   pending     { tournamentId: { reason, attempts, first_seen, last_try } }   retried first, deduplicated by id
 //   unresolved  { tournamentId: { reason, attempts } }  gave up after MAX_ATTEMPTS: never emitted, for a person
 //   page        the tournaments page to resume from; last_run
 export const MAX_ATTEMPTS = 5;
+export const FINISHED = ['finished', 'completed', 'complete', 'ended', 'closed', 'final'];   // TO CONFIRM against the OpenAPI
 export const LOOKBACK_DAYS = 14;   // decklists arrive late: each run re-reads a window, and done/fingerprint dedupe it
 export async function sync({ client, registry, state = {}, dateFrom = null, dateTo = null, eventType = null, country = null, maxTournaments = Infinity, today = new Date().toISOString().slice(0, 10), log = () => {} }) {
   assertAuthorized(registry);
-  const st = { done: { ...(state.done || {}) }, pending: { ...(state.pending || {}) }, unresolved: { ...(state.unresolved || {}) }, page: state.page || 1, last_run: state.last_run || null };
+  // a previous run that was not committed: its staged tournaments are simply not done; they are fetched again
+  const st = { done: { ...(state.done || {}) }, staged: {}, pending: { ...(state.pending || {}) }, unresolved: { ...(state.unresolved || {}) }, page: state.page || 1, last_run: state.last_run || null, budget: client.budget || state.budget || null };
   const batch = { events: [], decklists: [] }, report = { tournaments: 0, lists: 0, skipped_seen: 0, skipped_not_core: 0, pending: [], unresolved: [], retried: 0 };
   const from = dateFrom || (st.last_run ? new Date(Date.parse(st.last_run.slice(0, 10)) - LOOKBACK_DAYS * 864e5).toISOString().slice(0, 10) : null);
   let n = 0;
-  const park = (ev, reason) => {
+  const park = (ev, reason, { waiting = false } = {}) => {
     const id = ev.source_ref, prev = st.pending[id];
+    if (waiting) { st.pending[id] = { reason, attempts: prev?.attempts || 0, waiting: true, first_seen: prev?.first_seen || today, last_try: today }; report.pending.push(`${id}: ${reason}`); return; }
     const attempts = (prev?.attempts || 0) + 1;
     if (attempts >= MAX_ATTEMPTS) { delete st.pending[id]; st.unresolved[id] = { reason, attempts }; report.unresolved.push(`${id}: ${reason}`); return; }
     st.pending[id] = { reason, attempts, first_seen: prev?.first_seen || today, last_try: today };
@@ -274,15 +325,18 @@ export async function sync({ client, registry, state = {}, dateFrom = null, date
   async function take(ev) {
     if (ev.format !== 'core') { report.skipped_not_core++; delete st.pending[ev.source_ref]; return; }
     if (!ev.name || !/^\d{4}-\d{2}-\d{2}$/.test(ev.date)) return park(ev, 'torneio sem nome ou data');
+    // not over yet: waits (does not use up attempts) and is never emitted
+    if (ev.status && !FINISHED.includes(ev.status)) return park(ev, `torneio em andamento (${ev.status})`, { waiting: true });
+    if ((ev.end_date || ev.date) >= today) return park(ev, 'torneio ainda não terminou', { waiting: true });
     const lists = [];
     try { for await (const pg of client.paginate(ENDPOINTS.decklists(ev.source_ref))) for (const d of pg.items) lists.push(mapDecklist(d, ev)); }
     catch (e) { if (e.fatal) throw e; return park(ev, `listas não carregadas (${e.message})`); }
     const bad = lists.map(listProblem).filter(Boolean);
     if (bad.length) return park(ev, `${bad.length} lista(s) incompleta(s) ou não verificada(s): ${[...new Set(bad)].join(', ')}`);
     if (ev.decklists_expected != null && lists.length < ev.decklists_expected) return park(ev, `${lists.length} de ${ev.decklists_expected} listas anunciadas`);
-    const { fingerprint, decklists_expected, ...event } = ev;
+    const { fingerprint, decklists_expected, status, end_date, ...event } = ev;
     batch.events.push(event); batch.decklists.push(...lists);
-    st.done[ev.source_ref] = fingerprint; delete st.pending[ev.source_ref];
+    st.staged[ev.source_ref] = fingerprint; delete st.pending[ev.source_ref];
     report.tournaments++; report.lists += lists.length; n++;
   }
   try {
@@ -301,7 +355,7 @@ export async function sync({ client, registry, state = {}, dateFrom = null, date
         const ev = mapTournament(raw);
         if (st.unresolved[ev.source_ref]) continue;
         if (st.pending[ev.source_ref]) continue;                       // already in the queue: handled above
-        if (st.done[ev.source_ref] === ev.fingerprint) { report.skipped_seen++; continue; }
+        if (st.done[ev.source_ref] === ev.fingerprint || st.staged[ev.source_ref] === ev.fingerprint) { report.skipped_seen++; continue; }
         await take(ev);
       }
       st.page = pg.next || 1;                                          // the page is done
@@ -313,6 +367,10 @@ export async function sync({ client, registry, state = {}, dateFrom = null, date
   }
   st.page = 1; st.last_run = new Date(Date.parse(today + 'T00:00:00Z')).toISOString();
   return { batch, state: st, report, complete: true };
+}
+// after the batch is saved: staged → done (the only way a tournament becomes done)
+export function commitSync(state) {
+  return { ...state, done: { ...(state.done || {}), ...(state.staged || {}) }, staged: {} };
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {

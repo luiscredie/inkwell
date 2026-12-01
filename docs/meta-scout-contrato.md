@@ -132,39 +132,63 @@ Sem rede, sem raspagem; recusa gravar em `site/`; saída em `build/meta-scout/` 
 
 ## Adaptador Lorcanahunter (`tools/meta-scout/lorcanahunter.mjs`): pronto, inativo
 
-Confirmado pelo titular na referência oficial (30/11/2026): token em `POST /api/oauth/token`; refresh token
-**rotativo**, e reutilizar um antigo revoga todos os tokens da aplicação; paginação por `page` e `limit` (máximo
-100); filtros `eventType`, `country`, `format`, `dateFrom`, `dateTo`; endpoints `GET /api/v1/tournaments`,
-`/tournaments/{id}`, `/tournaments/{id}/decklists`, `/decks/{id}`, `/archetypes`. A referência e a OpenAPI não
-abriram deste ambiente; por isso **os nomes de campo das respostas, o valor do filtro de Core e os nomes da
-metadata de paginação continuam a confirmar** (`MAPPING_CONFIRMED = false`, `FORMAT_CORE`), isolados na camada
-de mapeamento.
+**Confirmado pelo titular na documentação oficial (30/11/2026)**, https://lorcanahunter.com/developers:
+
+| Item | Valor |
+|---|---|
+| Fluxo OAuth2 | `client_credentials`, `POST /api/oauth/token` com autenticação Basic (client ID e secret) |
+| Access token | 86.400 s (24 h) |
+| Refresh token | 7.776.000 s (90 dias); **rotativo**; reutilizar um antigo revoga os tokens da aplicação |
+| Torneios | `GET /api/v1/tournaments`: `page`, `limit` (máx. 100), `search`, `eventType`, `country`, `format`, `dateFrom`, `dateTo` |
+| Listas | `GET /api/v1/tournaments/{id}/decklists` |
+| Arquétipos | `GET /api/v1/archetypes`, períodos de 15, 30, 60 e 90 dias |
+| Limites | 60 requisições/min, 10.000/dia, 20/min no endpoint OAuth |
+
+**Ainda não confirmado:** o arquivo OpenAPI (https://lorcanahunter.com/openapi/developer-v1.yaml) não pôde ser
+baixado deste ambiente em 30/11. O proxy recusa o host (HTTP 403 no túnel, também com
+`Accept: application/octet-stream`), e a leitura pela web e pelo navegador falhou. Por isso continuam a confirmar os
+nomes de campo de torneios, standings, decklists e cartas, os identificadores, a metadata de paginação, os valores de
+status de torneio e o valor do filtro de Core. Até lá, `MAPPING_CONFIRMED = false`, `FORMAT_CORE` e `FINISHED`
+ficam isolados na camada de mapeamento, e nenhum schema foi inventado.
 
 - **Portão antes de qualquer requisição:** `assertAuthorized()` exige a autorização efetiva e os dois escopos;
   com o registro atual (`pending_approval`) nenhuma requisição é feita, nem de token.
-- **OAuth2 e rotação:**
-  - renovação **single-flight** no processo e **trava entre processos** (arquivo de lock);
-  - sob a trava, o refresh token guardado é **relido**, porque outro processo pode já ter rotacionado;
-  - o token novo é salvo de forma **atômica** (arquivo temporário, `fsync`, `rename`, permissão 0600, fora do
-    repositório, versão com compare-and-swap) **antes** de o access token novo ser usado;
-  - qualquer resultado que deixe a rotação incerta (falha de rede, 5xx, `invalid_grant`, resposta sem refresh
-    token, falha ao salvar) interrompe a execução, marca `needs_reauth` e bloqueia o processo: o refresh token
-    antigo nunca é reenviado;
-  - segredos só no ambiente de um job protegido; `redact()` em todo log e erro.
-- **Limites e erros:** intervalo mínimo entre requisições; pausa quando a cota chega a 0; `429` espera
-  `Retry-After`; `5xx` e falhas de rede com espera crescente; `401` renova o token uma vez; `403` interrompe.
+- **Token:**
+  - **Renovação antecipada:** quando resta 10% da vida do access token (2 h 24 min de 24 h; nunca menos de 5 min),
+    sem esperar o `401`.
+  - **Renovação única por vez:** single-flight dentro do processo e trava por arquivo entre processos; sob a
+    trava, o refresh token guardado é relido.
+  - **Persistência segura:** arquivo fora do repositório, permissão 0600, escrita atômica (temporário, `fsync`,
+    `rename`) e versão com compare-and-swap. Guarda o refresh token e a data de expiração (90 dias); o access
+    token fica só na memória.
+  - **Bloqueio de reutilização (write-ahead):** antes de enviar um refresh token, ele é marcado `in_flight`; só
+    a resposta com o token rotacionado, salvo **antes** de o access token novo ser usado, limpa a marca. Um token
+    marcado, expirado ou ausente **nunca é enviado**.
+  - **Falha:** se a renovação por refresh ficar incerta ou for recusada (rede, 4xx, 429, 5xx, resposta sem
+    rotação), o token antigo é descartado e o adaptador usa `client_credentials`, que não reutiliza nada. Se o
+    token rotacionado ou a marca não puderem ser salvos, o processo para e não renova mais; a marca impede o
+    reenvio na execução seguinte.
+  - **Expiração do refresh token:** passados os 90 dias, ele não é enviado; um token novo vem por
+    `client_credentials`.
+  - **Limite do endpoint OAuth:** pedidos de token espaçados para 20 por minuto; `429` espera `Retry-After`.
+  - Segredos só no ambiente de um job protegido; `redact()` em todo log e erro.
+- **Limites da API:** 1 requisição por segundo (60/min); cota diária própria de 9.000 (reserva sobre os 10.000),
+  guardada no estado (`budget`), que interrompe a execução com o estado salvo e recomeça no dia seguinte; `429`
+  espera `Retry-After`; `5xx` e falhas de rede com espera crescente; `401` renova o token uma vez; `403` interrompe.
 - **Sincronização (`sync`):**
   - só parâmetros oficiais (`format`, `dateFrom`, `dateTo`, `eventType`, `country`, `page`, `limit`);
   - cada execução relê uma janela desde a anterior menos 14 dias, porque listas chegam atrasadas;
-  - um torneio só é marcado **concluído** quando todas as listas estão completas e verificadas (cartas válidas,
-    60 ou mais, colocação ou campanha) e o número de listas anunciado foi atingido;
-  - caso contrário, vai para a **fila de pendências** (uma entrada por torneio, com motivo e tentativas), que é
-    reprocessada primeiro na execução seguinte; depois de 5 tentativas, passa para `unresolved`, para uma pessoa
-    analisar, e nunca é emitido;
-  - nada de um torneio pendente entra no lote;
-  - o estado (`done`, `pending`, `unresolved`, `page`, `last_run`) é JSON sem segredos e permite retomar;
-  - erro fatal (token, 401, 403) devolve o estado como está, sem perder o que já foi concluído;
-  - dados de jogador nunca entram no lote; o arquétipo do provedor fica em `provider_archetype`.
+  - torneio em andamento (status não final) ou com data final igual ou posterior a hoje **espera**, sem gastar
+    tentativas, e nunca é emitido;
+  - um torneio só entra no lote quando todas as listas estão completas e verificadas (cartas válidas, 60 ou mais,
+    colocação ou campanha) e o número anunciado de listas foi atingido; caso contrário, vai para a **fila de
+    pendências**, reprocessada primeiro na execução seguinte, e depois de 5 tentativas para `unresolved`;
+  - **commit em duas etapas:** os torneios do lote ficam em `staged`; só `commitSync()`, chamado depois que o lote
+    foi salvo, os torna `done`. Se a execução cair entre os dois, eles são importados de novo na próxima, nunca
+    perdidos e nunca marcados como concluídos sem o lote;
+  - o estado (`done`, `staged`, `pending`, `unresolved`, `page`, `last_run`, `budget`) é JSON sem segredos;
+  - erro fatal devolve o estado como está; dados de jogador nunca entram no lote; o arquétipo do provedor fica em
+    `provider_archetype`.
 
 ## Most Played Cards (`tools/meta-scout/most-played.mjs`)
 
@@ -196,7 +220,7 @@ não tem ranking, só o motivo. Limites provisórios em `MP_MIN`.
 
 ## Testes
 
-`node --test tools/meta-scout/*.test.mjs`: contrato, pipeline, Most Played e adaptador (50 testes; `python3 tools/meta-scout/mutation-check.py` confere 26 mutações), com lotes, respostas de
+`node --test tools/meta-scout/*.test.mjs`: contrato, pipeline, Most Played e adaptador (56 testes; `python3 tools/meta-scout/mutation-check.py` confere 35 mutações), com lotes, respostas de
 API e servidor de token **simulados** (example.org) e o catálogo e a legalidade reais. Nenhum dado de torneio foi coletado.
 
 ## Próximas etapas (cada uma em PR separado e em rascunho)

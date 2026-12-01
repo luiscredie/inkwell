@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { assertAuthorized, oauthTokenProvider, memoryStore, fileTokenStore, createClient, sync, mapTournament, mapDecklist, listProblem, redact, MAPPING_CONFIRMED, MAX_ATTEMPTS, TOKEN_URL, ApiError } from './lorcanahunter.mjs';
+import { commitSync, assertAuthorized, oauthTokenProvider, memoryStore, fileTokenStore, createClient, sync, mapTournament, mapDecklist, listProblem, redact, MAPPING_CONFIRMED, MAX_ATTEMPTS, TOKEN_URL, ApiError } from './lorcanahunter.mjs';
 import { ingest } from './ingest.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -23,9 +23,9 @@ const SECRET = 'segredo-sintetico-123';
 
 // ---- a simulated token server with strict rotation: a refresh token works once; a reused one revokes everything
 function tokenServer({ fail = [] } = {}) {
-  const srv = { issued: 0, valid: new Set(), used: new Set(), revokedAll: false, requests: [], fail: [...fail] };
+  const srv = { issued: 0, valid: new Set(), used: new Set(), revokedAll: false, requests: [], auth: [], fail: [...fail] };
   srv.handle = async (init) => {
-    const body = new URLSearchParams(init.body); srv.requests.push(Object.fromEntries(body));
+    const body = new URLSearchParams(init.body); srv.requests.push(Object.fromEntries(body)); srv.auth.push(init.headers?.authorization);
     const f = srv.fail.shift(); if (f === 'network') throw new Error('socket hang up'); if (typeof f === 'number') return { status: f, body: { error: 'x' } };
     if (body.get('grant_type') === 'refresh_token') {
       const r = body.get('refresh_token');
@@ -34,7 +34,7 @@ function tokenServer({ fail = [] } = {}) {
       srv.valid.delete(r); srv.used.add(r);
     }
     const n = ++srv.issued, rt = `r${n}`; srv.valid.add(rt);
-    return { body: { access_token: `a${n}`, token_type: 'Bearer', expires_in: 3600, refresh_token: rt } };
+    return { body: { access_token: `a${n}`, token_type: 'Bearer', expires_in: 86_400, refresh_token: rt, refresh_expires_in: 7_776_000 } };
   };
   return srv;
 }
@@ -54,7 +54,7 @@ function fakeFetch(routes = [], srv = tokenServer(), events = []) {
   };
   fn.calls = calls; fn.srv = srv; return fn;
 }
-const tokens = (fetch, extra = {}) => oauthTokenProvider({ fetch, clientId: 'cid', clientSecret: SECRET, ...extra });
+const tokens = (fetch, extra = {}) => oauthTokenProvider({ fetch, clientId: 'cid', clientSecret: SECRET, sleep: async () => {}, ...extra });
 const noSleep = { sleep: async () => {}, minIntervalMs: 0 };
 const IDS = ['LOR13-1', 'LOR13-10', 'LOR13-11', 'LOR13-12', 'LOR13-13', 'LOR13-14', 'LOR13-15', 'LOR13-16', 'LOR13-176', 'LOR13-177', 'LOR13-178', 'LOR13-179', 'LOR13-180', 'LOR13-181', 'LOR13-182'];
 const T = (id, over = {}) => ({ id, name: `Torneio sintético ${id}`, format: 'Core', startDate: '2026-11-20', eventType: 'CCQ', country: 'FR', playerCount: 64, ...over });
@@ -73,69 +73,107 @@ test('the gate: with the real registry (pending approval) nothing is requested, 
 });
 
 // ---------------- OAuth ----------------
-test('single-flight: concurrent requests share one renewal', async () => {
-  const f = fakeFetch(); const tp = tokens(f);
+const clock = (t0 = 0) => { const c = { t: t0 }; c.now = () => c.t; c.sleep = async (ms) => { c.t += ms; }; return c; };
+
+test('client_credentials with HTTP Basic; single-flight; the refresh token is stored with its 90-day expiry', async () => {
+  const c = clock(), f = fakeFetch(), store = memoryStore(), tp = tokens(f, { store, now: c.now, sleep: c.sleep });
   const got = await Promise.all(Array.from({ length: 8 }, () => tp.get()));
   assert.deepEqual(new Set(got), new Set(['a1'])); assert.equal(f.srv.requests.length, 1);
+  assert.equal(f.srv.requests[0].grant_type, 'client_credentials'); assert.equal(f.srv.requests[0].scope, 'tournaments:read decks:read');
+  assert.equal(f.srv.auth[0], 'Basic ' + Buffer.from(`cid:${SECRET}`).toString('base64'));
+  assert.equal(store.load().refresh_token, 'r1'); assert.equal(store.load().refresh_expires_at, 7_776_000_000);
 });
 
-test('rotation: the new refresh token is saved before the new access token is used; expiry renews with it, never reusing', async () => {
-  const events = [], base = memoryStore(), store = { ...base, save: (n, v) => { events.push('save'); return base.save(n, v); } };
+test('early renewal: with 24 h tokens, renewal starts when 10% (2 h 24 min) is left, by refresh token, saved before use', async () => {
+  const events = [], c = clock(), base = memoryStore(), store = { ...base, save: (n, v) => { events.push(n.in_flight_since ? 'mark' : 'save'); return base.save(n, v); } };
   const f = fakeFetch([[/\/archetypes$/, () => ({ body: [] })]], tokenServer(), events);
-  let t = 0; const tp = tokens(f, { store, now: () => t });
-  const c = createClient({ fetch: f, tokens: tp, ...noSleep });
-  await c.get('/archetypes');
-  assert.deepEqual(events, ['token', 'save', 'api']); assert.equal(store.load().refresh_token, 'r1');
-  t = 4_000_000; await c.get('/archetypes');                                   // expired
+  const tp = tokens(f, { store, now: c.now, sleep: c.sleep }), cl = createClient({ fetch: f, tokens: tp, sleep: c.sleep, now: c.now, minIntervalMs: 0 });
+  await cl.get('/archetypes');
+  assert.deepEqual(events, ['token', 'save', 'api']);
+  c.t = (86_400 - 8_700) * 1000; await cl.get('/archetypes');               // 2 h 25 min left: no renewal yet
+  assert.equal(f.srv.requests.length, 1);
+  c.t = (86_400 - 8_600) * 1000; await cl.get('/archetypes');               // 2 h 23 min left: renew
   assert.deepEqual(f.srv.requests.map((r) => r.grant_type), ['client_credentials', 'refresh_token']);
-  assert.equal(f.srv.requests[1].refresh_token, 'r1'); assert.equal(store.load().refresh_token, 'r2');
+  assert.equal(f.srv.requests[1].refresh_token, 'r1');
+  assert.deepEqual(events.slice(4), ['mark', 'token', 'save', 'api']);       // marked, then the rotated token saved before use
+  assert.equal(store.load().refresh_token, 'r2'); assert.equal(store.load().in_flight_since, null);
   assert.equal(f.srv.revokedAll, false);
+});
+
+test('an expired refresh token (after 90 days) or one marked in flight is never sent: client_credentials instead', async () => {
+  for (const seed of [{ refresh_token: 'r0', refresh_expires_at: 1000 }, { refresh_token: 'r0', refresh_expires_at: Infinity, in_flight_since: '2026-11-30T10:00:00Z' }]) {
+    const c = clock(5000), srv = tokenServer(); srv.valid.add('r0');
+    const f = fakeFetch([], srv), store = memoryStore(seed), logs = [];
+    await tokens(f, { store, now: c.now, sleep: c.sleep, log: (m) => logs.push(m) }).get();
+    assert.deepEqual(srv.requests.map((r) => r.grant_type), ['client_credentials']);
+    assert.equal(srv.requests.some((r) => r.refresh_token === 'r0'), false);
+    assert.match(logs.join(), /expirado|incerto/); assert.equal(store.load().refresh_token, 'r1');
+  }
+});
+
+test('uncertain or refused refresh: the old token is discarded, never resent, and client_credentials takes over', async () => {
+  for (const fail of ['network', 400, 429, 503]) {
+    const c = clock(), srv = tokenServer({ fail: [fail] }); srv.valid.add('r0');
+    const f = fakeFetch([], srv), store = memoryStore({ refresh_token: 'r0' });
+    const tp = tokens(f, { store, now: c.now, sleep: c.sleep });
+    assert.equal(await tp.get(), 'a1', String(fail));
+    assert.deepEqual(srv.requests.map((r) => r.grant_type), ['refresh_token', 'client_credentials']);
+    assert.equal(srv.requests.filter((r) => r.refresh_token === 'r0').length, 1);
+    assert.equal(store.load().refresh_token, 'r1'); assert.equal(srv.revokedAll, false);
+  }
+});
+
+test('refresh refused and client_credentials also failing: the old token is still never available again', async () => {
+  const c = clock(), srv = tokenServer({ fail: [503, 500] }); srv.valid.add('r0');
+  const f = fakeFetch([], srv), store = memoryStore({ refresh_token: 'r0' });
+  await assert.rejects(tokens(f, { store, now: c.now, sleep: c.sleep }).get(), /HTTP 500/);
+  const s = store.load(); assert.ok(s.refresh_token == null || s.in_flight_since, JSON.stringify(s));
+  await tokens(f, { store, now: c.now, sleep: c.sleep }).get();              // next run
+  assert.equal(srv.requests.filter((r) => r.refresh_token === 'r0').length, 1); assert.equal(srv.revokedAll, false);
+});
+
+test('a rotated token that cannot be saved: this process stops before using it; the next run does not resend the old one', async () => {
+  const events = [], c = clock(), base = memoryStore({ refresh_token: 'r0' });
+  const store = { ...base, save: (n, v) => { if (n.refresh_token === 'r1') throw new Error('disco cheio'); return base.save(n, v); } };
+  const srv = tokenServer(); srv.valid.add('r0');
+  const f = fakeFetch([[/\/archetypes$/, () => ({ body: [] })]], srv, events);
+  const cl = createClient({ fetch: f, tokens: tokens(f, { store, now: c.now, sleep: c.sleep }), sleep: c.sleep, now: c.now, minIntervalMs: 0 });
+  await assert.rejects(cl.get('/archetypes'), /não pôde ser salvo/);
+  assert.deepEqual(events, ['token']);                                       // no API request
+  await assert.rejects(cl.get('/archetypes'), /bloqueada neste processo/);
+  assert.ok(base.load().in_flight_since);                                    // the write-ahead mark survived
+  await tokens(f, { store: base, now: c.now, sleep: c.sleep }).get();        // next run
+  assert.equal(srv.requests.filter((r) => r.refresh_token === 'r0').length, 1); assert.equal(srv.revokedAll, false);
+  assert.equal(srv.requests.at(-1).grant_type, 'client_credentials');
+});
+
+test('if the write-ahead mark cannot be saved, the refresh token is not sent', async () => {
+  const srv = tokenServer(); srv.valid.add('r0');
+  const base = memoryStore({ refresh_token: 'r0' }), store = { ...base, save: () => { throw new Error('somente leitura'); } };
+  const f = fakeFetch([], srv), tp = tokens(f, { store });
+  await assert.rejects(tp.get(), /não foi possível marcar/);
+  assert.equal(srv.requests.length, 0);
+  await assert.rejects(tp.get(), /bloqueada neste processo/);
 });
 
 test('two processes sharing the file store: the second re-reads under the lock and never sends a used token', async () => {
   const dir = tmp(), srv = tokenServer(), f = fakeFetch([], srv);
-  const seed = fileTokenStore(dir); seed.save({ refresh_token: 'r0' }, 0); srv.valid.add('r0');
-  const A = tokens(f, { store: fileTokenStore(dir), initialGrant: null }), B = tokens(f, { store: fileTokenStore(dir), initialGrant: null });
+  const seed = fileTokenStore(dir); seed.save({ refresh_token: 'r0', refresh_expires_at: Date.now() + 1e9 }, 0); srv.valid.add('r0');
+  const A = tokens(f, { store: fileTokenStore(dir), sleep: async () => {} }), B = tokens(f, { store: fileTokenStore(dir), sleep: async () => {} });
   const [a, b] = await Promise.all([A.get(), B.get()]);
   assert.notEqual(a, b); assert.equal(srv.revokedAll, false);
   assert.deepEqual(srv.requests.map((r) => r.refresh_token), ['r0', 'r1']);  // B used A's rotated token, not r0 again
   assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'lorcanahunter-token.json'), 'utf8')).refresh_token, 'r2');
 });
 
-test('uncertain or refused renewal stops the run and is never retried with the old token', async () => {
-  for (const fail of ['network', 400, 503]) {
-    const srv = tokenServer({ fail: [fail] }), f = fakeFetch([], srv), store = memoryStore({ refresh_token: 'r0' }); srv.valid.add('r0');
-    const tp = tokens(f, { store, initialGrant: null });
-    const e = await tp.get().catch((x) => x);
-    assert.ok(e instanceof ApiError && e.fatal, String(fail)); assert.match(e.message, /não será reenviado/);
-    assert.equal(store.load().needs_reauth, true);
-    await assert.rejects(tp.get(), /bloqueada|needs_reauth/);
-    const other = tokens(f, { store, initialGrant: null });                    // another run with the same store
-    await assert.rejects(other.get(), /needs_reauth/);
-    assert.equal(srv.requests.length, 1, `${fail}: a única tentativa`);
-    assert.equal(srv.revokedAll, false);
-  }
-});
-
-test('when not even the needs_reauth mark can be saved, this process still never renews again', async () => {
-  const srv = tokenServer({ fail: ['network'] }), f = fakeFetch([], srv); srv.valid.add('r0');
-  const base = memoryStore({ refresh_token: 'r0' }), store = { ...base, save: () => { throw new Error('somente leitura'); } };
-  const tp = tokens(f, { store, initialGrant: null });
-  await assert.rejects(tp.get(), /não será reenviado/);
-  assert.equal(base.load().needs_reauth, false);                             // the mark could not be written…
-  await assert.rejects(tp.get(), /bloqueada neste processo/);                // …but the process is blocked
-  assert.equal(srv.requests.length, 1);
-});
-
-test('a rotated token that cannot be saved stops the run before the access token is used', async () => {
-  const events = [], base = memoryStore({ refresh_token: 'r0' });
-  const store = { ...base, save: (n, v) => { if (n.refresh_token === 'r1') throw new Error('disco cheio'); return base.save(n, v); } };
-  const srv = tokenServer(); srv.valid.add('r0');
-  const f = fakeFetch([[/\/archetypes$/, () => ({ body: [] })]], srv, events);
-  const c = createClient({ fetch: f, tokens: tokens(f, { store, initialGrant: null }), ...noSleep });
-  await assert.rejects(c.get('/archetypes'), /não pôde ser salvo.*Reautorize/);
-  assert.deepEqual(events, ['token']);                                         // no API request with it
-  assert.equal(base.load().needs_reauth, true);
+test('the OAuth endpoint is paced at 20/minute and its 429 waits', async () => {
+  const c = clock(), srv = tokenServer({ fail: [429] }), f = fakeFetch([], srv);
+  await tokens(f, { now: c.now, sleep: c.sleep }).get();
+  assert.deepEqual(srv.requests.map((r) => r.grant_type), ['client_credentials', 'client_credentials']);
+  const times = []; const f2 = fakeFetch([], tokenServer()), c2 = clock();
+  const p2 = tokens(f2, { now: c2.now, sleep: async (ms) => { times.push(ms); c2.t += ms; } });
+  for (let i = 0; i < 3; i++) { await p2.get(); p2.invalidate(); }
+  assert.equal(times.length, 2); assert.ok(times.every((ms) => ms >= 2999), JSON.stringify(times));
 });
 
 test('the file store: outside the repository, 0600, atomic (no temp files), compare-and-swap', () => {
@@ -199,7 +237,13 @@ const api = (over = {}) => {
     [/\/tournaments\/[^/]+$/, (u) => ({ body: { data: tours.find((t) => t.id === u.pathname.split('/')[4]) } })],
   ];
 };
-const run = (routes, opts = {}) => { const f = fakeFetch(routes); return { f, go: (o = {}) => sync({ client: createClient({ fetch: f, tokens: tokens(f), ...noSleep }), registry: GRANTED, today: '2026-11-30', ...opts, ...o }) }; };
+const run = (routes, opts = {}) => {
+  const f = fakeFetch(routes);
+  const go = (o = {}) => sync({ client: createClient({ fetch: f, tokens: tokens(f), ...noSleep, ...(o.budget ? { budget: o.budget } : {}) }), registry: GRANTED, today: '2026-11-30', ...opts, ...o });
+  // the caller saves the batch, then commits: only then are the tournaments done
+  const goC = async (o = {}) => { const r = await go(o); return { ...r, state: commitSync(r.state) }; };
+  return { f, go, goC };
+};
 
 test('sync: official filters only, Core, complete tournaments emitted, incomplete ones queued and not marked done', async () => {
   const { f, go } = run(api());
@@ -208,7 +252,8 @@ test('sync: official filters only, Core, complete tournaments emitted, incomplet
   assert.deepEqual(Object.fromEntries(q), { format: 'core', dateFrom: '2026-11-01', dateTo: '2026-11-30', eventType: 'ccq', country: 'BR', page: '1', limit: '100' });
   assert.equal(f.calls.some((c) => /updated_since|cursor/.test(c)), false);
   assert.equal(r.complete, true); assert.equal(r.report.tournaments, 1); assert.equal(r.report.skipped_not_core, 1);
-  assert.deepEqual(Object.keys(r.state.done), ['t1']);                         // t2 has an incomplete list: not done
+  assert.deepEqual(r.state.done, {}); assert.deepEqual(Object.keys(r.state.staged), ['t1']);   // done only after commit
+  assert.deepEqual(Object.keys(commitSync(r.state).done), ['t1']);           // t2 has an incomplete list: never done
   assert.deepEqual(Object.keys(r.state.pending), ['t2']); assert.match(r.state.pending.t2.reason, /menos de 60 cartas/);
   assert.deepEqual(r.batch.events.map((e) => e.source_ref), ['t1']);          // nothing of t2 emitted
   const s = JSON.stringify(r.batch); assert.equal(s.includes('Pessoa Real'), false); assert.equal(s.includes('"p1"'), false);
@@ -220,7 +265,7 @@ test('sync: official filters only, Core, complete tournaments emitted, incomplet
 test('the pending queue: retried first, once per run, emitted when complete, unresolved after the maximum attempts', async () => {
   let fixed = false;
   const routes = api({ lists: { t2: () => ({ body: { data: fixed ? [D('d3', 1), D('d4', 2)] : [D('d3', 1), D('d4', 2, { cards: [] })] } }) } });
-  const { f, go } = run(routes);
+  const { f, goC: go } = run(routes);
   const a = await go();
   assert.deepEqual(Object.keys(a.state.pending), ['t2']); assert.equal(a.state.pending.t2.attempts, 1);
   const b = await go({ state: a.state });                                      // still incomplete
@@ -246,18 +291,50 @@ test('decklists that fail to load, or fewer than announced: queued, not emitted'
 });
 
 test('resume and fatal stop: an interrupted run keeps its page and queue; a revoked token stops without losing state', async () => {
-  const { go } = run(api({ lists: { t2: [D('d3', 1)] } }));
+  const { goC: go } = run(api({ lists: { t2: [D('d3', 1)] } }));
   const a = await go({ maxTournaments: 1 });
   assert.equal(a.complete, false); assert.deepEqual(Object.keys(a.state.done), ['t1']);
   const b = await go({ state: JSON.parse(JSON.stringify(a.state)) });
   assert.equal(b.complete, true); assert.deepEqual(b.batch.events.map((e) => e.source_ref), ['t2']);
   assert.equal(b.state.last_run.slice(0, 10), '2026-11-30');
-  const { f, go: go2 } = run(api());
+  const { f, goC: go2 } = run(api());
   const c = await go2({ state: b.state });
   assert.match(f.calls.find((x) => x.startsWith('/api/v1/tournaments?')), /dateFrom=2026-11-16/);   // last run − 14 days
   const dead = fakeFetch([[/\/tournaments$/, () => ({ status: 401 })]]);
   const d = await sync({ client: createClient({ fetch: dead, tokens: tokens(dead), ...noSleep }), registry: GRANTED, state: c.state });
   assert.equal(d.complete, false); assert.match(d.fatal, /401/); assert.deepEqual(d.state.done, c.state.done);
+});
+
+test('an interrupted run that was never committed: its tournaments are imported again, never lost', async () => {
+  const { go, goC } = run(api({ lists: { t2: [D('d3', 1)] } }));
+  const a = await go();                                                      // crash: batch not saved, no commit
+  assert.deepEqual(Object.keys(a.state.staged).sort(), ['t1', 't2']);
+  const b = await goC({ state: JSON.parse(JSON.stringify(a.state)) });
+  assert.deepEqual(b.batch.events.map((e) => e.source_ref).sort(), ['t1', 't2']);   // re-imported
+  assert.deepEqual(Object.keys(b.state.done).sort(), ['t1', 't2']);
+  const c = await goC({ state: b.state });
+  assert.equal(c.batch.events.length, 0); assert.equal(c.report.skipped_seen, 2);
+});
+
+test('tournaments not over yet wait without using attempts and are never emitted', async () => {
+  const { goC } = run(api({ tours: [T('t1', { status: 'ongoing' }), T('t2', { startDate: '2026-11-30' }), T('t3', { startDate: '2026-11-28', endDate: '2026-12-01' })], lists: { t3: [D('d5', 1)] } }));
+  let r = await goC();
+  assert.equal(r.batch.events.length, 0); assert.deepEqual(r.state.done, {});
+  assert.match(r.state.pending.t1.reason, /em andamento \(ongoing\)/); assert.match(r.state.pending.t2.reason, /ainda não terminou/);
+  for (let i = 0; i < MAX_ATTEMPTS + 1; i++) r = await goC({ state: r.state });
+  assert.deepEqual(Object.keys(r.state.pending).sort(), ['t1', 't2', 't3']); assert.deepEqual(r.state.unresolved, {});
+  assert.ok(Object.values(r.state.pending).every((p) => p.waiting && p.attempts === 0));
+});
+
+test('the daily quota stops the run with its state; the next day starts again', async () => {
+  const { goC } = run(api());
+  const budget = { date: '2000-01-01', used: 0, limit: 2 };
+  const r = await goC({ budget });
+  assert.equal(r.complete, false); assert.match(r.fatal, /cota diária/); assert.equal(budget.used, 2);
+  assert.equal(r.state.budget, budget);
+  budget.date = '1999-12-31';                                                // another day
+  const s = await goC({ budget: { ...budget, limit: 100 }, state: r.state });
+  assert.equal(s.complete, true);
 });
 
 test('mapping and verification: placement, record and cards; the provider archetype kept apart; no player', () => {
