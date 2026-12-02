@@ -156,4 +156,4 @@ jobs:
       - name: Serve site
         run: (cd site && python3 -m http.server 8080 &) && sleep 2
       - name: Journeys, deck overview and shared deck on iPhone (WebKit)
-        run: PW_WEBKIT=1 INKWELL_URL=http://localhost:8080/index.html npx playwright test --project=iphone
+        run: python3 tools/build_lote_beta.py /tmp/lote-beta && (cd /tmp/lote-beta && python3 -m http.server 8091 &) && sleep 2 && PW_WEBKIT=1 INKWELL_URL=http://localhost:8080/index.html LOTE_URL=http://localhost:8091/index.html npx playwright test --project=iphone
