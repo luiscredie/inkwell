@@ -234,6 +234,31 @@ for(const width of [320,375,390,430,1280]){
   }catch(e){failures++;console.error('FAIL',width,e.message)}
   finally{await page.close()}
 }
+// Exercise the default motion preference separately: the main viewport matrix above
+// deliberately runs reduced-motion, which cannot catch default-motion regressions.
+for(const width of [390,1280]){
+  const page=await browser.newPage({viewport:{width,height:850},reducedMotion:'no-preference'});
+  try{
+    const errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    await page.goto(url,{waitUntil:'domcontentloaded'});
+    await page.locator('.hero-stories .fan .card3d').first().waitFor();
+    if(width===390){
+      const blurred=await page.locator('.hero-stories .fan .card3d').evaluateAll(cards=>
+        cards.some(card=>getComputedStyle(card).filter.includes('blur(')));
+      assert.equal(blurred,false,'Default-motion mobile cards are blurred');
+    }
+    await page.evaluate(()=>navigate('Coleção'));
+    await page.locator('.binder-book').waitFor();
+    await page.evaluate(()=>openBinder());
+    await page.locator('.binder-book:not(.is-closed)').waitFor({timeout:5000});
+    assert.equal(await page.locator('.binder-pocket').count(),width<850?9:18,
+      'Default-motion binder pockets missing');
+    assert.deepEqual(errors,[],'Default-motion browser errors');
+    console.log('PASS default motion',width);
+  }catch(e){failures++;console.error('FAIL default motion',width,e.message)}
+  finally{await page.close()}
+}
 await browser.close();
 console.log('Screenshots:',output);
 if(failures)process.exitCode=1;
