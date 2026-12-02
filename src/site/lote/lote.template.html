@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Escanear lote · beta</title>
+<link rel="icon" href="data:,">
+<style>
+/* VOICE: a careful tool at the play table, calm and exact; the photo is the evidence, the numbers are checkable
+   IDEA: a lab bench under the Inkwell night sky: the photo pinned, each stack labelled like a specimen
+   PICTURE: the photo itself with numbered gold rings on every counted symbol and each front card outlined
+   COLOUR and TYPE: Inkwell "Noite": deep violet ground, gold for what was counted, one coral for doubt; Archivo
+   LAYOUT: photo first (it is the work), stacks as rows beside or under it, the total and the confirmation last */
+:root{color-scheme:light dark;--bg:light-dark(#f6f3fb,#17122b);--panel:light-dark(#fff,#221a3d);--ink:light-dark(#1d1733,#efe9ff);--mute:light-dark(#5d5478,#b3a9d6);--gold:#d9b35b;--gold-ink:light-dark(#7a5a12,#f0cf7c);--doubt:#ff7a59;--line:light-dark(#e3dcf2,#352a5c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Archivo",system-ui,sans-serif;overflow-x:clip}
+header,main{max-width:1240px;margin:0 auto;padding:16px max(4vw,14px)}
+h1{font-size:clamp(26px,4vw,40px);line-height:1.05;margin:8px 0 4px;text-wrap:balance}
+.beta{display:inline-block;font-size:13px;font-weight:700;color:var(--bg);background:var(--gold);border-radius:99px;padding:2px 10px;vertical-align:middle;margin-left:8px}
+.sub{color:var(--mute);margin:0 0 12px;max-width:70ch}
+.pick{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.btn{font:inherit;font-weight:700;min-height:44px;padding:10px 18px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.btn.main{background:var(--gold);color:#1d1733;border-color:transparent}
+.btn:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.btn[disabled]{opacity:.5;cursor:default}
+#status{min-height:24px;color:var(--mute);margin:10px 0}
+#status.err{color:var(--doubt)}
+.bar{height:6px;background:var(--line);border-radius:6px;overflow:hidden;margin:6px 0 0;max-width:420px}.bar>i{display:block;height:100%;width:0;background:var(--gold);transition:width .2s}
+.grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.photo{position:relative;background:#000;border-radius:14px;overflow:hidden}
+.photo canvas{display:block;width:100%;height:auto}
+.toggle{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;color:var(--mute);margin:8px 2px}
+.stack{display:grid;grid-template-columns:76px minmax(0,1fr);gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px}
+.stack.off{opacity:.45}
+.stack canvas{width:76px;height:auto;border-radius:6px;background:#000}
+.stack h3{margin:0;font-size:17px;line-height:1.25}
+.meta{font-size:13px;color:var(--mute)}
+.tag{display:inline-block;font-size:13px;font-weight:700;border-radius:99px;padding:1px 9px;margin:4px 6px 0 0;border:1px solid var(--line)}
+.tag.alta{color:#1d7a46;border-color:#1d7a4655}.tag.media{color:var(--gold-ink);border-color:#d9b35b66}.tag.baixa,.tag.nenhuma{color:var(--doubt);border-color:#ff7a5966}
+.note{font-size:14px;color:var(--doubt);margin:6px 0 0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.qty{display:flex;align-items:center;gap:4px}.qty button{width:44px;height:44px;font-size:20px}
+.qty output{min-width:2.2em;text-align:center;font-size:22px;font-weight:800}
+select,input[type=search]{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:6px 10px;max-width:100%}
+.hits{display:grid;gap:4px;margin-top:6px}.hits button{text-align:left;min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:14px;padding:6px 10px;cursor:pointer}
+.total{display:flex;justify-content:space-between;align-items:baseline;border-top:2px solid var(--gold);padding-top:10px;margin-top:6px}
+.total b{font-size:clamp(28px,4vw,40px)}
+table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}td.n{text-align:right;white-space:nowrap}
+.confirm{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:14px}
+.small{font-size:13px;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){.bar>i{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Escanear lote<span class="beta">beta</span></h1>
+  <p class="sub">Uma foto com várias pilhas de cartas iguais, em leque. Para cada pilha: qual carta (pelo código de colecionador, ou pela arte quando o código não dá para ler) e quantas cópias (um símbolo de custo à mostra por carta). Nada é gravado na sua coleção: no fim você vê a lista para conferir.</p>
+  <div class="pick">
+    <label class="btn main" for="file">Tirar ou escolher foto</label>
+    <input id="file" type="file" accept="image/*" hidden>
+    <span class="small">No iPhone, "Tirar Foto" ou a Fototeca. Também dá para arrastar uma foto aqui.</span>
+  </div>
+  <div id="status" role="status" aria-live="polite">Pronto para uma foto.</div>
+  <div class="bar" aria-hidden="true"><i id="prog"></i></div>
+</header>
+<main>
+  <div class="grid">
+    <section aria-label="Foto">
+      <div class="photo"><canvas id="photo" width="10" height="10" aria-label="Foto com as pilhas encontradas"></canvas></div>
+      <div class="toggle">
+        <label><input type="checkbox" id="showMarks" checked> Marcas</label>
+        <span id="photoInfo"></span>
+      </div>
+    </section>
+    <section aria-label="Pilhas">
+      <div id="stacks"></div>
+      <div class="total" id="totalBox" hidden><span>Total</span><b id="total">0</b></div>
+      <div class="confirm" id="confirmBox" hidden>
+        <h2 style="margin:0 0 6px;font-size:20px">Atualização da coleção (prévia)</h2>
+        <p class="small">Beta: nada vai para a sua coleção. Confira a lista; "Guardar neste aparelho" só lembra a prévia neste navegador.</p>
+        <table><thead><tr><th>Carta</th><th>Acabamento</th><th class="n">Qtd.</th></tr></thead><tbody id="plan"></tbody></table>
+        <div class="row"><button class="btn main" id="keep">Guardar neste aparelho</button><button class="btn" id="copy">Copiar lista</button></div>
+        <p class="small" id="kept"></p>
+      </div>
+    </section>
+  </div>
+  <p class="small" style="margin-top:24px">Como conta: cada carta de um leque mostra o seu símbolo de custo (o disco dourado com o hexágono). O scanner conta os símbolos, não o número escrito neles; cartas totalmente escondidas não são contadas, e uma pilha com espaço irregular aparece marcada para conferir. Versão <span id="ver"></span>.</p>
+</main>
+<script>/*@SCANENGINE_JS@*/</script>
+<script>/*@PAGESCAN_JS@*/</script>
+<script>/*@BATCHSCAN_JS@*/</script>
+<script>
+{
+  // where the data and the OCR live: the site (../data/, tesseract from the CDN) or the beta bundle (same folder)
+  const CFG = /*@LOTE_CFG@*/ { data: "../data/", ocr: { script: "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" }, version: "dev" };
+  const $ = (id) => document.getElementById(id), B = window.INKWELL_BATCH, SE = window.INKWELL_SCANENGINE, PS = window.INKWELL_PAGESCAN;
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const say = (t, err) => { $("status").textContent = t; $("status").className = err ? "err" : ""; }, prog = (f) => { $("prog").style.width = Math.round(f * 100) + "%"; };
+  const tick = () => new Promise((ok) => setTimeout(ok, 0));
+  $("ver").textContent = CFG.version;
+  let CAT = null, IDX = null, ocrW = null, shot = null, stacks = [];
+
+  async function loadData() {
+    if (CAT && IDX) return;
+    say("Carregando o catálogo e o índice de arte…");
+    const [cat, meta, bin] = await Promise.all([fetch(CFG.data + "lote-cards.json").then((r) => r.json()), fetch(CFG.data + "scan-index.json").then((r) => r.json()), (CFG.indexB64 ? fetch(CFG.data + "scan-index.b64.txt").then((r) => r.text()).then((t) => Uint8Array.from(atob(t.trim()), (c) => c.charCodeAt(0)).buffer) : fetch(CFG.data + "scan-index.bin").then((r) => r.arrayBuffer()))]);
+    CAT = new Map(cat.cards.map((c) => [c[0], { id: c[0], name: c[1], rarity: c[2], type: c[3] }]));
+    const D = new Int8Array(bin), n = meta.ids.length, dims = meta.dims, norm = new Float32Array(n);
+    for (let i = 0; i < n; i++) { let q = 0; for (let k = i * dims; k < (i + 1) * dims; k++) q += D[k] * D[k]; norm[i] = Math.sqrt(q); }
+    SE.use({ ids: meta.ids, D, dims, n, norm }); IDX = true;
+  }
+  const has = (id) => !!(CAT && CAT.has(id)), nameOf = (id) => (CAT && CAT.get(id) ? CAT.get(id).name : id || "—");
+
+  // the OCR: Tesseract.js, started the first time a code is to be read
+  async function ocr() {
+    if (ocrW) return ocrW;
+    if (!CFG.ocr) throw new Error("OCR desligado nesta versão");
+    if (!window.Tesseract) await new Promise((ok, no) => { const s = document.createElement("script"); s.src = CFG.ocr.script; s.onload = ok; s.onerror = () => no(new Error("OCR indisponível")); document.head.appendChild(s); });
+    const o = {}; if (CFG.ocr.workerPath) { o.workerPath = CFG.ocr.workerPath; o.corePath = CFG.ocr.corePath; o.langPath = CFG.ocr.langPath; o.workerBlobURL = false; }
+    ocrW = await window.Tesseract.createWorker("eng", 1, o);
+    return ocrW;
+  }
+  const toCanvas = (im) => { const c = document.createElement("canvas"); c.width = im.width; c.height = im.height; c.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(im.data), im.width, im.height), 0, 0); return c; };
+  async function readCodes(img, card) {
+    const texts = []; let w; try { w = await ocr(); } catch { return { texts, error: "sem OCR" }; }
+    for (const s of B.codeStrips(card, PS.warp, img)) {
+      if (!s.image) continue;
+      await w.setParameters({ tessedit_pageseg_mode: "6", tessedit_char_whitelist: "" });
+      const r = await w.recognize(toCanvas(B.ocrImages(s.image)[0]), {}, { blocks: true, text: true });
+      const lines = (r.data.blocks || []).flatMap((b) => b.paragraphs.flatMap((p) => p.lines)).map((l) => ({ t: l.text.trim(), b: l.bbox })).filter((l) => /\d/.test(l.t));
+      texts.push(...lines.map((l) => l.t));
+      await w.setParameters({ tessedit_pageseg_mode: "7", tessedit_char_whitelist: "0123456789/ENFRDITSJAPZHC-. " });
+      for (const l of lines.reverse()) {
+        const y0 = Math.max(0, l.b.y0 - 4), y1 = Math.min(s.image.height, l.b.y1 + 4), x0 = Math.max(0, l.b.x0 - 6), x1 = Math.min(s.image.width, l.b.x1 + 6);
+        const crop = { width: x1 - x0, height: y1 - y0, data: new Uint8ClampedArray((x1 - x0) * (y1 - y0) * 4) };
+        for (let y = 0; y < crop.height; y++) crop.data.set(s.image.data.subarray(((y0 + y) * s.image.width + x0) * 4, ((y0 + y) * s.image.width + x1) * 4), y * crop.width * 4);
+        let done = false;
+        for (const v of B.ocrImages(B.cropRows(crop, 0, crop.height, 2))) { const t = (await w.recognize(toCanvas(v))).data.text.replace(/\s+/g, " ").trim(); texts.push(t); const c = B.readCode(t, PS.parseCollector, has); if (c && c.id && !c.tolerant) { done = true; break; } }
+        if (done) return { texts };
+      }
+    }
+    return { texts };
+  }
+
+  async function run(file) {
+    try {
+      $("stacks").innerHTML = ""; $("totalBox").hidden = $("confirmBox").hidden = true; prog(0.02);
+      await loadData(); prog(0.08);
+      say("Lendo a foto…");
+      const bmp = await createImageBitmap(file, { imageOrientation: "from-image" }), k = Math.min(1, 2600 / Math.max(bmp.width, bmp.height));
+      const cv = document.createElement("canvas"); cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
+      const cx = cv.getContext("2d", { willReadFrequently: true }); cx.imageSmoothingQuality = "high"; cx.drawImage(bmp, 0, 0, cv.width, cv.height);
+      const img = cx.getImageData(0, 0, cv.width, cv.height);
+      shot = { cv, img, px: `${bmp.width}×${bmp.height}`, t0: performance.now() };
+      $("photoInfo").textContent = `Foto ${bmp.width}×${bmp.height} (analisada em ${cv.width}×${cv.height})`;
+      drawPhoto(); await tick();
+      say("Procurando os símbolos de custo e as pilhas…"); await tick();
+      const res = B.scan(img); prog(0.25);
+      stacks = res.stacks.map((s, i) => ({ i, s, qty: s.count, finish: "normal", on: true, dec: null, art: null }));
+      drawPhoto(); renderStacks();
+      if (!stacks.length) { say("Nenhuma pilha encontrada. Fotografe de cima, com luz uniforme, os símbolos de custo à mostra.", true); prog(0); return; }
+      for (const st of stacks) {
+        say(`Pilha ${st.i + 1} de ${stacks.length}: a carta da frente pela arte…`); await tick();
+        const H = B.artHypotheses(img, st.s, { quick: (p) => SE.identify(p, [[1, 0, 0], [0.93, 0, 0], [1.07, 0, 0]]), full: (p) => SE.identifyPocket(p, { detrend: true }) }, PS.warp, { full: 3 });
+        st.art = H[0] || null; prog(0.25 + (0.6 * (st.i + 0.4)) / stacks.length);
+        let texts = [];
+        if (st.art) { say(`Pilha ${st.i + 1} de ${stacks.length}: lendo o código de colecionador…`); await tick(); texts = (await readCodes(img, st.art.card)).texts; }
+        const art = H.map((h) => ({ id: h.id, score: h.score, group: h.group }));
+        st.dec = B.decideCard(texts, art, has, PS.parseCollector); st.id = st.dec.id; st.texts = texts;
+        prog(0.25 + (0.6 * (st.i + 1)) / stacks.length); drawPhoto(); renderStacks(); await tick();
+      }
+      prog(1); say(`Pronto em ${((performance.now() - shot.t0) / 1000).toFixed(1)} s: ${stacks.length} pilha(s). Confira cada uma; o que estiver marcado em laranja pede atenção.`);
+      renderPlan();
+    } catch (e) { say("Não consegui analisar esta foto: " + (e && e.message ? e.message : e), true); prog(0); }
+  }
+
+  const COLORS = ["#d9b35b", "#7fd1ff", "#ff9bd2", "#9be37b", "#ffb35b", "#c3a6ff", "#5bd9c9"];
+  function drawPhoto() {
+    if (!shot) return; const c = $("photo"), W = shot.cv.width, H = shot.cv.height; c.width = W; c.height = H;
+    const x = c.getContext("2d"); x.drawImage(shot.cv, 0, 0);
+    if (!$("showMarks").checked) return;
+    const lw = Math.max(2, W / 600);
+    for (const st of stacks) {
+      const col = st.on ? COLORS[st.i % COLORS.length] : "#888";
+      if (st.art && st.art.card) { x.strokeStyle = col; x.lineWidth = lw * 1.5; x.setLineDash([lw * 4, lw * 3]); x.beginPath(); st.art.card.forEach(([a, b], j) => (j ? x.lineTo(a, b) : x.moveTo(a, b))); x.closePath(); x.stroke(); x.setLineDash([]); }
+      st.s.symbols.forEach((q, j) => {
+        x.lineWidth = lw * (q.by === "fileira" ? 1.6 : 2.4); x.strokeStyle = col; x.beginPath(); x.arc(q.x, q.y, q.r * 1.15, 0, 7); x.stroke();
+        x.fillStyle = col; x.font = `bold ${Math.round(q.r * 0.9)}px Archivo, sans-serif`; x.textAlign = "center"; x.textBaseline = "middle";
+        const ax = st.s.axis, ox = -ax[1] * q.r * 1.9, oy = ax[0] * q.r * 1.9; x.fillText(String(j + 1), q.x + ox, q.y + oy);
+      });
+      const f = st.s.symbols[0]; x.font = `bold ${Math.round(f.r * 1.3)}px Archivo, sans-serif`; x.fillStyle = col; x.fillText(`${st.i + 1}`, f.x - st.s.axis[0] * f.r * 2.6, f.y - st.s.axis[1] * f.r * 2.6);
+    }
+  }
+  function thumb(st) {
+    const c = document.createElement("canvas"); c.width = 150; c.height = 210;
+    if (st.art && st.art.card) { try { const w = PS.warp(shot.img, st.art.card, 150, 210); c.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(w.data), 150, 210), 0, 0); } catch { /* corners off the photo */ } }
+    return c;
+  }
+  const confClass = (c) => ({ alta: "alta", média: "media", baixa: "baixa", nenhuma: "nenhuma" })[c] || "baixa";
+  function renderStacks() {
+    const box = $("stacks"); box.innerHTML = "";
+    for (const st of stacks) {
+      const d = st.dec, el = document.createElement("article"); el.className = "stack" + (st.on ? "" : " off");
+      const idTxt = st.id ? `${st.id.replace(/^LOR(\d+)-/, "coleção $1 · nº ")}` : "não identificada";
+      const qtyNote = st.s.uncertain ? (st.s.gaps ? "espaço irregular entre as cartas: pode haver uma carta cujo símbolo não aparece (não contada)" : st.s.count === 1 ? "um símbolo só: confira se há cartas atrás" : "confira a contagem") : "";
+      el.innerHTML = `<div class="th"></div><div>
+        <h3>${esc(st.i + 1)}. ${esc(st.id ? nameOf(st.id) : "Carta não identificada")}</h3>
+        <div class="meta">${esc(idTxt)}${d && d.lang ? " · " + esc(d.lang) : ""}${d ? " · " + esc(d.by || "") : ""}</div>
+        ${d ? `<span class="tag ${confClass(d.confidence)}">confiança ${esc(d.confidence)}</span>` : `<span class="tag">identificando…</span>`}
+        <span class="tag ${st.s.uncertain ? "baixa" : "alta"}">${esc(st.s.count)} símbolo(s) contado(s)${st.s.added ? ` · ${esc(st.s.added)} pela fileira` : ""}</span>
+        ${d && d.note ? `<p class="note">${esc(d.note)}</p>` : ""}${qtyNote ? `<p class="note">${esc(qtyNote)}</p>` : ""}
+        <div class="row"><div class="qty"><button class="btn" data-a="minus" aria-label="Menos uma">−</button><output>${esc(st.qty)}</output><button class="btn" data-a="plus" aria-label="Mais uma">+</button></div>
+          <select data-a="finish" aria-label="Acabamento"><option value="normal">Normal</option><option value="foil">Foil</option></select>
+          <button class="btn" data-a="toggle">${st.on ? "Ignorar pilha" : "Incluir pilha"}</button></div>
+        ${d && d.options && d.options.length ? `<div class="row">${d.options.map((o) => `<button class="btn" data-pick="${esc(o)}">${esc(nameOf(o))} · ${esc(o)}</button>`).join("")}</div>` : ""}
+        ${d && d.alt ? `<div class="row"><button class="btn" data-pick="${esc(d.alt)}">Usar ${esc(nameOf(d.alt))} · ${esc(d.alt)}</button></div>` : ""}
+        <div class="row"><input type="search" placeholder="Trocar a carta: nome ou código (ex. 117/204 14)" aria-label="Trocar a carta"></div><div class="hits"></div>
+      </div>`;
+      el.querySelector(".th").appendChild(thumb(st));
+      el.querySelector("select").value = st.finish;
+      el.querySelector('[data-a="minus"]').onclick = () => { st.qty = Math.max(0, st.qty - 1); renderStacks(); renderPlan(); };
+      el.querySelector('[data-a="plus"]').onclick = () => { st.qty += 1; renderStacks(); renderPlan(); };
+      el.querySelector('[data-a="finish"]').onchange = (e) => { st.finish = e.target.value; renderPlan(); };
+      el.querySelector('[data-a="toggle"]').onclick = () => { st.on = !st.on; drawPhoto(); renderStacks(); renderPlan(); };
+      el.querySelectorAll("[data-pick]").forEach((b) => (b.onclick = () => choose(st, b.dataset.pick)));
+      const q = el.querySelector("input[type=search]"), hits = el.querySelector(".hits");
+      q.oninput = () => { const t = q.value.trim().toLowerCase(); hits.innerHTML = ""; if (t.length < 2 || !CAT) return;
+        const m = /(\d{1,3})\s*\/\s*\d{3}\D+(\d{1,2})/.exec(t) || /^(\d{1,3})\D+(\d{1,2})$/.exec(t), list = [];
+        if (m && has(`LOR${+m[2]}-${+m[1]}`)) list.push(CAT.get(`LOR${+m[2]}-${+m[1]}`));
+        for (const c of CAT.values()) { if (list.length >= 12) break; if (c.name.toLowerCase().includes(t) && !list.includes(c)) list.push(c); }
+        hits.innerHTML = list.map((c) => `<button data-id="${esc(c.id)}">${esc(c.name)} · ${esc(c.id)}</button>`).join("");
+        hits.querySelectorAll("button").forEach((b) => (b.onclick = () => choose(st, b.dataset.id))); };
+      box.appendChild(el);
+    }
+  }
+  function choose(st, id) { st.id = id; st.dec = { ...(st.dec || {}), id, by: "escolhida por você", confidence: "alta", note: undefined, options: undefined, alt: undefined }; renderStacks(); renderPlan(); }
+  function plan() { const m = new Map(); for (const st of stacks) if (st.on && st.id && st.qty > 0) { const k = st.id + "|" + st.finish; m.set(k, (m.get(k) || 0) + st.qty); } return [...m].map(([k, n]) => { const [id, finish] = k.split("|"); return { id, finish, n }; }); }
+  function renderPlan() {
+    const p = plan(), tot = p.reduce((a, x) => a + x.n, 0), pending = stacks.filter((s) => s.on && !s.id).length;
+    $("totalBox").hidden = $("confirmBox").hidden = !stacks.length; $("total").textContent = tot;
+    $("plan").innerHTML = p.map((x) => `<tr><td>${esc(nameOf(x.id))} <span class="small">${esc(x.id)}</span></td><td>${x.finish === "foil" ? "Foil" : "Normal"}</td><td class="n">${esc(x.n)}</td></tr>`).join("") + (pending ? `<tr><td colspan="3" class="small">${esc(pending)} pilha(s) sem carta escolhida ficam de fora.</td></tr>` : "");
+  }
+  $("keep").onclick = () => { const p = plan(); try { localStorage.setItem("inkwell-lote-previa", JSON.stringify({ at: new Date().toISOString(), plan: p })); $("kept").textContent = `Prévia guardada neste navegador (${p.reduce((a, x) => a + x.n, 0)} cartas). Nada foi enviado à coleção.`; } catch { $("kept").textContent = "Este navegador não deixou guardar a prévia."; } };
+  $("copy").onclick = async () => { const t = plan().map((x) => `${x.n} ${nameOf(x.id)}${x.finish === "foil" ? " (foil)" : ""}`).join("\n"); try { await navigator.clipboard.writeText(t); $("kept").textContent = "Lista copiada."; } catch { $("kept").textContent = t; } };
+  $("showMarks").onchange = drawPhoto;
+  $("file").onchange = (e) => { const f = e.target.files && e.target.files[0]; if (f) run(f); e.target.value = ""; };
+  document.addEventListener("dragover", (e) => e.preventDefault());
+  document.addEventListener("drop", (e) => { e.preventDefault(); const f = e.dataTransfer && e.dataTransfer.files[0]; if (f && /^image\//.test(f.type)) run(f); });
+  window.__lote = { run, stacks: () => stacks, plan };   // browser tests
+}
+</script>
+</body>
+</html>

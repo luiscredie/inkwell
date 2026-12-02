@@ -1,0 +1,174 @@
+// node --test tools/batchscan.test.mjs — Escanear lote (beta): symbols, stacks, codes, decisions (src/site/batchscan.js)
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+
+await import('../src/site/pagescan.js');
+await import('../src/site/batchscan.js');
+const B = globalThis.INKWELL_BATCH, PS = globalThis.INKWELL_PAGESCAN;
+const CAT = new Set(JSON.parse(fs.readFileSync(new URL('../site/data/cards.json', import.meta.url), 'utf8').replace(/^﻿/, '')).cards.map((c) => c.card_id));
+const has = (id) => CAT.has(id);
+
+// ---------- synthetic photos ----------
+// a playmat-ish background with noise, on which ink-cost symbols are drawn: a light gold disc, a dark hexagon, a white bar
+function canvas(w, h, seed = 1) {
+  const d = new Uint8ClampedArray(w * h * 4); let s = seed;
+  const rnd = () => ((s = (s * 1103515245 + 12345) >>> 0) / 2 ** 32);
+  for (let i = 0; i < w * h; i++) { const n = rnd() * 30; d[i * 4] = 40 + n; d[i * 4 + 1] = 70 + n; d[i * 4 + 2] = 60 + n; d[i * 4 + 3] = 255; }
+  return { width: w, height: h, data: d };
+}
+function fill(img, f, [r, g, b]) { for (let y = 0; y < img.height; y++) for (let x = 0; x < img.width; x++) if (f(x, y)) { const o = (y * img.width + x) * 4; img.data[o] = r; img.data[o + 1] = g; img.data[o + 2] = b; } }
+// a card whose ink symbol is at (cx, cy): its body runs back from the symbol, away from the cards behind it (dir = the
+// direction in which the cards behind it are shifted), and to one side; dark border, red art
+function card(img, cx, cy, R, dir = [1, 0]) {
+  const back = [-dir[0], -dir[1]], side = [-dir[1], dir[0]];
+  const inside = (x, y, m) => { const u = (x - cx) * back[0] + (y - cy) * back[1], v = (x - cx) * side[0] + (y - cy) * side[1]; return u >= -1.4 * R + m && u <= 11 * R - m && v >= -1.4 * R + m && v <= 8 * R - m; };
+  fill(img, (x, y) => inside(x, y, 0), [28, 24, 30]); fill(img, (x, y) => inside(x, y, 4), [180, 60, 70]);
+}
+function symbol(img, cx, cy, R, { glare = 0 } = {}) {
+  const gold = [218, 182, 104].map((v) => Math.min(255, v + glare)), hex = [70, 52, 34].map((v) => Math.min(255, v + glare * 1.4));
+  fill(img, (x, y) => Math.hypot(x - cx, y - cy) <= R, gold);
+  const inHex = (x, y) => { const dx = Math.abs(x - cx), dy = Math.abs(y - cy), r = R * 0.46; return dy <= r * 0.866 && dx * 0.866 + dy * 0.5 <= r * 0.866; };
+  fill(img, inHex, hex);
+  fill(img, (x, y) => Math.abs(y - cy) <= R * 0.07 && Math.abs(x - cx) <= R * 0.2, [240, 240, 240]);
+}
+// a fanned stack: n cards, each showing its symbol, one step apart along (dx, dy)
+function fan(img, x, y, n, { R = 18, step = 52, dx = 1, dy = 0, hide = [], glare = [] } = {}) {
+  const pts = [];
+  for (let i = n - 1; i >= 0; i--) { const cx = x + dx * step * i, cy = y + dy * step * i; card(img, cx, cy, R, [dx, dy]); if (!hide.includes(i)) symbol(img, cx, cy, R, { glare: glare.includes(i) ? 30 : 0 }); pts.push([cx, cy]); }
+  return pts;
+}
+const counts = (img) => B.scan(img).stacks.map((s) => s.count);
+
+// ---------- counting ----------
+test('one stack of five: five symbols, five copies (the number printed in the symbol is not read)', () => {
+  const img = canvas(700, 500); fan(img, 300, 120, 5);
+  assert.deepEqual(counts(img), [5]);
+});
+
+test('several stacks in one photo: one region each, each counted on its own', () => {
+  const img = canvas(1000, 900, 3); fan(img, 300, 60, 5); fan(img, 300, 340, 4, { step: 58 }); fan(img, 300, 620, 7, { step: 46 });
+  const st = B.scan(img).stacks;
+  assert.deepEqual(st.map((s) => s.count), [5, 4, 7]);
+  assert.equal(st.every((s) => !s.uncertain), true);
+});
+
+test('no symbol is counted twice', () => {
+  const img = canvas(800, 500); fan(img, 300, 120, 6);
+  const st = B.scan(img).stacks[0];
+  const close = st.symbols.some((a, i) => st.symbols.some((b, j) => i !== j && Math.hypot(a.x - b.x, a.y - b.y) < 1.6 * st.r));
+  assert.equal(st.count, 6); assert.equal(close, false);
+});
+
+test('a symbol partly covered by the next card still counts', () => {
+  const img = canvas(700, 500); const pts = fan(img, 300, 120, 5);
+  const [cx, cy] = pts[2]; fill(img, (x, y) => x > cx + 12 && x < cx + 22 && Math.abs(y - cy) < 22, [28, 24, 30]);   // the right edge of one disc under a border
+  assert.deepEqual(counts(img), [5]);
+});
+
+test('a card whose symbol is completely hidden is not counted, and the stack is marked uncertain', () => {
+  const img = canvas(800, 500); fan(img, 300, 120, 6, { hide: [3] });
+  const st = B.scan(img).stacks[0];
+  assert.equal(st.count, 5);
+  assert.equal(st.gaps, 1); assert.equal(st.uncertain, true);
+});
+
+test('washed-out symbols (glare) along a row are found from the row\'s clear ones', () => {
+  const img = canvas(800, 500); fan(img, 300, 120, 6, { glare: [3, 4, 5] });
+  assert.deepEqual(counts(img), [6]);
+});
+
+test('a bent fan (cards pushed up or down) is followed', () => {
+  const img = canvas(900, 600); const R = 18;
+  for (const [x, y] of [[300, 300], [352, 300], [402, 270], [452, 245], [502, 230]].reverse()) { card(img, x, y, R); symbol(img, x, y, R); }
+  assert.deepEqual(counts(img), [5]);
+});
+
+test('vertical fans (cards one above the other) are counted the same way', () => {
+  const img = canvas(700, 900); fan(img, 80, 600, 5, { dx: 0, dy: -1, step: 50 }); fan(img, 400, 600, 3, { dx: 0, dy: -1, step: 50 });
+  assert.deepEqual(counts(img).sort(), [3, 5]);
+});
+
+test('stray gold shapes that are not ink symbols are not stacks', () => {
+  const img = canvas(700, 500); fan(img, 300, 120, 4);
+  fill(img, (x, y) => Math.hypot(x - 550, y - 380) < 40, [218, 182, 104]);   // a gold disc with no hole (playmat art)
+  fill(img, (x, y) => Math.hypot(x - 400, y - 420) < 7, [218, 182, 104]);    // a tiny one
+  assert.deepEqual(counts(img), [4]);
+});
+
+test('an empty photo has no stacks', () => { assert.deepEqual(counts(canvas(500, 400)), []); });
+
+// ---------- the collector code ----------
+test('collector code: number, printed set size, language, set', () => {
+  const c = B.readCode('133/204 · EN · 14', PS.parseCollector, has);
+  assert.deepEqual([c.num, c.total, c.lang, c.set, c.id, c.tolerant], [133, 204, 'EN', 14, 'LOR14-133', false]);
+  assert.equal(B.readCode('206/204 · EN · 4', PS.parseCollector, has).id, 'LOR4-206');   // beyond the set size (Enchanted)
+  assert.equal(B.readCode('111/204 · FR · 14', PS.parseCollector, has).lang, 'FR');
+});
+test('collector code: never a card from the number alone, without its set', () => {
+  const c = B.readCode('111/204', PS.parseCollector, has);
+  assert.equal(c.set, null); assert.equal(c.id, null);
+  assert.equal(B.readCode('Amanda Duarte', PS.parseCollector, has), null);
+  assert.equal(B.readCode('999/204 · EN · 14', PS.parseCollector, has)?.id ?? null, null);   // not a number a set prints
+  assert.ok(!has('LOR14-250')); assert.equal(B.readCode('250/204 · EN · 14', PS.parseCollector, has).id, null);   // no such card
+});
+test('collector code: a lost slash is read tolerantly, and marked so', () => {
+  const c = B.readCode('A D 111204 -EN- 14', PS.parseCollector, has);
+  assert.deepEqual([c.num, c.total, c.set, c.id, c.tolerant], [111, 204, 14, 'LOR14-111', true]);
+});
+
+// ---------- which card ----------
+const art = (...l) => l.map(([id, score, group]) => ({ id, score, group: group || [] }));
+test('code and art agree: high confidence', () => {
+  const d = B.decideCard(['111/204 · EN · 14'], art(['LOR14-111', 0.85], ['LOR10-57', 0.6]), has, PS.parseCollector);
+  assert.deepEqual([d.id, d.confidence], ['LOR14-111', 'alta']);
+});
+test('a clear code against clear art of another card: the art\'s card, low confidence, both shown', () => {
+  const d = B.decideCard(['10/204 · EN · 14'], art(['LOR14-111', 0.85], ['LOR10-57', 0.6]), has, PS.parseCollector);
+  assert.deepEqual([d.id, d.confidence, d.alt], ['LOR14-111', 'baixa', 'LOR14-10']);
+});
+test('a code alone decides when the art is unsure', () => {
+  const d = B.decideCard(['117/204 · EN · 14'], art(['LOR3-5', 0.55], ['LOR4-9', 0.53]), has, PS.parseCollector);
+  assert.deepEqual([d.id, d.by, d.confidence], ['LOR14-117', 'código', 'média']);
+});
+test('a tolerant reading the art does not support is not taken (wrong digits: "EN 4" for "EN 14")', () => {
+  const d = B.decideCard(['111204 -EN- 4'], art(['LOR14-111', 0.85], ['LOR10-57', 0.6]), has, PS.parseCollector);
+  assert.equal(d.id, 'LOR14-111');   // LOR4-111 exists but the art says set 14: the partial reading only confirms
+});
+test('same art, two printings (Héctor Rivera 117 and its Epic 215): partial code readings choose', () => {
+  const group = ['LOR14-117', 'LOR14-215'];
+  const d = B.decideCard(['17/204 - EN - 34', '177204. - EN - 14'], art(['LOR14-215', 0.8, group], ['LOR14-117', 0.79, group]), has, PS.parseCollector);
+  assert.equal(d.id, 'LOR14-117'); assert.equal(d.confidence, 'média');
+});
+test('same art, two printings, no code: no card until the person picks the printing', () => {
+  const group = ['LOR14-117', 'LOR14-215'];
+  const d = B.decideCard([], art(['LOR14-215', 0.8, group], ['LOR14-117', 0.79, group]), has, PS.parseCollector);
+  assert.equal(d.id, null); assert.deepEqual(d.options, group);
+});
+test('no code, clear art: the art\'s card, said so; nothing at all: not identified', () => {
+  const d = B.decideCard(['@@'], art(['LOR14-132', 0.78], ['LOR4-117', 0.61]), has, PS.parseCollector);
+  assert.deepEqual([d.id, d.by, d.confidence], ['LOR14-132', 'arte', 'média']);
+  const n = B.decideCard([], [], has, PS.parseCollector);
+  assert.deepEqual([n.id, n.confidence], [null, 'nenhuma']);
+});
+test('unsure art and no code: low confidence, options offered', () => {
+  const d = B.decideCard([], art(['LOR1-146', 0.62], ['LOR4-34', 0.6]), has, PS.parseCollector);
+  assert.equal(d.confidence, 'baixa'); assert.ok(d.options.length >= 2);
+});
+
+// ---------- geometry ----------
+test('the front card lies below its symbol, portrait, for every direction tried', () => {
+  const st = { symbols: [{ x: 500, y: 500, r: 20 }], axis: [1, 0], r: 20 };
+  const H = B.frontHypotheses(st);
+  assert.ok(H.length >= 4);
+  for (const h of H) {
+    const [tl, tr, , bl] = h.quad, W = Math.hypot(tr[0] - tl[0], tr[1] - tl[1]), Hh = Math.hypot(bl[0] - tl[0], bl[1] - tl[1]);
+    assert.ok(Math.abs(W / Hh - B.CARD.aspect) < 0.01);
+    assert.ok(Math.abs(W - 20 / B.CARD.sr) < 0.5);
+  }
+});
+
+test('options never repeat a card (several hypotheses can land on the same printing)', () => {
+  const d = B.decideCard([], [{ id: 'LOR14-136', score: 0.5 }, { id: 'LOR14-136', score: 0.48 }, { id: 'LOR10-135', score: 0.4 }], has, PS.parseCollector);
+  assert.deepEqual(d.options, [...new Set(d.options)]);
+});
