@@ -63,14 +63,25 @@ Quando comparado:
 
 ## Testes
 
-- `node --test tools/meta-scout/deck-fit.test.mjs`: 7 testes com perfis **sintéticos** (example.org, números
+- `node --test tools/meta-scout/deck-fit.test.mjs`: 8 testes com perfis **sintéticos** (example.org, números
   inventados), com o catálogo e a legalidade reais.
 - `python3 tools/meta-scout/deck-fit-mutation-check.py`: remove 12 garantias, uma de cada vez, e todas são detectadas.
 
+## Perfis a partir do Most Played
+
+`archetypeProfiles(dataset, { cards, legality }, { asOf, window })`, em `tools/meta-scout/most-played.mjs`, gera um
+perfil por arquétipo neste formato. Ele parte de um conjunto que passou no contrato: uma fonte sem autorização efetiva
+não gera perfil. Cada perfil traz:
+- a fração de listas que incluem cada carta, com as impressões somadas;
+- a média de cópias;
+- período, eventos, concentração por evento, fontes e data de atualização;
+- `publishable`, verdadeiro só quando a fonte permite estatísticas derivadas.
+
+Um teste ponta a ponta vai de um conjunto simulado aos perfis e à comparação.
+
 ## Próximos passos
 
-1. O cálculo Most Played (PR #371) passa a exportar perfis neste formato, por arquétipo, depois que houver dados
-   autorizados.
+1. Gerar os perfis com dados reais, depois que houver dados autorizados (Lorcanahunter pendente).
 2. Uma tela no construtor de decks com a comparação, mostrando sempre a evidência e o aviso do que é medido. Não
    sugerir trocas automáticas.
 3. Revisar os limiares com dados reais, sem declarar ganho sem evidência.

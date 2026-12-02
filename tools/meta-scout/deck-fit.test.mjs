@@ -103,3 +103,31 @@ test('profile contract: invalid profiles are refused before any comparison', () 
   const r = deckFit({ deck: deck(), profiles: [wrongDen], ...CTX });
   assert.equal(r.status, 'perfil_invalido');
 });
+
+// end to end with the Most Played calculation: a SYNTHETIC validated dataset → field profiles → Deck Fit
+test('profiles exported by most-played.mjs are accepted by Deck Fit and compared', async () => {
+  const { archetypeProfiles } = await import('./most-played.mjs');
+  const SRCX = { id: 'org', name: 'Organizador sintético', url: 'https://example.org/', kind: 'tournament_results', terms_url: 'https://example.org/terms', terms_checked_at: '2026-11-01', redistribution: 'link_only',
+    authorization: { status: 'granted', basis: 'api_agreement', granted_at: '2026-11-01', evidence: { type: 'api_approval', ref: 'https://example.org/a', date: '2026-11-01' }, permits: { store: true, cache: true, derived_stats: true, lists: 'link_only' } } };
+  const base = DECK15.slice(0, 14), X = OTHER[0], Y = DECK15[14];
+  const ev = [], dl = [];
+  for (let e = 0; e < 4; e++) {
+    ev.push({ event_id: `e${e}`, name: `Evento sintético ${e}`, date: `2026-11-1${e}`, format: 'core', kind: 'store_championship', region: 'BR-SP', players: 32, source_id: 'org', source_url: `https://example.org/t/${e}` });
+    for (let j = 0; j < 4; j++) dl.push({ list_id: `l${e}${j}`, event_id: `e${e}`, placement: j + 1, record: { w: 4, l: 1, d: 0 }, player: null, archetype: { id: 'amber-steel', method: 'rules' },
+      cards: [...base.map((card_id) => ({ card_id, count: 4 })), { card_id: j < 3 ? X : Y, count: 4 }], source_id: 'org', source_url: `https://example.org/d/${e}/${j}` });
+  }
+  const ds = { schema_version: 2, generated_at: '2026-11-30T12:00:00Z', format: 'core', sources: [SRCX], events: ev, decklists: dl };
+  const r = archetypeProfiles(ds, { cards, legality }, { asOf: '2026-11-30', window: 30 });
+  assert.equal(r.ok, true, r.errors.join('\n')); assert.equal(r.profiles.length, 1);
+  const p = r.profiles[0];
+  assert.deepEqual(profileProblems(p), []);
+  assert.deepEqual([p.archetype, p.inks, p.lists, p.events, p.max_event_share, p.publishable], ['amber-steel', ['Amber', 'Steel'], 16, 4, 0.25, true]);
+  assert.deepEqual(p.period, { from: '2026-11-01', to: '2026-11-30' });
+  assert.deepEqual(p.cards.find((c) => c.card_id === X).decks, { numerator: 12, denominator: 16 });
+  const fit = deckFit({ deck: deck(DECK15), profiles: r.profiles, ...CTX });   // the deck plays Y instead of X
+  assert.equal(fit.status, 'comparado');
+  assert.deepEqual(fit.common_missing.map((x) => [x.card_id, x.field_share.numerator, x.field_share.denominator]), [[X, 12, 16]]);
+  assert.equal(fit.unusual.length, 0);                                       // Y is in 4 of 16 lists: 25%, not unusual
+  const pending = structuredClone(ds); pending.sources[0].authorization.status = 'pending_approval';
+  assert.equal(archetypeProfiles(pending, { cards, legality }, { asOf: '2026-11-30' }).ok, false);   // no profile from an unauthorized source
+});
