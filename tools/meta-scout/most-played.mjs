@@ -158,3 +158,48 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   const r = mostPlayed(read(args[0]), { cards: read(path.join(root, 'site/data/cards.json')), legality: read(path.join(root, 'site/data/legality.json')) }, { asOf });
   console.log(JSON.stringify(r, null, 1)); process.exit(r.ok ? 0 : 1);
 }
+
+// ---------- field profiles for Deck Fit (tools/meta-scout/deck-fit.mjs) ----------
+// One profile per archetype for the window ending at asOf: the lists of that archetype, the share of them that
+// include each card (alternate printings summed) and the average copies among them, with period, events,
+// concentration by event, sources and last update. Same measure as above: inclusion in lists.
+export function archetypeProfiles(ds, ctx, { asOf, window = 30 } = {}) {
+  const v = validate(ds, ctx);
+  if (!v.ok) return { ok: false, errors: v.errors, profiles: [] };
+  const list = Array.isArray(ctx.cards) ? ctx.cards : ctx.cards?.cards || Object.values(ctx.cards || {});
+  const byId = new Map(list.map((c) => [c.card_id, c]));
+  const end = asOf || ds.generated_at.slice(0, 10), from = iso(day(end) - (window - 1) * 864e5);
+  const groups = new Map();
+  for (const d of v.lists) if (d._ev.date >= from && d._ev.date <= end) {
+    const g = groups.get(d.archetype.id) || []; g.push(d); groups.set(d.archetype.id, g);
+  }
+  const profiles = [];
+  for (const [archetype, L] of groups) {
+    const inks = new Set(), cards = new Map(), perEvent = new Map(), sources = new Map();
+    for (const d of L) {
+      perEvent.set(d.event_id, (perEvent.get(d.event_id) || 0) + 1);
+      if (d._source) sources.set(d._source.id, { id: d._source.id, name: d._source.name, url: d._source.url });
+      const copies = new Map();
+      for (const c of d.cards) {
+        const card = byId.get(c.card_id); if (!card) continue;
+        for (const i of inksOf(card)) inks.add(i);
+        const k = canonical(card.name_en);
+        if (!copies.has(k)) copies.set(k, { n: 0, card });
+        copies.get(k).n += c.count;
+      }
+      for (const [k, { n, card }] of copies) {
+        const x = cards.get(k) || { card: card.name_en, card_id: card.card_id, lists: 0, copies: 0 };
+        x.lists++; x.copies += n; cards.set(k, x);
+      }
+    }
+    profiles.push({
+      schema_version: 1, format: 'core', archetype, inks: INKS.filter((i) => inks.has(i)),
+      period: { from, to: end }, lists: L.length, events: perEvent.size, max_event_share: r3(Math.max(...perEvent.values()) / L.length),
+      sources: [...sources.values()], updated_at: ds.generated_at,
+      publishable: L.every((d) => d._source?.authorization?.permits?.derived_stats === true && d._source?.redistribution !== 'unknown'),
+      cards: [...cards.values()].map((x) => ({ card: x.card, card_id: x.card_id, decks: { numerator: x.lists, denominator: L.length }, avg_copies: r3(x.copies / x.lists) }))
+        .sort((a, b) => b.decks.numerator - a.decks.numerator || a.card.localeCompare(b.card)),
+    });
+  }
+  return { ok: true, errors: [], profiles: profiles.sort((a, b) => b.lists - a.lists || a.archetype.localeCompare(b.archetype)) };
+}
