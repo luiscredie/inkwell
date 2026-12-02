@@ -81,7 +81,27 @@ PAGES = {   # site dir -> card index it embeds
     "amigos": site_index,   # Amigos: friends, their avatars (card art), what they share with me
     "eventos": None,   # Play Hub events near me + my community tables (rph-events edge function)
     "counter": None,   # the Lore Counter (offline app); its sw.js and manifest are plain files next to it
+    "meta": None,      # Meta Scout: Most Played Cards from authorized tournament data (site/data/meta-scout/), or "unavailable"
 }
+
+# Meta Scout modules the pages load as they are (pure JavaScript): the same files the Node tests and the publisher
+# use, copied to site/meta-scout/, so the site never re-implements the contracts (docs/meta-scout-contrato.md)
+SHARED_MODULES = ["contract.mjs", "deck-fit.mjs", "artifact.mjs"]
+
+
+def shared_modules(check: bool) -> list[str]:
+    stale = []
+    for name in SHARED_MODULES:
+        src, out = ROOT / "tools" / "meta-scout" / name, SITE / "meta-scout" / name
+        text = src.read_text(encoding="utf-8")
+        if check:
+            if not out.exists() or out.read_text(encoding="utf-8") != text:
+                stale.append(str(out.relative_to(ROOT)))
+        else:
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(text, encoding="utf-8")
+            print(out.relative_to(ROOT))
+    return stale
 
 
 def without_index(html: str) -> str:
@@ -141,6 +161,7 @@ def main() -> int:
             out.parent.mkdir(parents=True, exist_ok=True)
             out.write_text(html, encoding="utf-8")
             print(out.relative_to(ROOT))
+    stale += shared_modules(a.check)
     if a.check:
         import tempfile
         with tempfile.TemporaryDirectory() as tmp:

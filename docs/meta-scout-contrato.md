@@ -52,7 +52,7 @@ afirmar a partir dela.
 **Não entram à mão:** `tier`, `win_rate`, `share` e `meta_share`. Se aparecem, o conjunto é recusado, porque esses
 números são **calculados** pelo validador.
 
-## Validação (`node tools/meta-scout/contract.mjs DATASET.json`)
+## Validação (`node tools/meta-scout/contract-cli.mjs DATASET.json`)
 
 | Regra | Referência |
 |---|---|
@@ -249,3 +249,55 @@ API e servidor de token **simulados** (example.org) e o catálogo e a legalidade
 - a linha de comando.
 
 Uma checagem de mutação (desligando as regras de cópias e de legalidade) faz os testes correspondentes falharem.
+
+## Interface (Meta e Decks › Campo)
+
+**Artefato publicado.** `site/data/meta-scout/meta-scout.json` (`schema: inkwell-meta-scout/1`) é gerado por
+`tools/meta-scout/publish.mjs` a partir de um conjunto que passou no contrato. O gerador reaproveita
+`mostPlayed()`, com rankings, recortes por arquétipo e tintas e tendências, e `archetypeProfiles()`, com os perfis
+do Deck Fit. Só `--publish` grava em `site/`, e só com todas as fontes autorizadas para estatísticas derivadas e sem
+dados de teste (fontes example.org ficam marcadas `synthetic`). Publicar ainda exige autorização e deploy. **Hoje o
+arquivo não existe.**
+
+**Sem recálculo no navegador.**
+- `contract.mjs`, `deck-fit.mjs` e `artifact.mjs` são JavaScript puro. O build (`tools/build_site_pages.py`) os copia
+  para `site/meta-scout/`, e o `--check` falha se as cópias divergirem.
+- A parte Node do contrato (CLI e hash do manifesto) ficou em `contract-cli.mjs`.
+- A página Meta só seleciona e ordena os números do artefato (`rankingView`, `archetypeOptions`).
+- A aba Campo roda `deckFit()` com o deck e a coleção da pessoa, sobre os perfis publicados.
+
+**Dados indisponíveis.** `artifactStatus()` recusa o artefato quando ele está ausente, tem outro esquema ou formato,
+não é evidência de torneio, é sintético, vem de fonte não autorizada, não é publicável ou não traz as quatro janelas.
+Nesses casos as duas telas mostram o aviso de dados indisponíveis, sem rankings, percentuais, tendências ou
+sugestões. A aba Campo oferece a análise local (Análise, Faltando).
+
+**Três tipos de dado, nunca misturados** (`EVIDENCE`):
+
+| Tipo | O que é |
+|---|---|
+| Torneios | inclusão em listas de fontes autorizadas |
+| Comunidade | o que pessoas do Inkwell montam; popularidade, não torneio |
+| Seu deck | análise local, feita no aparelho |
+
+Cada tela diz qual tipo está mostrando.
+
+**Most Played (`site/meta/`, item "Meta" da navegação).**
+- Filtros: Core (fixo), período (15, 30, 60 ou 90 dias), tintas e arquétipo, guardados no endereço.
+- Cada linha mostra o percentual e "x de y listas", a média de cópias e o Top 8.
+- A página mostra período, eventos, listas (e as do recorte), fonte e data de atualização.
+- Um recorte sem evidência suficiente mostra o motivo, não um ranking.
+- Tendências: "mais usada" ou "menos usada" só com significância (variância por torneio e Benjamini-Hochberg); o
+  restante aparece como variação descritiva.
+
+**Campo (Deck Fit, em Decks).**
+- Mostra as cartas comuns no campo que faltam no deck, as diferenças de cópias, as cartas pouco usuais ("não
+  necessariamente ruim") e o que falta na coleção, sempre com numerador, denominador e evidência.
+- Não há botão que altere o deck.
+
+**Testes.**
+- `tools/meta-scout/artifact.test.mjs` (Node).
+- `tools/meta-scout-ui.spec.mjs` (Chromium e iPhone/WebKit): estados indisponíveis, recusa de artefato sintético ou
+  não autorizado, filtros, denominadores, recortes insuficientes, tendências, Campo com e sem evidência, nada salvo e
+  acessibilidade (axe, sem violações sérias ou críticas). Os dados sintéticos são servidos só dentro do teste, com
+  `window.__inkwellAllowSynthetic`.
+- Capturas em `docs/evidencias/meta-scout-ui/`.

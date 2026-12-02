@@ -1,0 +1,1092 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net; worker-src 'self' blob: https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob: mediastream:; connect-src 'self' https://sorefaetiaebmjploanp.supabase.co wss://sorefaetiaebmjploanp.supabase.co https://nominatim.openstreetmap.org https://viacep.com.br https://cdn.jsdelivr.net https://tessdata.projectnaptha.com; frame-src 'self' https://duels.ink; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<script>(function(){if(window.top===window.self)return;var s=false;try{s=window.top.location.origin===location.origin}catch(e){}if(!s){document.documentElement.style.display='none';try{window.top.location=location.href}catch(e){}}})();</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Meta competitivo · Inkwell</title>
+<meta name="description" content="Cartas mais presentes em listas de torneio de Disney Lorcana (Core Constructed), de fontes autorizadas.">
+<meta name="theme-color" content="#0b192c">
+<link rel="icon" href="../ink/icon-192.png">
+<link rel="apple-touch-icon" href="../ink/icon-192.png">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}</style>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="../ui/tokens.css"><script>try{document.documentElement.dataset.theme=localStorage.getItem("inkwell-theme")==="noite"?"noite":"dia"}catch(e){document.documentElement.dataset.theme="dia"}</script>
+</head>
+<body>
+<script>window.INKWELL_CLOUD_CONFIG = {"url": "https://sorefaetiaebmjploanp.supabase.co", "key": "sb_publishable_RkAWW-ENz70CXA6_QV7aHw_MpfD7Gn2", "redirect": "../meta/"};
+/* Inkwell Lore Counter: cloud adapter for the offline app.
+ *
+ * Talks to the Inkwell Supabase project with plain fetch (no library to cache):
+ *   sign-in   email one-time code (or the magic link, when opened in the same browser)
+ *   storage   public.game_logs, one row per game, upserted on (user_id, game_id),
+ *             so a retry after a dropped connection never creates a duplicate
+ * The counter keeps every match locally until send() resolves true.
+ * Only the public URL and publishable key are here; row-level security limits each user to their own rows.
+ */
+// Feature flags. The guest experience (Começar meu Inkwell, new Início) is on for everyone since 26/10/2026.
+// ?preview=off shows the previous experience in this tab (sessionStorage); ?preview=visitante turns it back on.
+// Rollback: set GUEST_DEFAULT to false (nothing in the database changes).
+window.INKWELL_FLAGS = (() => {
+  const GUEST_DEFAULT = true;
+  const f = { guestProfile: GUEST_DEFAULT };
+  try {
+    const q = new URLSearchParams(location.search).get("preview");
+    if (q === "visitante") sessionStorage.setItem("inkwell-preview", "visitante");
+    if (q === "off") sessionStorage.setItem("inkwell-preview", "off");
+    const v = sessionStorage.getItem("inkwell-preview");
+    if (v === "visitante") f.guestProfile = true;
+    if (v === "off") f.guestProfile = false;
+  } catch { /* storage off: the default stays */ }
+  return f;
+})();
+// MYP Cards prices (data/prices-br.json): off since 01/11/2026 — the store blocks automated access, so they can't be
+// kept up to date; prices are TCGplayer only. Turn back on with true once there is an allowed way to refresh them.
+if (window.INKWELL_PRICES_BR === undefined) window.INKWELL_PRICES_BR = false;
+// The partner store (sponsor) that goes first in every "buy" row (Decks: Faltando, Fada Madrinha). None yet.
+// Set it like this: { name: "Loja X", search: "https://lojax.com.br/busca?q={q}" } — {q} becomes the card's name.
+if (window.INKWELL_PARTNER_STORE === undefined) window.INKWELL_PARTNER_STORE = null;
+window.INKWELL_CLOUD = (() => {
+  const cfg = window.INKWELL_CLOUD_CONFIG || {};
+  if (!cfg.url || !cfg.key) return null;
+  // One sign-in for the whole site: the counter, Coach Review, Início, Trocas and the Inkwell app itself
+  // (its supabase-js client uses this same storage key), so signing in or out on one page does it on all.
+  const KEY = "inkwell-counter-auth";
+  const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || "null"); } catch { return null; } };
+  let sess = load();
+  const recent = new Map();   // shared reads (see shared() below)
+  // POST calls that only read (STABLE functions in the database, which cannot write) or only add page statistics
+  // (track): they keep the shared reads. Any other POST, PATCH or DELETE is a write and clears them; a function not
+  // listed here is taken as a write, so a missing name costs a repeated request, never an old answer.
+  const READ_RPC = /^rpc\/(my_[a-z_]+|feed_posts|search_all|communities_list|example_profiles|friend_decks|find_player_decks|shared_collections|friend_collection|friends_lending|share_invite_info|achievements_by_ids|achievements_of|public_profile|track)(\?|$)/;
+  const store = (x) => { sess = x; recent.clear(); try { if (x) localStorage.setItem(KEY, JSON.stringify(x)); else localStorage.removeItem(KEY); } catch { /* private mode */ } };
+  const headers = (tok) => ({ apikey: cfg.key, "Content-Type": "application/json", ...(tok ? { Authorization: `Bearer ${tok}` } : {}) });
+  const claims = (jwt) => { try { return JSON.parse(atob(jwt.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))); } catch { return {}; } };
+  const session = (r) => {   // the same shape supabase-js keeps, so both read each other's session
+    const c = claims(r.access_token);
+    const expires_at = r.expires_at || c.exp || Math.floor(Date.now() / 1000) + (r.expires_in || 3600);
+    return { access_token: r.access_token, refresh_token: r.refresh_token, token_type: "bearer",
+      expires_in: r.expires_in || Math.max(0, expires_at - Math.floor(Date.now() / 1000)), expires_at,
+      user: { ...(r.user || {}), id: r.user?.id || c.sub, email: r.user?.email || c.email } };
+  };
+
+  // Magic link opened in this same browser: tokens arrive in the URL fragment.
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.get("access_token") && h.get("refresh_token")) {
+    store(session({ access_token: h.get("access_token"), refresh_token: h.get("refresh_token"), expires_in: +h.get("expires_in") || 3600 }));
+    history.replaceState(null, "", location.pathname + location.search);
+    window.INKWELL_FROM_LINK = true;   // this tab was opened by the e-mail link (the guest editor tells the original tab apart)
+  } else if (h.get("error_code") || h.get("error")) {
+    // The e-mail link didn't work (already used or expired): Supabase sends back #error=…&error_code=otp_expired.
+    // Some mail services (Outlook/Hotmail) open links by themselves to scan them, which uses the link up.
+    history.replaceState(null, "", location.pathname + location.search);
+    window.INKWELL_LINK_FAILED = h.get("error_code") || h.get("error");
+  }
+
+  // One refresh at a time. A page fires ~15 calls at once when it opens; with an expired token (a phone waking up
+  // after an hour) each one used to refresh on its own with the same refresh token — 16 refreshes in one second,
+  // Supabase answering 500 to some, and a page that could end up signed out. Now the calls of this page share one
+  // refresh, and pages of other tabs wait their turn (Web Locks) and pick up the tokens the first one saved.
+  let refreshing = null;
+  async function token() {
+    sess = load();   // another page (or the Inkwell app) may have signed in, out, or refreshed the tokens meanwhile
+    if (!sess) return null;
+    if (sess.expires_at - 60 > Date.now() / 1000) return sess.access_token;
+    if (!refreshing) {
+      const run = () => refresh();
+      refreshing = (navigator.locks?.request ? navigator.locks.request("inkwell-auth-refresh", run) : run())
+        .finally(() => { refreshing = null; });
+    }
+    return refreshing;
+  }
+  // a 401: refresh on the next call — unless that token was already replaced (a call that left before a refresh)
+  function expire(tok) { const now = load(); if (now && now.access_token === tok) store({ ...now, expires_at: 0 }); }
+  async function refresh() {
+    sess = load();   // inside the lock: another tab may have just refreshed
+    if (!sess) return null;
+    if (sess.expires_at - 60 > Date.now() / 1000) return sess.access_token;
+    const used = sess.refresh_token;
+    const r = await fetch(`${cfg.url}/auth/v1/token?grant_type=refresh_token`, { method: "POST", headers: headers(), body: JSON.stringify({ refresh_token: used }) });
+    if (r.status === 400 || r.status === 401) {
+      const now = load();   // a page that refreshed at the same moment already saved newer tokens: keep them
+      if (now && now.refresh_token !== used && now.expires_at - 60 > Date.now() / 1000) { sess = now; return sess.access_token; }
+      store(null); return null;   // signed out elsewhere
+    }
+    if (!r.ok) throw new Error(`refresh ${r.status}`);
+    store(session(await r.json()));
+    return sess.access_token;
+  }
+
+  // Supabase Auth endpoints used by the passkeys (same requests supabase-js makes)
+  async function auth(path, { method = "POST", body, tok } = {}) {
+    const r = await fetch(`${cfg.url}/auth/v1/${path}`, { method, headers: { ...headers(tok), "X-Supabase-Api-Version": "2024-01-01" }, body: body === undefined ? undefined : JSON.stringify(body) });
+    let j = null; try { j = r.status === 204 ? null : await r.json(); } catch { /* no body */ }
+    if (!r.ok) throw Object.assign(new Error(`auth ${path} ${r.status}`), { status: r.status, why: String(j?.msg || j?.message || j?.error_description || "").slice(0, 200), code: j?.error_code || j?.code });
+    return j;
+  }
+  const b64u = { dec: (s) => Uint8Array.from(atob(String(s).replace(/-/g, "+").replace(/_/g, "/") + "===".slice((String(s).length + 3) % 4)), (c) => c.charCodeAt(0)).buffer,
+    enc: (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "") };
+  const ids = (list) => (list || []).map((c) => ({ ...c, id: b64u.dec(c.id), type: c.type || "public-key" }));
+  const pkRequest = (o) => (typeof PublicKeyCredential.parseRequestOptionsFromJSON === "function" ? PublicKeyCredential.parseRequestOptionsFromJSON(o)
+    : { ...o, challenge: b64u.dec(o.challenge), ...(o.allowCredentials?.length ? { allowCredentials: ids(o.allowCredentials) } : {}) });
+  const pkCreate = (o) => (typeof PublicKeyCredential.parseCreationOptionsFromJSON === "function" ? PublicKeyCredential.parseCreationOptionsFromJSON(o)
+    : { ...o, challenge: b64u.dec(o.challenge), user: { ...o.user, id: b64u.dec(o.user.id) }, ...(o.excludeCredentials?.length ? { excludeCredentials: ids(o.excludeCredentials) } : {}) });
+  function pkJSON(c) {   // the credential as JSON (WebAuthn level 3 toJSON, or by hand for older browsers)
+    if (typeof c.toJSON === "function") return c.toJSON();
+    const r = c.response, out = { id: c.id, rawId: c.id, type: "public-key", clientExtensionResults: c.getClientExtensionResults?.() || {}, authenticatorAttachment: c.authenticatorAttachment || undefined, response: { clientDataJSON: b64u.enc(r.clientDataJSON) } };
+    if (r.attestationObject) out.response.attestationObject = b64u.enc(r.attestationObject);
+    if (r.authenticatorData) Object.assign(out.response, { authenticatorData: b64u.enc(r.authenticatorData), signature: b64u.enc(r.signature), userHandle: r.userHandle ? b64u.enc(r.userHandle) : undefined });
+    return out;
+  }
+
+  // Authenticated call to the database's REST API (used by Coach Review). Errors carry a short code.
+  // anon: true also works signed out (the publishable key), for the few functions open to visitors
+  async function api(path, { method = "GET", body, prefer, anon = false, keepalive = false, read = false } = {}) {
+    if (method !== "GET" && !read && !READ_RPC.test(path)) recent.clear();   // a write (profile saved, friend added…): no shared answer from before it
+    const tok = await token();
+    if (!tok && !anon) throw Object.assign(new Error("signed out"), { code: "auth" });
+    const r = await fetch(`${cfg.url}/rest/v1/${path}`, {
+      method, keepalive, headers: { ...headers(tok), ...(prefer ? { Prefer: prefer } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
+    if (r.status === 401) expire(tok);
+    if (!r.ok) {
+      const code = r.status === 401 || r.status === 403 ? "permission" : r.status === 400 || r.status === 409 || r.status === 413 ? "invalid_argument" : "unavailable";
+      // the database's own reason (e.g. "adults_only", "event_full", "too_many_friend_requests") goes in the message,
+      // so a page can tell the person what happened
+      let why = ""; try { why = String((await r.json())?.message || "").slice(0, 200); } catch { /* no body */ }
+      throw Object.assign(new Error(`${method} ${path.split("?")[0]} ${r.status}${why ? `: ${why}` : ""}`), { code, status: r.status, why });
+    }
+    const text = await r.text();
+    return text ? JSON.parse(text) : null;
+  }
+
+  // The same read asked twice as a page opens (the top bar and the page both want rpc/my_profile and rpc/my_home):
+  // whoever asks first sends it, whoever asks within 5 s gets the same answer. Only for reads with no arguments.
+  // Forgotten on any write and on any change of session (sign in, sign out, another account, token refresh).
+  function shared(path) {
+    const k = (load()?.user?.id || "") + " " + path, hit = recent.get(k);
+    if (hit && Date.now() - hit.at < 5000) return hit.p;
+    const p = api(path, { method: "POST", body: {}, read: true });
+    recent.set(k, { at: Date.now(), p });
+    p.catch(() => recent.delete(k));   // a failure is not shared: the next caller tries again
+    return p;
+  }
+
+  // The player's collections (public.inkwell_profiles). A new account has none yet, and every collection, deck
+  // and wishlist save needs one, so the first visit creates an empty "principal" collection, then reads again.
+  async function collections(select) {
+    const q = `inkwell_profiles?select=${select}&order=updated_at.desc`;
+    const r = await api(q);
+    if (Array.isArray(r) && r.length) return r;
+    const id = load()?.user?.id;
+    if (!id) return r;
+    await api("inkwell_profiles?on_conflict=user_id,profile", { method: "POST", prefer: "resolution=ignore-duplicates,return=minimal",
+      body: { user_id: id, profile: "principal", schema: 2, data: { _schema: 2, collection: {}, decks: [], wishlist: {} } } });
+    return api(q);
+  }
+
+  // Storage (supabase/achievements.sql): upload one file to a private bucket, signed links to see files, remove files.
+  async function storage(path, { method = "POST", body, type = "application/json" } = {}) {
+    if (!path.startsWith("object/sign/")) recent.clear();   // an upload or a removal is a write too
+    const tok = await token();
+    const r = await fetch(`${cfg.url}/storage/v1/${path}`, { method, headers: { ...headers(tok), "Content-Type": type }, body: type === "application/json" && body !== undefined ? JSON.stringify(body) : body });
+    if (!r.ok) { let why = ""; try { why = String((await r.json())?.message || "").slice(0, 200); } catch { /* */ } throw Object.assign(new Error(`storage ${r.status}${why ? `: ${why}` : ""}`), { status: r.status, why }); }
+    const t = await r.text(); return t ? JSON.parse(t) : null;
+  }
+  const upload = (bucket, name, blob) => storage(`object/${bucket}/${name.split("/").map(encodeURIComponent).join("/")}`, { body: blob, type: blob.type || "application/octet-stream" });
+  async function signed(bucket, names, seconds = 3600) {
+    if (!names.length) return {};
+    const r = await storage(`object/sign/${bucket}`, { body: { expiresIn: seconds, paths: names } }).catch(() => []);
+    const out = {}; for (const x of r || []) if (x?.signedURL && !x.error) out[x.path] = `${cfg.url}/storage/v1${x.signedURL}`; return out;
+  }
+  const removeFiles = (bucket, names) => (names.length ? storage(`object/${bucket}`, { method: "DELETE", body: { prefixes: names } }) : Promise.resolve(null));
+
+  // an Edge Function by GET (signed in or not: the publishable key is enough for public ones)
+  async function fn(name, params = {}) {
+    const tok = sess ? await token().catch(() => null) : null;
+    const r = await fetch(`${cfg.url}/functions/v1/${name}?${new URLSearchParams(params)}`, { headers: headers(tok) });
+    if (!r.ok) throw Object.assign(new Error(`${name} ${r.status}`), { status: r.status });
+    return r.json();
+  }
+
+  // Why a call failed, in words a page can show (and a phone log can tell apart): no internet, a connection that
+  // dropped, a session that is no longer valid, the server, or something else.
+  function why(e) {
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return "offline";
+    if (e?.code === "auth" || e?.status === 401 || e?.status === 403 || e?.code === "permission") return "session";
+    if (e?.status >= 500) return "server";
+    if (e instanceof TypeError || (e && e.status == null && /fetch|network|load failed/i.test(String(e.message || e)))) return "network";
+    return "other";
+  }
+  // A read that may meet a phone's network still waking up (an app just opened, a WebView before the radio is ready):
+  // up to two more tries, 1 s and 3 s later, only for a dropped connection — never for a session or server answer.
+  async function retrying(fnc, waits = [1000, 3000]) {
+    for (let k = 0; ; k++) {
+      try { return await fnc(); } catch (e) {
+        if (k >= waits.length || why(e) !== "network") throw e;
+        await new Promise((ok) => setTimeout(ok, waits[k]));
+      }
+    }
+  }
+
+  return {
+    api, shared, collections, fn, upload, signed, removeFiles, why, retrying,
+    user: () => { sess = load(); return sess ? { id: sess.user?.id, email: sess.user?.email } : null; },
+    status: () => { sess = load(); return sess ? { signedIn: true, email: sess.user?.email || "" } : { signedIn: false }; },
+    async requestCode(email) {
+      const redirect = cfg.redirect ? new URL(cfg.redirect, location.href).href : location.href.split("#")[0];
+      // where to come back after the confirmation page (/entrar/), same site only
+      try { localStorage.setItem("inkwell-return", JSON.stringify({ path: location.pathname + location.search, at: Date.now() })); } catch { /* private mode */ }
+      const r = await fetch(`${cfg.url}/auth/v1/otp?redirect_to=${encodeURIComponent(redirect)}`, { method: "POST", headers: headers(), body: JSON.stringify({ email, create_user: true }) });
+      if (!r.ok) throw Object.assign(new Error(`otp ${r.status}`), { status: r.status });
+    },
+    async verify(email, code) {
+      const r = await fetch(`${cfg.url}/auth/v1/verify`, { method: "POST", headers: headers(), body: JSON.stringify({ type: "email", email, token: String(code).replace(/\s/g, "") }) });
+      if (!r.ok) throw Object.assign(new Error(`verify ${r.status}`), { status: r.status });
+      store(session(await r.json()));
+    },
+    // The e-mail's own link to /entrar/?h=<token hash>: signs in only when the person presses the button there,
+    // so a mail scanner that just opens the link doesn't use it up.
+    async verifyHash(tokenHash, type = "email") {
+      const r = await fetch(`${cfg.url}/auth/v1/verify`, { method: "POST", headers: headers(), body: JSON.stringify({ type, token_hash: String(tokenHash) }) });
+      if (!r.ok) throw Object.assign(new Error(`verify ${r.status}`), { status: r.status });
+      store(session(await r.json()));
+    },
+    // ---------- passkeys (Face ID / digital / chave do aparelho) — Supabase Auth, experimental (Authentication → Passkeys;
+    // relying party inkwell.com.br). The e-mail code stays: a passkey is created only after signing in with it once.
+    passkeySupported: () => typeof window.PublicKeyCredential === "function" && !!navigator.credentials?.get && (location.protocol === "https:" || location.hostname === "localhost"),
+    async passkeySignIn() {
+      const o = await auth("passkeys/authentication/options", { body: {} });
+      const cred = await navigator.credentials.get({ publicKey: pkRequest(o.options || o) });
+      if (!cred) throw Object.assign(new Error("passkey cancelled"), { code: "cancelled" });
+      const r = await auth("passkeys/authentication/verify", { body: { challenge_id: o.challenge_id, credential: pkJSON(cred) } });
+      const s = r?.access_token ? r : r?.session;
+      if (!s?.access_token) throw new Error("passkey: no session");
+      store(session(s));
+    },
+    async passkeyRegister() {
+      const tok = await token(); if (!tok) throw Object.assign(new Error("signed out"), { code: "auth" });
+      const o = await auth("passkeys/registration/options", { body: {}, tok });
+      const cred = await navigator.credentials.create({ publicKey: pkCreate(o.options || o) });
+      if (!cred) throw Object.assign(new Error("passkey cancelled"), { code: "cancelled" });
+      return auth("passkeys/registration/verify", { body: { challenge_id: o.challenge_id, credential: pkJSON(cred) }, tok });
+    },
+    async passkeys() { const tok = await token(); return tok ? auth("passkeys", { method: "GET", tok }) : []; },
+    async passkeyDelete(id) { const tok = await token(); if (tok) await auth(`passkeys/${encodeURIComponent(id)}`, { method: "DELETE", tok }); },
+    signOut() {
+      const old = sess; store(null);
+      if (old) fetch(`${cfg.url}/auth/v1/logout`, { method: "POST", headers: headers(old.access_token) }).catch(() => {});
+    },
+    async send(logs) {
+      const tok = await token();   // also reloads sess
+      if (!tok) return false;
+      const rows = logs.map((l) => ({ user_id: sess.user.id, game_id: l.game_id, source: l.source, played_at: l.played_at, log: l }));
+      const r = await fetch(`${cfg.url}/rest/v1/game_logs?on_conflict=user_id,game_id`, {
+        method: "POST", headers: { ...headers(tok), Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(rows) });
+      if (r.status === 401) expire(tok);   // force a refresh on the next try
+      return r.ok;
+    },
+  };
+})();
+</script>
+<style>
+/* layout only — components come from ../ui/tokens.css */
+.ms-kinds { margin: var(--sp-2) 0 var(--sp-4); }
+.ms-kinds-line { margin: 0 0 4px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ms-kinds summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; color: var(--text-2); }
+.ms-kind-list { margin: var(--sp-2) 0 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: var(--fs-small); color: var(--text-2); }
+.ev-tag { display: inline-flex; align-items: center; min-height: 22px; padding: 0 8px; border-radius: var(--r-pill); font-size: var(--fs-micro); font-weight: 700; background: var(--accent-soft); color: var(--accent-ink); }
+.ev-tag.community { background: var(--surface-3); color: var(--text); }
+.ev-tag.local { background: var(--win-soft); color: var(--text); }
+.ms-filters { display: grid; gap: var(--sp-3); grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); margin: var(--sp-3) 0; }
+.ms-filters label { display: grid; gap: 4px; font-size: var(--fs-small); font-weight: 600; }
+.ms-filters select { min-height: 44px; }
+.ms-evidence { font-size: var(--fs-small); color: var(--text-2); margin: var(--sp-2) 0 var(--sp-3); }
+.ms-evidence b { color: var(--text); }
+.ms-num { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ms-num small { display: block; color: var(--text-2); font-size: var(--fs-micro); }
+.ms-bar { display: block; height: 4px; margin-top: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.ms-bar i { display: block; height: 100%; background: var(--accent); }
+.ms-trend { display: grid; gap: var(--sp-2); }
+.ms-trend .row-t { display: flex; gap: var(--sp-2); align-items: baseline; flex-wrap: wrap; padding: var(--sp-2) 0; border-bottom: 1px solid var(--line); }
+.ms-trend .name { flex: 1 1 200px; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.ms-up { color: var(--win); font-weight: 700; } .ms-down { color: var(--loss); font-weight: 700; } .ms-flat { color: var(--text-2); }
+table.tbl caption { text-align: left; font-size: var(--fs-small); color: var(--text-2); padding-bottom: var(--sp-2); }
+@media (max-width: 560px) { table.tbl td, table.tbl th { padding: 6px 4px; } .ms-hide-sm { display: none; } }
+</style>
+
+<main class="page" id="page">
+  <div class="page-head"><div><h1 id="title">Meta competitivo</h1><p class="sub" id="sub"></p></div></div>
+  <div id="app" aria-live="polite"></div>
+</main>
+
+<script>
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  let lang = "pt"; try { lang = localStorage.getItem("inkwell-lang") || "pt"; } catch { /* */ }
+  const T = (pt, en) => (lang === "en" ? en : pt);
+  const LOC = lang === "en" ? "en" : "pt-BR";
+  $("title").textContent = T("Meta competitivo", "Competitive meta");
+  $("sub").textContent = T("Cartas mais presentes em listas de torneio de Core Constructed.", "Cards most included in Core Constructed tournament lists.");
+  document.title = T("Meta competitivo · Inkwell", "Competitive meta · Inkwell");
+
+  const INK_PT = { amber: "Âmbar", amethyst: "Ametista", emerald: "Esmeralda", ruby: "Rubi", sapphire: "Safira", steel: "Aço" };
+  const inkName = (k) => (lang === "en" ? k.charAt(0).toUpperCase() + k.slice(1) : INK_PT[k] || k);
+  const pairLabel = (key) => String(key || "").split("-").filter(Boolean).map(inkName).join(" + ");
+  const archLabel = (id, inks) => (inks && id === inks ? pairLabel(id) : id);
+  const pct = (f) => (f?.denominator ? Math.round((f.numerator / f.denominator) * 100) : 0);
+  const dateFmt = (iso) => new Date(iso.length === 10 ? iso + "T12:00:00" : iso).toLocaleDateString(LOC, { day: "numeric", month: "short", year: "numeric" });
+  const frac = (f) => T(`${f.numerator} de ${f.denominator} listas`, `${f.numerator} of ${f.denominator} lists`);
+
+  // the three kinds of evidence, never mixed (tools/meta-scout/artifact.mjs, EVIDENCE)
+  function kinds(E, on) {
+    const K = ["tournament", "community", "local"];
+    return `<section class="ms-kinds" aria-label="${esc(T("Tipos de dado", "Kinds of data"))}" data-testid="ms-kinds">
+      <p class="ms-kinds-line">${esc(T("Nesta página:", "On this page:"))} <span class="ev-tag">${esc(T(E[on].pt, E[on].en))}</span> <span class="small quiet">${esc(T(E[on].note_pt, E[on].note_en))}</span></p>
+      <details><summary class="small">${esc(T("Os três tipos de dado do Inkwell", "Inkwell's three kinds of data"))}</summary>
+        <ul class="ms-kind-list">${K.map((k) => `<li data-kind="${k}"${k === on ? ' aria-current="true"' : ""}><span class="ev-tag ${k === "tournament" ? "" : k}">${esc(T(E[k].pt, E[k].en))}</span> ${esc(T(E[k].note_pt, E[k].note_en))}</li>`).join("")}</ul></details></section>`;
+  }
+
+  function unavailable(E, reason) {
+    $("app").innerHTML = `${kinds(E, "tournament")}
+      <section class="notice ask" data-testid="ms-unavailable" data-reason="${esc(reason)}" role="status">
+        <i class="ic i-info" aria-hidden="true"></i>
+        <span class="t"><b>${esc(T("Dados de torneio ainda indisponíveis", "Tournament data not available yet"))}</b>
+        ${esc(T("O Inkwell só mostra estatísticas de torneio vindas de fontes que autorizam esse uso. A fonte principal está em processo de aprovação. Até lá, esta página não mostra rankings, percentuais nem tendências.",
+          "Inkwell only shows tournament statistics from sources that allow it. The main source is being approved. Until then, this page shows no rankings, percentages or trends."))}</span>
+      </section>
+      <section class="card inset stack" style="margin-top:var(--sp-4);padding:var(--sp-4);gap:var(--sp-2)" data-testid="ms-coming">
+        <h2 style="margin:0;font-size:var(--fs-h3)">${esc(T("O que vai aparecer aqui", "What will show here"))}</h2>
+        <ul style="margin:0;padding-left:1.2em;display:grid;gap:4px">
+          <li>${esc(T("As cartas mais presentes em listas de torneio Core, nos últimos 15, 30, 60 ou 90 dias.", "The cards most included in Core tournament lists in the last 15, 30, 60 or 90 days."))}</li>
+          <li>${esc(T("Filtros por tintas e arquétipo, sempre com o número de listas e eventos analisados.", "Filters by inks and archetype, always with the number of lists and events analysed."))}</li>
+          <li>${esc(T("Cartas que estão sendo mais ou menos usadas, só quando a amostra sustenta a conclusão.", "Cards being used more or less, only when the sample supports it."))}</li>
+        </ul>
+        <p class="small quiet" style="margin:0">${esc(T("Enquanto isso, a análise do seu próprio deck continua em Decks › Análise e Faltando.", "Meanwhile, your own deck's analysis is still in Decks › Analysis and Missing."))}</p>
+        <div class="row"><a class="btn" href="../decks/">${esc(T("Abrir meus decks", "Open my decks"))}</a></div>
+      </section>`;
+  }
+
+  // state in the address, so a view can be shared and the back button works
+  const qs = new URLSearchParams(location.search);
+  let win = [15, 30, 60, 90].includes(+qs.get("p")) ? +qs.get("p") : 30, inks = qs.get("inks") || "", arch = qs.get("arch") || "";
+  const keepState = () => { const q = new URLSearchParams(); if (win !== 30) q.set("p", win); if (inks) q.set("inks", inks); if (arch) q.set("arch", arch); history.replaceState(null, "", q.toString() ? `?${q}` : location.pathname); };
+
+  function render(A, M) {
+    const w = A.windows[win];
+    const opts = M.archetypeOptions(w, inks);
+    if (arch && !opts.some((a) => a.id === arch)) arch = "";
+    const v = M.rankingView(w, { inks, archetype: arch });
+    const src = A.sources.map((s) => `<a href="${esc(s.url)}" rel="noopener" target="_blank">${esc(s.name)}</a>`).join(", ");
+    const head = `<p class="ms-evidence" data-testid="ms-evidence">${esc(T("Período", "Period"))} <b>${dateFmt(v.period.from)} – ${dateFmt(v.period.to)}</b> · <b>${v.events}</b> ${esc(T("eventos", "events"))} · <b>${v.lists}</b> ${esc(T("listas", "lists"))}${v.segment ? ` (${esc(T("recorte", "filtered"))}: <b>${v.segment.lists}</b> ${esc(T("listas de", "lists from"))} <b>${v.segment.events}</b> ${esc(T("eventos", "events"))})` : ""} · ${esc(T("Fonte", "Source"))}: ${src} · ${esc(T("Atualizado em", "Updated"))} ${dateFmt(A.generated_at)}</p>
+      <p class="small quiet" data-testid="ms-measure">${esc(T("Mede a inclusão de cartas em listas de torneio. Não mede cartas jogadas em partidas, nem o desempenho da carta.", "Measures card inclusion in tournament lists. Not cards played in matches, nor a card's performance."))}</p>`;
+    const filters = `<form class="ms-filters" data-testid="ms-filters" onsubmit="return false">
+        <label>${esc(T("Formato", "Format"))}<select id="fFmt" disabled aria-describedby="fFmtNote"><option>Core Constructed</option></select><span id="fFmtNote" class="small quiet">${esc(T("Só Core", "Core only"))}</span></label>
+        <label>${esc(T("Período", "Period"))}<select id="fWin" data-testid="ms-period">${[15, 30, 60, 90].map((d) => `<option value="${d}"${d === win ? " selected" : ""}>${esc(T(`Últimos ${d} dias`, `Last ${d} days`))}</option>`).join("")}</select></label>
+        <label>${esc(T("Tintas", "Inks"))}<select id="fInks" data-testid="ms-inks"><option value="">${esc(T("Todas", "All"))}</option>${w.ink_pairs.map((p) => `<option value="${esc(p.id)}"${p.id === inks ? " selected" : ""}>${esc(pairLabel(p.id))} (${p.lists})</option>`).join("")}</select></label>
+        <label>${esc(T("Arquétipo", "Archetype"))}<select id="fArch" data-testid="ms-arch"><option value="">${esc(T("Todos", "All"))}</option>${opts.map((a) => `<option value="${esc(a.id)}"${a.id === arch ? " selected" : ""}>${esc(archLabel(a.id, a.inks))} (${a.lists})</option>`).join("")}</select></label>
+      </form>`;
+    let body;
+    if (v.reason) {
+      const msg = v.reason === "none" ? T("Nenhuma lista neste recorte e período.", "No lists in this filter and period.")
+        : T("Evidência insuficiente para este recorte: ", "Not enough evidence for this filter: ") + v.reason;
+      body = `<section class="notice warn" data-testid="ms-insufficient" role="status"><i class="ic i-info" aria-hidden="true"></i><span class="t"><b>${esc(T("Sem ranking", "No ranking"))}</b>${esc(msg)}</span></section>`;
+    } else {
+      const scope = v.scope === "by_archetype" ? T(`listas do arquétipo ${archLabel(arch, v.segment?.inks)}`, `lists of the ${archLabel(arch, v.segment?.inks)} archetype`)
+        : v.scope === "by_inks" ? T(`listas ${pairLabel(inks)}`, `${pairLabel(inks)} lists`) : T("todas as listas", "all lists");
+      body = `<div class="tbl-wrap"><table class="tbl" data-testid="ms-ranking">
+        <caption>${esc(T(`Cartas por presença em ${scope} (${v.denominator}).`, `Cards by presence in ${scope} (${v.denominator}).`))}</caption>
+        <thead><tr><th scope="col">#</th><th scope="col">${esc(T("Carta", "Card"))}</th><th scope="col">${esc(T("Presente em", "Included in"))}</th><th scope="col">${esc(T("Cópias médias", "Avg. copies"))}</th><th scope="col" class="ms-hide-sm">Top 8</th></tr></thead>
+        <tbody>${v.rows.slice(0, 50).map((c, i) => `<tr data-card="${esc(c.card_id)}"><td>${i + 1}</td><td>${esc(c.card)}</td>
+          <td class="ms-num" data-testid="ms-share">${pct(c.share)}%<small>${esc(frac(c.share))}</small><span class="ms-bar" aria-hidden="true"><i style="width:${pct(c.share)}%"></i></span></td>
+          <td class="ms-num">${c.avg_copies.toLocaleString(LOC, { maximumFractionDigits: 1 })}<small>${esc(T("nas listas com a carta", "in lists with it"))}</small></td>
+          <td class="ms-num ms-hide-sm">${c.top8.denominator ? `${pct(c.top8)}%<small>${esc(T(`${c.top8.numerator} de ${c.top8.denominator} listas Top 8`, `${c.top8.numerator} of ${c.top8.denominator} Top 8 lists`))}</small>` : "—"}</td></tr>`).join("")}</tbody></table></div>
+        <p class="small quiet">${esc(T("Cópias médias e Top 8 são do conjunto todo do período; o Top 8 mostra presença nas listas classificadas, não causa de vitória.", "Average copies and Top 8 are for the whole period; Top 8 shows presence in the lists that placed, not a cause of winning."))}</p>`;
+    }
+    $("app").innerHTML = `${kinds(A.__E, "tournament")}${filters}${head}${body}${trends(A)}`;
+    $("fWin").onchange = (e) => { win = +e.target.value; keepState(); render(A, M); $("fWin").focus(); };
+    $("fInks").onchange = (e) => { inks = e.target.value; keepState(); render(A, M); $("fInks").focus(); };
+    $("fArch").onchange = (e) => { arch = e.target.value; keepState(); render(A, M); $("fArch").focus(); };
+  }
+
+  // growth and decline: a direction only when the offline test says so; otherwise the descriptive change, labelled
+  function trends(A) {
+    const t = A.trends;
+    const title = `<h2 style="font-size:var(--fs-h3);margin:var(--sp-6) 0 var(--sp-2)">${esc(T("Mudanças de uso", "Changes in use"))}</h2>`;
+    if (!t || !t.cards?.length) return `<section data-testid="ms-trends">${title}<p class="small quiet">${esc(t?.reason || T("Sem dados para comparar períodos.", "No data to compare periods."))}</p></section>`;
+    const sigAll = t.cards.filter((c) => c.significant), descAll = t.cards.filter((c) => !c.significant && c.delta_pp !== 0);
+    const sig = sigAll.slice(0, 10), desc = descAll.slice(0, 8);
+    const more = (n, all) => (all > n ? `<p class="small quiet">${esc(T(`e mais ${all - n} cartas`, `and ${all - n} more cards`))}</p>` : "");
+    const row = (c) => `<div class="row-t" data-testid="${c.significant ? "ms-trend-sig" : "ms-trend-desc"}"><span class="name">${esc(c.card)}</span>
+      <span class="ms-num">${pct(c.previous)}% → ${pct(c.current)}%<small>${esc(T(`${c.previous.numerator}/${c.previous.denominator} → ${c.current.numerator}/${c.current.denominator} listas`, `${c.previous.numerator}/${c.previous.denominator} → ${c.current.numerator}/${c.current.denominator} lists`))}</small></span>
+      ${c.significant ? `<span class="${c.direction === "subindo" ? "ms-up" : "ms-down"}">${esc(c.direction === "subindo" ? T("mais usada", "used more") : T("menos usada", "used less"))}</span>` : `<span class="ms-flat">${c.delta_pp > 0 ? "+" : ""}${c.delta_pp.toLocaleString(LOC)} p.p.</span>`}</div>`;
+    return `<section data-testid="ms-trends">${title}
+      <p class="small quiet">${esc(T(`${dateFmt(t.previous.from)}–${dateFmt(t.previous.to)} comparado com ${dateFmt(t.current.from)}–${dateFmt(t.current.to)}.`, `${dateFmt(t.previous.from)}–${dateFmt(t.previous.to)} compared with ${dateFmt(t.current.from)}–${dateFmt(t.current.to)}.`))}
+      ${t.sufficient ? esc(T(" Só aparece como mais ou menos usada a mudança que resiste à variação entre torneios e à correção para muitas cartas testadas.", " Only a change that holds against the variation between tournaments and the correction for many cards tested is shown as used more or less.")) : esc(" " + (t.reason || ""))}</p>
+      <div class="ms-trend">${sig.map(row).join("") || `<p class="small quiet" data-testid="ms-trend-none">${esc(T("Nenhuma mudança com evidência suficiente.", "No change with enough evidence."))}</p>`}</div>${more(sig.length, sigAll.length)}
+      ${desc.length ? `<h3 style="font-size:var(--fs-body);margin:var(--sp-4) 0 var(--sp-1)">${esc(T("Variação descritiva", "Descriptive change"))}</h3><p class="small quiet">${esc(T("Diferenças entre os períodos, sem significância estatística: não indicam tendência.", "Differences between the periods, without statistical significance: not a trend."))}</p><div class="ms-trend">${desc.map(row).join("")}</div>${more(desc.length, descAll.length)}` : ""}
+    </section>`;
+  }
+
+  async function start() {
+    $("app").innerHTML = `<p class="quiet" aria-busy="true">${esc(T("Carregando…", "Loading…"))}</p>`;
+    let M;
+    try { M = await import("../meta-scout/artifact.mjs"); } catch { $("app").innerHTML = `<p class="notice err">${esc(T("Não foi possível carregar esta página.", "Couldn't load this page."))}</p>`; return; }
+    let A = null;
+    try { const r = await fetch("../" + M.ARTIFACT_PATH, { cache: "no-cache" }); if (r.ok) A = await r.json(); } catch { /* unavailable */ }
+    const st = M.artifactStatus(A, { allowSynthetic: window.__inkwellAllowSynthetic === true });   // a test may allow its own synthetic data
+    if (!st.ok) return unavailable(M.EVIDENCE, st.reason);
+    A.__E = M.EVIDENCE;
+    render(A, M);
+  }
+  start();
+})();
+</script>
+<script>window.INKWELL_SHELL = {"page": "meta"};
+/* Inkwell site shell (design v2, Noite): app bar, phone tab bar, account menu and the one sign-in sheet.
+   Markup and classes follow packages/ui/tokens.css (§4 Shell, §11 Sheet); see DESIGN-CHANGES.md.
+   Pages set window.INKWELL_SHELL = { page: "feed" | "cards" | "decks" | "coach" | "trades" } and may call:
+     window.INKWELL_SIGNIN()            open the sign-in sheet
+     window.INKWELL_SHELL_BADGE(n)      set the Trocas count (requests waiting for me)
+   Sign-in uses window.INKWELL_CLOUD (cloud.js): one session for the whole site. */
+(() => {
+  "use strict";
+  let lang = "pt";
+  try { lang = localStorage.getItem("inkwell-lang") || "pt"; } catch { /* */ }
+  const pt = lang === "pt";
+  const T = (p, e) => (pt ? p : e);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const page = (window.INKWELL_SHELL || {}).page || "";
+  const UI = "../ui/";
+  const CLOUD = window.INKWELL_CLOUD;
+  const me = CLOUD?.user();
+  // ---------- site statistics (supabase/site_stats.sql; the admin Painel) ----------
+  // No cookies, no IP: a random code that lives only while this tab is open; signed in or not; phone or computer;
+  // the other site's domain. Nothing is sent from "do not track" browsers or by automated browsers.
+  const STAT_OFF = navigator.webdriver || navigator.globalPrivacyControl === true || navigator.doNotTrack === "1" || window.doNotTrack === "1";
+  let statSid = null;
+  try { statSid = sessionStorage.getItem("inkwell-sid"); if (!/^[a-f0-9]{24}$/.test(statSid || "")) { statSid = [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, "0")).join(""); sessionStorage.setItem("inkwell-sid", statSid); } } catch { statSid = null; }
+  // ---------- price transparency (issue #145, P0-C): one label for every page that shows prices ----------
+  // pr = site/data/prices.json (or null when it didn't load). Says the source, the currency, the date and that it's an
+  // estimate; older than PRICE_STALE_DAYS -> "desatualizados"; missing -> "indisponíveis" (pages keep working without it).
+  const PRICE_STALE_DAYS = 3;
+  // Where one price came from (prices.json schema 2, written by tools/ligalorcana_publish_incremental.py): Liga Lorcana
+  // when the value in use for that finish is the one the Liga collector published (liga_prices) — it stays right if the
+  // nightly TCGplayer job overwrites it — with the time it was collected (ligalorcana_last_valid_at); else TCGplayer
+  // converted. A file with no dollar rate is the old Liga-only file. null: no price for that finish.
+  const FIN = { false: ["nl", "n", "nh"], true: ["fl", "f", "fh"] };
+  window.INKWELL_PRICE_ORIGIN = (pr, id, foil = false) => {
+    const p = pr?.prices?.[id], ks = FIN[!!foil]; if (!p || !ks.some((k) => p[k] != null)) return null;
+    if (!pr.usd_brl) return { liga: true, src: "Liga Lorcana", at: null };
+    // the value pages use is the low one, else the middle one (nl ?? n; fl ?? f): Liga when it is the Liga's
+    const use = (o) => o[ks[0]] ?? o[ks[1]] ?? null, l = pr.liga_prices?.[id], liga = !!l && use(l) != null && use(l) === use(p);
+    return liga ? { liga: true, src: "Liga Lorcana", at: pr.ligalorcana_last_valid_at?.[id]?.[foil ? "foil" : "normal"] || null } : { liga: false, src: "TCGplayer", at: null };
+  };
+  // how many cards carry a Liga price (0 for a TCGplayer-only file), and one short name for the sources of a whole file
+  window.INKWELL_PRICE_LIGA_N = (pr) => (pr?.usd_brl ? Object.keys(pr.liga_prices || {}).length : 0);
+  window.INKWELL_PRICE_SRC = (pr, short = false) => (!pr?.usd_brl ? "Liga Lorcana" : window.INKWELL_PRICE_LIGA_N(pr) ? (short ? "Liga · TCG" : T("Liga Lorcana e TCGplayer", "Liga Lorcana and TCGplayer")) : "TCGplayer");
+  // the label next to one price: "Liga Lorcana · 18 de nov." / "TCGplayer"
+  window.INKWELL_PRICE_ORIGIN_LABEL = (pr, id, foil = false) => { const o = window.INKWELL_PRICE_ORIGIN(pr, id, foil); if (!o) return "";
+    const at = Date.parse(o.at || ""); return o.src + (at ? " · " + new Date(at).toLocaleDateString(pt ? "pt-BR" : "en", { day: "numeric", month: "short" }) : ""); };
+  window.INKWELL_PRICE_NOTE = (pr) => {
+    const at = Date.parse(pr?.generated_at || ""), ok = !!(pr && pr.prices && Object.keys(pr.prices).length && at);
+    if (!ok) return { ok: false, stale: false, text: T("Preços indisponíveis no momento. Deck e coleção funcionam normalmente; os valores voltam quando a fonte responder.", "Prices are unavailable right now. Decks and collection work as usual; values come back when the source answers.") };
+    const days = (Date.now() - at) / 864e5, when = new Date(at).toLocaleDateString(pt ? "pt-BR" : "en", { day: "numeric", month: "short", year: "numeric" });
+    const rate = pr.usd_brl ? String(pr.usd_brl).replace(".", pt ? "," : ".") : null, liga = window.INKWELL_PRICE_LIGA_N(pr);
+    const tcg = rate ? T(`preço de mercado do TCGplayer (em dólar) convertido a R$ ${rate}`, `TCGplayer market price (in dollars) converted at R$ ${rate}`) : "";
+    const src = !rate ? "Liga Lorcana" : liga ? T(`Liga Lorcana em ${liga} ${liga === 1 ? "carta" : "cartas"}; nas demais, ${tcg}`, `Liga Lorcana for ${liga} ${liga === 1 ? "card" : "cards"}; for the rest, ${tcg}`) : tcg;
+    if (days > PRICE_STALE_DAYS) return { ok: true, stale: true, date: when, text: T(`Preços desatualizados: última atualização em ${when}. Valores em reais, apenas indicativos (${src}).`, `Prices are out of date: last updated ${when}. Values in reais, only indicative (${src}).`) };
+    return { ok: true, stale: false, date: when, text: T(`Valores indicativos em reais: ${src}, atualizado em ${when}. Não é oferta de venda.`, `Indicative values in reais: ${src}, updated ${when}. Not an offer to sell.`) };
+  };
+  window.INKWELL_PRICE_NOTE_HTML = (pr, extra = "") => { const n = window.INKWELL_PRICE_NOTE(pr);
+    return `<p class="small ${n.ok && !n.stale ? "faint" : "price-warn"}" data-testid="price-note" data-state="${!n.ok ? "unavailable" : n.stale ? "stale" : "ok"}">${n.ok && !n.stale ? "" : '<i class="ic i-alert"></i> '}${esc(n.text)}${extra ? " " + esc(extra) : ""}</p>`; };
+  const statDev = () => (matchMedia("(pointer: coarse)").matches || innerWidth < 700 ? "mobile" : "desktop");
+  const statRef = () => { try { const h = document.referrer ? new URL(document.referrer).hostname.toLowerCase() : ""; return h && h !== location.hostname ? h.replace(/^www\./, "").slice(0, 60) : null; } catch { return null; } };
+  const statSend = (kind, name) => {
+    if (STAT_OFF || !statSid || !CLOUD || !page) return;
+    CLOUD.api("rpc/track", { method: "POST", prefer: "return=minimal", anon: true, keepalive: true, body: { p_sid: statSid, p_page: page, p_kind: kind, p_name: name || null, p_ref: kind === "view" ? statRef() : null, p_dev: statDev() } }).catch(() => {});
+  };
+  // pages call INKWELL_TRACK("scan_open") etc.; each action counts once per page view
+  const statDone = new Set();
+  // the account was just created (the e-mail code also signs in people who already have one): created under 15 min ago
+  window.INKWELL_NEW_ACCOUNT = () => { try { const u = JSON.parse(localStorage.getItem("inkwell-counter-auth") || "null")?.user; const t = Date.parse(u?.created_at || ""); return !!t && Date.now() - t < 15 * 60000; } catch { return false; } };
+  window.INKWELL_TRACK = (name) => { if (!/^[a-z_]{1,30}$/.test(name || "") || statDone.has(name)) return; statDone.add(name); statSend("action", name); };
+  statSend("view");
+  // Every module stays in the top bar (design "The Great Illuminary", 26/10/2026). On phones the bottom bar has
+  // the four main places plus "Mais", which lists the rest; nothing is hidden behind the account menu only.
+  const NAV = [
+    ["feed", "../feed/", T("Início", "Home"), "home"],
+    ["cards", "../colecao/", T("Coleção", "Collection"), "cards"],
+    ["decks", "../decks/", "Decks", "decks"],
+    ["communities", "../comunidades/", T("Comunidades", "Communities"), "users"],
+    ["coach", "../coach/", T("Jogos", "Games"), "games"],
+    ["events", "../eventos/", T("Eventos", "Events"), "calendar"],
+    ["meta", "../meta/", T("Meta", "Meta"), "chart"],   // Meta Scout: tournament evidence (shows "unavailable" until a source is authorized)
+    ["trades", "../trades/", T("Trocas", "Trades"), "trades"],
+    ["prices", "../precos/", T("Preços", "Prices"), "coins"],
+  ];
+  const TABS = ["feed", "cards", "decks", "communities"];
+  const MORE = NAV.filter(([k]) => !TABS.includes(k));
+  let theme = "dia"; try { theme = localStorage.getItem("inkwell-theme") === "noite" ? "noite" : "dia"; } catch { /* */ }
+  const cur = (k) => (k === page ? ' aria-current="page"' : "");
+
+  if (!document.querySelector('link[rel="manifest"]')) {
+    document.head.insertAdjacentHTML("beforeend", `<link rel="manifest" href="../inkwell.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Inkwell">`);
+  }
+  const bar = document.createElement("header");
+  bar.className = me ? "appbar signed" : "appbar";   // signed in: fewer controls in the bar (theme and language are in the account menu)
+  // the other language, one tap away: the US flag switches to English, the Brazilian flag to Portuguese
+  const FLAG_US = '<svg viewBox="0 0 30 20" width="24" height="16" aria-hidden="true"><rect width="30" height="20" fill="#b22234"/><g fill="#fff">' + [1, 3, 5, 7, 9, 11].map((i) => `<rect y="${(i * 20) / 13}" width="30" height="${20 / 13}"/>`).join("") + '</g><rect width="13" height="10.77" fill="#3c3b6e"/><g fill="#fff">' + [[2, 2], [5, 2], [8, 2], [11, 2], [3.5, 4.5], [6.5, 4.5], [9.5, 4.5], [2, 7], [5, 7], [8, 7], [11, 7], [3.5, 9.3], [6.5, 9.3], [9.5, 9.3]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r=".7"/>`).join("") + '</g></svg>';
+  const FLAG_BR = '<svg viewBox="0 0 30 20" width="24" height="16" aria-hidden="true"><rect width="30" height="20" fill="#009c3b"/><path d="M15 2.2 27.6 10 15 17.8 2.4 10z" fill="#ffdf00"/><circle cx="15" cy="10" r="4.6" fill="#002776"/><path d="M10.6 9.1c2.9-.6 6.2-.2 8.8 1.1" stroke="#fff" stroke-width=".8" fill="none"/></svg>';
+  const flagBtn = `<button type="button" class="btn ghost icon flag-btn" id="iwFlag" data-testid="lang-flag" lang="${pt ? "en" : "pt-BR"}" aria-label="${pt ? "Switch to English" : "Mudar para português"}" title="${pt ? "English" : "Português"}">${pt ? FLAG_US : FLAG_BR}</button>`;
+  bar.innerHTML = `<div class="appbar-in"><a class="brand" href="../feed/">\u003Cimg src="../ink/logo-coin.png" alt="" width="32" height="32">Inkwell</a>
+    <nav class="sections" aria-label="${T("Seções", "Sections")}">${NAV.map(([k, href, label, ic]) => `<a href="${href}"${cur(k)} data-iw="${k}"><i class="ic i-${ic}"></i>${label}${k === "trades" ? '<span class="count" data-trades-count hidden></span>' : ""}</a>`).join("")}</nav>
+    <div class="end">
+      ${me ? "" : `<button type="button" class="btn ghost icon" id="iwTheme" aria-pressed="${theme === "noite"}" aria-label="${theme === "noite" ? T("Usar o tema claro", "Use the light theme") : T("Usar o tema escuro", "Use the dark theme")}"><i class="ic ${theme === "noite" ? "i-sun" : "i-moon"}"></i></button>`}
+      <a class="btn ghost counter-btn" href="../counter/" aria-label="${T("Abrir o Contador", "Open the Counter")}"><i class="ic i-counter"></i><span>${T("Contador", "Counter")}</span></a>
+      ${me ? "" : flagBtn}
+      ${me ? `<button type="button" class="btn ghost icon" id="iwFind" aria-label="${T("Buscar pessoas e comunidades", "Search people and communities")}" aria-haspopup="dialog" aria-expanded="false" title="${T("Buscar", "Search")} ( / )"><i class="ic i-search"></i></button>` : ""}
+      ${me ? `<button type="button" class="btn ghost icon bell-btn" id="iwBell" aria-label="${T("Notificações", "Notifications")}" aria-haspopup="menu" aria-expanded="false" hidden><i class="ic i-bell"></i><span class="count" id="iwBellN" hidden></span></button>` : ""}
+      ${me ? `<button type="button" class="av-btn" id="iwAcct" aria-label="${T("Sua conta", "Your account")}" aria-haspopup="menu" aria-expanded="false"><span class="av" id="iwAv">${esc((me.email || "?")[0].toUpperCase())}</span><span class="count iw-badge" id="iwBadge" hidden></span></button>`
+        : `<button type="button" class="btn small" id="iwSignIn">${T("Entrar", "Sign in")}</button>`}
+    </div></div>`;
+  document.body.prepend(bar);
+  const tabs = document.createElement("nav");
+  tabs.className = "tabbar";
+  tabs.setAttribute("aria-label", T("Seções", "Sections"));
+  const inMore = MORE.some(([k]) => k === page);
+  tabs.innerHTML = NAV.filter(([k]) => TABS.includes(k)).map(([k, href, label, ic]) => `<a href="${href}"${cur(k)} data-iw="${k}"><i class="pip"><i class="ic i-${ic}"></i></i>${label}</a>`).join("")
+    + `<button type="button" id="iwMore" class="tab-more" aria-haspopup="dialog" aria-expanded="false"${inMore ? ' aria-current="page"' : ""}><i class="pip"><i class="ic i-more"></i></i>${T("Mais", "More")}<span class="count" data-trades-count hidden></span></button>`;
+  document.body.append(tabs);
+  document.body.classList.add("iw-has-shell");
+
+  // ---------- menus ----------
+  const end = bar.querySelector(".end");
+  let menu = null, opener = null;
+  const closeMenu = () => { if (!menu) return; menu.remove(); menu = null; opener?.setAttribute("aria-expanded", "false"); opener?.focus(); opener = null; };
+  function openMenu(btn, html, cls = "") {
+    if (menu) { const same = opener === btn; closeMenu(); if (same) return; }
+    opener = btn; btn.setAttribute("aria-expanded", "true");
+    menu = document.createElement("div");
+    menu.className = `menu ${cls}`; menu.setAttribute("role", "menu");
+    menu.innerHTML = html;
+    end.append(menu);
+    menu.querySelector("[role^=menuitem], button")?.focus();
+    menu.querySelectorAll("[data-theme-pick]").forEach((b) => b.addEventListener("click", () => {
+      setTheme(b.dataset.themePick);
+      menu.querySelectorAll("[data-theme-pick]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.themePick === theme)));
+    }));
+    menu.querySelectorAll("[data-lang-pick]").forEach((b) => b.addEventListener("click", () => {
+      if (b.dataset.langPick !== lang) { try { localStorage.setItem("inkwell-lang", b.dataset.langPick); } catch { /* */ } location.reload(); }
+    }));
+    menu.querySelector("[data-invite]")?.addEventListener("click", (e) => window.INKWELL_INVITE(e.currentTarget));
+    menu.querySelector("[data-feedback]")?.addEventListener("click", () => window.INKWELL_FEEDBACK?.());
+    menu.querySelector("[data-signout]")?.addEventListener("click", () => {
+      try { localStorage.removeItem("inkwell-guest-intent-v1"); } catch { /* */ }   // signing out cancels a pending "save after sign-in"; the draft stays
+      CLOUD?.signOut(); location.reload();
+    });
+  }
+  document.addEventListener("click", (e) => { if (menu && !menu.contains(e.target) && !opener?.contains(e.target)) closeMenu(); });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeMenu();
+    if (menu && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+      const items = [...menu.querySelectorAll("[role^=menuitem], .seg button")];
+      const i = items.indexOf(document.activeElement);
+      items[(i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus(); e.preventDefault();
+    }
+  });
+  const langSeg = () => `<div class="menu-label">${T("Idioma", "Language")}</div>
+    <div class="seg block" role="group" aria-label="${T("Idioma", "Language")}">${[["pt", "Português"], ["en", "English"]].map(([k, l]) => `<button type="button" data-lang-pick="${k}" aria-pressed="${k === lang}">${l}</button>`).join("")}</div>`;
+  const themeSeg = () => `<div class="menu-label">${T("Tema", "Theme")}</div>
+    <div class="seg block" role="group" aria-label="${T("Tema", "Theme")}">${[["dia", T("Claro", "Light")], ["noite", T("Escuro", "Dark")]].map(([k, l]) => `<button type="button" data-theme-pick="${k}" aria-pressed="${k === theme}">${l}</button>`).join("")}</div>`;
+  let profileName = "", syncAgo = "", isAdmin = false, news = null, myInvite = null;
+  // ---------- "Convidar para o Inkwell": your invite link (perfil/?convite=…); whoever signs up through it gets your friend request ----------
+  window.INKWELL_INVITE = async (btn) => {
+    window.INKWELL_TRACK("invite");
+    if (!me || !CLOUD) { window.INKWELL_SIGNIN?.(); return; }
+    if (!myInvite) { const p = await CLOUD.api("rpc/my_profile", { method: "POST", body: {} }).catch(() => null); if (p?.invite_code) myInvite = { code: p.invite_code, handle: p.handle, pub: !!p.is_public }; }
+    const done = (t) => { if (!btn) return; const old = btn.innerHTML; btn.innerHTML = `<i class="ic i-check"></i>${t}`; setTimeout(() => { btn.innerHTML = old; }, 2500); };
+    if (!myInvite?.code) { done(T("Não deu, tente de novo", "Couldn't, try again")); return; }
+    const url = new URL(`../perfil/?convite=${encodeURIComponent(myInvite.code)}${myInvite.handle && myInvite.pub ? `&u=${encodeURIComponent(myInvite.handle)}` : ""}`, location.href).href;
+    const text = T("Vem para o Inkwell! Coleção, decks, trocas e eventos de Lorcana num lugar só. É grátis. Entrando por este link, a gente já fica amigo:",
+      "Join me on Inkwell! Lorcana collection, decks, trades and events in one place. It's free. Sign up through this link and we're friends right away:");
+    try { if (navigator.share) { await navigator.share({ title: "Inkwell", text, url }); return; } } catch (e) { if (e?.name === "AbortError") return; }
+    try { await navigator.clipboard.writeText(`${text} ${url}`); done(T("Link copiado", "Link copied")); } catch { window.prompt(T("Copie o link do convite:", "Copy the invite link:"), url); }
+  };
+  // Notices: friend requests, recados waiting for approval, new posts in your communities (supabase/my_account.sql my_home).
+  // "New" posts are the ones after you last opened Início (kept per account in this browser).
+  const SEEN_KEY = me ? `inkwell-seen-${me.id}` : "";
+  const seenAt = () => { try { return Date.parse(localStorage.getItem(SEEN_KEY) || "") || 0; } catch { return 0; } };
+  window.INKWELL_MARK_SEEN = () => { try { localStorage.setItem(SEEN_KEY, new Date().toISOString()); } catch { /* */ } if (news) { news.posts = 0; showNews(); } };
+  function showNews() {
+    const b = $("iwBadge"); if (!b || !news) return;
+    const n = news.requests + news.recados + news.posts + (news.wants || 0);
+    b.hidden = !n; b.textContent = n > 9 ? "9+" : String(n);
+    $("iwAcct")?.setAttribute("aria-label", n ? T(`Sua conta · ${n} novidades`, `Your account · ${n} new`) : T("Sua conta", "Your account"));
+  }
+  const newsMenu = () => {
+    if (!news || !(news.requests + news.recados + news.posts + (news.wants || 0))) return "";
+    const item = (href, ic, text, n) => (n ? `<a class="menu-item" role="menuitem" href="${href}"><i class="ic i-${ic}"></i>${text}<span class="trail"><span class="count">${n}</span></span></a>` : "");
+    return `<div class="menu-sep"></div><div class="menu-label">${T("Novidades", "New for you")}</div>
+      ${item("../amigos/#pedidos", "user-plus", news.requests === 1 ? T("Pedido de amizade", "Friend request") : T("Pedidos de amizade", "Friend requests"), news.requests)}
+      ${item("../perfil/?editar=1&recados=1", "comment", news.recados === 1 ? T("Recado para aprovar", "Recado to approve") : T("Recados para aprovar", "Recados to approve"), news.recados)}
+      ${item("../feed/", "board", T("Mensagens nas comunidades", "Community messages"), news.posts)}
+      ${item("../trades/?tab=board", "trades", news.wants === 1 ? T("Carta que você quer no mural", "A card you want on the board") : T("Cartas que você quer no mural", "Cards you want on the board"), news.wants || 0)}`;
+  };
+  $("iwAcct")?.addEventListener("click", (e) => openMenu(e.currentTarget, `
+    <div class="menu-head"><span class="av lg">${esc((profileName || me.email || "?")[0].toUpperCase())}</span><div class="t"><b>${esc(profileName || T("Sua conta", "Your account"))}</b><div class="small">${esc(me.email || "")}</div></div></div>
+    ${newsMenu()}
+    <div class="menu-sep"></div>
+    <button type="button" class="menu-item" role="menuitem" data-invite><i class="ic i-send"></i>${T("Convidar amigos para o Inkwell", "Invite friends to Inkwell")}</button>
+    <a class="menu-item" role="menuitem" href="../perfil/?editar=1"><i class="ic i-users"></i>${T("Meu Inkwell", "My Inkwell")}</a>
+    <a class="menu-item" role="menuitem" href="../comunidades/"><i class="ic i-board"></i>${T("Comunidades", "Communities")}</a>
+    <a class="menu-item" role="menuitem" href="../amigos/"><i class="ic i-users"></i>${T("Amigos", "Friends")}</a>
+    <a class="menu-item" role="menuitem" href="../feed/#amigos"><i class="ic i-user-plus"></i>${T("Amigos e privacidade", "Friends and privacy")}</a>
+    <a class="menu-item" role="menuitem" href="../coach/"><i class="ic i-refresh"></i>${T("Jogos do duels.ink", "duels.ink games")}${syncAgo ? `<span class="trail">${esc(syncAgo)}</span>` : ""}</a>
+    ${isAdmin ? `<a class="menu-item" role="menuitem" href="../admin/"><i class="ic i-shield"></i>Admin</a>` : ""}
+    <button type="button" class="menu-item" role="menuitem" data-feedback><i class="ic i-comment"></i>${T("Enviar feedback", "Send feedback")}</button>
+    <a class="menu-item" role="menuitem" href="../privacidade/"><i class="ic i-info"></i>${T("Termos e privacidade", "Terms and privacy")}</a>
+    <div class="menu-sep"></div>
+    ${themeSeg()}
+    ${langSeg()}
+    <div class="menu-sep"></div>
+    <button type="button" class="menu-item" role="menuitem" data-signout><i class="ic i-logout"></i>${T("Sair", "Sign out")}</button>`, "acct-menu"));
+  $("iwFlag")?.addEventListener("click", () => { try { localStorage.setItem("inkwell-lang", pt ? "en" : "pt"); } catch { /* */ } location.reload(); });
+  $("iwLangBtn")?.addEventListener("click", (e) => openMenu(e.currentTarget, `<div class="menu-label">${T("Idioma", "Language")}</div>
+    ${[["pt", "Português"], ["en", "English"]].map(([k, l]) => `<button type="button" class="menu-item" role="menuitemradio" aria-checked="${k === lang}" data-lang-pick="${k}">${l}${k === lang ? '<i class="ic i-check" style="margin-left:auto;color:var(--text)"></i>' : ""}</button>`).join("")}
+`, "sm"));
+  function $(id) { return document.getElementById(id); }
+
+  // ---------- light / dark ----------
+  function setTheme(t) {
+    theme = t === "noite" ? "noite" : "dia";
+    try { localStorage.setItem("inkwell-theme", theme); } catch { /* the choice lasts this page only */ }
+    document.documentElement.dataset.theme = theme;
+    const b = $("iwTheme"); if (!b) return;
+    b.setAttribute("aria-pressed", String(theme === "noite"));
+    b.setAttribute("aria-label", theme === "noite" ? T("Usar o tema claro", "Use the light theme") : T("Usar o tema escuro", "Use the dark theme"));
+    b.innerHTML = `<i class="ic ${theme === "noite" ? "i-sun" : "i-moon"}"></i>`;
+  }
+  $("iwTheme")?.addEventListener("click", () => setTheme(theme === "noite" ? "dia" : "noite"));
+
+  // ---------- "Mais" on phones: the modules that are not in the bottom bar ----------
+  const more = document.createElement("dialog");
+  more.className = "sheet"; more.id = "iwMoreSheet"; more.setAttribute("aria-labelledby", "iwMoreT");
+  more.innerHTML = `<div class="grab"></div><div class="sheet-head"><h2 id="iwMoreT">${T("Mais", "More")}</h2>
+      <button type="button" class="btn ghost icon" data-close aria-label="${T("Fechar", "Close")}"><i class="ic i-close"></i></button></div>
+    <div class="sheet-body"><nav class="more-list" aria-label="${T("Mais seções", "More sections")}">
+      ${MORE.map(([k, href, label, ic]) => `<a class="menu-item" href="${href}"${cur(k)} data-iw="${k}"><i class="ic i-${ic}"></i>${label}${k === "trades" ? '<span class="trail"><span class="count" data-trades-count hidden></span></span>' : ""}</a>`).join("")}
+      <a class="menu-item" href="../amigos/"${cur("friends")} data-iw="friends"><i class="ic i-users"></i>${T("Amigos", "Friends")}</a>
+      <a class="menu-item" href="../counter/"><i class="ic i-counter"></i>${T("Contador de lore", "Lore counter")}</a>
+      ${me ? `<button type="button" class="menu-item" data-invite><i class="ic i-send"></i>${T("Convidar amigos para o Inkwell", "Invite friends to Inkwell")}</button>` : ""}
+      <button type="button" class="menu-item" data-feedback><i class="ic i-comment"></i>${T("Enviar feedback", "Send feedback")}</button>
+    </nav></div>`;
+  document.body.append(more);
+  more.querySelector("[data-invite]")?.addEventListener("click", (e) => window.INKWELL_INVITE(e.currentTarget));
+  more.querySelector("[data-feedback]")?.addEventListener("click", () => { more.close(); window.INKWELL_FEEDBACK?.(); });
+  more.querySelector("[data-close]").addEventListener("click", () => more.close());
+  more.addEventListener("click", (e) => { if (e.target === more) more.close(); });
+  more.addEventListener("close", () => { $("iwMore")?.setAttribute("aria-expanded", "false"); $("iwMore")?.focus(); });
+  $("iwMore")?.addEventListener("click", () => { more.showModal(); $("iwMore").setAttribute("aria-expanded", "true"); more.querySelector("a")?.focus(); });
+
+  // ---------- sign-in sheet: e-mail → code from the e-mail (or the link in it) ----------
+  const sheet = document.createElement("dialog");
+  sheet.className = "sheet"; sheet.id = "iwSignSheet"; sheet.setAttribute("aria-labelledby", "iwSiT");
+  document.body.append(sheet);
+
+  const IG = window.INKWELL_INSTAGRAM = "https://www.instagram.com/inkwell.brasil/";
+  // ---------- rights note, on every page (Inkwell stays free; the rights belong to Disney and Ravensburger) ----------
+  {
+    const legal = document.createElement("footer");
+    legal.className = "iw-legal"; legal.setAttribute("data-testid", "rights");
+    legal.innerHTML = T(
+      `Disney Lorcana, as imagens das cartas, os símbolos das tintas e as marcas relacionadas pertencem à Disney e à Ravensburger. O Inkwell é um projeto de fã, gratuito e sem vínculo com elas. <a href="../privacidade/">Termos e privacidade</a>`,
+      `Disney Lorcana, the card images, the ink symbols and related marks belong to Disney and Ravensburger. Inkwell is a free fan project, not affiliated with them. <a href="../privacidade/">Terms and privacy</a>`);
+    // the Instagram profile: a plain link (no embed, so nothing from Meta loads here)
+    legal.insertAdjacentHTML("afterbegin", `<p class="iw-social"><button type="button" class="linkbtn" data-feedback data-testid="feedback-open"><i class="ic i-comment" aria-hidden="true"></i> ${T("Achou um erro ou tem uma ideia? Conte pra gente", "Found a bug or have an idea? Tell us")}</button>
+      <a href="${IG}" target="_blank" rel="noopener noreferrer" data-testid="instagram"><i class="ic i-camera" aria-hidden="true"></i> ${T("Siga o Inkwell no Instagram", "Follow Inkwell on Instagram")} · @inkwell.brasil</a></p>`);
+    legal.querySelector("[data-feedback]").addEventListener("click", () => window.INKWELL_FEEDBACK());
+    (document.querySelector("main") || document.body).after(legal);
+  }
+  // ---------- "Enviar feedback": a bug, an idea, anything (supabase/feedback.sql; read on the admin page) ----------
+  {
+    const fb = document.createElement("dialog");
+    fb.className = "sheet"; fb.id = "iwFeedback"; fb.setAttribute("aria-labelledby", "iwFbT");
+    document.body.append(fb);
+    let kind = "bug";
+    const draw = (done = false, msg = "") => {
+      fb.innerHTML = `<div class="grab"></div>
+        <div class="sheet-head"><div><h2 id="iwFbT">${T("Enviar feedback", "Send feedback")}</h2><div class="sub">${T("Achou um erro? Tem uma ideia? A gente lê tudo.", "Found a bug? Have an idea? We read everything.")}</div></div>
+          <button type="button" class="btn ghost icon" data-close aria-label="${T("Fechar", "Close")}"><i class="ic i-close"></i></button></div>
+        <div class="sheet-body">${done ? `<div class="notice ok" data-testid="feedback-done"><i class="ic i-check"></i><div class="t">${T("Recebido. Obrigado por ajudar o Inkwell!", "Got it. Thank you for helping Inkwell!")}</div></div>` : `<form class="form" id="iwFbForm" novalidate>
+          <div class="seg" role="radiogroup" aria-label="${T("Tipo", "Kind")}">${[["bug", T("Erro", "Bug")], ["idea", T("Sugestão", "Idea")], ["other", T("Outro", "Other")]].map(([k, l]) => `<button type="button" role="radio" aria-checked="${k === kind}" data-fbk="${k}">${l}</button>`).join("")}</div>
+          <label class="field">${kind === "bug" ? T("O que aconteceu? O que você esperava?", "What happened? What did you expect?") : kind === "idea" ? T("Qual é a ideia?", "What's the idea?") : T("Mensagem", "Message")}<textarea id="iwFbText" rows="5" maxlength="2000" required></textarea></label>
+          ${me ? "" : `<label class="field">${T("Seu e-mail (opcional, para a gente responder)", "Your e-mail (optional, so we can reply)")}<input id="iwFbMail" type="email" inputmode="email" autocomplete="email" maxlength="120"></label>`}
+          <label class="check small"><input type="checkbox" id="iwFbDev" checked> ${T("Incluir a página e o aparelho (ajuda a achar erros)", "Include the page and device (helps find bugs)")}</label>
+          <p class="small" id="iwFbMsg" role="alert">${esc(msg)}</p></form>`}</div>
+        <div class="sheet-foot">${done ? `<button type="button" class="btn primary" data-close>${T("Fechar", "Close")}</button>` : `<button type="button" class="btn ghost" data-close>${T("Cancelar", "Cancel")}</button><button type="submit" form="iwFbForm" class="btn primary" id="iwFbSend">${T("Enviar", "Send")}</button>`}</div>`;
+      fb.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => fb.close()));
+      fb.querySelectorAll("[data-fbk]").forEach((b) => b.addEventListener("click", () => { const t = $("iwFbText").value; kind = b.dataset.fbk; draw(); $("iwFbText").value = t; $("iwFbText").focus(); }));
+      $("iwFbForm")?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const text = $("iwFbText").value.trim();
+        if (text.length < 3) { $("iwFbMsg").textContent = T("Escreva um pouco mais.", "Write a little more."); return; }
+        const dev = $("iwFbDev").checked, b = $("iwFbSend"); b.disabled = true; b.setAttribute("aria-busy", "true");
+        try {
+          await CLOUD.api("rpc/send_feedback", { method: "POST", anon: !me, prefer: "return=minimal", body: { p_kind: kind, p_body: text, p_page: page || null,
+            p_path: dev ? location.pathname.slice(0, 200) : null, p_device: dev ? `${navigator.userAgent} · ${innerWidth}x${innerHeight}`.slice(0, 200) : null, p_email: $("iwFbMail")?.value.trim() || null } });
+          window.INKWELL_TRACK("feedback_send"); draw(true);
+        } catch (err) { b.disabled = false; b.removeAttribute("aria-busy"); $("iwFbMsg").textContent = /too_many/.test(String(err?.message || err)) ? T("Muitas mensagens agora. Tente de novo mais tarde.", "Too many messages right now. Try again later.") : T("Não foi possível enviar. Tente de novo.", "Couldn't send. Try again."); }
+      });
+    };
+    fb.addEventListener("click", (e) => { if (e.target === fb) fb.close(); });
+    window.INKWELL_FEEDBACK = () => { if (!CLOUD) return; kind = "bug"; draw(); document.querySelector("dialog[open]:not(#iwFeedback)")?.close(); fb.showModal(); $("iwFbText")?.focus(); };
+  }
+  let email = "", trigger = null;
+  function stepEmail(msg = "") {
+    sheet.innerHTML = `<div class="grab"></div>
+      <div class="sheet-head"><div><h2 id="iwSiT">${T("Entrar no Inkwell", "Sign in to Inkwell")}</h2><div class="sub">${T("Sem senha. Mandamos um código.", "No password. We e-mail you a code.")}</div></div>
+        <button type="button" class="btn ghost icon" data-close aria-label="${T("Fechar", "Close")}"><i class="ic i-close"></i></button></div>
+      <div class="sheet-body">${CLOUD.passkeySupported?.() ? `<div class="stack" style="gap:var(--sp-2);margin-bottom:var(--sp-4)"><button type="button" class="btn block" id="iwSiPk" data-testid="signin-passkey"><i class="ic i-shield"></i>${T("Entrar com passkey (Face ID ou digital)", "Sign in with a passkey (Face ID or fingerprint)")}</button>
+        <p class="small faint" style="margin:0;text-align:center">${T("ou receba um código por e-mail", "or get a code by e-mail")}</p></div>` : ""}<form class="form" id="iwSiForm" novalidate>
+        <label class="field">${T("E-mail", "E-mail")}<input id="iwSiEmail" type="email" inputmode="email" autocomplete="email" placeholder="voce@exemplo.com" value="${esc(email)}" required></label>
+        <p class="small muted">${T("Se for a primeira vez, sua conta é criada agora. Seus jogos ficam salvos e só você decide quem vê.", "If it's your first time, your account is created now. Your games are saved and only you decide who sees them.")}</p>
+        <p class="small faint">${T("Ao entrar, você concorda com os", "By signing in you agree to the")} <a href="../privacidade/">${T("Termos e a Privacidade", "Terms and Privacy")}</a>.</p>
+        <p class="small" id="iwSiMsg" role="alert">${esc(msg)}</p>
+      </form></div>
+      <div class="sheet-foot"><button type="button" class="btn ghost" data-close>${T("Cancelar", "Cancel")}</button><button type="submit" form="iwSiForm" class="btn primary" id="iwSiSend">${T("Enviar código", "Send code")}</button></div>`;
+    wireClose();
+    $("iwSiPk")?.addEventListener("click", async (ev) => {
+      const b = ev.currentTarget; b.setAttribute("aria-busy", "true"); b.disabled = true; $("iwSiMsg").textContent = "";
+      try { await CLOUD.passkeySignIn(); window.INKWELL_TRACK("signin_passkey"); location.reload(); }
+      catch (err) {
+        b.removeAttribute("aria-busy"); b.disabled = false;
+        $("iwSiMsg").textContent = err?.name === "NotAllowedError" || err?.code === "cancelled"
+          ? T("Cancelado ou nenhuma passkey do Inkwell neste aparelho. Entre com o código e crie uma passkey depois.", "Cancelled, or no Inkwell passkey on this device. Sign in with the code and create one afterwards.")
+          : T("Não deu para entrar com passkey agora. Use o código por e-mail.", "Couldn't sign in with a passkey right now. Use the e-mail code.");
+      }
+    });
+    $("iwSiForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      email = $("iwSiEmail").value.trim();
+      if (!/^\S+@\S+\.\S+$/.test(email)) { $("iwSiMsg").textContent = T("Digite seu e-mail.", "Enter your e-mail."); return; }
+      const b = $("iwSiSend"); b.setAttribute("aria-busy", "true"); b.disabled = true;
+      try { await CLOUD.requestCode(email); sentAt = Date.now(); window.INKWELL_TRACK("signup_started"); stepCode(); }
+      catch { b.removeAttribute("aria-busy"); b.disabled = false; $("iwSiMsg").textContent = T("Não foi possível enviar o e-mail. Confira o endereço e a internet.", "Couldn't send the e-mail. Check the address and your connection."); }
+    });
+    setTimeout(() => $("iwSiEmail")?.focus(), 30);
+  }
+  // The e-mail code: Supabase sends 6 to 10 digits (Authentication → Providers → Email → "Email OTP Length").
+  // One field takes the whole code, typed or pasted, and never cuts it. Typed digit by digit, nothing is sent until
+  // "Entrar"; a whole code arriving at once (the iPhone's suggestion above the keyboard, or a paste) signs in by itself.
+  const OTP_MIN = 6, OTP_MAX = 10, RESEND_WAIT = 60;
+  let sentAt = 0;
+  function stepCode(msg = "") {
+    sheet.innerHTML = `<div class="grab"></div>
+      <div class="sheet-head"><div><h2 id="iwSiT">${T("Digite o código", "Enter the code")}</h2><div class="sub">${esc(T("Enviado para ", "Sent to ") + email)}</div></div>
+        <button type="button" class="btn ghost icon" data-close aria-label="${T("Fechar", "Close")}"><i class="ic i-close"></i></button></div>
+      <div class="sheet-body"><form class="form" id="iwSiForm" novalidate>
+        <label class="field">${T("Código do e-mail", "Code from the e-mail")}
+          <input id="iwSiCode" class="otp-one" inputmode="numeric" autocomplete="one-time-code" spellcheck="false" autocapitalize="off" maxlength="40" aria-describedby="iwSiHint iwSiMsg"></label>
+        <span class="hint" id="iwSiHint">${T("Copie ou digite o código inteiro do e-mail mais recente. Confira o spam.", "Copy or type the whole code from the latest e-mail. Check spam too.")}</span>
+        <p class="small" id="iwSiMsg" role="alert">${esc(msg)}</p>
+        <div class="row between small"><button type="button" class="linkbtn" id="iwSiBack">${T("Trocar e-mail", "Change e-mail")}</button><button type="button" class="linkbtn" id="iwSiAgain"></button></div>
+      </form></div>
+      <div class="sheet-foot"><button type="button" class="btn ghost" id="iwSiBack2">${T("Voltar", "Back")}</button><button type="submit" form="iwSiForm" class="btn primary" id="iwSiIn" disabled>${T("Entrar", "Sign in")}</button></div>`;
+    wireClose();
+    const box = $("iwSiCode"), go = $("iwSiIn"), say = (t) => { $("iwSiMsg").textContent = t; };
+    const digits = () => box.value.replace(/\D/g, "");
+    const sync = () => {
+      const n = digits().length;
+      go.disabled = n < OTP_MIN || n > OTP_MAX;
+      box.classList.remove("err");
+      if (n > OTP_MAX) say(T(`O código tem no máximo ${OTP_MAX} dígitos. Confira o que foi colado.`, `The code has at most ${OTP_MAX} digits. Check what was pasted.`));
+      else if (/[^\d\s-]/.test(box.value)) say(T("Use só os números do código.", "Use only the code's digits."));
+      else if ($("iwSiMsg").dataset.keep !== "1") say("");
+      $("iwSiMsg").dataset.keep = "";
+    };
+    let before = 0;
+    box.addEventListener("input", () => {
+      const n = digits().length, whole = before < 2 && n >= OTP_MIN && n <= OTP_MAX && !/[^\d\s-]/.test(box.value);
+      before = n; sync();
+      if (whole && !go.disabled) $("iwSiForm").requestSubmit();
+    });
+    // resend, after the provider's minimum wait between e-mails
+    const again = $("iwSiAgain");
+    const tick = () => {
+      if (!sheet.open || !document.contains(again)) return;
+      const left = Math.max(0, RESEND_WAIT - Math.floor((Date.now() - sentAt) / 1000));
+      again.disabled = left > 0;
+      again.textContent = left > 0 ? T(`Mandar outro código em ${left} s`, `Send another code in ${left} s`) : T("Mandar outro código", "Send another code");
+      if (left > 0) setTimeout(tick, 1000);
+    };
+    again.onclick = async () => {
+      again.disabled = true;
+      try { await CLOUD.requestCode(email); sentAt = Date.now(); box.value = ""; sync(); say(T("Mandamos um código novo. Use só o do e-mail mais recente.", "We sent a new code. Use only the one in the latest e-mail.")); }
+      catch (e) { say(e?.status === 429 ? T("Espere um pouco antes de pedir outro código.", "Wait a little before asking for another code.") : T("Não foi possível enviar o e-mail. Confira a internet.", "Couldn't send the e-mail. Check your connection.")); }
+      tick();
+    };
+    tick();
+    const back = () => stepEmail();
+    $("iwSiBack").onclick = back; $("iwSiBack2").onclick = back;
+    $("iwSiForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (go.disabled) return;
+      go.setAttribute("aria-busy", "true"); go.disabled = true;
+      try { await CLOUD.verify(email, digits()); window.INKWELL_TRACK(window.INKWELL_NEW_ACCOUNT() ? "signup_completed" : "signin_done"); if (canOfferPasskey()) { try { sessionStorage.setItem(PK_NOW, "1"); } catch { /* */ } } location.reload(); }
+      catch (err) {
+        go.removeAttribute("aria-busy"); box.classList.add("err"); box.focus(); box.select?.();
+        $("iwSiMsg").dataset.keep = "1"; sync();
+        say(err?.status === 429 ? T("Muitas tentativas. Espere um pouco e tente de novo.", "Too many tries. Wait a little and try again.")
+          : err?.status >= 400 && err?.status < 500 ? T("Esse código não vale: está errado, expirou ou já foi usado (abrir o link do e-mail também usa o código). Peça outro.", "That code doesn't work: it's wrong, expired or already used (opening the e-mail's link uses it too). Ask for another one.")
+          : T("Sem conexão com o servidor. Tente de novo.", "No connection to the server. Try again."));
+      }
+    });
+    setTimeout(() => box.focus(), 30);
+  }
+  // Right after the code: "sign in faster next time?" — once per device (not again after "Agora não"), only where passkeys work.
+  // Shown on the page that reloads signed in (so whatever that page does after signing in — saving a draft, a deck — runs first).
+  const PK_ASKED = "inkwell-passkey-offer", PK_NOW = "inkwell-passkey-offer-now";
+  const canOfferPasskey = () => { let asked = null; try { asked = localStorage.getItem(PK_ASKED); } catch { /* */ } return !asked && !!CLOUD.passkeySupported?.(); };
+  function offerPasskey(tries = 0) {
+    if (!canOfferPasskey()) return false;
+    if (document.querySelector("dialog[open]")) { if (tries < 10) setTimeout(() => offerPasskey(tries + 1), 3000); return false; }   // after what the page opened
+    const done = (v) => { try { localStorage.setItem(PK_ASKED, v); } catch { /* */ } sheet.close(); };
+    sheet.innerHTML = `<div class="grab"></div>
+      <div class="sheet-head"><div><h2 id="iwSiT">${T("Entrar mais rápido da próxima vez?", "Sign in faster next time?")}</h2><div class="sub">${T("Você entrou.", "You're in.")}</div></div></div>
+      <div class="sheet-body"><p>${T("Crie uma passkey: na próxima vez você entra com Face ID, digital ou a senha do aparelho, sem esperar o e-mail.", "Create a passkey: next time you sign in with Face ID, fingerprint or the device's lock, without waiting for the e-mail.")}</p>
+        <p class="small muted">${T("Fica guardada no seu aparelho (e no iCloud ou na conta Google, se você usa). O código por e-mail continua valendo. Você apaga quando quiser em Perfil.", "It's kept on your device (and in iCloud or your Google account, if you use them). The e-mail code still works. Delete it any time in Profile.")}</p>
+        <p class="small" id="iwSiMsg" role="alert"></p></div>
+      <div class="sheet-foot"><button type="button" class="btn ghost" id="iwPkNo">${T("Agora não", "Not now")}</button><button type="button" class="btn primary" id="iwPkYes" data-testid="passkey-create">${T("Criar passkey", "Create a passkey")}</button></div>`;
+    if (!sheet.open) sheet.showModal();
+    $("iwPkNo").onclick = () => done("no");
+    $("iwPkYes").onclick = async (ev) => {
+      const b = ev.currentTarget; b.setAttribute("aria-busy", "true"); b.disabled = true;
+      try { await CLOUD.passkeyRegister(); window.INKWELL_TRACK("passkey_created"); done("yes"); }
+      catch (err) { b.removeAttribute("aria-busy"); b.disabled = false; $("iwSiMsg").textContent = err?.name === "NotAllowedError" ? T("Cancelado. Você pode criar depois em Perfil.", "Cancelled. You can create one later in Profile.") : T("Não foi possível criar agora. Você pode tentar depois em Perfil.", "Couldn't create it now. You can try later in Profile."); }
+    };
+    return true;
+  }
+  function wireClose() { sheet.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => sheet.close())); }
+  sheet.addEventListener("close", () => { trigger?.focus?.(); trigger = null; });
+  sheet.addEventListener("click", (e) => { if (e.target === sheet) sheet.close(); });   // tap on the backdrop
+  window.INKWELL_SIGNIN = () => {
+    if (!CLOUD) return;
+    window.INKWELL_TRACK("signin_open");
+    trigger = document.activeElement;
+    stepEmail();
+    if (!sheet.open) sheet.showModal();
+  };
+  $("iwSignIn")?.addEventListener("click", () => window.INKWELL_SIGNIN());
+  if (CLOUD?.status().signedIn) { let now = null; try { now = sessionStorage.getItem(PK_NOW); sessionStorage.removeItem(PK_NOW); } catch { /* */ } if (now) setTimeout(() => offerPasskey(), 1200); }
+  // Came back from an e-mail link that no longer works: say why and offer a new code, once.
+  if (window.INKWELL_LINK_FAILED && CLOUD && !CLOUD.status().signedIn) {
+    setTimeout(() => {
+      window.INKWELL_SIGNIN();
+      stepEmail(T("O link do e-mail não vale mais: ele já foi usado ou expirou. Alguns e-mails, como Outlook e Hotmail, abrem os links sozinhos para verificar. Peça um código novo e digite-o aqui.",
+        "The e-mail link no longer works: it was already used or expired. Some mail services, like Outlook and Hotmail, open links by themselves to scan them. Ask for a new code and type it here."));
+    }, 50);
+  }
+
+  // ---------- guest draft (Começar meu Inkwell, behind INKWELL_FLAGS.guestProfile) ----------
+  if ((window.INKWELL_FLAGS || {}).guestProfile && page !== "start") {
+    const main = document.querySelector("main");
+    const note = (html, id) => { if (!main || document.getElementById(id)) return; const d = document.createElement("div"); d.id = id; d.className = "notice"; d.setAttribute("role", "status"); d.innerHTML = html; main.prepend(d); };
+    let draft = null; try { draft = JSON.parse(localStorage.getItem("inkwell-guest-draft-v1") || "null"); } catch { /* */ }
+    if (draft && Date.now() - Date.parse(draft.updatedAt || 0) > 864e5) draft = null;   // kept for a day (comecar)
+    // the draft lives in this browser for a day: other pages remind, never ask
+    if (draft && typeof draft === "object") note(`<span>${T("Seu Inkwell ainda não foi salvo.", "Your Inkwell isn't saved yet.")}</span> <a href="../comecar/">${T("Continuar", "Continue")}</a>`, "iwDraftNote");
+    // opened by the e-mail link: if the tab with the draft is still open, send the person back there
+    if (window.INKWELL_FROM_LINK && "BroadcastChannel" in window) {
+      const bc = new BroadcastChannel("inkwell-guest");
+      bc.addEventListener("message", (e) => { if (e.data?.type === "here") note(T("Volte à aba em que você começou para salvar suas alterações.", "Return to the tab where you started to save your changes."), "iwOtherTab"); });
+      bc.postMessage({ type: "ping" });
+    }
+  }
+
+  // ---------- Trocas count, name, last duels.ink sync (best effort) ----------
+  window.INKWELL_SHELL_BADGE = (n) => {
+    document.querySelectorAll("[data-trades-count]").forEach((c) => {
+      c.hidden = !n; c.textContent = n > 9 ? "9+" : String(n || "");
+      const a = c.closest("a, button");
+      if (a) a.setAttribute("aria-label", a.id === "iwMore" ? `${T("Mais", "More")}${n ? ` · ${n} ${T("trocas aguardando você", "trades waiting for you")}` : ""}` : `${T("Trocas", "Trades")}${n ? ` · ${n} ${T("aguardando você", "waiting for you")}` : ""}`);
+    });
+  };
+  if (me && CLOUD) {
+    CLOUD.shared("rpc/my_profile")   // supabase/my_inkwell.sql (shared with the page if it asks too)
+      .then((p) => { profileName = p?.display_name || ""; isAdmin = !!p?.is_admin; if (p?.invite_code) myInvite = { code: p.invite_code, handle: p.handle, pub: !!p.is_public }; return profileName ? null : CLOUD.api(`profiles?user_id=eq.${me.id}&select=display_name`); })
+      .catch(() => CLOUD.api(`profiles?user_id=eq.${me.id}&select=display_name`))
+      .then((r) => { if (r) profileName = r?.[0]?.display_name || ""; if (profileName) $("iwAv").textContent = profileName.trim()[0].toUpperCase(); })
+      .catch(() => {});
+    CLOUD.shared("rpc/my_home").then((h) => {
+      if (!h) return;
+      let since = seenAt();
+      if (!since) { window.INKWELL_MARK_SEEN(); since = Date.now(); }   // first visit: only what comes after counts
+      news = { wants: news?.wants || 0, requests: (h.friend_requests || []).length, recados: +h.recados_waiting || 0,
+        posts: (h.community_posts || []).filter((p) => !p.mine && Date.parse(p.at) > since).length };
+      if (page === "feed") news.posts = 0;   // Início shows them in "Para você"
+      showNews();
+    }).catch(() => {});
+    // Someone put a card I want (my wishlist or my "I want" posts) on the trade board: count the new ones.
+    const WANT_KEY = `inkwell-wantseen-${me.id}`;
+    window.INKWELL_WANTS_SEEN = () => { try { localStorage.setItem(WANT_KEY, new Date().toISOString()); } catch { /* */ } if (news) { news.wants = 0; showNews(); } };
+    (async () => {
+      if (page === "trades") return;
+      const [cols, mine] = await Promise.all([
+        CLOUD.api("inkwell_profiles?select=wishlist:data->wishlist").catch(() => []),
+        CLOUD.api(`listings?user_id=eq.${me.id}&kind=in.(buy,borrow)&select=card_id`).catch(() => []),
+      ]);
+      const ids = [...new Set([...(cols || []).flatMap((c) => (c.wishlist && typeof c.wishlist === "object" ? Object.keys(c.wishlist) : [])), ...(mine || []).map((l) => l.card_id)])]
+        .filter((id) => /^[A-Za-z0-9-]+$/.test(id));
+      if (!ids.length) return;
+      let since = ""; try { since = localStorage.getItem(WANT_KEY) || ""; } catch { /* */ }
+      let n = 0;
+      for (let i = 0; i < ids.length && i < 600; i += 60) {
+        const q = `listings?kind=in.(lend,sell,trade)&user_id=neq.${me.id}&card_id=in.(${ids.slice(i, i + 60).map((x) => `"${x}"`).join(",")})${since ? `&created_at=gt.${encodeURIComponent(since)}` : ""}&select=id&limit=100`;
+        n += ((await CLOUD.api(q).catch(() => [])) || []).length;
+      }
+      news = news || { requests: 0, recados: 0, posts: 0 }; news.wants = n; showNews();
+    })();
+    // Notifications (supabase/social.sql): likes, comments, "Vou" on my tables, new tables in my communities.
+    let notes = null;
+    const NK = { like: ["curtiu seu post", "liked your post"], comment: ["comentou no seu post", "commented on your post"], reply: ["respondeu seu comentário", "replied to your comment"],
+      comment_like: ["curtiu seu comentário", "liked your comment"], feedback: ["mandou um feedback", "sent feedback"], rsvp: ["vai na sua mesa", "is going to your table"], event: ["marcou uma mesa", "set up a table"],
+      community_invite: ["convidou você para uma comunidade", "invited you to a community"], join_request: ["pediu para entrar", "asked to join"], join_accepted: ["aceitou seu pedido", "accepted your request"],
+      event_soon: ["é amanhã ou hoje", "is coming up"], share_accepted: ["aceitou dividir a sua coleção", "joined your shared collection"],
+      loan_request: ["pediu cartas emprestadas", "asked to borrow cards"], loan_offer: ["quer emprestar cartas para você", "offered to lend you cards"],
+      trade_proposal: ["propôs uma troca", "proposed a trade"] };
+    const noteHref = (n) => n.kind === "feedback" ? "../admin/?tab=feedback" : /^loan_/.test(n.kind) ? "../trades/" : n.kind === "trade_proposal" ? "../trades/?tab=trades" : n.kind === "share_accepted" ? "../colecao/" : (n.kind === "event_soon" && n.ref?.rph) || /^event_near/.test(n.kind) ? "../eventos/" : n.ref?.post ? `../feed/#post-${encodeURIComponent(n.ref.post)}` : n.ref?.slug ? `../comunidades/?c=${encodeURIComponent(n.ref.slug)}${["event", "rsvp", "event_soon"].includes(n.kind) ? "#mesas" : ""}` : "../feed/";
+    // the number on the app icon (installed app): the unread count, cleared when read
+    const appBadge = (n) => { try { if (n && navigator.setAppBadge) navigator.setAppBadge(n).catch(() => {}); else if (navigator.clearAppBadge) navigator.clearAppBadge().catch(() => {}); } catch { /* */ } };
+    const showBell = () => { const b = $("iwBell"), c = $("iwBellN"); if (!b || !notes) return; b.hidden = false; const n = notes.filter((x) => x.unread).length; c.hidden = !n; c.textContent = n > 9 ? "9+" : String(n); appBadge(n);
+      b.setAttribute("aria-label", n ? T(`Notificações · ${n} novas`, `Notifications · ${n} new`) : T("Notificações", "Notifications")); };
+    CLOUD.api("rpc/my_notifications", { method: "POST", body: {} }).then((r) => { notes = r || []; showBell(); }).catch(() => {});   // not there yet: no bell
+    // Push on this device (supabase/push.sql + functions/push-send; the worker is site/push/sw.js)
+    const VAPID = "BLvoLCTQgS3n-1MGGoQXBZ3OO50n_-mWuhLqRbWFVK38DvLNVEK3IOO_CCSMxDkq2AoRCiInC9R4mrEM23pWQdk";
+    const pushOk = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window && (location.protocol === "https:" || location.hostname === "localhost");
+    const iosBrowser = /iP(hone|ad|od)/.test(navigator.userAgent) && !(navigator.standalone || matchMedia("(display-mode: standalone)").matches);
+    const b64 = (s) => { const p = "=".repeat((4 - (s.length % 4)) % 4), raw = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(raw, (c) => c.charCodeAt(0)); };
+    const pushReg = () => navigator.serviceWorker.register("../push/sw.js", { scope: "../push/" });
+    // state(): "on" | "off" | "denied" | "ios" (needs the Home Screen app) | "unsupported"; on()/off() throw on failure
+    async function pushSub() { try { return await (await navigator.serviceWorker.getRegistration("../push/"))?.pushManager.getSubscription() || null; } catch { return null; } }
+    async function pushState() {
+      if (iosBrowser) return "ios";
+      if (!pushOk) return "unsupported";
+      if (Notification.permission === "denied") return "denied";
+      return (await pushSub()) ? "on" : "off";
+    }
+    async function pushOn() {
+      if ((await Notification.requestPermission()) !== "granted") return false;
+      const reg = await pushReg();   // not .ready: this page isn't in the worker's scope, so .ready never settles
+      const w = reg.installing || reg.waiting;
+      if (w && !reg.active) await new Promise((ok) => { w.addEventListener("statechange", () => { if (w.state === "activated") ok(); }); setTimeout(ok, 8000); });
+      const s2 = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(VAPID) });
+      const j = s2.toJSON();
+      await CLOUD.api("rpc/save_push_sub", { method: "POST", body: { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_ua: navigator.userAgent.slice(0, 200) } });
+      return true;
+    }
+    async function pushOff() {
+      const sub = await pushSub(); if (!sub) return;
+      await CLOUD.api("rpc/delete_push_sub", { method: "POST", body: { p_endpoint: sub.endpoint } }).catch(() => {});
+      await sub.unsubscribe();
+    }
+    window.INKWELL_PUSH = { state: pushState, on: pushOn, off: pushOff };   // Meu Inkwell › Avisos uses the same switch
+    const PUSH_TEXT = {
+      ios: () => T("Para receber avisos no iPhone: toque em Compartilhar → Adicionar à Tela de Início, abra o Inkwell por lá e ative aqui.", "To get notices on iPhone: Share → Add to Home Screen, open Inkwell from there and turn them on here."),
+      unsupported: () => T("Este navegador não recebe avisos.", "This browser can't receive notices."),
+      denied: () => T("Os avisos estão bloqueados nas configurações do navegador para este site.", "Notices are blocked for this site in the browser settings."),
+    };
+    async function drawPush() {
+      const el = $("iwPush"); if (!el) return;
+      const st = await pushState(), cfg = `<a class="small" href="../perfil/#avisos" data-testid="notif-settings">${T("Configurar avisos", "Notice settings")}</a>`;
+      if (PUSH_TEXT[st]) { el.innerHTML = `<p class="small muted">${PUSH_TEXT[st]()}</p>${cfg}`; return; }
+      el.innerHTML = st === "on" ? `<span class="small"><i class="ic i-bell"></i> ${T("Avisos ligados neste aparelho", "Notices on for this device")}</span><button type="button" class="btn ghost small" data-push="off">${T("Desligar", "Turn off")}</button>${cfg}`
+        : `<button type="button" class="btn small primary" data-push="on"><i class="ic i-bell"></i>${T("Avisar neste aparelho", "Notify me on this device")}</button>${cfg}`;
+      el.querySelector("[data-push]").onclick = async (ev) => {
+        ev.stopPropagation(); const b = ev.currentTarget; b.disabled = true;
+        try { if (b.dataset.push === "on") await pushOn(); else await pushOff(); }
+        catch { el.insertAdjacentHTML("beforeend", `<p class="small" style="color:var(--loss)">${T("Não deu certo. Tente de novo.", "That didn't work. Try again.")}</p>`); b.disabled = false; return; }
+        drawPush();
+      };
+    }
+    $("iwBell")?.addEventListener("click", (e) => {
+      const list = [], cl = new Map();
+      for (const n of notes || []) {
+        if (n.kind !== "comment_like" || !n.ref?.comment) { list.push(n); continue; }
+        const g = cl.get(n.ref.comment);
+        if (g) { g.others++; g.unread = g.unread || n.unread; } else { const x = { ...n, others: 0 }; cl.set(n.ref.comment, x); list.push(x); }
+      }
+      openMenu(e.currentTarget, `<div class="menu-label">${T("Notificações", "Notifications")}</div>${list.length ? list.map((n) => `<a class="menu-item${n.unread ? " unread" : ""}" role="menuitem" href="${noteHref(n)}"><span>${n.kind === "event_near" ? `<b>${T("Evento novo perto de você", "New event near you")}:</b> ${esc(n.ref?.text || "")}${n.ref?.store || n.ref?.at ? `<small>${esc([n.ref.store, n.ref.at ? new Date(n.ref.at).toLocaleString(lang === "en" ? "en" : "pt-BR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : ""].filter(Boolean).join(" · "))}</small>` : ""}`
+        : n.kind === "event_near_many" ? `<b>${esc(T(`${n.ref?.n || "Vários"} eventos novos perto de você`, `${n.ref?.n || "Several"} new events near you`))}</b>${n.ref?.text ? ` ${esc(T("em", "in"))} ${esc(n.ref.text)}` : ""}`
+        : n.kind === "event_soon" ? `<b>${T("Lembrete", "Reminder")}:</b> ${esc(n.ref?.text || T("seu evento", "your event"))} ${esc(T(...NK.event_soon))}` : n.kind === "comment_like" && n.others ? `<b>${esc(n.name || T("Alguém", "Someone"))}</b> ${esc(T(`e mais ${n.others} curtiram seu comentário`, `and ${n.others} more liked your comment`))}` : `<b>${esc(n.name || T("Alguém", "Someone"))}</b> ${esc(T(...(NK[n.kind] || ["", ""])))}`}${!/^event_(soon|near)/.test(n.kind) && (n.ref?.text || n.ref?.name) ? `<small>${esc(n.ref.text || n.ref.name)}</small>` : ""}<small>${esc(new Date(n.at).toLocaleString(lang === "en" ? "en" : "pt-BR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}</small></span></a>`).join("") : `<div class="menu-item" style="pointer-events:none"><span class="small">${T("Nada por aqui ainda.", "Nothing here yet.")}</span></div>`}<div class="push-row" id="iwPush"></div>`, "notif");
+      drawPush();
+      if (list.some((n) => n.unread)) CLOUD.api("rpc/read_notifications", { method: "POST", body: {} }).then(() => { [...list, ...(notes || [])].forEach((n) => { n.unread = false; }); showBell(); }).catch(() => {});
+    });
+    // Global search (supabase/search_privacy.sql): people with a public profile or my friends, and communities
+    const findBtn = $("iwFind");
+    const openFind = () => {
+      if (!findBtn) return;
+      openMenu(findBtn, `<div class="find" data-testid="find"><input type="search" id="iwFindQ" placeholder="${T("Buscar pessoas e comunidades", "Search people and communities")}" aria-label="${T("Buscar pessoas e comunidades", "Search people and communities")}" autocomplete="off" maxlength="60"><div id="iwFindR" aria-live="polite"><p class="small muted">${T("Digite pelo menos 2 letras.", "Type at least 2 letters.")}</p></div></div>`, "find-menu");
+      const q = $("iwFindQ"), out = $("iwFindR"); let t = 0, seq = 0; q.focus();
+      const ini = (n) => esc(String(n || "?").trim().charAt(0).toUpperCase() || "?");
+      const sec = (title, rows) => rows.length ? `<div class="menu-label">${title}</div>${rows.join("")}` : "";
+      q.addEventListener("input", () => { clearTimeout(t); t = setTimeout(async () => {
+        const v = q.value.trim(), my = ++seq;
+        if (v.length < 2) { out.innerHTML = `<p class="small muted">${T("Digite pelo menos 2 letras.", "Type at least 2 letters.")}</p>`; return; }
+        out.innerHTML = `<p class="small muted">${T("Buscando…", "Searching…")}</p>`;
+        let r = null; try { r = await CLOUD.api("rpc/search_all", { method: "POST", body: { p_q: v } }); } catch { r = null; }
+        if (my !== seq) return;
+        if (!r) { out.innerHTML = `<p class="small muted">${T("A busca ainda não está disponível.", "Search isn't available yet.")}</p>`; return; }
+        const people = (r.people || []).map((p) => `<a class="menu-item" role="menuitem" href="${p.handle ? `../perfil/?u=${encodeURIComponent(p.handle)}` : "../feed/#amigos"}"><span class="av sm">${ini(p.name)}</span><span><b>${esc(p.name || "")}</b><small>${esc([p.handle ? "@" + p.handle : "", p.friend ? T("Amigo", "Friend") : "", p.city || ""].filter(Boolean).join(" · "))}</small></span></a>`);
+        const comms = (r.communities || []).map((c) => `<a class="menu-item" role="menuitem" href="../comunidades/?c=${encodeURIComponent(c.slug)}"><span class="av sm"><i class="ic i-users"></i></span><span><b>${esc(c.name)}</b><small>${esc([c.city, c.mine ? T("Você participa", "You're a member") : ""].filter(Boolean).join(" · "))}</small></span></a>`);
+        out.innerHTML = sec(T("Pessoas", "People"), people) + sec(T("Comunidades", "Communities"), comms) || `<p class="small muted">${T("Nada encontrado.", "Nothing found.")}</p>`;
+      }, 250); });
+    };
+    findBtn?.addEventListener("click", openFind);
+    document.addEventListener("keydown", (e) => { if (e.key === "/" && !e.ctrlKey && !e.metaKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "") && !document.activeElement?.isContentEditable && !$("iwFindQ")) { e.preventDefault(); openFind(); } });
+    // an invite link opened before signing in (perfil/?convite=…): accept it on whichever page the sign-in lands
+    let inv = null; try { inv = localStorage.getItem("inkwell-invite"); } catch { /* */ }
+    if (inv && page !== "profile") {
+      try { localStorage.removeItem("inkwell-invite"); } catch { /* */ }
+      CLOUD.api("rpc/accept_invite", { method: "POST", body: { p_code: inv } }).catch(() => {});
+    }
+    Promise.all([
+      CLOUD.api(`user_loans?select=id&status=eq.requested&created_by=neq.${me.id}`).catch(() => []),
+      CLOUD.api(`user_trades?select=id&status=eq.proposed&partner=eq.${me.id}`).catch(() => []),
+    ]).then(([a, b]) => { if (page !== "trades") window.INKWELL_SHELL_BADGE((a || []).length + (b || []).length); });
+    CLOUD.api("rpc/my_duels_sync", { method: "POST", body: {} }).then((r) => {
+      const t = Date.parse(r?.[0]?.last_run_at); if (!t) return;
+      const m = Math.max(0, Math.round((Date.now() - t) / 60000));
+      syncAgo = m < 1 ? T("agora", "now") : m < 60 ? T(`há ${m} min`, `${m} min ago`) : T(`há ${Math.round(m / 60)} h`, `${Math.round(m / 60)} h ago`);
+    }).catch(() => {});
+  }
+
+  // ---------- tap a card thumbnail to see it large (any page; not where the thumbnail is already a button or link) ----------
+  const zoom = document.createElement("dialog");
+  zoom.className = "iw-zoom-card"; zoom.id = "iwZoom"; zoom.setAttribute("aria-label", T("Carta ampliada", "Card, larger"));
+  zoom.innerHTML = `<button type="button" class="btn ghost icon" data-zclose aria-label="${T("Fechar", "Close")}"><i class="ic i-close"></i></button><figure>\u003Cimg alt=""><figcaption></figcaption></figure><div class="iw-zoom-extra" hidden></div>`;
+  document.body.append(zoom);
+  // a tap anywhere closes it — except on what a page put under the card (window.INKWELL_ZOOM_EXTRA, e.g. Decks: your copies)
+  zoom.addEventListener("click", (e) => { if (!e.composedPath().some((x) => x.classList?.contains("iw-zoom-extra"))) zoom.close(); });   // the path, not target: a button there may have been redrawn
+  const zoomable = (el) => { const t = el.closest?.(".thumb, .iw-card"); if (!t || !t.querySelector("img") || t.closest("a, button, label, summary, dialog.iw-dialog, #iwZoom, [role=button], [data-nozoom]")) return null; return t; };
+  document.addEventListener("click", (e) => {
+    const t = zoomable(e.target); if (!t) return;
+    const img = t.querySelector("img");
+    e.preventDefault(); e.stopPropagation();
+    zoom.querySelector("img").src = img.currentSrc || img.src;
+    zoom.querySelector("img").alt = img.alt || "";
+    zoom.querySelector("figcaption").textContent = img.alt || "";
+    zoom.querySelector("figcaption").hidden = !img.alt;
+    const extra = zoom.querySelector(".iw-zoom-extra"); extra.replaceChildren();
+    let more = null; try { more = window.INKWELL_ZOOM_EXTRA?.(t, () => zoom.close()) || null; } catch { /* the card still opens */ }
+    if (more) extra.append(more);
+    extra.hidden = !more; zoom.classList.toggle("has-extra", !!more);
+    zoom.showModal();
+  }, true);
+  document.addEventListener("mouseover", (e) => { const t = zoomable(e.target); if (t) t.style.cursor = "zoom-in"; });
+})();
+</script>
+</body>
+</html>

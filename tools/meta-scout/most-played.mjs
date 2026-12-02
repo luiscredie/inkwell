@@ -58,7 +58,9 @@ function summarize(lists, byId, from, to) {
   const inWin = lists.filter((d) => d._ev.date >= from && d._ev.date <= to);
   const events = new Set(inWin.map((d) => d.event_id)), top8 = inWin.filter((d) => d.placement != null && d.placement <= 8);
   const perEvent = new Map(); for (const d of inWin) perEvent.set(d.event_id, (perEvent.get(d.event_id) || 0) + 1);
-  const archCount = new Map(), inkCount = new Map(), cards = new Map();
+  const archCount = new Map(), inkCount = new Map(), cards = new Map(), archEv = new Map(), inkEv = new Map();
+  const archInks = new Map();   // archetype -> its lists' ink pairs (the most common one is shown with it)
+  const addEv = (m, k, ev) => { if (!m.has(k)) m.set(k, new Map()); m.get(k).set(ev, (m.get(k).get(ev) || 0) + 1); };
   for (const d of inWin) {
     const inks = new Set(); const copies = new Map(), rep = new Map();
     for (const c of d.cards) {
@@ -70,6 +72,9 @@ function summarize(lists, byId, from, to) {
     const inkKey = INKS.filter((i) => inks.has(i)).map((i) => i.toLowerCase()).join('-') || 'sem-tinta';
     const arch = d.archetype?.id || inkKey;
     archCount.set(arch, (archCount.get(arch) || 0) + 1); inkCount.set(inkKey, (inkCount.get(inkKey) || 0) + 1);
+    addEv(archEv, arch, d.event_id); addEv(inkEv, inkKey, d.event_id);
+    if (!archInks.has(arch)) archInks.set(arch, new Map());
+    archInks.get(arch).set(inkKey, (archInks.get(arch).get(inkKey) || 0) + 1);
     const isTop8 = d.placement != null && d.placement <= 8;
     for (const [k, n] of copies) {
       if (!cards.has(k)) cards.set(k, { key: k, name: rep.get(k).name_en, card_id: rep.get(k).card_id, lists: 0, copies: 0, top8: 0, events: new Set(), byEvent: new Map(), arch: new Map(), inks: new Map() });
@@ -92,8 +97,16 @@ function summarize(lists, byId, from, to) {
     by_archetype: Object.fromEntries([...x.arch].sort((a, b) => b[1] - a[1]).map(([a, n]) => [a, frac(n, archCount.get(a))])),
     by_inks: Object.fromEntries([...x.inks].sort((a, b) => b[1] - a[1]).map(([a, n]) => [a, frac(n, inkCount.get(a))])),
   })).sort((a, b) => b.decks.numerator - a.decks.numerator || b.avg_copies - a.avg_copies || a.card.localeCompare(b.card));
+  // segments (archetypes, ink pairs): their own sample, so a filtered view knows whether it can be shown
+  const segment = (count, evs, inksOf) => [...count].map(([id, n]) => {
+    const per = evs.get(id), share = Math.max(...per.values()) / n, why = [];
+    if (n < MP_MIN.lists || per.size < MP_MIN.events) why.push(`amostra insuficiente: ${n}/${MP_MIN.lists} listas, ${per.size}/${MP_MIN.events} eventos`);
+    if (share > MAX_EVENT_SHARE) why.push(`concentrada em um evento: ${Math.round(share * 100)}% das listas`);
+    return { id, ...(inksOf ? { inks: [...inksOf.get(id)].sort((a, b) => b[1] - a[1])[0][0] } : {}), lists: n, events: per.size, max_event_share: r3(share), sufficient: !why.length, reasons: why };
+  }).sort((a, b) => b.lists - a.lists || a.id.localeCompare(b.id));
   return {
     period: { from, to }, lists: N, events: events.size, top8_lists: top8.length,
+    archetypes: segment(archCount, archEv, archInks), ink_pairs: segment(inkCount, inkEv),
     max_event_share: r3(maxEventShare), sufficient: reasons.length === 0, reasons,
     ranking: reasons.length ? [] : ranking,                         // no ranking on insufficient evidence
     _counts: new Map(ranking.map((c) => [canonical(c.card), c])), _N: N, _events: events.size, _perEvent: perEvent,
