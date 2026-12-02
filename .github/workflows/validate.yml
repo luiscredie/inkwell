@@ -34,12 +34,14 @@ jobs:
         run: node --test tools/verify-deploy.test.mjs
       - name: Deploy workflow job graph (who may publish)
         run: node --test tools/deploy-workflow.test.mjs
+      - name: Deploy follow-up (deadline on every step, detection by SHA and workflow)
+        run: node --test tools/follow-deploy.test.mjs
       - name: Escanear página with a real photo (stillcapture)
         run: node tools/stillcapture.test.mjs
       - name: Scanner 2.0, A3 evaluation report
         run: node --test tools/pagescan-report.test.mjs
       - name: Meta Scout evidence contract (Core)
-        run: node --test tools/meta-scout/contract.test.mjs tools/meta-scout/ingest.test.mjs tools/meta-scout/most-played.test.mjs tools/meta-scout/lorcanahunter.test.mjs tools/meta-scout/deck-fit.test.mjs tools/meta-scout/artifact.test.mjs tools/meta-scout/ui-guards.test.mjs
+        run: node --test tools/meta-scout/contract.test.mjs tools/meta-scout/ingest.test.mjs tools/meta-scout/most-played.test.mjs tools/meta-scout/lorcanahunter.test.mjs tools/meta-scout/deck-fit.test.mjs tools/meta-scout/artifact.test.mjs tools/meta-scout/ui-guards.test.mjs tools/meta-scout/pilot.test.mjs
       - name: Scanner 2.0, A3 video × photo comparison
         run: node --test tools/pagescan-a3-compare.test.mjs
       - name: Deck portfolio advisor

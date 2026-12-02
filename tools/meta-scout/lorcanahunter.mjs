@@ -34,6 +34,10 @@ export const TOKEN_URL = 'https://lorcanahunter.com/api/oauth/token';
 export const SCOPES = ['tournaments:read', 'decks:read'];
 export const MAX_LIMIT = 100;
 export const FORMAT_CORE = 'core';          // value of the "format" filter for Core: TO CONFIRM against the OpenAPI
+// what must be checked against the official OpenAPI before MAPPING_CONFIRMED may become true (docs/meta-scout-ativacao.md)
+export const TO_CONFIRM = ['valor do filtro format para Core', 'valores de eventType', 'campos do torneio (id, nome, datas, status, país, jogadores, listas anunciadas, url)',
+  'standings (colocação, campanha) e onde ficam', 'campos da decklist (id, cartas, quantidade, identificador da carta, url)', 'identificadores das cartas e como casam com o catálogo',
+  'metadata de paginação (total, páginas)', 'campo scope na resposta do token', 'formato de erro e cabeçalhos de limite (Retry-After, X-RateLimit-*)'];
 export const ACCESS_TTL_S = 86_400, REFRESH_TTL_S = 7_776_000;
 export const LIMITS = { perMinute: 60, perDay: 10_000, oauthPerMinute: 20 };
 export const DAILY_BUDGET = 9_000;          // stop with the state saved before the daily quota, leaving a reserve
@@ -134,7 +138,14 @@ export function oauthTokenProvider({ fetch, tokenUrl = TOKEN_URL, clientId, clie
     lastTokenCall = now();
     return fetch(tokenUrl, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', authorization: basic }, body: new URLSearchParams(params).toString() });
   }
+  // the scopes really granted: when the token answer lists them, both must be there (never assume what was asked)
+  const checkScopes = (j) => {
+    if (j.scope == null) return;
+    const got = new Set(String(j.scope).split(/[\s,]+/).filter(Boolean)), miss = scopes.filter((x) => !got.has(x));
+    if (miss.length) { blocked = `escopos não concedidos: ${miss.join(', ')}`; throw new ApiError(`token sem os escopos ${miss.join(', ')}; nada foi coletado`, { fatal: true }); }
+  };
   const accept = (j) => {
+    checkScopes(j);
     const life = Number(j.expires_in) || ACCESS_TTL_S;
     access = j.access_token; expiresAt = now() + life * 1000; renewAt = expiresAt - renewMarginMs(life);
     log(redact(`token obtido (expira em ${life}s; renovação a partir de ${new Date(renewAt).toISOString()})`, secrets()));
@@ -307,7 +318,7 @@ export function listProblem(d) {
 export const MAX_ATTEMPTS = 5;
 export const FINISHED = ['finished', 'completed', 'complete', 'ended', 'closed', 'final'];   // TO CONFIRM against the OpenAPI
 export const LOOKBACK_DAYS = 14;   // decklists arrive late: each run re-reads a window, and done/fingerprint dedupe it
-export async function sync({ client, registry, state = {}, dateFrom = null, dateTo = null, eventType = null, country = null, maxTournaments = Infinity, today = new Date().toISOString().slice(0, 10), log = () => {} }) {
+export async function sync({ client, registry, state = {}, dateFrom = null, dateTo = null, eventType = null, country = null, search = null, maxTournaments = Infinity, today = new Date().toISOString().slice(0, 10), log = () => {} }) {
   assertAuthorized(registry);
   // a previous run that was not committed: its staged tournaments are simply not done; they are fetched again
   const st = { done: { ...(state.done || {}) }, staged: {}, pending: { ...(state.pending || {}) }, unresolved: { ...(state.unresolved || {}) }, page: state.page || 1, last_run: state.last_run || null, budget: client.budget || state.budget || null };
@@ -348,7 +359,7 @@ export async function sync({ client, registry, state = {}, dateFrom = null, date
       await take(mapTournament(raw?.data && !Array.isArray(raw.data) ? raw.data : raw));
     }
     // 2. the window of tournaments, page by page (resumable)
-    const params = { format: FORMAT_CORE, dateFrom: from, dateTo, eventType, country };
+    const params = { format: FORMAT_CORE, dateFrom: from, dateTo, eventType, country, search };   // only the documented filters
     for await (const pg of client.paginate(ENDPOINTS.tournaments, params, { page: st.page })) {
       for (const raw of pg.items) {
         if (n >= maxTournaments) return { batch, state: st, report, complete: false };
