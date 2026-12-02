@@ -225,7 +225,7 @@ API e servidor de token **simulados** (example.org) e o catálogo e a legalidade
 
 ## Próximas etapas (cada uma em PR separado e em rascunho)
 
-- **P0, primeiro lote:** depois da aprovação do Lorcanahunter e da verificação das permissões, confirmar o
+- **P0, primeiro lote:** seguir `docs/meta-scout-ativacao.md` (pré-condições, piloto revisado e reversível). Depois da aprovação do Lorcanahunter e da verificação das permissões, confirmar o
   mapeamento e sincronizar um lote pequeno num job protegido; a entrada no manifesto e a publicação só com autorização.
 - **P0, interface:** a aba "Meta" mostra procedência, amostra, data e ausências; "tier" e taxa de vitória só quando
   `tier_eligible` ou `win_rate` existirem.
