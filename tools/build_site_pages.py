@@ -137,9 +137,11 @@ def render(name: str, catalog: dict) -> str:
     html = html.replace("/*@STILLCAPTURE_JS@*/", (SRC / "stillcapture.js").read_text(encoding="utf-8"))
     html = html.replace("/*@CARDLANG_JS@*/", (SRC / "cardlang.js").read_text(encoding="utf-8"))
     html = html.replace("/*@DECKVIEW_JS@*/", (SRC / "deckview.js").read_text(encoding="utf-8"))
+    html = html.replace("/*@HANDLAB_JS@*/", (SRC / "handlab.js").read_text(encoding="utf-8"))
+    html = html.replace("/*@OPENING_JS@*/", (SRC / "openingreview.js").read_text(encoding="utf-8"))
     if PAGES[name]:
         html = html.replace("/*@CARD_INDEX@*/", json.dumps(PAGES[name](catalog), ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/"))
-    for marker in ("/*@CLOUD_JS@*/", "/*@SHELL_JS@*/", "/*@PICKER_JS@*/", "/*@AIPROMPT_JS@*/", "/*@COLLIMPORT_JS@*/", "/*@PAGESCAN_JS@*/", "/*@SCANENGINE_JS@*/", "/*@STILLCAPTURE_JS@*/", "/*@CARDLANG_JS@*/", "/*@DECKVIEW_JS@*/", "/*@CARD_INDEX@*/"):
+    for marker in ("/*@CLOUD_JS@*/", "/*@SHELL_JS@*/", "/*@PICKER_JS@*/", "/*@AIPROMPT_JS@*/", "/*@COLLIMPORT_JS@*/", "/*@PAGESCAN_JS@*/", "/*@SCANENGINE_JS@*/", "/*@STILLCAPTURE_JS@*/", "/*@CARDLANG_JS@*/", "/*@DECKVIEW_JS@*/", "/*@HANDLAB_JS@*/", "/*@OPENING_JS@*/", "/*@CARD_INDEX@*/"):
         if marker in html:
             raise SystemExit(f"{name}: marker {marker} left unfilled")
     return site_html.hide_img_from_preloader(html)

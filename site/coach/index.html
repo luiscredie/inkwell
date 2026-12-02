@@ -33,6 +33,38 @@ window.INKWELL_NO_STORE_MSG = "Your games appear here after you sign in.";
   const PT = {
     // page
     "Coach review": "Coach Review",
+    // opening hand and mulligan (openingreview.js + handlab.js; the same numbers as Decks › Test a hand)
+    "Opening hand and mulligan": "Mão inicial e mulligan",
+    "Original hand": "Mão original", "Final hand": "Mão final", "Returned ({n})": "Devolvidas ({n})", "Kept all 7": "Manteve as 7",
+    "returned": "devolvida", "new": "nova",
+    "Inkable cards to ink every turn to turn 4": "Tintáveis para pôr tinta todo turno até o turno 4",
+    "A cost 1–2 card by turn 2": "Uma carta de custo 1–2 até o turno 2", "A cost 3 card by turn 3": "Uma carta de custo 3 até o turno 3",
+    "Keep all 7": "Manter as 7", "Your decision (expected)": "Sua decisão (expectativa)", "What came": "O que veio",
+    "Calculated": "Calculado", "exact chances from the cards left in the deck": "chances exatas pelas cartas que restavam no deck",
+    "Points to consider": "Pontos a considerar",
+    "You kept all 7. Chance of inkable cards to ink every turn to turn 4: {p}.": "Você manteve as 7. Chance de ter tintáveis para pôr tinta todo turno até o turno 4: {p}.",
+    "On average, your decision raised the chance of inkable cards to ink every turn to turn 4: {a} → {b}.": "Em média, sua decisão aumentou a chance de ter tintáveis para pôr tinta todo turno até o turno 4: {a} → {b}.",
+    "On average, your decision lowered the chance of inkable cards to ink every turn to turn 4: {a} → {b}.": "Em média, sua decisão reduziu a chance de ter tintáveis para pôr tinta todo turno até o turno 4: {a} → {b}.",
+    "On average, your decision left the chance of inkable cards to ink every turn to turn 4 about the same: {a} → {b}.": "Em média, sua decisão deixou praticamente igual a chance de ter tintáveis para pôr tinta todo turno até o turno 4: {a} → {b}.",
+    "The draw came above that ({c}).": "A compra veio acima disso ({c}).", "The draw came below that ({c}).": "A compra veio abaixo disso ({c}).", "The draw came close to that ({c}).": "A compra veio perto disso ({c}).",
+    "A good decision can bring a bad hand.": "Uma boa decisão pode dar uma mão ruim.", "A good hand does not prove the decision was the best.": "Uma mão boa não prova que a decisão era a melhor.",
+    "Every chance calculated here is 100%: these measures do not tell decisions apart in this hand. To review it, look at other things — which cards you want to play in the first turns, and what works against your opponent.": "Todas as chances calculadas aqui deram 100%: estas medidas não diferenciam as decisões nesta mão. Para revisá-la, olhe outros aspectos — quais cartas você quer jogar nos primeiros turnos e o que funciona contra o adversário.",
+    "Going first: no draw on turn 1 (rule 3.2.3.1).": "Começando jogando: sem compra no turno 1 (regra 3.2.3.1).", "Second player: you draw on turn 1.": "Segundo jogador: você compra no turno 1.",
+    "\"Your decision (expected)\" is the chance before seeing the new cards; \"What came\" is the hand you got. Having a card is not the same as being able to play it.": "\"Sua decisão (expectativa)\" é a chance antes de ver as cartas novas; \"O que veio\" é a mão que você recebeu. Ter a carta não é o mesmo que conseguir jogá-la.",
+    "These are chances of having cards, not of winning: they do not play the turns, and do not see the opponent.": "São chances de ter cartas, não de vencer: não jogam os turnos e não veem o adversário.",
+    "You put back {cards}: inkable and cheap, and the hand you kept has fewer than 3 inkable cards. It may deserve another decision.": "Você devolveu {cards}: tintável e barata, e a mão mantida ficou com menos de 3 tintáveis. Pode merecer outra decisão.",
+    "You kept {cards}: cost 5 or more and not inkable. It can slow the first turns.": "Você manteve {cards}: custo 5 ou mais e sem tinta. Pode atrasar os primeiros turnos.",
+    "You kept {n} cards of cost 5 or more: the first turns may have nothing to play.": "Você manteve {n} cartas de custo 5 ou mais: os primeiros turnos podem ficar sem jogadas.",
+    "The final hand has 1 inkable card: the first turns may run out of ink.": "A mão final tem 1 carta tintável: os primeiros turnos podem ficar sem tinta.",
+    "The final hand has {n} inkable cards: the first turns may run out of ink.": "A mão final tem {n} cartas tintáveis: os primeiros turnos podem ficar sem tinta.",
+    "You put back all 7: the new hand is entirely random.": "Você devolveu as 7: a mão nova é totalmente aleatória.",
+    "You put back all 7, but the swap had no chance in it: the cards left in the deck came first, then cards put back.": "Você devolveu as 7, mas a troca não teve sorteio: vieram primeiro as cartas que restavam no deck, depois devolvidas.",
+    "The mulligan of this game was not recorded, so there are no numbers for it.": "O mulligan desta partida não foi registrado, então não há números para ele.",
+    "The opening events of this game disagree, so nothing is shown for them.": "Os eventos de abertura desta partida não batem entre si, então nada é mostrado sobre eles.",
+    "Save the deck list of this game to see the chances of this hand.": "Salve a lista do deck desta partida para ver as chances desta mão.",
+    "The cards of this hand do not fit in the saved deck list (another list, or a card not found in the catalogue), so there are no numbers.": "As cartas desta mão não cabem na lista salva (outra lista, ou uma carta fora do catálogo), então não há números.",
+    "Who went first was not recorded, and the chances depend on it, so there are no numbers.": "Não foi registrado quem começou, e as chances dependem disso, então não há números.",
+    "{n} cards not in the catalogue: their cost and ink are not in the numbers.": "{n} cartas fora do catálogo: custo e tinta delas não entram nos números.",
     "Games": "Jogos", "Result": "Resultado", "View": "Ver", "Coaches and your name": "Coaches e seu nome", "Sign in to see your games": "Entre para ver seus jogos", "Use your e-mail. We e-mail you a code, no password.": "Use seu e-mail. Mandamos um código por e-mail, sem senha.", "{n} games": "{n} jogos",
     "Lore Counter": "Contador de lore",
     "· games save here": "· os jogos ficam salvos aqui",
@@ -970,6 +1002,17 @@ textarea { width: 100%; min-height: 72px; resize: vertical; }
 .deckedit #deckBox { display: grid; gap: var(--sp-2); }
 .deckedit #deckBox[hidden] { display: none; }
 .deckedit .row { display: flex; justify-content: flex-end; }
+.opening .ohand { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 var(--sp-2); padding: 0; list-style: none; font-size: var(--fs-small); }
+.opening .ohand li { padding: 3px 8px; border-radius: var(--r-sm, 6px); background: var(--surface-2, rgba(255,255,255,.06)); border: 1px solid var(--line); }
+.opening .ohand li.ret { text-decoration: line-through; color: var(--text-2); }
+.opening .ohand li.new { border-color: var(--accent, #8ab4ff); }
+.opening .ohand li small { margin-left: 4px; color: var(--text-2); }
+.opening h3 { font-size: var(--fs-small); margin: var(--sp-2) 0 0; }
+.opening table { width: 100%; border-collapse: collapse; font-size: var(--fs-small); margin-top: var(--sp-2); }
+.opening caption { text-align: left; font-weight: 700; padding-bottom: 4px; }
+.opening th, .opening td { padding: 4px 6px; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; }
+.opening th[scope="row"] { text-align: left; font-weight: 400; }
+.opening ul.onotes { margin: var(--sp-2) 0 0; padding-left: 1.2em; font-size: var(--fs-small); }
 .decklist { columns: 2 220px; column-gap: var(--sp-5); margin-top: var(--sp-2); font-size: var(--fs-small); }
 .decklist div { break-inside: avoid; display: flex; gap: var(--sp-2); padding: 3px 0; border-bottom: 1px solid var(--line); }
 .decklist .q { color: var(--text-2); font-weight: 700; font-variant-numeric: tabular-nums; width: 1.6em; text-align: right; }
@@ -1146,7 +1189,7 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","cards":[["D100-18","M
   // Portuguese / English (i18n.js); falls back to the English text when it isn't loaded.
   const Tx = window.INKWELL_I18N?.tr || ((t, v) => (v ? t.replace(/\{(\w+)\}/g, (m, k) => (k in v ? String(v[k]) : m)) : t));
   const LOC = window.INKWELL_I18N?.locale?.() || undefined;
-  const CARDS = new Map((CARD_INDEX?.cards || []).map(([id, name, cost, type, ink, lore]) => [id, { id, name, cost, type, ink, lore }]));
+  const CARDS = new Map((CARD_INDEX?.cards || []).map(([id, name, cost, type, ink, lore, inkable]) => [id, { id, name, cost, type, ink, lore, inkable }]));
   // Deck-list text ("4 Elsa - Spirit of Winter", "4x ...") to card ids. Prefers main-set printings over promos and variants.
   const normName = (n) => String(n || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\((enchanted|epic|iconic|foil|alternate art)\)/g, "").replace(/[^a-z0-9]+/g, " ").trim();
   const BY_NAME = new Map();
@@ -1312,6 +1355,59 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","cards":[["D100-18","M
       case "note": return Tx("Note: {t}", { t: a.text });
       default: return a.type;
     }
+  }
+  // Opening hand and mulligan: the recorded hand (converter 2) analysed with the numbers of Decks › Test a hand.
+  // Only draw chances; nothing about winning. Every case without the data says why, with no numbers.
+  function openingBlock(log) {
+    const O = window.INKWELL_OPENING, HL = window.INKWELL_HANDLAB;
+    if (!O || !HL) return "";
+    const r = O.fromLog(log);
+    if (r.status === "absent") return "";
+    const nm = (id) => cardName(id), pc = (p) => `${Math.round(p * 100)}%`;
+    const chips = (list, cls) => `<ul class="ohand">${list.map((x) => `<li class="${cls(x) || ""}">${esc(nm(x.card_id || x.id))}${cls(x) === "ret" ? `<small>${esc(Tx("returned"))}</small>` : cls(x) === "new" ? `<small>${esc(Tx("new"))}</small>` : ""}</li>`).join("")}</ul>`;
+    const wrap = (inner) => `<details class="deck opening" data-testid="opening" data-status="${esc(r.status)}"><summary>${Tx("Opening hand and mulligan")}</summary>${inner}</details>`;
+    const msg = { invalid: "The opening events of this game disagree, so nothing is shown for them.",
+      mulligan_unknown: "The mulligan of this game was not recorded, so there are no numbers for it.",
+      no_deck: "Save the deck list of this game to see the chances of this hand.",
+      deck_mismatch: "The cards of this hand do not fit in the saved deck list (another list, or a card not found in the catalogue), so there are no numbers.",
+      order_unknown: "Who went first was not recorded, and the chances depend on it, so there are no numbers." }[r.status];
+    if (r.status !== "ok") {
+      const hand = r.state?.original || (r.status !== "invalid" ? r.hand : null);
+      return wrap(`${hand ? `<h3>${Tx("Original hand")}</h3>${chips(hand, () => "")}` : ""}<p class="small muted" data-testid="opening-why">${esc(Tx(msg))}</p>`);
+    }
+    const info = (id) => { const c = CARDS.get(id); return c && c.cost != null && c.inkable != null ? { known: true, cost: +c.cost || 0, inkable: !!c.inkable } : { known: false, cost: 0, inkable: false }; };
+    const st = r.state, a = HL.analyze(st, info, r.order), P = a.probs;
+    const back = new Set(st.returned.map((x) => x.uid)), fresh = new Set(st.drawn.map((x) => x.uid));
+    const names = (uids) => [...new Set(uids.map((u) => nm(u.split("#")[0])))].join(", ");
+    let lead;
+    if (a.saturated) lead = Tx("Every chance calculated here is 100%: these measures do not tell decisions apart in this hand. To review it, look at other things — which cards you want to play in the first turns, and what works against your opponent.");
+    else if (a.decision === "kept") lead = Tx("You kept all 7. Chance of inkable cards to ink every turn to turn 4: {p}.", { p: pc(P.keep.ink) });
+    else {
+      lead = Tx(a.decision === "up" ? "On average, your decision raised the chance of inkable cards to ink every turn to turn 4: {a} → {b}." : a.decision === "down" ? "On average, your decision lowered the chance of inkable cards to ink every turn to turn 4: {a} → {b}." : "On average, your decision left the chance of inkable cards to ink every turn to turn 4 about the same: {a} → {b}.", { a: pc(P.keep.ink), b: pc(P.expect.ink) });
+      lead += " " + Tx(a.result === "up" ? "The draw came above that ({c})." : a.result === "down" ? "The draw came below that ({c})." : "The draw came close to that ({c}).", { c: pc(P.final.ink) });
+      if (a.decision === "up" && a.result === "down") lead += " " + Tx("A good decision can bring a bad hand.");
+      if (a.decision === "down" && a.result === "up") lead += " " + Tx("A good hand does not prove the decision was the best.");
+    }
+    const T = {
+      returnedCheapInkable: (n) => Tx("You put back {cards}: inkable and cheap, and the hand you kept has fewer than 3 inkable cards. It may deserve another decision.", { cards: names(n.uids) }),
+      keptHighUninkable: (n) => Tx("You kept {cards}: cost 5 or more and not inkable. It can slow the first turns.", { cards: names(n.uids) }),
+      keptManyHigh: (n) => Tx("You kept {n} cards of cost 5 or more: the first turns may have nothing to play.", { n: n.uids.length }),
+      finalLowInk: (n) => Tx(n.n === 1 ? "The final hand has 1 inkable card: the first turns may run out of ink." : "The final hand has {n} inkable cards: the first turns may run out of ink.", { n: n.n }),
+      returnedAll: () => Tx("You put back all 7: the new hand is entirely random."),
+      returnedAllForced: () => Tx("You put back all 7, but the swap had no chance in it: the cards left in the deck came first, then cards put back."),
+    };
+    const notes = a.notes.map((n) => T[n.code]?.(n)).filter(Boolean);
+    const unknown = a.facts.original.unknown + st.drawn.filter((x) => !info(x.id).known).length;
+    const q = [["ink", "Inkable cards to ink every turn to turn 4"], ["early", "A cost 1–2 card by turn 2"], ["three", "A cost 3 card by turn 3"]];
+    return wrap(`<p data-testid="opening-lead">${esc(lead)}</p>
+      <h3>${Tx("Original hand")}</h3>${chips(st.original, (x) => (back.has(x.uid) ? "ret" : ""))}
+      ${st.returned.length ? `<h3>${Tx("Final hand")}</h3>${chips(st.final, (x) => (fresh.has(x.uid) ? "new" : ""))}` : `<p class="small muted">${Tx("Kept all 7")}</p>`}
+      <table data-testid="opening-probs"><caption>${esc(Tx("Calculated"))} <small class="muted">· ${esc(Tx("exact chances from the cards left in the deck"))}</small></caption>
+        <thead><tr><th></th><th scope="col">${Tx("Keep all 7")}</th><th scope="col">${Tx("Your decision (expected)")}</th><th scope="col">${Tx("What came")}</th></tr></thead><tbody>
+        ${q.map(([k, l]) => `<tr data-p="${k}"><th scope="row">${esc(Tx(l))}</th><td>${pc(P.keep[k])}</td><td>${pc(P.expect[k])}</td><td>${pc(P.final[k])}</td></tr>`).join("")}</tbody></table>
+      ${notes.length ? `<h3>${Tx("Points to consider")}</h3><ul class="onotes" data-testid="opening-notes">${notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
+      ${unknown ? `<p class="small muted">${esc(Tx("{n} cards not in the catalogue: their cost and ink are not in the numbers.", { n: unknown }))}</p>` : ""}
+      <p class="small faint">${esc(Tx(a.order === "second" ? "Second player: you draw on turn 1." : "Going first: no draw on turn 1 (rule 3.2.3.1)."))} ${esc(Tx("\"Your decision (expected)\" is the chance before seeing the new cards; \"What came\" is the hand you got. Having a card is not the same as being able to play it."))} ${esc(Tx("These are chances of having cards, not of winning: they do not play the turns, and do not see the opponent."))}</p>`);
   }
   const MINOR = new Set(["damage", "banish", "ink"]);
   function seatName(log, seat) { return log.players.find((p) => p.seat === seat)?.name || seat; }
@@ -1525,7 +1621,8 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","cards":[["D100-18","M
         ${deck.length ? `<div class="decklist">${deck.map((e) => `<div><span class="q">${e.qty}</span><span>${esc(cardName(e.card_id))}</span></div>`).join("")}</div>` : ""}
         ${(log.players.find((p) => p.is_me)?.deck?.unresolved || []).length ? `<p class="small muted" data-testid="deck-unresolved">${esc(Tx("Not found in the catalogue: {list}", { list: log.players.find((p) => p.is_me).deck.unresolved.map((u) => `${u.qty} ${u.name || u.duels_id}`).join(", ") }))}</p>` : ""}
         <div style="margin-top:8px">${add("deck", Tx("Comment on the deck list"))}${notesHtml("deck", profilesMap)}</div>
-      </details>` : ""}`;
+      </details>` : ""}
+      ${openingBlock(log)}`;
     for (const t of log.turns) {
       const mine = t.player === meSeat;
       const le = t.lore_end ? `${t.lore_end[meSeat]}–${t.lore_end[meSeat === "p1" ? "p2" : "p1"]}` : "";
@@ -2116,6 +2213,282 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","cards":[["D100-18","M
 })();
 </script>
 
+<script>// Mão de teste e mulligan (Decks › Testar mão). Rules and numbers only: no page, no network, no storage — the page draws
+// what these functions return, and tools/handlab.test.mjs checks them in Node.
+// Rules: Disney Lorcana Comprehensive Rules 2.3.0 (16/10/2026; same as 2.2.0 for what is used here), 2.2.1–2.2.2 (shuffle, 7 cards, alter the hand once: chosen cards to
+// the bottom without revealing them, draw back up to 7, then — only if 1 or more were put back — shuffle the deck) and
+// 3.2.3.1 (the starting player skips the draw on the first turn of the game).
+// Every copy is its own instance: { uid: "LOR10-1#2", id: "LOR10-1" }. The deck list is only read.
+(function (root) {
+  "use strict";
+
+  // mulberry32: a small seeded generator, so a hand can be played again (tests, a shared seed)
+  function rng(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a = (a + 0x6d2b79f5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function newSeed() {
+    try { const a = new Uint32Array(1); (root.crypto || globalThis.crypto).getRandomValues(a); return a[0]; } catch { return (Math.random() * 4294967296) >>> 0; }
+  }
+  // one instance per copy, in a fixed order (ids sorted), so a seed always means the same deck order
+  function instances(cards) {
+    const out = [];
+    for (const id of Object.keys(cards || {}).sort()) { const n = Math.max(0, Math.floor(+cards[id] || 0)); for (let i = 1; i <= n; i++) out.push({ uid: `${id}#${i}`, id }); }
+    return out;
+  }
+  // Fisher–Yates on a copy
+  function shuffle(list, rand) {
+    const a = list.slice();
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; }
+    return a;
+  }
+  const HAND = 7;
+  // 2.2.1.2 + 2.2.1.4: shuffle, then the top 7 are the opening hand (the library's index 0 is its top)
+  function deal(cards, seed) {
+    const deck = instances(cards);
+    if (deck.length < HAND) return { error: "small", size: deck.length };
+    const s = seed == null ? newSeed() : seed >>> 0;
+    const order = shuffle(deck, rng(s));
+    return { seed: s, size: deck.length, hand: order.slice(0, HAND), library: order.slice(HAND), mulled: false };
+  }
+  // 2.2.2.1 + 2.2.2.3: the chosen instances go to the bottom, the same number is drawn from the top, and only then —
+  // if 1 or more went back — the deck is shuffled. Once per hand.
+  function mulligan(state, uids) {
+    if (!state || state.error) throw new Error("no hand");
+    if (state.mulled) throw new Error("already altered");
+    const want = new Set(uids || []);
+    if (want.size !== (uids || []).length) throw new Error("same card twice");
+    for (const u of want) if (!state.hand.some((c) => c.uid === u)) throw new Error("not in hand: " + u);
+    const returned = state.hand.filter((c) => want.has(c.uid)), kept = state.hand.filter((c) => !want.has(c.uid));
+    const lib = state.library.concat(returned);   // to the bottom
+    const k = returned.length, drawn = lib.slice(0, k);   // from the top: a returned card comes back only if the top ran out
+    let library = lib.slice(k);
+    if (k > 0) library = shuffle(library, rng((state.seed ^ 0x9e3779b9) >>> 0));
+    return { ...state, mulled: true, original: state.hand, before: state.library, returned, kept, drawn, final: kept.concat(drawn), library };
+  }
+
+  // ---------- probabilities (exact) ----------
+  // d(t): cards drawn by turn t — the starting player skips the turn-1 draw (3.2.3.1)
+  const drawsBy = (t, order) => (order === "second" ? t : t - 1);
+  const clamp01 = (p) => Math.min(1, Math.max(0, p));   // sums of floats can land at 1.0000000000000002
+  // C(n, k) as a float (n stays below ~100 here)
+  function choose(n, k) {
+    if (k < 0 || k > n || n < 0) return 0;
+    k = Math.min(k, n - k); let r = 1;
+    for (let i = 1; i <= k; i++) r = (r * (n - k + i)) / i;
+    return r;
+  }
+  // P(j of the K "good" cards among k taken at random from N)
+  const hyper = (K, N, k, j) => (choose(N, k) ? (choose(K, j) * choose(N - K, k - j)) / choose(N, k) : 0);
+  // P1: inkable cards seen by turn t (hand + draws) are at least t, for every t = 1..T. inkH in hand; K inkable of N left.
+  function pInkEachTurn(inkH, K, N, order, T = 4) {
+    let dist = new Map([[0, 1]]), n = 0;   // inkables drawn → probability, after n draws
+    for (let t = 1; t <= T; t++) {
+      const target = Math.min(drawsBy(t, order), N);
+      while (n < target) {
+        const next = new Map();
+        for (const [i, p] of dist) {
+          const left = N - n, ink = K - i;
+          if (ink > 0) next.set(i + 1, (next.get(i + 1) || 0) + (p * ink) / left);
+          if (left - ink > 0) next.set(i, (next.get(i) || 0) + (p * (left - ink)) / left);
+        }
+        dist = next; n++;
+      }
+      for (const i of [...dist.keys()]) if (inkH + i < t) dist.delete(i);
+    }
+    let s = 0; for (const p of dist.values()) s += p; return clamp01(s);
+  }
+  // P2 / P3: at least one card of a kind by d draws — a in hand, A of that kind left among N
+  function pAny(a, A, N, d) {
+    if (a >= 1) return 1;
+    d = Math.min(Math.max(0, d), N);
+    let none = 1; for (let x = 0; x < d; x++) none *= (N - A - x) / (N - x);
+    return 1 - Math.max(0, none);
+  }
+  // the expectation of a decision: k cards go back (r of the kind), k come at random from the N left (A of the kind);
+  // the returned cards join what is left, so N stays the same. Only when k ≤ N: with k > N (a practice deck of 7 to 13
+  // cards) there is no draw at random — the whole rest of the deck comes, then returned cards from the bottom — so this
+  // returns null and analyze() takes the one possible outcome instead.
+  function expectAfter(f, inHand, r, A, N, k) {
+    if (k > N) return null;
+    let s = 0;
+    for (let j = 0; j <= Math.min(k, A); j++) { const w = hyper(A, N, k, j); if (w) s += w * f(inHand - r + j, A - j + r, N); }
+    return s;
+  }
+
+  // ---------- analysis (after the decision only) ----------
+  // info(id) → { cost, inkable, known }. Unknown cards count as not inkable and with no cost (and are counted apart).
+  const HIGH = 5;   // "custo alto": 5 or more (Conselho 23/11) — an indicator, never "should go back"
+  const kinds = {
+    ink: (c) => c.known && c.inkable,
+    early: (c) => c.known && c.cost >= 1 && c.cost <= 2,
+    three: (c) => c.known && c.cost === 3,
+  };
+  function facts(list, info) {
+    const cs = list.map((x) => ({ ...info(x.id), uid: x.uid, id: x.id }));
+    const known = cs.filter((c) => c.known);
+    return {
+      inkable: cs.filter(kinds.ink).length,
+      cost1to3: known.filter((c) => c.cost >= 1 && c.cost <= 3).length,
+      byCost: [1, 2, 3].map((v) => known.filter((c) => c.cost === v).length),
+      high: known.filter((c) => c.cost >= HIGH).length,
+      highUninkable: known.filter((c) => c.cost >= HIGH && !c.inkable).length,
+      avg: known.length ? known.reduce((s, c) => s + c.cost, 0) / known.length : null,
+      unknown: cs.length - known.length,
+    };
+  }
+  const count = (list, info, kind) => list.filter((x) => kind(info(x.id))).length;
+  function probs(hand, library, info, order) {
+    const N = library.length;
+    return {
+      ink: pInkEachTurn(count(hand, info, kinds.ink), count(library, info, kinds.ink), N, order),
+      early: pAny(count(hand, info, kinds.early), count(library, info, kinds.early), N, drawsBy(2, order)),
+      three: pAny(count(hand, info, kinds.three), count(library, info, kinds.three), N, drawsBy(3, order)),
+    };
+  }
+  function analyze(state, info, order) {
+    if (!state || !state.mulled) throw new Error("analysis comes after the decision");
+    const ord = order === "second" ? "second" : "first", k = state.returned.length, N = state.library.length;
+    // "keep all 7": the original hand with the library as it was when the decision was made
+    const before = state.before;
+    const keep = probs(state.original, before, info, ord);
+    const expect = {}, fin = probs(state.final, state.library, info, ord);
+    const f = {
+      ink: (h, A, n) => pInkEachTurn(h, A, n, ord),
+      early: (h, A, n) => pAny(h, A, n, drawsBy(2, ord)),
+      three: (h, A, n) => pAny(h, A, n, drawsBy(3, ord)),
+    };
+    // k > N: the replacements are the whole rest of the deck and then the first returned cards — no chance involved, so
+    // the expectation is that one outcome (forced), said on the screen
+    const forced = k > before.length;
+    for (const key of Object.keys(kinds)) {
+      const kind = kinds[key];
+      expect[key] = !k ? keep[key] : forced ? fin[key] : clamp01(expectAfter(f[key], count(state.original, info, kind), count(state.returned, info, kind), count(before, info, kind), before.length, k));
+    }
+    // points to consider: only when the rule applies, naming the cards
+    const kept = state.kept.map((x) => ({ ...info(x.id), id: x.id, uid: x.uid })), ret = state.returned.map((x) => ({ ...info(x.id), id: x.id, uid: x.uid }));
+    const keptInk = kept.filter(kinds.ink).length, notes = [];
+    const cheapInkBack = ret.filter((c) => c.known && c.inkable && c.cost >= 1 && c.cost <= 3);
+    if (cheapInkBack.length && keptInk < 3) notes.push({ code: "returnedCheapInkable", uids: cheapInkBack.map((c) => c.uid) });
+    const highNoInk = kept.filter((c) => c.known && c.cost >= HIGH && !c.inkable);
+    if (highNoInk.length) notes.push({ code: "keptHighUninkable", uids: highNoInk.map((c) => c.uid) });
+    const highKept = kept.filter((c) => c.known && c.cost >= HIGH);
+    if (highKept.length >= 3) notes.push({ code: "keptManyHigh", uids: highKept.map((c) => c.uid) });
+    const finalInk = count(state.final, info, kinds.ink);
+    if (finalInk <= 1) notes.push({ code: "finalLowInk", n: finalInk });
+    // all 7 back: random only when the rest of the deck has 7 or more; otherwise say what really came
+    if (k === 7) notes.push(k > before.length ? { code: "returnedAllForced", n: before.length, back: k - before.length } : { code: "returnedAll" });
+    // decision (expectation vs keeping) and result (what came vs the expectation), separately; < 3 points = the same
+    const cmp = (a, b) => (Math.abs(a - b) < 0.03 ? "same" : a > b ? "up" : "down");
+    // every number at (rounded) 100%: these measures cannot tell decisions apart in this hand
+    const all = ["keep", "expect", "final"].flatMap((s) => Object.keys(kinds).map((key) => ({ keep, expect, final: fin })[s][key]));
+    const saturated = all.every((p) => p >= 0.995);
+    return {
+      order: ord, returnedN: k, size: state.size, forced, saturated, libraryBefore: before.length,
+      facts: { original: facts(state.original, info), final: facts(state.final, info) },
+      probs: { keep, expect, final: fin },
+      decision: k ? cmp(expect.ink, keep.ink) : "kept",
+      result: k ? cmp(fin.ink, expect.ink) : cmp(fin.ink, keep.ink),
+      notes,
+    };
+  }
+
+  const api = { rng, newSeed, instances, shuffle, deal, mulligan, analyze, drawsBy, choose, hyper, pInkEachTurn, pAny, expectAfter, HAND, HIGH };
+  root.INKWELL_HANDLAB = api;
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+})(typeof window !== "undefined" ? window : globalThis);
+</script>
+<script>// Mão inicial e mulligan de uma partida registrada (Jogos › revisão do jogo). Reads only: no page, no network, no storage.
+// Builds, from the game log, the same state that handlab.js (INKWELL_HANDLAB) analyses for Decks › Testar mão, so the
+// numbers of a real game and of a practice hand are the same calculation.
+//
+// Input (converter 2, supabase/functions/duels-sync/convert.ts, openingOf):
+//   players[me].opening = { status: "recorded", hand: [7], mulligan: {count, returned, drawn} | null, kept, final }
+//   players[me].deck.list = [{card_id, qty}]   (the deck list of this game: from the log or saved by the owner)
+//   players[me].went_first = true | false | null
+// Nothing is guessed. Every case where the numbers would rest on something unknown returns a status that is not "ok",
+// with the reason, and the page says so instead of showing numbers:
+//   "absent"            no opening in the log (an older import, a concession before the game, another source)
+//   "invalid"           the converter found the events inconsistent (opening.issues)
+//   "mulligan_unknown"  the hand is known, the mulligan is not (null is never "kept all 7")
+//   "no_deck"           no deck list for this game
+//   "deck_mismatch"     the recorded cards do not fit in the deck list (another list saved, a card not resolved)
+//   "order_unknown"     who went first is not recorded (the chances depend on it: rule 3.2.3.1)
+//   "ok"                state + order, ready for INKWELL_HANDLAB.analyze(state, info, order)
+(function (root) {
+  "use strict";
+  const HAND = 7;
+
+  // [{card_id, qty}] -> {card_id: qty}; a list with a missing id or a bad quantity is not a list we can count on
+  function counts(list) {
+    const out = {};
+    for (const e of list || []) {
+      const q = Math.floor(+e?.qty || 0);
+      if (!e?.card_id || q < 1) return null;
+      out[e.card_id] = (out[e.card_id] || 0) + q;
+    }
+    return Object.keys(out).length ? out : null;
+  }
+
+  function fromLog(log) {
+    const me = (log?.players || []).find((p) => p?.is_me);
+    const op = me?.opening;
+    if (!op || op.status === "absent" || !op.status) return { status: "absent", reason: op?.reason || null };
+    if (op.status !== "recorded") return { status: "invalid", issues: Array.isArray(op.issues) ? op.issues : [] };
+    const hand = op.hand || [];
+    if (hand.length !== HAND || hand.some((c) => !c?.card_id)) return { status: "deck_mismatch", why: "hand" , hand };
+    if (!op.mulligan || !Array.isArray(op.mulligan.returned) || !Array.isArray(op.mulligan.drawn))
+      return { status: "mulligan_unknown", reason: op.mulligan_unknown || null, hand };
+    const ret = op.mulligan.returned, drew = op.mulligan.drawn;
+    if (ret.length !== drew.length || [...ret, ...drew].some((c) => !c?.card_id)) return { status: "deck_mismatch", why: "mulligan", hand };
+    const deck = counts(me?.deck?.list);
+    if (!deck) return { status: "no_deck", hand, mulligan: op.mulligan };
+
+    // copies as instances, the way handlab counts them: LOR1-1#1, LOR1-1#2, ...
+    const pool = {};
+    for (const id of Object.keys(deck).sort()) pool[id] = Array.from({ length: deck[id] }, (_, i) => `${id}#${i + 1}`);
+    const take = (id) => (pool[id]?.length ? { uid: pool[id].shift(), id } : null);
+    const original = hand.map((c) => take(c.card_id));
+    if (original.some((x) => !x)) return { status: "deck_mismatch", why: "hand", hand, mulligan: op.mulligan };
+    // returned: matched to the hand as a multiset, by card id
+    const left = original.slice(), returned = [];
+    for (const c of ret) {
+      const i = left.findIndex((x) => x.id === c.card_id);
+      if (i < 0) return { status: "deck_mismatch", why: "returned", hand, mulligan: op.mulligan };
+      returned.push(left.splice(i, 1)[0]);
+    }
+    const kept = left;
+    // the deck below the hand when the decision was made: its order is unknown, so only its make-up is used
+    const before = [];
+    for (const id of Object.keys(pool).sort()) for (const uid of pool[id]) before.push({ uid, id });
+    // drawn: from the rest of the deck; a returned card can come back only when the rest ran out (2.2.2.1)
+    const lib = before.slice(), drawn = [];
+    for (const c of drew) {
+      let i = lib.findIndex((x) => x.id === c.card_id);
+      if (i >= 0) { drawn.push(lib.splice(i, 1)[0]); continue; }
+      i = lib.length ? -1 : returned.findIndex((x) => x.id === c.card_id && !drawn.includes(x));
+      if (i < 0) return { status: "deck_mismatch", why: "drawn", hand, mulligan: op.mulligan };
+      drawn.push(returned[i]);
+    }
+    const library = lib.concat(returned.filter((x) => !drawn.includes(x)));
+    const size = Object.values(deck).reduce((s, n) => s + n, 0);
+    const state = { size, mulled: true, hand: original, original, before, returned, kept, drawn, final: kept.concat(drawn), library };
+    const wf = me.went_first;
+    if (typeof wf !== "boolean") return { status: "order_unknown", state };
+    return { status: "ok", state, order: wf ? "first" : "second" };
+  }
+
+  const api = { fromLog, counts, HAND };
+  if (typeof module === "object" && module.exports) module.exports = api;
+  root.INKWELL_OPENING = api;
+})(typeof window !== "undefined" ? window : globalThis);
+</script>
 <script>/* Inkwell — "Analisar com IA": turns one game log (format 1.0, e.g. from duels.ink) into a prompt the player
  * pastes into their own AI (ChatGPT, Claude, Gemini…). Nothing is sent anywhere by Inkwell.
  *

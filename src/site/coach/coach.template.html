@@ -30,6 +30,38 @@ window.INKWELL_NO_STORE_MSG = "Your games appear here after you sign in.";
   const PT = {
     // page
     "Coach review": "Coach Review",
+    // opening hand and mulligan (openingreview.js + handlab.js; the same numbers as Decks › Test a hand)
+    "Opening hand and mulligan": "Mão inicial e mulligan",
+    "Original hand": "Mão original", "Final hand": "Mão final", "Returned ({n})": "Devolvidas ({n})", "Kept all 7": "Manteve as 7",
+    "returned": "devolvida", "new": "nova",
+    "Inkable cards to ink every turn to turn 4": "Tintáveis para pôr tinta todo turno até o turno 4",
+    "A cost 1–2 card by turn 2": "Uma carta de custo 1–2 até o turno 2", "A cost 3 card by turn 3": "Uma carta de custo 3 até o turno 3",
+    "Keep all 7": "Manter as 7", "Your decision (expected)": "Sua decisão (expectativa)", "What came": "O que veio",
+    "Calculated": "Calculado", "exact chances from the cards left in the deck": "chances exatas pelas cartas que restavam no deck",
+    "Points to consider": "Pontos a considerar",
+    "You kept all 7. Chance of inkable cards to ink every turn to turn 4: {p}.": "Você manteve as 7. Chance de ter tintáveis para pôr tinta todo turno até o turno 4: {p}.",
+    "On average, your decision raised the chance of inkable cards to ink every turn to turn 4: {a} → {b}.": "Em média, sua decisão aumentou a chance de ter tintáveis para pôr tinta todo turno até o turno 4: {a} → {b}.",
+    "On average, your decision lowered the chance of inkable cards to ink every turn to turn 4: {a} → {b}.": "Em média, sua decisão reduziu a chance de ter tintáveis para pôr tinta todo turno até o turno 4: {a} → {b}.",
+    "On average, your decision left the chance of inkable cards to ink every turn to turn 4 about the same: {a} → {b}.": "Em média, sua decisão deixou praticamente igual a chance de ter tintáveis para pôr tinta todo turno até o turno 4: {a} → {b}.",
+    "The draw came above that ({c}).": "A compra veio acima disso ({c}).", "The draw came below that ({c}).": "A compra veio abaixo disso ({c}).", "The draw came close to that ({c}).": "A compra veio perto disso ({c}).",
+    "A good decision can bring a bad hand.": "Uma boa decisão pode dar uma mão ruim.", "A good hand does not prove the decision was the best.": "Uma mão boa não prova que a decisão era a melhor.",
+    "Every chance calculated here is 100%: these measures do not tell decisions apart in this hand. To review it, look at other things — which cards you want to play in the first turns, and what works against your opponent.": "Todas as chances calculadas aqui deram 100%: estas medidas não diferenciam as decisões nesta mão. Para revisá-la, olhe outros aspectos — quais cartas você quer jogar nos primeiros turnos e o que funciona contra o adversário.",
+    "Going first: no draw on turn 1 (rule 3.2.3.1).": "Começando jogando: sem compra no turno 1 (regra 3.2.3.1).", "Second player: you draw on turn 1.": "Segundo jogador: você compra no turno 1.",
+    "\"Your decision (expected)\" is the chance before seeing the new cards; \"What came\" is the hand you got. Having a card is not the same as being able to play it.": "\"Sua decisão (expectativa)\" é a chance antes de ver as cartas novas; \"O que veio\" é a mão que você recebeu. Ter a carta não é o mesmo que conseguir jogá-la.",
+    "These are chances of having cards, not of winning: they do not play the turns, and do not see the opponent.": "São chances de ter cartas, não de vencer: não jogam os turnos e não veem o adversário.",
+    "You put back {cards}: inkable and cheap, and the hand you kept has fewer than 3 inkable cards. It may deserve another decision.": "Você devolveu {cards}: tintável e barata, e a mão mantida ficou com menos de 3 tintáveis. Pode merecer outra decisão.",
+    "You kept {cards}: cost 5 or more and not inkable. It can slow the first turns.": "Você manteve {cards}: custo 5 ou mais e sem tinta. Pode atrasar os primeiros turnos.",
+    "You kept {n} cards of cost 5 or more: the first turns may have nothing to play.": "Você manteve {n} cartas de custo 5 ou mais: os primeiros turnos podem ficar sem jogadas.",
+    "The final hand has 1 inkable card: the first turns may run out of ink.": "A mão final tem 1 carta tintável: os primeiros turnos podem ficar sem tinta.",
+    "The final hand has {n} inkable cards: the first turns may run out of ink.": "A mão final tem {n} cartas tintáveis: os primeiros turnos podem ficar sem tinta.",
+    "You put back all 7: the new hand is entirely random.": "Você devolveu as 7: a mão nova é totalmente aleatória.",
+    "You put back all 7, but the swap had no chance in it: the cards left in the deck came first, then cards put back.": "Você devolveu as 7, mas a troca não teve sorteio: vieram primeiro as cartas que restavam no deck, depois devolvidas.",
+    "The mulligan of this game was not recorded, so there are no numbers for it.": "O mulligan desta partida não foi registrado, então não há números para ele.",
+    "The opening events of this game disagree, so nothing is shown for them.": "Os eventos de abertura desta partida não batem entre si, então nada é mostrado sobre eles.",
+    "Save the deck list of this game to see the chances of this hand.": "Salve a lista do deck desta partida para ver as chances desta mão.",
+    "The cards of this hand do not fit in the saved deck list (another list, or a card not found in the catalogue), so there are no numbers.": "As cartas desta mão não cabem na lista salva (outra lista, ou uma carta fora do catálogo), então não há números.",
+    "Who went first was not recorded, and the chances depend on it, so there are no numbers.": "Não foi registrado quem começou, e as chances dependem disso, então não há números.",
+    "{n} cards not in the catalogue: their cost and ink are not in the numbers.": "{n} cartas fora do catálogo: custo e tinta delas não entram nos números.",
     "Games": "Jogos", "Result": "Resultado", "View": "Ver", "Coaches and your name": "Coaches e seu nome", "Sign in to see your games": "Entre para ver seus jogos", "Use your e-mail. We e-mail you a code, no password.": "Use seu e-mail. Mandamos um código por e-mail, sem senha.", "{n} games": "{n} jogos",
     "Lore Counter": "Contador de lore",
     "· games save here": "· os jogos ficam salvos aqui",
@@ -695,6 +727,17 @@ textarea { width: 100%; min-height: 72px; resize: vertical; }
 .deckedit #deckBox { display: grid; gap: var(--sp-2); }
 .deckedit #deckBox[hidden] { display: none; }
 .deckedit .row { display: flex; justify-content: flex-end; }
+.opening .ohand { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 var(--sp-2); padding: 0; list-style: none; font-size: var(--fs-small); }
+.opening .ohand li { padding: 3px 8px; border-radius: var(--r-sm, 6px); background: var(--surface-2, rgba(255,255,255,.06)); border: 1px solid var(--line); }
+.opening .ohand li.ret { text-decoration: line-through; color: var(--text-2); }
+.opening .ohand li.new { border-color: var(--accent, #8ab4ff); }
+.opening .ohand li small { margin-left: 4px; color: var(--text-2); }
+.opening h3 { font-size: var(--fs-small); margin: var(--sp-2) 0 0; }
+.opening table { width: 100%; border-collapse: collapse; font-size: var(--fs-small); margin-top: var(--sp-2); }
+.opening caption { text-align: left; font-weight: 700; padding-bottom: 4px; }
+.opening th, .opening td { padding: 4px 6px; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; }
+.opening th[scope="row"] { text-align: left; font-weight: 400; }
+.opening ul.onotes { margin: var(--sp-2) 0 0; padding-left: 1.2em; font-size: var(--fs-small); }
 .decklist { columns: 2 220px; column-gap: var(--sp-5); margin-top: var(--sp-2); font-size: var(--fs-small); }
 .decklist div { break-inside: avoid; display: flex; gap: var(--sp-2); padding: 3px 0; border-bottom: 1px solid var(--line); }
 .decklist .q { color: var(--text-2); font-weight: 700; font-variant-numeric: tabular-nums; width: 1.6em; text-align: right; }
@@ -871,7 +914,7 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
   // Portuguese / English (i18n.js); falls back to the English text when it isn't loaded.
   const Tx = window.INKWELL_I18N?.tr || ((t, v) => (v ? t.replace(/\{(\w+)\}/g, (m, k) => (k in v ? String(v[k]) : m)) : t));
   const LOC = window.INKWELL_I18N?.locale?.() || undefined;
-  const CARDS = new Map((CARD_INDEX?.cards || []).map(([id, name, cost, type, ink, lore]) => [id, { id, name, cost, type, ink, lore }]));
+  const CARDS = new Map((CARD_INDEX?.cards || []).map(([id, name, cost, type, ink, lore, inkable]) => [id, { id, name, cost, type, ink, lore, inkable }]));
   // Deck-list text ("4 Elsa - Spirit of Winter", "4x ...") to card ids. Prefers main-set printings over promos and variants.
   const normName = (n) => String(n || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\((enchanted|epic|iconic|foil|alternate art)\)/g, "").replace(/[^a-z0-9]+/g, " ").trim();
   const BY_NAME = new Map();
@@ -1037,6 +1080,59 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
       case "note": return Tx("Note: {t}", { t: a.text });
       default: return a.type;
     }
+  }
+  // Opening hand and mulligan: the recorded hand (converter 2) analysed with the numbers of Decks › Test a hand.
+  // Only draw chances; nothing about winning. Every case without the data says why, with no numbers.
+  function openingBlock(log) {
+    const O = window.INKWELL_OPENING, HL = window.INKWELL_HANDLAB;
+    if (!O || !HL) return "";
+    const r = O.fromLog(log);
+    if (r.status === "absent") return "";
+    const nm = (id) => cardName(id), pc = (p) => `${Math.round(p * 100)}%`;
+    const chips = (list, cls) => `<ul class="ohand">${list.map((x) => `<li class="${cls(x) || ""}">${esc(nm(x.card_id || x.id))}${cls(x) === "ret" ? `<small>${esc(Tx("returned"))}</small>` : cls(x) === "new" ? `<small>${esc(Tx("new"))}</small>` : ""}</li>`).join("")}</ul>`;
+    const wrap = (inner) => `<details class="deck opening" data-testid="opening" data-status="${esc(r.status)}"><summary>${Tx("Opening hand and mulligan")}</summary>${inner}</details>`;
+    const msg = { invalid: "The opening events of this game disagree, so nothing is shown for them.",
+      mulligan_unknown: "The mulligan of this game was not recorded, so there are no numbers for it.",
+      no_deck: "Save the deck list of this game to see the chances of this hand.",
+      deck_mismatch: "The cards of this hand do not fit in the saved deck list (another list, or a card not found in the catalogue), so there are no numbers.",
+      order_unknown: "Who went first was not recorded, and the chances depend on it, so there are no numbers." }[r.status];
+    if (r.status !== "ok") {
+      const hand = r.state?.original || (r.status !== "invalid" ? r.hand : null);
+      return wrap(`${hand ? `<h3>${Tx("Original hand")}</h3>${chips(hand, () => "")}` : ""}<p class="small muted" data-testid="opening-why">${esc(Tx(msg))}</p>`);
+    }
+    const info = (id) => { const c = CARDS.get(id); return c && c.cost != null && c.inkable != null ? { known: true, cost: +c.cost || 0, inkable: !!c.inkable } : { known: false, cost: 0, inkable: false }; };
+    const st = r.state, a = HL.analyze(st, info, r.order), P = a.probs;
+    const back = new Set(st.returned.map((x) => x.uid)), fresh = new Set(st.drawn.map((x) => x.uid));
+    const names = (uids) => [...new Set(uids.map((u) => nm(u.split("#")[0])))].join(", ");
+    let lead;
+    if (a.saturated) lead = Tx("Every chance calculated here is 100%: these measures do not tell decisions apart in this hand. To review it, look at other things — which cards you want to play in the first turns, and what works against your opponent.");
+    else if (a.decision === "kept") lead = Tx("You kept all 7. Chance of inkable cards to ink every turn to turn 4: {p}.", { p: pc(P.keep.ink) });
+    else {
+      lead = Tx(a.decision === "up" ? "On average, your decision raised the chance of inkable cards to ink every turn to turn 4: {a} → {b}." : a.decision === "down" ? "On average, your decision lowered the chance of inkable cards to ink every turn to turn 4: {a} → {b}." : "On average, your decision left the chance of inkable cards to ink every turn to turn 4 about the same: {a} → {b}.", { a: pc(P.keep.ink), b: pc(P.expect.ink) });
+      lead += " " + Tx(a.result === "up" ? "The draw came above that ({c})." : a.result === "down" ? "The draw came below that ({c})." : "The draw came close to that ({c}).", { c: pc(P.final.ink) });
+      if (a.decision === "up" && a.result === "down") lead += " " + Tx("A good decision can bring a bad hand.");
+      if (a.decision === "down" && a.result === "up") lead += " " + Tx("A good hand does not prove the decision was the best.");
+    }
+    const T = {
+      returnedCheapInkable: (n) => Tx("You put back {cards}: inkable and cheap, and the hand you kept has fewer than 3 inkable cards. It may deserve another decision.", { cards: names(n.uids) }),
+      keptHighUninkable: (n) => Tx("You kept {cards}: cost 5 or more and not inkable. It can slow the first turns.", { cards: names(n.uids) }),
+      keptManyHigh: (n) => Tx("You kept {n} cards of cost 5 or more: the first turns may have nothing to play.", { n: n.uids.length }),
+      finalLowInk: (n) => Tx(n.n === 1 ? "The final hand has 1 inkable card: the first turns may run out of ink." : "The final hand has {n} inkable cards: the first turns may run out of ink.", { n: n.n }),
+      returnedAll: () => Tx("You put back all 7: the new hand is entirely random."),
+      returnedAllForced: () => Tx("You put back all 7, but the swap had no chance in it: the cards left in the deck came first, then cards put back."),
+    };
+    const notes = a.notes.map((n) => T[n.code]?.(n)).filter(Boolean);
+    const unknown = a.facts.original.unknown + st.drawn.filter((x) => !info(x.id).known).length;
+    const q = [["ink", "Inkable cards to ink every turn to turn 4"], ["early", "A cost 1–2 card by turn 2"], ["three", "A cost 3 card by turn 3"]];
+    return wrap(`<p data-testid="opening-lead">${esc(lead)}</p>
+      <h3>${Tx("Original hand")}</h3>${chips(st.original, (x) => (back.has(x.uid) ? "ret" : ""))}
+      ${st.returned.length ? `<h3>${Tx("Final hand")}</h3>${chips(st.final, (x) => (fresh.has(x.uid) ? "new" : ""))}` : `<p class="small muted">${Tx("Kept all 7")}</p>`}
+      <table data-testid="opening-probs"><caption>${esc(Tx("Calculated"))} <small class="muted">· ${esc(Tx("exact chances from the cards left in the deck"))}</small></caption>
+        <thead><tr><th></th><th scope="col">${Tx("Keep all 7")}</th><th scope="col">${Tx("Your decision (expected)")}</th><th scope="col">${Tx("What came")}</th></tr></thead><tbody>
+        ${q.map(([k, l]) => `<tr data-p="${k}"><th scope="row">${esc(Tx(l))}</th><td>${pc(P.keep[k])}</td><td>${pc(P.expect[k])}</td><td>${pc(P.final[k])}</td></tr>`).join("")}</tbody></table>
+      ${notes.length ? `<h3>${Tx("Points to consider")}</h3><ul class="onotes" data-testid="opening-notes">${notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
+      ${unknown ? `<p class="small muted">${esc(Tx("{n} cards not in the catalogue: their cost and ink are not in the numbers.", { n: unknown }))}</p>` : ""}
+      <p class="small faint">${esc(Tx(a.order === "second" ? "Second player: you draw on turn 1." : "Going first: no draw on turn 1 (rule 3.2.3.1)."))} ${esc(Tx("\"Your decision (expected)\" is the chance before seeing the new cards; \"What came\" is the hand you got. Having a card is not the same as being able to play it."))} ${esc(Tx("These are chances of having cards, not of winning: they do not play the turns, and do not see the opponent."))}</p>`);
   }
   const MINOR = new Set(["damage", "banish", "ink"]);
   function seatName(log, seat) { return log.players.find((p) => p.seat === seat)?.name || seat; }
@@ -1250,7 +1346,8 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
         ${deck.length ? `<div class="decklist">${deck.map((e) => `<div><span class="q">${e.qty}</span><span>${esc(cardName(e.card_id))}</span></div>`).join("")}</div>` : ""}
         ${(log.players.find((p) => p.is_me)?.deck?.unresolved || []).length ? `<p class="small muted" data-testid="deck-unresolved">${esc(Tx("Not found in the catalogue: {list}", { list: log.players.find((p) => p.is_me).deck.unresolved.map((u) => `${u.qty} ${u.name || u.duels_id}`).join(", ") }))}</p>` : ""}
         <div style="margin-top:8px">${add("deck", Tx("Comment on the deck list"))}${notesHtml("deck", profilesMap)}</div>
-      </details>` : ""}`;
+      </details>` : ""}
+      ${openingBlock(log)}`;
     for (const t of log.turns) {
       const mine = t.player === meSeat;
       const le = t.lore_end ? `${t.lore_end[meSeat]}–${t.lore_end[meSeat === "p1" ? "p2" : "p1"]}` : "";
@@ -1841,6 +1938,8 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
 })();
 </script>
 
+<script>/*@HANDLAB_JS@*/</script>
+<script>/*@OPENING_JS@*/</script>
 <script>/*@AIPROMPT_JS@*/</script>
 <script>window.INKWELL_SHELL = {"page": "coach"};
 /*@SHELL_JS@*/</script>
