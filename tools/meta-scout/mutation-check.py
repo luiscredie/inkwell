@@ -34,11 +34,18 @@ M = [
  ("lorcanahunter: sem portão de autorização", "tools/meta-scout/lorcanahunter.mjs", "  assertAuthorized(registry);\n  // a previous run", "  // a previous run"),
  ("lorcanahunter: lê dados de jogador", "tools/meta-scout/lorcanahunter.mjs", "archetype: null, provider_archetype:", "player: d.player, archetype: null, provider_archetype:"),
  ("lorcanahunter: filtro presumido updated_since", "tools/meta-scout/lorcanahunter.mjs", "const params = { format: FORMAT_CORE, dateFrom: from,", "const params = { format: FORMAT_CORE, updated_since: from, dateFrom: from,"),
+ ("piloto: sem exigir permissão de estatísticas derivadas", "tools/meta-scout/pilot.mjs", "if (a.permits?.derived_stats !== true) P.push", "if (false) P.push"),
+ ("piloto: sem exigir permissão de armazenar", "tools/meta-scout/pilot.mjs", "if (a.permits?.store !== true) P.push", "if (false) P.push"),
+ ("piloto: sem exigir mapeamento confirmado", "tools/meta-scout/pilot.mjs", "if (mappingConfirmed !== true) P.push", "if (false) P.push"),
+ ("piloto: sem limite de listas", "tools/meta-scout/pilot.mjs", "if (s.batch.decklists.length > pl.max_lists) {", "if (false) {"),
+ ("piloto: aceita sem revisão", "tools/meta-scout/pilot.mjs", "if (!fs.existsSync(ap) ||", "if (false ||"),
+ ("piloto: aceita arquivo alterado", "tools/meta-scout/pilot.mjs", "if (sha(fs.readFileSync(path.join(dir, f))) !== h) throw", "if (false) throw"),
+ ("lorcanahunter: aceita token sem escopos", "tools/meta-scout/lorcanahunter.mjs", "if (miss.length) { blocked", "if (false) { blocked"),
  ("ingest: aceita fonte não autorizada", "tools/meta-scout/ingest.mjs", "const why = authorizationProblem(SRC.get(sid));", "const why = null;"),
  ("ingest: guarda nome de jogador", "tools/meta-scout/ingest.mjs", "player: null,   // decisão", "player: d.player ?? null,   // decisão"),
  ("ingest: não deduplica listas", "tools/meta-scout/ingest.mjs", "if (seenLists.has(lk)) {", "if (false) {"),
 ]
-TESTS = ['tools/meta-scout/contract.test.mjs', 'tools/meta-scout/ingest.test.mjs', 'tools/meta-scout/most-played.test.mjs', 'tools/meta-scout/lorcanahunter.test.mjs']
+TESTS = ['tools/meta-scout/contract.test.mjs', 'tools/meta-scout/ingest.test.mjs', 'tools/meta-scout/most-played.test.mjs', 'tools/meta-scout/lorcanahunter.test.mjs', 'tools/meta-scout/pilot.test.mjs']
 base = subprocess.run(['node', '--test'] + TESTS, capture_output=True, text=True, timeout=300)
 print('base:', [l for l in base.stdout.splitlines() if l.startswith(('# pass', '# fail'))], 'rc', base.returncode)
 assert base.returncode == 0, 'a base precisa passar'

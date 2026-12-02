@@ -346,3 +346,15 @@ test('mapping and verification: placement, record and cards; the provider archet
   assert.equal(listProblem({ ...d, placement: null, record: null }), 'sem colocação e sem campanha');
   assert.equal(listProblem({ ...d, cards: [{ name: 'x', count: 0 }, ...d.cards] }), 'carta sem nome ou com contagem inválida');
 });
+
+test('the scopes really granted: a token answer without decks:read stops before any request', async () => {
+  const srv = tokenServer(); const orig = srv.handle;
+  srv.handle = async (init) => { const r = await orig(init); r.body.scope = 'tournaments:read'; return r; };
+  const f = fakeFetch([[/\/archetypes$/, () => ({ body: [] })]], srv);
+  const cl = createClient({ fetch: f, tokens: tokens(f), ...noSleep });
+  await assert.rejects(cl.get('/archetypes'), /sem os escopos decks:read/);
+  assert.equal(f.calls.filter((c) => c.startsWith('/api/v1/')).length, 0);
+  const both = tokenServer(); const o2 = both.handle; both.handle = async (init) => { const r = await o2(init); r.body.scope = 'tournaments:read decks:read'; return r; };
+  const f2 = fakeFetch([[/\/archetypes$/, () => ({ body: [] })]], both);
+  await createClient({ fetch: f2, tokens: tokens(f2), ...noSleep }).get('/archetypes');
+});
