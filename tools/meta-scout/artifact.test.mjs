@@ -65,3 +65,32 @@ test('publish CLI: writes outside site/, refuses site/ for synthetic or unauthor
   }
   assert.equal(fs.existsSync(path.join(ROOT, 'site/data/meta-scout')), false);
 });
+
+test('trendView: the field trend only without filters; a filtered view gets its own segment trend, never the field one', async () => {
+  const { trendView } = await import('./artifact.mjs');
+  const a = built().artifact;
+  assert.equal(trendView(a).measure, 'field'); assert.equal(trendView(a).scope.kind, 'field');
+  const as = trendView(a, { archetype: 'amber-steel' });
+  assert.equal(as.measure, 'archetype'); assert.deepEqual(as.scope, { kind: 'archetype', id: 'amber-steel' });
+  assert.notDeepEqual(as.cards, a.trends.cards);
+  const rs = trendView(a, { inks: 'ruby-sapphire' });
+  assert.equal(rs.measure, 'inks'); assert.equal(rs.sufficient, false);       // no previous period for it: descriptive only
+  assert.equal(trendView(a, { archetype: 'nao-existe' }).reason, 'none');
+});
+
+test('segment names: ink pairs in Portuguese, saying that only the inks are known; source names kept, never invented', async () => {
+  const { segmentLabel, inkPairName } = await import('./artifact.mjs');
+  assert.equal(inkPairName('amber-steel'), 'Âmbar e Aço'); assert.equal(inkPairName('amber-steel', 'en'), 'Amber and Steel');
+  assert.deepEqual(segmentLabel({ id: 'amber-steel', inks: 'amber-steel' }), { text: 'Âmbar e Aço', inksOnly: true, inks: 'Âmbar e Aço' });
+  assert.deepEqual(segmentLabel({ archetype: 'amber-steel', inks: ['Amber', 'Steel'] }), { text: 'Âmbar e Aço', inksOnly: true, inks: 'Âmbar e Aço' });
+  assert.deepEqual(segmentLabel({ id: 'x1', name: 'Nome da fonte', inks: 'ruby-sapphire' }), { text: 'Nome da fonte', inksOnly: false, inks: 'Rubi e Safira' });
+  assert.equal(segmentLabel({ id: 'ruby-steel-aggro', inks: 'ruby-steel' }).text, 'ruby-steel-aggro');   // an id from the data, not a made-up name
+});
+
+test('synthetic data is allowed only on a local server with the test flag, never on the published site', async () => {
+  const { syntheticAllowed } = await import('./artifact.mjs');
+  const w = (host, flag) => ({ __inkwellAllowSynthetic: flag, location: { hostname: host } });
+  assert.equal(syntheticAllowed(w('localhost', true)), true); assert.equal(syntheticAllowed(w('127.0.0.1', true)), true);
+  for (const [h, f] of [['inkwell.com.br', true], ['luiscredie.github.io', true], ['localhost', 'true'], ['localhost', 1], ['localhost', undefined], ['localhost.evil.com', true]]) assert.equal(syntheticAllowed(w(h, f)), false, `${h} ${f}`);
+  assert.equal(syntheticAllowed(undefined), false);
+});

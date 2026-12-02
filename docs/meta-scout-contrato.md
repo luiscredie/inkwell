@@ -250,7 +250,7 @@ API e servidor de token **simulados** (example.org) e o catálogo e a legalidade
 
 Uma checagem de mutação (desligando as regras de cópias e de legalidade) faz os testes correspondentes falharem.
 
-## Interface (Meta e Decks › Campo)
+## Interface (página Meta e aba Meta dos decks)
 
 **Artefato publicado.** `site/data/meta-scout/meta-scout.json` (`schema: inkwell-meta-scout/1`) é gerado por
 `tools/meta-scout/publish.mjs` a partir de um conjunto que passou no contrato. O gerador reaproveita
@@ -264,12 +264,20 @@ arquivo não existe.**
   para `site/meta-scout/`, e o `--check` falha se as cópias divergirem.
 - A parte Node do contrato (CLI e hash do manifesto) ficou em `contract-cli.mjs`.
 - A página Meta só seleciona e ordena os números do artefato (`rankingView`, `archetypeOptions`).
-- A aba Campo roda `deckFit()` com o deck e a coleção da pessoa, sobre os perfis publicados.
+- A aba Meta de um deck ("Comparar com o meta") roda `deckFit()` sobre uma cópia do deck e da coleção da pessoa,
+  usando os perfis publicados.
 
 **Dados indisponíveis.** `artifactStatus()` recusa o artefato quando ele está ausente, tem outro esquema ou formato,
 não é evidência de torneio, é sintético, vem de fonte não autorizada, não é publicável ou não traz as quatro janelas.
 Nesses casos as duas telas mostram o aviso de dados indisponíveis, sem rankings, percentuais, tendências ou
-sugestões. A aba Campo oferece a análise local (Análise, Faltando).
+sugestões. A aba Meta do deck oferece a análise local (Análise, Faltando).
+
+**Dados sintéticos nunca viram estatística no site.**
+- Só `syntheticAllowed(window)` libera dados sintéticos, e só com o sinal de teste em `localhost`/`127.0.0.1`.
+- Nenhum parâmetro de endereço tem efeito.
+- O `publish.mjs` não grava dados sintéticos em `site/`.
+- `tools/meta-scout/ui-guards.test.mjs` confere no código da aba e da página que não há gravação, mudança do deck
+  nem checagem própria do sinal.
 
 **Três tipos de dado, nunca misturados** (`EVIDENCE`):
 
@@ -286,10 +294,21 @@ Cada tela diz qual tipo está mostrando.
 - Cada linha mostra o percentual e "x de y listas", a média de cópias e o Top 8.
 - A página mostra período, eventos, listas (e as do recorte), fonte e data de atualização.
 - Um recorte sem evidência suficiente mostra o motivo, não um ranking.
-- Tendências: "mais usada" ou "menos usada" só com significância (variância por torneio e Benjamini-Hochberg); o
-  restante aparece como variação descritiva.
+- **Duas medidas de tendência, nunca trocadas** (contrato: `trends` e `segment_trends` em `mostPlayed()`; seleção:
+  `trendView()`):
+  - **Presença no campo competitivo** (sem filtro): variação da inclusão entre todas as listas. Também muda quando
+    arquétipos ganham ou perdem espaço.
+  - **Uso dentro do arquétipo** ou **das listas de uma combinação de tintas** (com filtro): variação da inclusão
+    entre as listas daquele recorte nos dois períodos. Um recorte nunca reaproveita a tendência do campo.
+- Cada medida exige, nos dois lados, 20 listas de 3 eventos e no máximo 50% de um evento, além da variância por
+  torneio e de Benjamini-Hochberg sobre as cartas testadas **naquele recorte**. Sem isso, só aparece a variação
+  descritiva, com o motivo.
+- A comparação é sempre entre os últimos 30 dias e os 30 anteriores, e a tela diz isso.
+- **Nomes:** quando só as tintas são conhecidas, o arquétipo aparece como a combinação em português ("Âmbar e Aço",
+  marcado "só tintas"), com o aviso de que não há classificação mais precisa. Um nome dado pela fonte é mantido.
+  Nenhum nome de estratégia é inventado (`segmentLabel()`).
 
-**Campo (Deck Fit, em Decks).**
+**Aba Meta de um deck (Deck Fit, "Comparar com o meta").**
 - Mostra as cartas comuns no campo que faltam no deck, as diferenças de cópias, as cartas pouco usuais ("não
   necessariamente ruim") e o que falta na coleção, sempre com numerador, denominador e evidência.
 - Não há botão que altere o deck.
@@ -298,6 +317,8 @@ Cada tela diz qual tipo está mostrando.
 - `tools/meta-scout/artifact.test.mjs` (Node).
 - `tools/meta-scout-ui.spec.mjs` (Chromium e iPhone/WebKit): estados indisponíveis, recusa de artefato sintético ou
   não autorizado, filtros, denominadores, recortes insuficientes, tendências, Campo com e sem evidência, nada salvo e
-  acessibilidade (axe, sem violações sérias ou críticas). Os dados sintéticos são servidos só dentro do teste, com
+  acessibilidade (axe sem violações sérias ou críticas e **contraste AA** nas telas novas, nos temas dia e noite).
+  Também cobre as duas medidas de tendência, com o caso de uma carta presente em 100% do arquétipo enquanto o arquétipo
+  perde espaço (no campo ela cai; dentro do arquétipo, não), e parâmetros de endereço que não liberam dados sintéticos. Os dados sintéticos são servidos só dentro do teste, com
   `window.__inkwellAllowSynthetic`.
 - Capturas em `docs/evidencias/meta-scout-ui/`.

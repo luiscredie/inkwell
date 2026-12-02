@@ -16,6 +16,10 @@ export const EVIDENCE = {
   local: { pt: 'Seu deck', en: 'Your deck', note_pt: 'análise do seu deck e da sua coleção, feita neste aparelho', note_en: 'analysis of your deck and collection, done on this device' },
 };
 
+// Synthetic (test) data may be shown only by a test on a local server that sets the flag itself: never on the
+// published site, whatever the address, its parameters or the page's state say.
+export const syntheticAllowed = (win) => win?.__inkwellAllowSynthetic === true && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(win?.location?.hostname || '');
+
 // Can the site show this artefact as tournament evidence? Anything not explicitly authorized is "unavailable".
 export function artifactStatus(a, { allowSynthetic = false } = {}) {
   if (!a || typeof a !== 'object') return { ok: false, reason: 'missing' };
@@ -42,6 +46,34 @@ export function rankingView(win, { inks = '', archetype = '' } = {}) {
   const rows = win.ranking.filter((c) => c[field]?.[key]).map((c) => ({ ...c, share: c[field][key] }))
     .sort((a, b) => b.share.numerator - a.share.numerator || a.card.localeCompare(b.card));
   return { ...base, rows, scope: field, segment: seg, denominator: seg.lists, reason: null };
+}
+
+// The trend that matches the view: with an archetype (or an ink pair) chosen, the change INSIDE that segment
+// (segment_trends); with no filter, the change of presence in the whole field (trends). A filtered view never
+// falls back to the field trend.
+export function trendView(a, { inks = '', archetype = '' } = {}) {
+  if (archetype || inks) {
+    const kind = archetype ? 'archetype' : 'inks', id = archetype || inks;
+    const t = a.segment_trends?.[kind]?.[id];
+    return t ? { measure: kind, ...t } : { measure: kind, scope: { kind, id }, sufficient: false, reason: 'none', tested: 0, cards: [] };
+  }
+  return a.trends ? { measure: 'field', ...a.trends } : { measure: 'field', sufficient: false, reason: 'none', tested: 0, cards: [] };
+}
+
+// How a segment is named on screen. Names come only from the data (a classified archetype keeps the name its source
+// gives it); when only the inks are known, the name is the ink pair and says that there is no finer classification.
+const INK_NAMES = { pt: { amber: 'Âmbar', amethyst: 'Ametista', emerald: 'Esmeralda', ruby: 'Rubi', sapphire: 'Safira', steel: 'Aço' },
+  en: { amber: 'Amber', amethyst: 'Amethyst', emerald: 'Emerald', ruby: 'Ruby', sapphire: 'Sapphire', steel: 'Steel' } };
+export const inkPairName = (key, lang = 'pt') => {
+  const n = String(key || '').split('-').filter(Boolean).map((k) => INK_NAMES[lang === 'en' ? 'en' : 'pt'][k] || k);
+  return n.length > 1 ? n.slice(0, -1).join(', ') + (lang === 'en' ? ' and ' : ' e ') + n.at(-1) : n[0] || '';
+};
+export function segmentLabel(seg, lang = 'pt') {
+  const id = seg?.id ?? seg?.archetype ?? '', inks = seg?.inks && !Array.isArray(seg.inks) ? seg.inks : Array.isArray(seg?.inks) ? seg.inks.map((i) => i.toLowerCase()).join('-') : '';
+  if (seg?.name) return { text: seg.name, inksOnly: false, inks: inkPairName(inks, lang) };
+  if (!id || id === inks || /^(amber|amethyst|emerald|ruby|sapphire|steel)(-(amber|amethyst|emerald|ruby|sapphire|steel))?$/.test(id))
+    return { text: inkPairName(inks || id, lang), inksOnly: true, inks: inkPairName(inks || id, lang) };
+  return { text: id, inksOnly: false, inks: inkPairName(inks, lang) };
 }
 
 // the archetypes a filter can offer: those of the window, narrowed to an ink pair when one is chosen

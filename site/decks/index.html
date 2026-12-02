@@ -764,6 +764,7 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
 .dtc-foot { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
 .dtc-foot .dtc-total { margin-right: auto; }
 /* Campo (Deck Fit): the kind of evidence shown (tournament / community / your deck), as on Meta */
+.fit-title { margin: 0 0 var(--sp-2); font-size: var(--fs-h3); }
 .fit-kinds { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: var(--sp-3); }
 .ev-tag { display: inline-flex; align-items: center; min-height: 22px; padding: 0 8px; border-radius: var(--r-pill); font-size: var(--fs-micro); font-weight: 700; background: var(--accent-soft); color: var(--accent-ink); }
 .ev-tag.local { background: var(--win-soft); color: var(--text); } .ev-tag.community { background: var(--surface-3); color: var(--text); }
@@ -829,7 +830,7 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","sets":[{"code":"D100"
     "updated {d}": "atualizado em {d}", "created {d}": "criado em {d}", "Edit list": "Editar lista", "Done": "Concluir", "More options": "Mais opções",
     "Cards": "Cartas", "In collection": "Na coleção", "Value": "Valor", "Wins": "Vitórias",
     "List": "Lista", "Analysis": "Análise", "Missing": "Faltando", "Games": "Jogos",
-    "Field": "Campo", "Couldn't load the comparison.": "Não foi possível carregar a comparação.", "{a} of {b} lists": "{a} de {b} listas",
+    "Field": "Meta", "Compare with the meta": "Comparar com o meta", "Only the inks are known for this archetype: there is no finer classification into strategies.": "Deste arquétipo só se conhecem as tintas: não há classificação mais precisa em estratégias.", "Couldn't load the comparison.": "Não foi possível carregar a comparação.", "{a} of {b} lists": "{a} de {b} listas",
     "Comparison with tournaments not available yet": "Comparação com torneios ainda indisponível",
     "Inkwell only compares your deck with tournament lists from sources that allow it. The main source is being approved; until then this tab shows no tournament numbers or suggestions.": "O Inkwell só compara seu deck com listas de torneio de fontes que autorizam esse uso. A fonte principal está em aprovação; até lá, esta aba não mostra números nem sugestões de torneio.",
     "What you can already see about this deck": "O que você já pode ver sobre este deck", "Local analysis of your deck and collection, done on this device, without tournament data:": "Análise do seu deck e da sua coleção, feita neste aparelho, sem dados de torneio:",
@@ -1659,7 +1660,7 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","sets":[{"code":"D100"
     if (keep && $(keep)) { const el = $(keep); el.focus(); try { if (caret != null) el.setSelectionRange(caret, caret); } catch { /* */ } }
   }
 
-  // ---------- Campo (Deck Fit): this deck against the lists of its archetype in Core tournaments ----------
+  // ---------- Meta tab (Deck Fit, "Comparar com o meta"): this deck against the lists of its archetype in Core tournaments ----------
   // The comparison runs here with tools/meta-scout/deck-fit.mjs (the same file, copied to site/meta-scout/), on the
   // published Meta Scout artefact (site/data/meta-scout/meta-scout.json). Without an authorized source the tab says so
   // and shows nothing that looks like tournament data. It never changes the deck.
@@ -1677,7 +1678,7 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","sets":[{"code":"D100"
     const [M, F] = FIT_MODS;
     let A = null;
     try { const r = await fetch("../" + M.ARTIFACT_PATH, { cache: "no-cache" }); if (r.ok) A = await r.json(); } catch { /* unavailable */ }
-    const st = M.artifactStatus(A, { allowSynthetic: window.__inkwellAllowSynthetic === true });
+    const st = M.artifactStatus(A, { allowSynthetic: M.syntheticAllowed(window) });   // only a local test may show its own synthetic data
     const b0 = box(); if (!b0) return;
     if (!st.ok) { b0.removeAttribute("aria-busy"); b0.innerHTML = fitUnavailable(M.EVIDENCE, st.reason); wireFitLinks(d); return; }
     try { FIT_LEGAL = FIT_LEGAL || await (await fetch("../data/legality.json")).json(); } catch { FIT_LEGAL = null; }
@@ -1687,12 +1688,13 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","sets":[{"code":"D100"
     const r = F.deckFit({ deck, collection: coll, profiles: A.profiles, cards, legality: FIT_LEGAL, asOf: A.as_of });
     const b = box(); if (!b) return;
     b.removeAttribute("aria-busy");
-    b.innerHTML = fitResult(M.EVIDENCE, A, r, !!coll);
+    b.innerHTML = fitResult(M.EVIDENCE, A, r, !!coll, M);
     wireFitLinks(d);
   }
   function wireFitLinks(d) { $("fitBox")?.querySelectorAll("[data-fit-go]").forEach((a) => a.onclick = (e) => { e.preventDefault(); go(d.id, a.dataset.fitGo, true); }); }
+  const fitTitle = () => `<h2 class="fit-title" data-testid="fit-title">${Tx("Compare with the meta")}</h2>`;
   function fitUnavailable(E, reason) {
-    return `${fitKinds(E, ["tournament", "local"])}
+    return `${fitTitle()}${fitKinds(E, ["tournament", "local"])}
       <section class="notice ask" data-testid="fit-unavailable" data-reason="${esc(reason)}" role="status"><i class="ic i-info" aria-hidden="true"></i>
         <span class="t"><b>${Tx("Comparison with tournaments not available yet")}</b>${Tx("Inkwell only compares your deck with tournament lists from sources that allow it. The main source is being approved; until then this tab shows no tournament numbers or suggestions.")}</span></section>
       <section class="card inset stack" style="margin-top:var(--sp-4);padding:var(--sp-4);gap:var(--sp-2)" data-testid="fit-local">
@@ -1701,13 +1703,14 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","sets":[{"code":"D100"
         <div class="row" style="gap:var(--sp-2)"><a class="btn small" href="#" data-fit-go="analysis">${Tx("Analysis")}</a><a class="btn small" href="#" data-fit-go="missing">${Tx("Missing")}</a></div>
       </section>`;
   }
-  function fitResult(E, A, r, withColl) {
-    const kinds = fitKinds(E, ["tournament", "local"]);
+  function fitResult(E, A, r, withColl, M) {
+    const kinds = fitTitle() + fitKinds(E, ["tournament", "local"]);
     const note = `<p class="small quiet" data-testid="fit-measure">${Tx("Compares the cards in your deck with how often they appear in tournament lists of the same archetype. It is not a measure of cards played in matches, of a card's performance or of what wins.")}</p>`;
     if (r.status === "deck_invalido") return `${kinds}<section class="notice warn" data-testid="fit-deck-invalid" role="status"><i class="ic i-info" aria-hidden="true"></i><span class="t"><b>${Tx("Fix the deck to compare it")}</b>${r.issues.map(esc).join("<br>")}</span></section>`;
     if (r.status === "perfil_invalido") return fitUnavailable(E, "profile");
     const ev = r.evidence;
-    const evid = ev ? `<p class="small" data-testid="fit-evidence">${Tx("Archetype")} <b>${esc(ev.archetype)}</b> · ${Tx("Period")} <b>${esc(dateFmt(ev.period.from))} – ${esc(dateFmt(ev.period.to))}</b> · <b>${ev.lists}</b> ${Tx("lists")} · <b>${ev.events}</b> ${Tx("events")} · ${Tx("Source")}: ${ev.sources.map((s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a>`).join(", ")} · ${Tx("Updated {d}", { d: dateFmt(ev.updated_at) })}</p>` : "";
+    const lab = ev ? M.segmentLabel(r.profile || { archetype: ev.archetype, inks: (A.profiles.find((p) => p.archetype === ev.archetype) || {}).inks }, lang) : null;
+    const evid = ev ? `<p class="small" data-testid="fit-evidence">${Tx("Archetype")} <b>${esc(lab.text)}</b> · ${Tx("Period")} <b>${esc(dateFmt(ev.period.from))} – ${esc(dateFmt(ev.period.to))}</b> · <b>${ev.lists}</b> ${Tx("lists")} · <b>${ev.events}</b> ${Tx("events")} · ${Tx("Source")}: ${ev.sources.map((s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a>`).join(", ")} · ${Tx("Updated {d}", { d: dateFmt(ev.updated_at) })}</p>${lab.inksOnly ? `<p class="small quiet" data-testid="fit-inks-only">${Tx("Only the inks are known for this archetype: there is no finer classification into strategies.")}</p>` : ""}` : "";
     if (r.status === "sem_arquetipo_comparavel") return `${kinds}<section class="notice ask" data-testid="fit-no-archetype" role="status"><i class="ic i-info" aria-hidden="true"></i><span class="t"><b>${Tx("No comparable archetype in the tournament data")}</b>${Tx("No archetype with the same inks is close enough to this deck to compare.")}</span></section>${note}`;
     if (r.status === "evidencia_insuficiente") return `${kinds}${evid}<section class="notice warn" data-testid="fit-insufficient" role="status"><i class="ic i-info" aria-hidden="true"></i><span class="t"><b>${Tx("Not enough tournament evidence for this archetype")}</b>${r.reasons.map(esc).join("; ")}</span></section>${note}`;
     const row = (x, extra) => `<div class="list-row flat two" data-card="${esc(x.card_id || x.card)}"><span class="t"><span>${esc(x.card)}</span><span class="meta">${extra}</span></span></div>`;

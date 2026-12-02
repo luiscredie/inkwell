@@ -23,7 +23,7 @@ export function buildArtifact(ds, ctx, { asOf, profileWindow = 30 } = {}) {
   const artifact = {
     schema: ARTIFACT_SCHEMA, kind: 'tournament', format: 'core', measure: MEASURE,
     generated_at: ds.generated_at, as_of: mp.meta.as_of, synthetic, publishable: mp.meta.publishable && !synthetic,
-    sources, windows: mp.windows, trends: mp.trends, profiles: pr.profiles.map((p) => ({ ...p, window: profileWindow })),
+    sources, windows: mp.windows, trends: mp.trends, segment_trends: mp.segment_trends, profiles: pr.profiles.map((p) => ({ ...p, window: profileWindow })),
   };
   return { ok: true, errors: [], artifact, status: artifactStatus(artifact) };
 }

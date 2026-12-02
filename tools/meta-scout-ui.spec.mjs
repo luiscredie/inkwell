@@ -40,9 +40,18 @@ async function setup(page, { artifact = null, allow = false, deck = null, coll =
   });
   return { writes };
 }
-async function axe(page) {
-  const r = await new AxeBuilder({ page }).include('#page, main').disableRules(['color-contrast']).analyze();   // contrast is the design system's (tokens.css), checked there
-  return r.violations.filter((v) => ['serious', 'critical'].includes(v.impact)).map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
+// axe on the page (serious and critical), and COLOUR CONTRAST (WCAG AA) on the new screens: Meta's content and the
+// Meta tab of a deck, in the day and night themes
+async function axe(page, area = '#app') {
+  const bad = (r, all) => r.violations.filter((v) => all || ['serious', 'critical'].includes(v.impact)).map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
+  const out = bad(await new AxeBuilder({ page }).include('main').disableRules(['color-contrast']).analyze());
+  await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; animation: none !important; }' });   // measure the final colours, not a theme change in progress
+  for (const theme of ['dia', 'noite']) {
+    await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
+    out.push(...bad(await new AxeBuilder({ page }).include(area).withRules(['color-contrast']).analyze(), true).map((x) => `${theme}: ${x}`));
+  }
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'dia'; });
+  return out;
 }
 const shot = async (page, name) => { if (process.env.MS_SHOTS) await page.screenshot({ path: path.join(process.env.MS_SHOTS, `${test.info().project.name}-${name}.png`), fullPage: true }); };
 
@@ -93,6 +102,9 @@ test('Meta with (test) data: ranking with denominators, period, inks and archety
   const x = table.locator(`tr[data-card="${ids.AS[15]}"] [data-testid="ms-share"]`);
   await expect(x).toContainText('83%'); await expect(x).toContainText('20 de 24 listas');
   await expect(page.getByTestId('ms-evidence')).toContainText('recorte: 24 listas de 4 eventos');
+  await expect(page.getByTestId('ms-arch').locator('option[value="amber-steel"]')).toHaveText('Âmbar e Aço (só tintas) (24)');
+  await expect(page.getByTestId('ms-inks-only')).toContainText('Arquétipo Âmbar e Aço: estas listas só estão classificadas pela combinação de tintas');
+  await expect(table.locator('caption')).toContainText('arquétipo Âmbar e Aço (24)');
   // inks: the archetype list narrows; ruby-sapphire has 16 lists
   await page.getByTestId('ms-arch').selectOption('');
   await page.getByTestId('ms-inks').selectOption('ruby-sapphire');
@@ -119,10 +131,11 @@ test('Meta with (test) data: ranking with denominators, period, inks and archety
 // ---------------- Decks › Campo (Deck Fit) ----------------
 const deckOf = (list, over = {}) => ({ id: 'deck-f', name: 'Âmbar Aço teste', format: 'core', colors: ['Amber', 'Steel'], created_at: '2026-11-01', cards: Object.fromEntries(list.map((id) => [id, 4])), ...over });
 
-test('Campo without an authorized source: "unavailable", local analysis offered, no numbers, nothing saved', async ({ page }) => {
+test('Decks › Meta without an authorized source: "unavailable", local analysis offered, no numbers, nothing saved', async ({ page }) => {
   const { writes } = await setup(page, { deck: deckOf([...ids.AS.slice(0, 14), ids.AS[16]]) });
   await page.goto(SITE + 'decks/?deck=deck-f&tab=fit');
-  await expect(page.getByRole('tab', { name: 'Campo' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: 'Meta' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('fit-title')).toHaveText('Comparar com o meta');
   const u = page.getByTestId('fit-unavailable');
   await expect(u).toBeVisible(); await expect(u).toContainText('Comparação com torneios ainda indisponível');
   await expect(page.getByTestId('fit-kinds')).toContainText('Torneios'); await expect(page.getByTestId('fit-kinds')).toContainText('Seu deck');
@@ -132,16 +145,18 @@ test('Campo without an authorized source: "unavailable", local analysis offered,
   expect(writes).toEqual([]);
   await page.goto(SITE + 'decks/?deck=deck-f&tab=fit');
   await expect(page.getByTestId('fit-unavailable')).toBeVisible();
-  expect(await axe(page)).toEqual([]);
-  await shot(page, 'campo-indisponivel');
+  expect(await axe(page, '#fitBox')).toEqual([]);
+  await shot(page, 'meta-tab-indisponivel');
 });
 
-test('Campo with (test) data: common cards missing, copy gaps, collection, with denominators; the deck is not changed', async ({ page }) => {
+test('Decks › Meta with (test) data: common cards missing, copy gaps, collection, with denominators; the deck is not changed', async ({ page }) => {
   // the deck plays AS[16] instead of AS[15] (in 20 of 24 amber-steel lists) and 2 copies of AS[0]; the collection has 1 AS[15]
   const deck = deckOf([...ids.AS.slice(1, 14), ids.AS[16]], {}); deck.cards[ids.AS[0]] = 2; deck.cards[ids.AS[17]] = 2;
   const { writes } = await setup(page, { artifact: SYNTH, allow: true, deck, coll: { [ids.AS[15]]: { n: 1, f: 0 } } });
   await page.goto(SITE + 'decks/?deck=deck-f&tab=fit');
-  await expect(page.getByTestId('fit-evidence')).toContainText('amber-steel');
+  await expect(page.getByTestId('fit-title')).toHaveText('Comparar com o meta');
+  await expect(page.getByTestId('fit-evidence')).toContainText('Arquétipo Âmbar e Aço');
+  await expect(page.getByTestId('fit-inks-only')).toContainText('só se conhecem as tintas');
   await expect(page.getByTestId('fit-evidence')).toContainText('24 listas'); await expect(page.getByTestId('fit-evidence')).toContainText('4 eventos');
   const miss = page.getByTestId('fit-missing').locator(`[data-card="${ids.AS[15]}"]`);
   await expect(miss).toContainText(NAME.get(ids.AS[15]));
@@ -153,14 +168,56 @@ test('Campo with (test) data: common cards missing, copy gaps, collection, with 
   await expect(page.getByTestId('fit-measure')).toContainText('Não mede cartas jogadas');
   await expect(page.getByTestId('fit-box').getByRole('button')).toHaveCount(0);   // nothing here changes the deck
   expect(writes).toEqual([]);
-  expect(await axe(page)).toEqual([]);
-  await shot(page, 'campo-comparado');
+  expect(await axe(page, '#fitBox')).toEqual([]);
+  await shot(page, 'meta-tab-comparado');
 });
 
-test('Campo with (test) data: an archetype without enough evidence, and a deck with other inks', async ({ page }) => {
+test('Decks › Meta with (test) data: an archetype without enough evidence, and a deck with other inks', async ({ page }) => {
   const ea = deckOf(ids.EA.slice(0, 15), { id: 'deck-f', colors: ['Emerald', 'Amethyst'] });
   await setup(page, { artifact: SYNTH, allow: true, deck: ea });
   await page.goto(SITE + 'decks/?deck=deck-f&tab=fit');
   await expect(page.getByTestId('fit-insufficient')).toContainText('3/12 listas, 1/3 eventos');
   await expect(page.getByTestId('fit-missing')).toHaveCount(0);
+});
+
+// #379: the trend of a filtered view is the use INSIDE the segment, never the field trend reused. In the test data a
+// card in every amber-steel list falls in the field (other archetypes arrived) but does not fall inside amber-steel.
+test('trends: field presence without filters; use inside the archetype when one is chosen; descriptive only when thin', async ({ page }) => {
+  await setup(page, { artifact: SYNTH, allow: true });
+  await page.goto(SITE + 'meta/');
+  const tr = page.getByTestId('ms-trends');
+  await expect(tr).toHaveAttribute('data-measure', 'field');
+  await expect(page.getByTestId('ms-trend-title')).toHaveText('Presença no campo competitivo');
+  await expect(page.getByTestId('ms-trend-measure')).toContainText('Também muda quando arquétipos ganham ou perdem espaço');
+  const staples = ids.AS.slice(0, 14).map((id) => NAME.get(id));   // in every amber-steel list, both periods
+  const fieldDown = await tr.getByTestId('ms-trend-sig').filter({ hasText: 'menos usada' }).evaluateAll((rs) => rs.map((r) => r.dataset.cardName));
+  const fieldStaples = fieldDown.filter((n) => staples.includes(n));
+  expect(fieldStaples.length).toBeGreaterThan(0);                            // in the field they "fall": the archetype lost space
+  await page.getByTestId('ms-arch').selectOption('amber-steel');
+  await expect(tr).toHaveAttribute('data-measure', 'archetype');
+  await expect(page.getByTestId('ms-trend-title')).toHaveText('Uso dentro do arquétipo Âmbar e Aço');
+  await expect(page.getByTestId('ms-trend-measure')).toContainText('Não depende de quanto espaço ele tem no meta');
+  for (const n of fieldStaples) await expect(tr.locator(`[data-card-name="${n}"]`)).toHaveCount(0);   // 100% → 100% inside: no change, not "less used"
+  // a real change inside the archetype still shows: AS[16] was replaced by AS[15] in amber-steel lists
+  await expect(tr.locator(`[data-testid="ms-trend-sig"][data-card-name="${NAME.get(ids.AS[16])}"]`)).toContainText('menos usada');
+  await expect(tr.locator(`[data-testid="ms-trend-sig"][data-card-name="${NAME.get(ids.AS[15])}"]`)).toContainText('mais usada');
+  await shot(page, 'meta-tendencia-arquetipo');
+  await page.getByTestId('ms-arch').selectOption('');
+  await page.getByTestId('ms-inks').selectOption('ruby-sapphire');
+  await expect(tr).toHaveAttribute('data-measure', 'inks');
+  await expect(page.getByTestId('ms-trend-reason')).toContainText('Não dá para afirmar tendência');
+  await expect(tr.getByTestId('ms-trend-sig')).toHaveCount(0);
+  expect(await axe(page)).toEqual([]);
+});
+
+// #379: no address can turn synthetic data into statistics on the site; only a local test flag can, and only on localhost
+test('no URL parameter shows synthetic data: without the test flag the site stays "unavailable"', async ({ page }) => {
+  await setup(page, { artifact: SYNTH });
+  for (const q of ['?synthetic=1', '?allowSynthetic=true&__inkwellAllowSynthetic=true', '?test=1&fixture=1&debug=1', '#__inkwellAllowSynthetic=true']) {
+    await page.goto(SITE + 'meta/' + q);
+    await expect(page.getByTestId('ms-unavailable'), q).toHaveAttribute('data-reason', 'synthetic');
+    await expect(page.getByTestId('ms-ranking')).toHaveCount(0);
+  }
+  await page.goto(SITE + 'decks/?deck=x&tab=fit&synthetic=1');
+  expect(await page.evaluate(() => window.__inkwellAllowSynthetic)).toBeUndefined();
 });

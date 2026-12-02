@@ -57,10 +57,9 @@ table.tbl caption { text-align: left; font-size: var(--fs-small); color: var(--t
   $("sub").textContent = T("Cartas mais presentes em listas de torneio de Core Constructed.", "Cards most included in Core Constructed tournament lists.");
   document.title = T("Meta competitivo · Inkwell", "Competitive meta · Inkwell");
 
-  const INK_PT = { amber: "Âmbar", amethyst: "Ametista", emerald: "Esmeralda", ruby: "Rubi", sapphire: "Safira", steel: "Aço" };
-  const inkName = (k) => (lang === "en" ? k.charAt(0).toUpperCase() + k.slice(1) : INK_PT[k] || k);
-  const pairLabel = (key) => String(key || "").split("-").filter(Boolean).map(inkName).join(" + ");
-  const archLabel = (id, inks) => (inks && id === inks ? pairLabel(id) : id);
+  let M = null;   // tools/meta-scout/artifact.mjs (site/meta-scout/): status, selection, names
+  const pairLabel = (key) => M.inkPairName(key, lang);
+  const archLabel = (seg) => M.segmentLabel(seg, lang).text;
   const pct = (f) => (f?.denominator ? Math.round((f.numerator / f.denominator) * 100) : 0);
   const dateFmt = (iso) => new Date(iso.length === 10 ? iso + "T12:00:00" : iso).toLocaleDateString(LOC, { day: "numeric", month: "short", year: "numeric" });
   const frac = (f) => T(`${f.numerator} de ${f.denominator} listas`, `${f.numerator} of ${f.denominator} lists`);
@@ -99,19 +98,23 @@ table.tbl caption { text-align: left; font-size: var(--fs-small); color: var(--t
   let win = [15, 30, 60, 90].includes(+qs.get("p")) ? +qs.get("p") : 30, inks = qs.get("inks") || "", arch = qs.get("arch") || "";
   const keepState = () => { const q = new URLSearchParams(); if (win !== 30) q.set("p", win); if (inks) q.set("inks", inks); if (arch) q.set("arch", arch); history.replaceState(null, "", q.toString() ? `?${q}` : location.pathname); };
 
-  function render(A, M) {
+  function render(A) {
     const w = A.windows[win];
     const opts = M.archetypeOptions(w, inks);
     if (arch && !opts.some((a) => a.id === arch)) arch = "";
     const v = M.rankingView(w, { inks, archetype: arch });
+    const segLabel = v.segment ? M.segmentLabel(v.segment, lang) : null;
     const src = A.sources.map((s) => `<a href="${esc(s.url)}" rel="noopener" target="_blank">${esc(s.name)}</a>`).join(", ");
     const head = `<p class="ms-evidence" data-testid="ms-evidence">${esc(T("Período", "Period"))} <b>${dateFmt(v.period.from)} – ${dateFmt(v.period.to)}</b> · <b>${v.events}</b> ${esc(T("eventos", "events"))} · <b>${v.lists}</b> ${esc(T("listas", "lists"))}${v.segment ? ` (${esc(T("recorte", "filtered"))}: <b>${v.segment.lists}</b> ${esc(T("listas de", "lists from"))} <b>${v.segment.events}</b> ${esc(T("eventos", "events"))})` : ""} · ${esc(T("Fonte", "Source"))}: ${src} · ${esc(T("Atualizado em", "Updated"))} ${dateFmt(A.generated_at)}</p>
+      ${segLabel?.inksOnly ? `<p class="small" data-testid="ms-inks-only">${esc(v.scope === "by_archetype"
+        ? T(`Arquétipo ${segLabel.text}: estas listas só estão classificadas pela combinação de tintas, sem divisão em estratégias mais precisas.`, `Archetype ${segLabel.text}: these lists are only classified by their ink pair, with no finer split into strategies.`)
+        : T(`Tintas ${segLabel.text}: listas reunidas pela combinação de tintas, que pode juntar estratégias diferentes.`, `Inks ${segLabel.text}: lists grouped by their ink pair, which may join different strategies.`))}</p>` : ""}
       <p class="small quiet" data-testid="ms-measure">${esc(T("Mede a inclusão de cartas em listas de torneio. Não mede cartas jogadas em partidas, nem o desempenho da carta.", "Measures card inclusion in tournament lists. Not cards played in matches, nor a card's performance."))}</p>`;
     const filters = `<form class="ms-filters" data-testid="ms-filters" onsubmit="return false">
         <label>${esc(T("Formato", "Format"))}<select id="fFmt" disabled aria-describedby="fFmtNote"><option>Core Constructed</option></select><span id="fFmtNote" class="small quiet">${esc(T("Só Core", "Core only"))}</span></label>
         <label>${esc(T("Período", "Period"))}<select id="fWin" data-testid="ms-period">${[15, 30, 60, 90].map((d) => `<option value="${d}"${d === win ? " selected" : ""}>${esc(T(`Últimos ${d} dias`, `Last ${d} days`))}</option>`).join("")}</select></label>
         <label>${esc(T("Tintas", "Inks"))}<select id="fInks" data-testid="ms-inks"><option value="">${esc(T("Todas", "All"))}</option>${w.ink_pairs.map((p) => `<option value="${esc(p.id)}"${p.id === inks ? " selected" : ""}>${esc(pairLabel(p.id))} (${p.lists})</option>`).join("")}</select></label>
-        <label>${esc(T("Arquétipo", "Archetype"))}<select id="fArch" data-testid="ms-arch"><option value="">${esc(T("Todos", "All"))}</option>${opts.map((a) => `<option value="${esc(a.id)}"${a.id === arch ? " selected" : ""}>${esc(archLabel(a.id, a.inks))} (${a.lists})</option>`).join("")}</select></label>
+        <label>${esc(T("Arquétipo", "Archetype"))}<select id="fArch" data-testid="ms-arch"><option value="">${esc(T("Todos", "All"))}</option>${opts.map((a) => `<option value="${esc(a.id)}"${a.id === arch ? " selected" : ""}>${esc(archLabel(a))}${M.segmentLabel(a, lang).inksOnly ? esc(T(" (só tintas)", " (inks only)")) : ""} (${a.lists})</option>`).join("")}</select></label>
       </form>`;
     let body;
     if (v.reason) {
@@ -119,7 +122,7 @@ table.tbl caption { text-align: left; font-size: var(--fs-small); color: var(--t
         : T("Evidência insuficiente para este recorte: ", "Not enough evidence for this filter: ") + v.reason;
       body = `<section class="notice warn" data-testid="ms-insufficient" role="status"><i class="ic i-info" aria-hidden="true"></i><span class="t"><b>${esc(T("Sem ranking", "No ranking"))}</b>${esc(msg)}</span></section>`;
     } else {
-      const scope = v.scope === "by_archetype" ? T(`listas do arquétipo ${archLabel(arch, v.segment?.inks)}`, `lists of the ${archLabel(arch, v.segment?.inks)} archetype`)
+      const scope = v.scope === "by_archetype" ? T(`listas do arquétipo ${segLabel.text}`, `lists of the ${segLabel.text} archetype`)
         : v.scope === "by_inks" ? T(`listas ${pairLabel(inks)}`, `${pairLabel(inks)} lists`) : T("todas as listas", "all lists");
       body = `<div class="tbl-wrap"><table class="tbl" data-testid="ms-ranking">
         <caption>${esc(T(`Cartas por presença em ${scope} (${v.denominator}).`, `Cards by presence in ${scope} (${v.denominator}).`))}</caption>
@@ -130,41 +133,46 @@ table.tbl caption { text-align: left; font-size: var(--fs-small); color: var(--t
           <td class="ms-num ms-hide-sm">${c.top8.denominator ? `${pct(c.top8)}%<small>${esc(T(`${c.top8.numerator} de ${c.top8.denominator} listas Top 8`, `${c.top8.numerator} of ${c.top8.denominator} Top 8 lists`))}</small>` : "—"}</td></tr>`).join("")}</tbody></table></div>
         <p class="small quiet">${esc(T("Cópias médias e Top 8 são do conjunto todo do período; o Top 8 mostra presença nas listas classificadas, não causa de vitória.", "Average copies and Top 8 are for the whole period; Top 8 shows presence in the lists that placed, not a cause of winning."))}</p>`;
     }
-    $("app").innerHTML = `${kinds(A.__E, "tournament")}${filters}${head}${body}${trends(A)}`;
-    $("fWin").onchange = (e) => { win = +e.target.value; keepState(); render(A, M); $("fWin").focus(); };
-    $("fInks").onchange = (e) => { inks = e.target.value; keepState(); render(A, M); $("fInks").focus(); };
-    $("fArch").onchange = (e) => { arch = e.target.value; keepState(); render(A, M); $("fArch").focus(); };
+    $("app").innerHTML = `${kinds(A.__E, "tournament")}${filters}${head}${body}${trends(A, segLabel)}`;
+    $("fWin").onchange = (e) => { win = +e.target.value; keepState(); render(A); $("fWin").focus(); };
+    $("fInks").onchange = (e) => { inks = e.target.value; keepState(); render(A); $("fInks").focus(); };
+    $("fArch").onchange = (e) => { arch = e.target.value; keepState(); render(A); $("fArch").focus(); };
   }
 
-  // growth and decline: a direction only when the offline test says so; otherwise the descriptive change, labelled
-  function trends(A) {
-    const t = A.trends;
-    const title = `<h2 style="font-size:var(--fs-h3);margin:var(--sp-6) 0 var(--sp-2)">${esc(T("Mudanças de uso", "Changes in use"))}</h2>`;
-    if (!t || !t.cards?.length) return `<section data-testid="ms-trends">${title}<p class="small quiet">${esc(t?.reason || T("Sem dados para comparar períodos.", "No data to compare periods."))}</p></section>`;
+  // growth and decline (contract: most-played.mjs). Two measures, never swapped: with no filter, the presence in the whole
+  // field (moves also when archetypes gain or lose space); with an archetype or ink pair chosen, the use INSIDE it.
+  // A direction only when the offline test says so; otherwise the descriptive change and why no trend can be stated.
+  function trends(A, segLabel) {
+    const t = M.trendView(A, { inks, archetype: arch });
+    const what = t.measure === "field"
+      ? [T("Presença no campo competitivo", "Presence in the competitive field"), T("Variação da inclusão entre todas as listas analisadas. Também muda quando arquétipos ganham ou perdem espaço no meta; não é a mesma coisa que o uso dentro de um arquétipo.", "Change in inclusion among all the lists analysed. It also moves when archetypes gain or lose space in the meta; it is not the same as the use inside an archetype.")]
+      : [T(`Uso dentro ${t.measure === "archetype" ? "do arquétipo" : "das listas"} ${segLabel?.text || ""}`, `Use inside ${t.measure === "archetype" ? "the archetype" : "the lists"} ${segLabel?.text || ""}`), T("Variação da inclusão entre as listas deste recorte, nos dois períodos. Não depende de quanto espaço ele tem no meta.", "Change in inclusion among the lists of this filter, in both periods. It does not depend on how much space it has in the meta.")];
+    const title = `<h2 style="font-size:var(--fs-h3);margin:var(--sp-6) 0 var(--sp-1)" data-testid="ms-trend-title">${esc(what[0])}</h2><p class="small" style="margin:0 0 var(--sp-2)" data-testid="ms-trend-measure" data-measure="${t.measure}">${esc(what[1])}</p>`;
+    if (t.reason === "none" || !t.cards?.length) return `<section data-testid="ms-trends" data-measure="${t.measure}">${title}<p class="small quiet" data-testid="ms-trend-reason">${esc(T("Não dá para afirmar tendência: ", "No trend can be stated: ") + (t.reason === "none" ? T("sem listas deste recorte nos dois períodos.", "no lists of this filter in both periods.") : t.reason || T("sem dados para comparar períodos.", "no data to compare periods.")))}</p></section>`;
     const sigAll = t.cards.filter((c) => c.significant), descAll = t.cards.filter((c) => !c.significant && c.delta_pp !== 0);
     const sig = sigAll.slice(0, 10), desc = descAll.slice(0, 8);
     const more = (n, all) => (all > n ? `<p class="small quiet">${esc(T(`e mais ${all - n} cartas`, `and ${all - n} more cards`))}</p>` : "");
-    const row = (c) => `<div class="row-t" data-testid="${c.significant ? "ms-trend-sig" : "ms-trend-desc"}"><span class="name">${esc(c.card)}</span>
+    const row = (c) => `<div class="row-t" data-testid="${c.significant ? "ms-trend-sig" : "ms-trend-desc"}" data-card-name="${esc(c.card)}"><span class="name">${esc(c.card)}</span>
       <span class="ms-num">${pct(c.previous)}% → ${pct(c.current)}%<small>${esc(T(`${c.previous.numerator}/${c.previous.denominator} → ${c.current.numerator}/${c.current.denominator} listas`, `${c.previous.numerator}/${c.previous.denominator} → ${c.current.numerator}/${c.current.denominator} lists`))}</small></span>
       ${c.significant ? `<span class="${c.direction === "subindo" ? "ms-up" : "ms-down"}">${esc(c.direction === "subindo" ? T("mais usada", "used more") : T("menos usada", "used less"))}</span>` : `<span class="ms-flat">${c.delta_pp > 0 ? "+" : ""}${c.delta_pp.toLocaleString(LOC)} p.p.</span>`}</div>`;
-    return `<section data-testid="ms-trends">${title}
-      <p class="small quiet">${esc(T(`${dateFmt(t.previous.from)}–${dateFmt(t.previous.to)} comparado com ${dateFmt(t.current.from)}–${dateFmt(t.current.to)}.`, `${dateFmt(t.previous.from)}–${dateFmt(t.previous.to)} compared with ${dateFmt(t.current.from)}–${dateFmt(t.current.to)}.`))}
-      ${t.sufficient ? esc(T(" Só aparece como mais ou menos usada a mudança que resiste à variação entre torneios e à correção para muitas cartas testadas.", " Only a change that holds against the variation between tournaments and the correction for many cards tested is shown as used more or less.")) : esc(" " + (t.reason || ""))}</p>
-      <div class="ms-trend">${sig.map(row).join("") || `<p class="small quiet" data-testid="ms-trend-none">${esc(T("Nenhuma mudança com evidência suficiente.", "No change with enough evidence."))}</p>`}</div>${more(sig.length, sigAll.length)}
+    return `<section data-testid="ms-trends" data-measure="${t.measure}">${title}
+      <p class="small quiet">${esc(T(`Sempre ${dateFmt(t.previous.from)}–${dateFmt(t.previous.to)} (${t.lists?.previous ?? "?"} listas, ${t.events?.previous ?? "?"} eventos) comparado com ${dateFmt(t.current.from)}–${dateFmt(t.current.to)} (${t.lists?.current ?? "?"} listas, ${t.events?.current ?? "?"} eventos), qualquer que seja o período escolhido acima.`, `Always ${dateFmt(t.previous.from)}–${dateFmt(t.previous.to)} (${t.lists?.previous ?? "?"} lists, ${t.events?.previous ?? "?"} events) compared with ${dateFmt(t.current.from)}–${dateFmt(t.current.to)} (${t.lists?.current ?? "?"} lists, ${t.events?.current ?? "?"} events), whatever period is chosen above.`))}
+      ${t.sufficient ? esc(T(" Só aparece como mais ou menos usada a mudança que resiste à variação entre torneios e à correção para as muitas cartas testadas neste recorte.", " Only a change that holds against the variation between tournaments and the correction for the many cards tested in this filter is shown as used more or less.")) : ""}</p>
+      ${t.sufficient ? "" : `<p class="small" data-testid="ms-trend-reason"><b>${esc(T("Não dá para afirmar tendência.", "No trend can be stated."))}</b> ${esc(t.reason || "")}</p>`}
+      ${t.sufficient ? `<div class="ms-trend">${sig.map(row).join("") || `<p class="small quiet" data-testid="ms-trend-none">${esc(T("Nenhuma mudança com evidência suficiente.", "No change with enough evidence."))}</p>`}</div>${more(sig.length, sigAll.length)}` : ""}
       ${desc.length ? `<h3 style="font-size:var(--fs-body);margin:var(--sp-4) 0 var(--sp-1)">${esc(T("Variação descritiva", "Descriptive change"))}</h3><p class="small quiet">${esc(T("Diferenças entre os períodos, sem significância estatística: não indicam tendência.", "Differences between the periods, without statistical significance: not a trend."))}</p><div class="ms-trend">${desc.map(row).join("")}</div>${more(desc.length, descAll.length)}` : ""}
     </section>`;
   }
 
   async function start() {
     $("app").innerHTML = `<p class="quiet" aria-busy="true">${esc(T("Carregando…", "Loading…"))}</p>`;
-    let M;
     try { M = await import("../meta-scout/artifact.mjs"); } catch { $("app").innerHTML = `<p class="notice err">${esc(T("Não foi possível carregar esta página.", "Couldn't load this page."))}</p>`; return; }
     let A = null;
     try { const r = await fetch("../" + M.ARTIFACT_PATH, { cache: "no-cache" }); if (r.ok) A = await r.json(); } catch { /* unavailable */ }
-    const st = M.artifactStatus(A, { allowSynthetic: window.__inkwellAllowSynthetic === true });   // a test may allow its own synthetic data
+    const st = M.artifactStatus(A, { allowSynthetic: M.syntheticAllowed(window) });   // only a local test may show its own synthetic data
     if (!st.ok) return unavailable(M.EVIDENCE, st.reason);
     A.__E = M.EVIDENCE;
-    render(A, M);
+    render(A);
   }
   start();
 })();
