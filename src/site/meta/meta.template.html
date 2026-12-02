@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Meta competitivo · Inkwell</title>
+<meta name="description" content="Cartas mais presentes em listas de torneio de Disney Lorcana (Core Constructed), de fontes autorizadas.">
+<meta name="theme-color" content="#0b192c">
+<link rel="icon" href="../ink/icon-192.png">
+<link rel="apple-touch-icon" href="../ink/icon-192.png">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}</style>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="../ui/tokens.css"><script>try{document.documentElement.dataset.theme=localStorage.getItem("inkwell-theme")==="noite"?"noite":"dia"}catch(e){document.documentElement.dataset.theme="dia"}</script>
+</head>
+<body>
+<script>window.INKWELL_CLOUD_CONFIG = {"url": "https://sorefaetiaebmjploanp.supabase.co", "key": "sb_publishable_RkAWW-ENz70CXA6_QV7aHw_MpfD7Gn2", "redirect": "../meta/"};
+/*@CLOUD_JS@*/</script>
+<style>
+/* layout only — components come from ../ui/tokens.css */
+.ms-kinds { margin: var(--sp-2) 0 var(--sp-4); }
+.ms-kinds-line { margin: 0 0 4px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ms-kinds summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; color: var(--text-2); }
+.ms-kind-list { margin: var(--sp-2) 0 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: var(--fs-small); color: var(--text-2); }
+.ev-tag { display: inline-flex; align-items: center; min-height: 22px; padding: 0 8px; border-radius: var(--r-pill); font-size: var(--fs-micro); font-weight: 700; background: var(--accent-soft); color: var(--accent-ink); }
+.ev-tag.community { background: var(--surface-3); color: var(--text); }
+.ev-tag.local { background: var(--win-soft); color: var(--text); }
+.ms-filters { display: grid; gap: var(--sp-3); grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); margin: var(--sp-3) 0; }
+.ms-filters label { display: grid; gap: 4px; font-size: var(--fs-small); font-weight: 600; }
+.ms-filters select { min-height: 44px; }
+.ms-evidence { font-size: var(--fs-small); color: var(--text-2); margin: var(--sp-2) 0 var(--sp-3); }
+.ms-evidence b { color: var(--text); }
+.ms-num { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ms-num small { display: block; color: var(--text-2); font-size: var(--fs-micro); }
+.ms-bar { display: block; height: 4px; margin-top: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.ms-bar i { display: block; height: 100%; background: var(--accent); }
+.ms-trend { display: grid; gap: var(--sp-2); }
+.ms-trend .row-t { display: flex; gap: var(--sp-2); align-items: baseline; flex-wrap: wrap; padding: var(--sp-2) 0; border-bottom: 1px solid var(--line); }
+.ms-trend .name { flex: 1 1 200px; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.ms-up { color: var(--win); font-weight: 700; } .ms-down { color: var(--loss); font-weight: 700; } .ms-flat { color: var(--text-2); }
+table.tbl caption { text-align: left; font-size: var(--fs-small); color: var(--text-2); padding-bottom: var(--sp-2); }
+@media (max-width: 560px) { table.tbl td, table.tbl th { padding: 6px 4px; } .ms-hide-sm { display: none; } }
+</style>
+
+<main class="page" id="page">
+  <div class="page-head"><div><h1 id="title">Meta competitivo</h1><p class="sub" id="sub"></p></div></div>
+  <div id="app" aria-live="polite"></div>
+</main>
+
+<script>
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  let lang = "pt"; try { lang = localStorage.getItem("inkwell-lang") || "pt"; } catch { /* */ }
+  const T = (pt, en) => (lang === "en" ? en : pt);
+  const LOC = lang === "en" ? "en" : "pt-BR";
+  $("title").textContent = T("Meta competitivo", "Competitive meta");
+  $("sub").textContent = T("Cartas mais presentes em listas de torneio de Core Constructed.", "Cards most included in Core Constructed tournament lists.");
+  document.title = T("Meta competitivo · Inkwell", "Competitive meta · Inkwell");
+
+  let M = null;   // tools/meta-scout/artifact.mjs (site/meta-scout/): status, selection, names
+  const pairLabel = (key) => M.inkPairName(key, lang);
+  const archLabel = (seg) => M.segmentLabel(seg, lang).text;
+  const pct = (f) => (f?.denominator ? Math.round((f.numerator / f.denominator) * 100) : 0);
+  const dateFmt = (iso) => new Date(iso.length === 10 ? iso + "T12:00:00" : iso).toLocaleDateString(LOC, { day: "numeric", month: "short", year: "numeric" });
+  const frac = (f) => T(`${f.numerator} de ${f.denominator} listas`, `${f.numerator} of ${f.denominator} lists`);
+
+  // the three kinds of evidence, never mixed (tools/meta-scout/artifact.mjs, EVIDENCE)
+  function kinds(E, on) {
+    const K = ["tournament", "community", "local"];
+    return `<section class="ms-kinds" aria-label="${esc(T("Tipos de dado", "Kinds of data"))}" data-testid="ms-kinds">
+      <p class="ms-kinds-line">${esc(T("Nesta página:", "On this page:"))} <span class="ev-tag">${esc(T(E[on].pt, E[on].en))}</span> <span class="small quiet">${esc(T(E[on].note_pt, E[on].note_en))}</span></p>
+      <details><summary class="small">${esc(T("Os três tipos de dado do Inkwell", "Inkwell's three kinds of data"))}</summary>
+        <ul class="ms-kind-list">${K.map((k) => `<li data-kind="${k}"${k === on ? ' aria-current="true"' : ""}><span class="ev-tag ${k === "tournament" ? "" : k}">${esc(T(E[k].pt, E[k].en))}</span> ${esc(T(E[k].note_pt, E[k].note_en))}</li>`).join("")}</ul></details></section>`;
+  }
+
+  function unavailable(E, reason) {
+    $("app").innerHTML = `${kinds(E, "tournament")}
+      <section class="notice ask" data-testid="ms-unavailable" data-reason="${esc(reason)}" role="status">
+        <i class="ic i-info" aria-hidden="true"></i>
+        <span class="t"><b>${esc(T("Dados de torneio ainda indisponíveis", "Tournament data not available yet"))}</b>
+        ${esc(T("O Inkwell só mostra estatísticas de torneio vindas de fontes que autorizam esse uso. A fonte principal está em processo de aprovação. Até lá, esta página não mostra rankings, percentuais nem tendências.",
+          "Inkwell only shows tournament statistics from sources that allow it. The main source is being approved. Until then, this page shows no rankings, percentages or trends."))}</span>
+      </section>
+      <section class="card inset stack" style="margin-top:var(--sp-4);padding:var(--sp-4);gap:var(--sp-2)" data-testid="ms-coming">
+        <h2 style="margin:0;font-size:var(--fs-h3)">${esc(T("O que vai aparecer aqui", "What will show here"))}</h2>
+        <ul style="margin:0;padding-left:1.2em;display:grid;gap:4px">
+          <li>${esc(T("As cartas mais presentes em listas de torneio Core, nos últimos 15, 30, 60 ou 90 dias.", "The cards most included in Core tournament lists in the last 15, 30, 60 or 90 days."))}</li>
+          <li>${esc(T("Filtros por tintas e arquétipo, sempre com o número de listas e eventos analisados.", "Filters by inks and archetype, always with the number of lists and events analysed."))}</li>
+          <li>${esc(T("Cartas que estão sendo mais ou menos usadas, só quando a amostra sustenta a conclusão.", "Cards being used more or less, only when the sample supports it."))}</li>
+        </ul>
+        <p class="small quiet" style="margin:0">${esc(T("Enquanto isso, a análise do seu próprio deck continua em Decks › Análise e Faltando.", "Meanwhile, your own deck's analysis is still in Decks › Analysis and Missing."))}</p>
+        <div class="row"><a class="btn" href="../decks/">${esc(T("Abrir meus decks", "Open my decks"))}</a></div>
+      </section>`;
+  }
+
+  // state in the address, so a view can be shared and the back button works
+  const qs = new URLSearchParams(location.search);
+  let win = [15, 30, 60, 90].includes(+qs.get("p")) ? +qs.get("p") : 30, inks = qs.get("inks") || "", arch = qs.get("arch") || "";
+  const keepState = () => { const q = new URLSearchParams(); if (win !== 30) q.set("p", win); if (inks) q.set("inks", inks); if (arch) q.set("arch", arch); history.replaceState(null, "", q.toString() ? `?${q}` : location.pathname); };
+
+  function render(A) {
+    const w = A.windows[win];
+    const opts = M.archetypeOptions(w, inks);
+    if (arch && !opts.some((a) => a.id === arch)) arch = "";
+    const v = M.rankingView(w, { inks, archetype: arch });
+    const segLabel = v.segment ? M.segmentLabel(v.segment, lang) : null;
+    const src = A.sources.map((s) => `<a href="${esc(s.url)}" rel="noopener" target="_blank">${esc(s.name)}</a>`).join(", ");
+    const head = `<p class="ms-evidence" data-testid="ms-evidence">${esc(T("Período", "Period"))} <b>${dateFmt(v.period.from)} – ${dateFmt(v.period.to)}</b> · <b>${v.events}</b> ${esc(T("eventos", "events"))} · <b>${v.lists}</b> ${esc(T("listas", "lists"))}${v.segment ? ` (${esc(T("recorte", "filtered"))}: <b>${v.segment.lists}</b> ${esc(T("listas de", "lists from"))} <b>${v.segment.events}</b> ${esc(T("eventos", "events"))})` : ""} · ${esc(T("Fonte", "Source"))}: ${src} · ${esc(T("Atualizado em", "Updated"))} ${dateFmt(A.generated_at)}</p>
+      ${segLabel?.inksOnly ? `<p class="small" data-testid="ms-inks-only">${esc(v.scope === "by_archetype"
+        ? T(`Arquétipo ${segLabel.text}: estas listas só estão classificadas pela combinação de tintas, sem divisão em estratégias mais precisas.`, `Archetype ${segLabel.text}: these lists are only classified by their ink pair, with no finer split into strategies.`)
+        : T(`Tintas ${segLabel.text}: listas reunidas pela combinação de tintas, que pode juntar estratégias diferentes.`, `Inks ${segLabel.text}: lists grouped by their ink pair, which may join different strategies.`))}</p>` : ""}
+      <p class="small quiet" data-testid="ms-measure">${esc(T("Mede a inclusão de cartas em listas de torneio. Não mede cartas jogadas em partidas, nem o desempenho da carta.", "Measures card inclusion in tournament lists. Not cards played in matches, nor a card's performance."))}</p>`;
+    const filters = `<form class="ms-filters" data-testid="ms-filters" onsubmit="return false">
+        <label>${esc(T("Formato", "Format"))}<select id="fFmt" disabled aria-describedby="fFmtNote"><option>Core Constructed</option></select><span id="fFmtNote" class="small quiet">${esc(T("Só Core", "Core only"))}</span></label>
+        <label>${esc(T("Período", "Period"))}<select id="fWin" data-testid="ms-period">${[15, 30, 60, 90].map((d) => `<option value="${d}"${d === win ? " selected" : ""}>${esc(T(`Últimos ${d} dias`, `Last ${d} days`))}</option>`).join("")}</select></label>
+        <label>${esc(T("Tintas", "Inks"))}<select id="fInks" data-testid="ms-inks"><option value="">${esc(T("Todas", "All"))}</option>${w.ink_pairs.map((p) => `<option value="${esc(p.id)}"${p.id === inks ? " selected" : ""}>${esc(pairLabel(p.id))} (${p.lists})</option>`).join("")}</select></label>
+        <label>${esc(T("Arquétipo", "Archetype"))}<select id="fArch" data-testid="ms-arch"><option value="">${esc(T("Todos", "All"))}</option>${opts.map((a) => `<option value="${esc(a.id)}"${a.id === arch ? " selected" : ""}>${esc(archLabel(a))}${M.segmentLabel(a, lang).inksOnly ? esc(T(" (só tintas)", " (inks only)")) : ""} (${a.lists})</option>`).join("")}</select></label>
+      </form>`;
+    let body;
+    if (v.reason) {
+      const msg = v.reason === "none" ? T("Nenhuma lista neste recorte e período.", "No lists in this filter and period.")
+        : T("Evidência insuficiente para este recorte: ", "Not enough evidence for this filter: ") + v.reason;
+      body = `<section class="notice warn" data-testid="ms-insufficient" role="status"><i class="ic i-info" aria-hidden="true"></i><span class="t"><b>${esc(T("Sem ranking", "No ranking"))}</b>${esc(msg)}</span></section>`;
+    } else {
+      const scope = v.scope === "by_archetype" ? T(`listas do arquétipo ${segLabel.text}`, `lists of the ${segLabel.text} archetype`)
+        : v.scope === "by_inks" ? T(`listas ${pairLabel(inks)}`, `${pairLabel(inks)} lists`) : T("todas as listas", "all lists");
+      body = `<div class="tbl-wrap"><table class="tbl" data-testid="ms-ranking">
+        <caption>${esc(T(`Cartas por presença em ${scope} (${v.denominator}).`, `Cards by presence in ${scope} (${v.denominator}).`))}</caption>
+        <thead><tr><th scope="col">#</th><th scope="col">${esc(T("Carta", "Card"))}</th><th scope="col">${esc(T("Presente em", "Included in"))}</th><th scope="col">${esc(T("Cópias médias", "Avg. copies"))}</th><th scope="col" class="ms-hide-sm">Top 8</th></tr></thead>
+        <tbody>${v.rows.slice(0, 50).map((c, i) => `<tr data-card="${esc(c.card_id)}"><td>${i + 1}</td><td>${esc(c.card)}</td>
+          <td class="ms-num" data-testid="ms-share">${pct(c.share)}%<small>${esc(frac(c.share))}</small><span class="ms-bar" aria-hidden="true"><i style="width:${pct(c.share)}%"></i></span></td>
+          <td class="ms-num">${c.avg_copies.toLocaleString(LOC, { maximumFractionDigits: 1 })}<small>${esc(T("nas listas com a carta", "in lists with it"))}</small></td>
+          <td class="ms-num ms-hide-sm">${c.top8.denominator ? `${pct(c.top8)}%<small>${esc(T(`${c.top8.numerator} de ${c.top8.denominator} listas Top 8`, `${c.top8.numerator} of ${c.top8.denominator} Top 8 lists`))}</small>` : "—"}</td></tr>`).join("")}</tbody></table></div>
+        <p class="small quiet">${esc(T("Cópias médias e Top 8 são do conjunto todo do período; o Top 8 mostra presença nas listas classificadas, não causa de vitória.", "Average copies and Top 8 are for the whole period; Top 8 shows presence in the lists that placed, not a cause of winning."))}</p>`;
+    }
+    $("app").innerHTML = `${kinds(A.__E, "tournament")}${filters}${head}${body}${trends(A, segLabel)}`;
+    $("fWin").onchange = (e) => { win = +e.target.value; keepState(); render(A); $("fWin").focus(); };
+    $("fInks").onchange = (e) => { inks = e.target.value; keepState(); render(A); $("fInks").focus(); };
+    $("fArch").onchange = (e) => { arch = e.target.value; keepState(); render(A); $("fArch").focus(); };
+  }
+
+  // growth and decline (contract: most-played.mjs). Two measures, never swapped: with no filter, the presence in the whole
+  // field (moves also when archetypes gain or lose space); with an archetype or ink pair chosen, the use INSIDE it.
+  // A direction only when the offline test says so; otherwise the descriptive change and why no trend can be stated.
+  function trends(A, segLabel) {
+    const t = M.trendView(A, { inks, archetype: arch });
+    const what = t.measure === "field"
+      ? [T("Presença no campo competitivo", "Presence in the competitive field"), T("Variação da inclusão entre todas as listas analisadas. Também muda quando arquétipos ganham ou perdem espaço no meta; não é a mesma coisa que o uso dentro de um arquétipo.", "Change in inclusion among all the lists analysed. It also moves when archetypes gain or lose space in the meta; it is not the same as the use inside an archetype.")]
+      : [T(`Uso dentro ${t.measure === "archetype" ? "do arquétipo" : "das listas"} ${segLabel?.text || ""}`, `Use inside ${t.measure === "archetype" ? "the archetype" : "the lists"} ${segLabel?.text || ""}`), T("Variação da inclusão entre as listas deste recorte, nos dois períodos. Não depende de quanto espaço ele tem no meta.", "Change in inclusion among the lists of this filter, in both periods. It does not depend on how much space it has in the meta.")];
+    const title = `<h2 style="font-size:var(--fs-h3);margin:var(--sp-6) 0 var(--sp-1)" data-testid="ms-trend-title">${esc(what[0])}</h2><p class="small" style="margin:0 0 var(--sp-2)" data-testid="ms-trend-measure" data-measure="${t.measure}">${esc(what[1])}</p>`;
+    if (t.reason === "none" || !t.cards?.length) return `<section data-testid="ms-trends" data-measure="${t.measure}">${title}<p class="small quiet" data-testid="ms-trend-reason">${esc(T("Não dá para afirmar tendência: ", "No trend can be stated: ") + (t.reason === "none" ? T("sem listas deste recorte nos dois períodos.", "no lists of this filter in both periods.") : t.reason || T("sem dados para comparar períodos.", "no data to compare periods.")))}</p></section>`;
+    const sigAll = t.cards.filter((c) => c.significant), descAll = t.cards.filter((c) => !c.significant && c.delta_pp !== 0);
+    const sig = sigAll.slice(0, 10), desc = descAll.slice(0, 8);
+    const more = (n, all) => (all > n ? `<p class="small quiet">${esc(T(`e mais ${all - n} cartas`, `and ${all - n} more cards`))}</p>` : "");
+    const row = (c) => `<div class="row-t" data-testid="${c.significant ? "ms-trend-sig" : "ms-trend-desc"}" data-card-name="${esc(c.card)}"><span class="name">${esc(c.card)}</span>
+      <span class="ms-num">${pct(c.previous)}% → ${pct(c.current)}%<small>${esc(T(`${c.previous.numerator}/${c.previous.denominator} → ${c.current.numerator}/${c.current.denominator} listas`, `${c.previous.numerator}/${c.previous.denominator} → ${c.current.numerator}/${c.current.denominator} lists`))}</small></span>
+      ${c.significant ? `<span class="${c.direction === "subindo" ? "ms-up" : "ms-down"}">${esc(c.direction === "subindo" ? T("mais usada", "used more") : T("menos usada", "used less"))}</span>` : `<span class="ms-flat">${c.delta_pp > 0 ? "+" : ""}${c.delta_pp.toLocaleString(LOC)} p.p.</span>`}</div>`;
+    return `<section data-testid="ms-trends" data-measure="${t.measure}">${title}
+      <p class="small quiet">${esc(T(`Sempre ${dateFmt(t.previous.from)}–${dateFmt(t.previous.to)} (${t.lists?.previous ?? "?"} listas, ${t.events?.previous ?? "?"} eventos) comparado com ${dateFmt(t.current.from)}–${dateFmt(t.current.to)} (${t.lists?.current ?? "?"} listas, ${t.events?.current ?? "?"} eventos), qualquer que seja o período escolhido acima.`, `Always ${dateFmt(t.previous.from)}–${dateFmt(t.previous.to)} (${t.lists?.previous ?? "?"} lists, ${t.events?.previous ?? "?"} events) compared with ${dateFmt(t.current.from)}–${dateFmt(t.current.to)} (${t.lists?.current ?? "?"} lists, ${t.events?.current ?? "?"} events), whatever period is chosen above.`))}
+      ${t.sufficient ? esc(T(" Só aparece como mais ou menos usada a mudança que resiste à variação entre torneios e à correção para as muitas cartas testadas neste recorte.", " Only a change that holds against the variation between tournaments and the correction for the many cards tested in this filter is shown as used more or less.")) : ""}</p>
+      ${t.sufficient ? "" : `<p class="small" data-testid="ms-trend-reason"><b>${esc(T("Não dá para afirmar tendência.", "No trend can be stated."))}</b> ${esc(t.reason || "")}</p>`}
+      ${t.sufficient ? `<div class="ms-trend">${sig.map(row).join("") || `<p class="small quiet" data-testid="ms-trend-none">${esc(T("Nenhuma mudança com evidência suficiente.", "No change with enough evidence."))}</p>`}</div>${more(sig.length, sigAll.length)}` : ""}
+      ${desc.length ? `<h3 style="font-size:var(--fs-body);margin:var(--sp-4) 0 var(--sp-1)">${esc(T("Variação descritiva", "Descriptive change"))}</h3><p class="small quiet">${esc(T("Diferenças entre os períodos, sem significância estatística: não indicam tendência.", "Differences between the periods, without statistical significance: not a trend."))}</p><div class="ms-trend">${desc.map(row).join("")}</div>${more(desc.length, descAll.length)}` : ""}
+    </section>`;
+  }
+
+  async function start() {
+    $("app").innerHTML = `<p class="quiet" aria-busy="true">${esc(T("Carregando…", "Loading…"))}</p>`;
+    try { M = await import("../meta-scout/artifact.mjs"); } catch { $("app").innerHTML = `<p class="notice err">${esc(T("Não foi possível carregar esta página.", "Couldn't load this page."))}</p>`; return; }
+    let A = null;
+    try { const r = await fetch("../" + M.ARTIFACT_PATH, { cache: "no-cache" }); if (r.ok) A = await r.json(); } catch { /* unavailable */ }
+    const st = M.artifactStatus(A, { allowSynthetic: M.syntheticAllowed(window) });   // only a local test may show its own synthetic data
+    if (!st.ok) return unavailable(M.EVIDENCE, st.reason);
+    A.__E = M.EVIDENCE;
+    render(A);
+  }
+  start();
+})();
+</script>
+<script>window.INKWELL_SHELL = {"page": "meta"};
+/*@SHELL_JS@*/</script>
+</body>
+</html>

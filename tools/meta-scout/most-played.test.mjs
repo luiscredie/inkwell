@@ -96,7 +96,7 @@ test('thin periods: descriptive change only, no significance claimed', () => {
   assert.equal(x.delta_pp, 100); assert.deepEqual([x.testable, x.significant, x.direction, x.q], [false, false, null, null]);
   assert.equal(r.trends.tested, 0);
   const none = mostPlayed(DS(cur), CTX, { asOf: '2026-11-30' });
-  assert.deepEqual(none.trends.cards, []); assert.match(none.trends.reason, /anterior 0\/0/);
+  assert.deepEqual(none.trends.cards, []); assert.match(none.trends.reason, /anterior: 0\/20 listas, 0\/3 eventos/);
 });
 
 test('Benjamini-Hochberg and the cluster variance', () => {
@@ -142,4 +142,35 @@ test('three events per side but fewer than 20 lists: not tested, even with a lar
   assert.equal(r.trends.sufficient, false); assert.equal(x.delta_pp, 80);
   assert.equal(r.trends.tested, 0);
   assert.deepEqual([x.testable, x.significant, x.direction], [false, false, null]);
+});
+
+// #379: a card in 100% of its archetype's lists in both periods, while the archetype loses space in the meta.
+// The field measure falls (the archetype is rarer); the use inside the archetype did not change: no decline there.
+test('archetype trend vs field trend: a card always in its archetype is not "falling" inside it when the archetype shrinks', () => {
+  const AS = LIST.filter((c) => c.set_code === 'LOR13' && ['Amber', 'Steel'].includes(c.ink_color) && /^LOR13-\d+$/.test(c.card_id)).map((c) => c.card_id);
+  const RS = [...LIST.filter((c) => c.set_code === 'LOR13' && c.ink_color === 'Ruby' && /^LOR13-\d+$/.test(c.card_id)).slice(0, 8), ...LIST.filter((c) => c.set_code === 'LOR13' && c.ink_color === 'Sapphire' && /^LOR13-\d+$/.test(c.card_id)).slice(0, 7)].map((c) => c.card_id);
+  const K = AS[0];
+  const as = (j) => [...AS.slice(0, 14), j % 2 ? AS[14] : AS[15]].map((card_id) => ({ card_id, count: 4 }));
+  const rs = () => RS.map((card_id) => ({ card_id, count: 4 }));
+  const ev = [], dl = [];
+  const add = (id, date, n, arch, cards) => { if (!ev.some((e) => e.event_id === id)) ev.push({ event_id: id, name: id, date, format: 'core', kind: 'store_championship', region: 'BR-SP', players: 64, source_id: 'org', source_url: `https://example.org/t/${id}` });
+    for (let j = 0; j < n; j++) dl.push({ list_id: `${id}-${arch}-${j}`, event_id: id, placement: dl.filter((x) => x.event_id === id).length + 1, record: { w: 4, l: 1, d: 0 }, player: null, archetype: { id: arch, method: 'manual' }, cards: cards(j), source_id: 'org', source_url: `https://example.org/d/${id}/${arch}/${j}` }); };
+  ['2026-10-24', '2026-10-25', '2026-10-26', '2026-10-27'].forEach((d, e) => add(`p${e}`, d, 6, 'amber-steel', as));                    // previous: only amber-steel (24 lists)
+  ['2026-11-10', '2026-11-11', '2026-11-12', '2026-11-13'].forEach((d, e) => { add(`c${e}`, d, 6, 'amber-steel', as); add(`c${e}`, d, 18, 'ruby-sapphire', rs); });   // now: 24 of 96
+  const r = mostPlayed({ schema_version: 2, generated_at: '2026-11-30T12:00:00Z', format: 'core', sources: [structuredClone(SRC)], events: ev, decklists: dl }, CTX, { asOf: '2026-11-30' });
+  assert.equal(r.ok, true, r.errors.join('\n'));
+  const field = r.trends.cards.find((c) => c.card === NAME.get(K));
+  assert.equal(r.trends.scope.kind, 'field');
+  assert.deepEqual([field.previous.numerator, field.previous.denominator, field.current.numerator, field.current.denominator], [24, 24, 24, 96]);
+  assert.ok(field.delta_pp < 0);                                              // the field measure falls…
+  const inside = r.segment_trends.archetype['amber-steel'];
+  assert.deepEqual(inside.scope, { kind: 'archetype', id: 'amber-steel' }); assert.equal(inside.sufficient, true);
+  const k = inside.cards.find((c) => c.card === NAME.get(K));
+  assert.deepEqual([k.previous.numerator, k.previous.denominator, k.current.numerator, k.current.denominator], [24, 24, 24, 24]);
+  assert.equal(k.delta_pp, 0); assert.equal(k.direction, null); assert.equal(k.significant, false);   // …not inside the archetype
+  assert.equal(inside.cards.some((c) => c.direction === 'caindo' && c.previous.value === 1 && c.current.value === 1), false);
+  assert.deepEqual(r.segment_trends.inks['amber-steel'].cards.find((c) => c.card === NAME.get(K)).delta_pp, 0);
+  // the new archetype has no previous period: descriptive only, with the reason
+  const rsT = r.segment_trends.archetype['ruby-sapphire'];
+  assert.equal(rsT.sufficient, false); assert.deepEqual(rsT.cards, []); assert.match(rsT.reason, /anterior: 0\/20 listas/);
 });

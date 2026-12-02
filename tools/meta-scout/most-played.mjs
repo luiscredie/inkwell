@@ -58,7 +58,9 @@ function summarize(lists, byId, from, to) {
   const inWin = lists.filter((d) => d._ev.date >= from && d._ev.date <= to);
   const events = new Set(inWin.map((d) => d.event_id)), top8 = inWin.filter((d) => d.placement != null && d.placement <= 8);
   const perEvent = new Map(); for (const d of inWin) perEvent.set(d.event_id, (perEvent.get(d.event_id) || 0) + 1);
-  const archCount = new Map(), inkCount = new Map(), cards = new Map();
+  const archCount = new Map(), inkCount = new Map(), cards = new Map(), archEv = new Map(), inkEv = new Map();
+  const archInks = new Map();   // archetype -> its lists' ink pairs (the most common one is shown with it)
+  const addEv = (m, k, ev) => { if (!m.has(k)) m.set(k, new Map()); m.get(k).set(ev, (m.get(k).get(ev) || 0) + 1); };
   for (const d of inWin) {
     const inks = new Set(); const copies = new Map(), rep = new Map();
     for (const c of d.cards) {
@@ -70,6 +72,9 @@ function summarize(lists, byId, from, to) {
     const inkKey = INKS.filter((i) => inks.has(i)).map((i) => i.toLowerCase()).join('-') || 'sem-tinta';
     const arch = d.archetype?.id || inkKey;
     archCount.set(arch, (archCount.get(arch) || 0) + 1); inkCount.set(inkKey, (inkCount.get(inkKey) || 0) + 1);
+    addEv(archEv, arch, d.event_id); addEv(inkEv, inkKey, d.event_id);
+    if (!archInks.has(arch)) archInks.set(arch, new Map());
+    archInks.get(arch).set(inkKey, (archInks.get(arch).get(inkKey) || 0) + 1);
     const isTop8 = d.placement != null && d.placement <= 8;
     for (const [k, n] of copies) {
       if (!cards.has(k)) cards.set(k, { key: k, name: rep.get(k).name_en, card_id: rep.get(k).card_id, lists: 0, copies: 0, top8: 0, events: new Set(), byEvent: new Map(), arch: new Map(), inks: new Map() });
@@ -92,8 +97,16 @@ function summarize(lists, byId, from, to) {
     by_archetype: Object.fromEntries([...x.arch].sort((a, b) => b[1] - a[1]).map(([a, n]) => [a, frac(n, archCount.get(a))])),
     by_inks: Object.fromEntries([...x.inks].sort((a, b) => b[1] - a[1]).map(([a, n]) => [a, frac(n, inkCount.get(a))])),
   })).sort((a, b) => b.decks.numerator - a.decks.numerator || b.avg_copies - a.avg_copies || a.card.localeCompare(b.card));
+  // segments (archetypes, ink pairs): their own sample, so a filtered view knows whether it can be shown
+  const segment = (count, evs, inksOf) => [...count].map(([id, n]) => {
+    const per = evs.get(id), share = Math.max(...per.values()) / n, why = [];
+    if (n < MP_MIN.lists || per.size < MP_MIN.events) why.push(`amostra insuficiente: ${n}/${MP_MIN.lists} listas, ${per.size}/${MP_MIN.events} eventos`);
+    if (share > MAX_EVENT_SHARE) why.push(`concentrada em um evento: ${Math.round(share * 100)}% das listas`);
+    return { id, ...(inksOf ? { inks: [...inksOf.get(id)].sort((a, b) => b[1] - a[1])[0][0] } : {}), lists: n, events: per.size, max_event_share: r3(share), sufficient: !why.length, reasons: why };
+  }).sort((a, b) => b.lists - a.lists || a.id.localeCompare(b.id));
   return {
     period: { from, to }, lists: N, events: events.size, top8_lists: top8.length,
+    archetypes: segment(archCount, archEv, archInks), ink_pairs: segment(inkCount, inkEv),
     max_event_share: r3(maxEventShare), sufficient: reasons.length === 0, reasons,
     ranking: reasons.length ? [] : ranking,                         // no ranking on insufficient evidence
     _counts: new Map(ranking.map((c) => [canonical(c.card), c])), _N: N, _events: events.size, _perEvent: perEvent,
@@ -116,16 +129,22 @@ export function mostPlayed(ds, ctx, { asOf, windows = WINDOWS } = {}) {
     const { _counts, _N, _events, _perEvent, _byEvent, ...pub } = s;
     out[w] = { ...pub, sources, updated_at: ds.generated_at };
   }
-  // growth or decline: the last 30 days against the 30 before them, both with enough lists and events
-  const cur = summarize(v.lists, byId, iso(day(end) - 29 * 864e5), end), prev = summarize(v.lists, byId, iso(day(end) - 59 * 864e5), iso(day(end) - 30 * 864e5));
-  const enough = (s) => s._N >= MP_MIN.trendLists && s._events >= MP_MIN.trendEvents;
-  let trends;
-  const testOk = enough(cur) && enough(prev);
-  const why = testOk ? null : `teste exige ${MP_MIN.trendLists} listas de ${MP_MIN.trendEvents} eventos em cada período (atual ${cur._N}/${cur._events}, anterior ${prev._N}/${prev._events}); só variação descritiva`;
-  if (!cur._N || !prev._N) trends = { sufficient: false, reason: why, previous: prev.period, current: cur.period, tested: 0, cards: [] };
-  else {
-    // every card gets its descriptive change; a direction ("subindo"/"caindo") only when the change survives the
-    // tournament-clustered test AND the Benjamini-Hochberg correction over all the cards tested
+  // growth or decline: the last 30 days against the 30 before them. Two different measures, never swapped:
+  //   field      inclusion among ALL lists — moves also when archetypes gain or lose space in the meta
+  //   archetype  inclusion among the lists of ONE archetype (or one ink pair), both periods — the card's own use
+  // Each needs, on both sides, enough lists and events and no single event above MAX_EVENT_SHARE; then the
+  // tournament-clustered test and Benjamini-Hochberg over the cards tested in THAT scope. Otherwise only the
+  // descriptive change, with the reason.
+  const curFrom = iso(day(end) - 29 * 864e5), prevFrom = iso(day(end) - 59 * 864e5), prevTo = iso(day(end) - 30 * 864e5);
+  const inkOfList = (d) => { const s = new Set(); for (const c of d.cards) for (const i of inksOf(byId.get(c.card_id))) s.add(i); return INKS.filter((i) => s.has(i)).map((i) => i.toLowerCase()).join('-') || 'sem-tinta'; };
+  const trendOf = (lists, scope) => {
+    const cur = summarize(lists, byId, curFrom, end), prev = summarize(lists, byId, prevFrom, prevTo);
+    const short = (s) => [s._N < MP_MIN.trendLists || s._events < MP_MIN.trendEvents ? `${s._N}/${MP_MIN.trendLists} listas, ${s._events}/${MP_MIN.trendEvents} eventos` : null,
+      s._N && s.max_event_share > MAX_EVENT_SHARE ? `${Math.round(s.max_event_share * 100)}% das listas de um só evento` : null].filter(Boolean).join(', ');
+    const sc = short(cur), sp = short(prev), testOk = !sc && !sp;
+    const why = testOk ? null : `sem amostra para afirmar tendência (período atual: ${sc || 'ok'}; anterior: ${sp || 'ok'}); só variação descritiva`;
+    const head = { scope, previous: prev.period, current: cur.period, lists: { previous: prev._N, current: cur._N }, events: { previous: prev._events, current: cur._events } };
+    if (!cur._N || !prev._N) return { ...head, sufficient: false, reason: why, tested: 0, cards: [] };
     const names = new Set([...cur._counts.keys(), ...prev._counts.keys()]), rows = [];
     const cluster = (s, k) => clusterShare([...s._perEvent].map(([ev, n]) => ({ n, y: s._byEvent.get(k)?.get(ev) || 0 })));
     for (const k of names) {
@@ -144,11 +163,18 @@ export function mostPlayed(ds, ctx, { asOf, windows = WINDOWS } = {}) {
       if (r.p != null) r.p = Math.round(r.p * 10000) / 10000;
       if (!r.testable) r.q = null;
     }
-    trends = { sufficient: testOk, ...(why ? { reason: why } : {}), previous: prev.period, current: cur.period, tested: tested.length,
-      rule: `variância por torneio (agrupada) e Benjamini-Hochberg com FDR ${FDR_Q} sobre ${tested.length} cartas testadas; sem isso, só a variação descritiva, sem afirmar significância`,
+    return { ...head, sufficient: testOk, ...(why ? { reason: why } : {}), tested: tested.length,
+      rule: `variância por torneio (agrupada) e Benjamini-Hochberg com FDR ${FDR_Q} sobre ${tested.length} cartas testadas neste recorte; sem isso, só a variação descritiva, sem afirmar significância`,
       cards: rows.sort((a, b) => Number(b.significant) - Number(a.significant) || Math.abs(b.delta_pp) - Math.abs(a.delta_pp) || a.card.localeCompare(b.card)) };
-  }
-  return { ok: true, errors: [], warnings: v.warnings, windows: out, trends, meta };
+  };
+  const trends = trendOf(v.lists, { kind: 'field', id: null });
+  const inPeriods = v.lists.filter((d) => d._ev.date >= prevFrom && d._ev.date <= end);
+  const segTrends = (keyOf, kind) => {
+    const g = new Map(); for (const d of inPeriods) { const k = keyOf(d); if (!g.has(k)) g.set(k, []); g.get(k).push(d); }
+    return Object.fromEntries([...g].sort((a, b) => a[0].localeCompare(b[0])).map(([id, L]) => [id, trendOf(L, { kind, id })]));
+  };
+  const segment_trends = { archetype: segTrends((d) => d.archetype?.id || inkOfList(d), 'archetype'), inks: segTrends(inkOfList, 'inks') };
+  return { ok: true, errors: [], warnings: v.warnings, windows: out, trends, segment_trends, meta };
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {

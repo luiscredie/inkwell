@@ -5,7 +5,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { validate, canonical, legalityOn, manifestEntry, MIN } from './contract.mjs';
+import { validate, canonical, legalityOn, MIN } from './contract.mjs';
+import { manifestEntry } from './contract-cli.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const cards = JSON.parse(fs.readFileSync(path.join(ROOT, 'site/data/cards.json'), 'utf8'));
@@ -108,10 +109,10 @@ test('the current community seed (site/data/meta-decks.json, schema 1) is not to
 test('CLI: report with the manifest entry; exit 1 when invalid', () => {
   const dir = fs.mkdtempSync(path.join(fs.mkdtempSync('/tmp/ms-'), 'x')), f = path.join(dir, 'ds.json');
   fs.writeFileSync(f, JSON.stringify(DS()));
-  const out = JSON.parse(execFileSync('node', [path.join(ROOT, 'tools/meta-scout/contract.mjs'), f], { encoding: 'utf8' }));
+  const out = JSON.parse(execFileSync('node', [path.join(ROOT, 'tools/meta-scout/contract-cli.mjs'), f], { encoding: 'utf8' }));
   assert.equal(out.ok, true); assert.deepEqual(out.manifest, manifestEntry(fs.readFileSync(f)));
   fs.writeFileSync(f, JSON.stringify(DS({ format: 'infinity' })));
-  assert.throws(() => execFileSync('node', [path.join(ROOT, 'tools/meta-scout/contract.mjs'), f], { stdio: 'pipe' }));
+  assert.throws(() => execFileSync('node', [path.join(ROOT, 'tools/meta-scout/contract-cli.mjs'), f], { stdio: 'pipe' }));
 });
 
 test('a dual-ink card written "Amber-Ruby" counts as its two inks, not as a third', () => {

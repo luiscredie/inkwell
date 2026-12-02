@@ -8,7 +8,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { validate, canonical, legalityOn, manifestEntry, authorizationProblem } from './contract.mjs';
+import { validate, canonical, legalityOn, authorizationProblem } from './contract.mjs';
+import { manifestEntry } from './contract-cli.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const INKS = ['Amber', 'Amethyst', 'Emerald', 'Ruby', 'Sapphire', 'Steel'];

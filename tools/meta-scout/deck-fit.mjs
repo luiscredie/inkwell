@@ -75,7 +75,7 @@ function readDeck(deck, cards, legality, asOf) {
     if (L && !legal.has(c.set_code)) issues.push(`fora do Core em ${asOf}: ${c.name_en} (${c.set_code})`);
     for (const i of inksOf(c)) inks.add(i);
     const k = canonical(c.name_en);                       // alternate printings are the same card
-    const x = byName.get(k) || { card: c.name_en, count: 0 };
+    const x = byName.get(k) || { card: c.name_en, card_id: c.card_id, count: 0 };
     x.count += count; byName.set(k, x); total += count;
   }
   const minSize = L?.minimum_deck_size ?? 60, maxCopies = L?.default_copy_limit ?? 4, maxInks = L?.maximum_ink_colors ?? 2;
@@ -128,12 +128,12 @@ export function deckFit({ deck, collection = null, profiles = [], cards, legalit
       common_missing.push({ card: c.card, card_id: c.card_id ?? null, field_share: share(c), field_avg_copies: c.avg_copies, typical_copies: typical,
         ...(collection ? { owned: have, to_acquire: Math.max(0, typical - have) } : {}) });
     } else if (Math.abs(mine - c.avg_copies) >= FIT_RULES.copiesGap) {
-      copies.push({ card: c.card, in_deck: mine, field_avg_copies: c.avg_copies, field_share: share(c) });
+      copies.push({ card: c.card, card_id: c.card_id ?? null, in_deck: mine, field_avg_copies: c.avg_copies, field_share: share(c) });
     }
   }
   for (const [k, x] of D.byName) {
     const c = field.get(k), s = c ? c.decks.numerator / c.decks.denominator : 0;
-    if (s <= FIT_RULES.unusual) unusual.push({ card: x.card, in_deck: x.count, field_share: c ? share(c) : { numerator: 0, denominator: p.lists, value: 0 }, note: 'pouco usual nas listas deste arquétipo; não indica que a carta seja ruim' });
+    if (s <= FIT_RULES.unusual) unusual.push({ card: x.card, card_id: x.card_id, in_deck: x.count, field_share: c ? share(c) : { numerator: 0, denominator: p.lists, value: 0 }, note: 'pouco usual nas listas deste arquétipo; não indica que a carta seja ruim' });
   }
   const byShare = (a, b) => b.field_share.value - a.field_share.value || a.card.localeCompare(b.card);
   return {
