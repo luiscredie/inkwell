@@ -1,6 +1,6 @@
 // Escanear lote (beta) — benchmark on labelled photos (tools/batchscan-truth.json).
 //
-//   node tools/batchscan-bench.mjs PHOTOS_DIR [--ocr NODE_MODULES] [--out report.json]
+//   node tools/batchscan-bench.mjs PHOTOS_DIR [--ocr NODE_MODULES] [--out report.json] [--truth other-truth.json]
 //
 // PHOTOS_DIR holds the photos named in the truth file (kept outside the repository). The same pipeline as the page:
 // symbols -> stacks -> front card by the art -> collector code by OCR (only with --ocr: a node_modules folder with
@@ -13,7 +13,7 @@ import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 
 const args = process.argv.slice(2), DIR = args[0], opt = (k) => { const i = args.indexOf(k); return i > 0 ? args[i + 1] : null; };
-if (!DIR) { console.error('usage: node tools/batchscan-bench.mjs PHOTOS_DIR [--ocr NODE_MODULES] [--out report.json]'); process.exit(2); }
+if (!DIR) { console.error('usage: node tools/batchscan-bench.mjs PHOTOS_DIR [--ocr NODE_MODULES] [--out report.json] [--truth other-truth.json]'); process.exit(2); }
 const ROOT = new URL('..', import.meta.url).pathname;
 await import('../src/site/scanengine.js'); await import('../src/site/pagescan.js'); await import('../src/site/batchscan.js');
 const E = globalThis.INKWELL_SCANENGINE, PS = globalThis.INKWELL_PAGESCAN, B = globalThis.INKWELL_BATCH;
@@ -22,7 +22,7 @@ const D = new Int8Array(bin.buffer, bin.byteOffset, bin.length), n = meta.ids.le
 for (let i = 0; i < n; i++) { let q = 0; for (let k = i * dims; k < (i + 1) * dims; k++) q += D[k] * D[k]; norm[i] = Math.sqrt(q); }
 E.use({ ids: meta.ids, D, dims, n, norm });
 const CAT = new Map(JSON.parse(fs.readFileSync(ROOT + 'site/data/cards.json', 'utf8').replace(/^﻿/, '')).cards.map((c) => [c.card_id, c.name_en]));
-const has = (id) => CAT.has(id), truth = JSON.parse(fs.readFileSync(ROOT + 'tools/batchscan-truth.json', 'utf8'));
+const has = (id) => CAT.has(id), truth = JSON.parse(fs.readFileSync(opt('--truth') || ROOT + 'tools/batchscan-truth.json', 'utf8'));
 
 // minimal PNG writer, for the OCR
 import zlib from 'node:zlib';
