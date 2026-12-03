@@ -61,6 +61,15 @@ test('two synthetic stacks: two regions, counted by their symbols; the preview i
   expect(errs).toEqual([]);
 });
 
+test('two stacks set to the same card by hand: the preview warns before confirming', async ({ page }) => {
+  const { errs } = await open(page);
+  await page.setInputFiles('#file', { name: 'lote.png', mimeType: 'image/png', buffer: png(photo(900, 700, [{ x: 300, y: 120, n: 5 }, { x: 300, y: 420, n: 3, step: 60 }])) });
+  await done(page);
+  for (const i of [0, 1]) { const q = page.locator('#stacks article').nth(i).locator('input[type=search]'); await q.fill('khan stadium'); await page.locator('#stacks article').nth(i).locator('.hits button').first().click(); }
+  await expect(page.locator('#plan .dup')).toContainText('mesma carta');
+  expect(errs).toEqual([]);
+});
+
 test('an empty photo: no stack is invented', async ({ page }) => {
   const { errs } = await open(page);
   await page.setInputFiles('#file', { name: 'vazia.png', mimeType: 'image/png', buffer: png(photo(600, 450, [])) });

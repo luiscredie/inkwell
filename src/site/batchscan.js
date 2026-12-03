@@ -23,7 +23,7 @@
   // ---------- colour ----------
   // gold ("tan"): hue 25-58°, saturation 0.18-0.70, value ≥ 0.58 (the disc under room light, with some glare)
   // the gold of the ink symbol's ring, in HSV (hue in degrees)
-  const GOLD = { h0: 25, h1: 58, s0: 0.18, s1: 0.7, v0: 0.58 }, WARM_GOLD = { h0: 18, h1: 50, s0: 0.25, s1: 0.85, v0: 0.32 };
+  const GOLD = { h0: 25, h1: 58, s0: 0.18, s1: 0.7, v0: 0.58 }, WARM_GOLD = { h0: 18, h1: 50, s0: 0.25, s1: 0.85, v0: 0.32 }, PALE_GOLD = { h0: 22, h1: 62, s0: 0.08, s1: 0.45, v0: 0.55 };
   function maps(img, k, o = {}) {
     const G = o.gold || GOLD;
     const w = Math.max(1, Math.round(img.width * k)), h = Math.max(1, Math.round(img.height * k)), n = w * h;
@@ -75,13 +75,53 @@
   }
 
 
+
+  // ---------- a symbol half covered by the next card's frame, between two counted symbols of the same fan ----------
+  // At the fan's own radius: a continuous gold arc (≥ 135°) with the dark hole inside it, and where the arc stops,
+  // the covering card's dark frame. Never looked for beyond a fan's ends or where nothing at all shows (no hidden copies).
+  function partialScore(M, cx, cy, R, full = false) {
+    const { w, h, tan, warm, L } = M, N = 16, at = (x, y) => { const xi = Math.round(x), yi = Math.round(y); return xi < 0 || yi < 0 || xi >= w || yi >= h ? -1 : yi * w + xi; };
+    const gold = new Array(N), dark = new Array(N);
+    for (let i = 0; i < N; i++) { const a = (2 * Math.PI * i) / N, c = Math.cos(a), s = Math.sin(a);
+      const j1 = at(cx + c * 0.7 * R, cy + s * 0.7 * R), j2 = at(cx + c * 0.86 * R, cy + s * 0.86 * R), jh = at(cx + c * 0.34 * R, cy + s * 0.34 * R);
+      if (j1 < 0 || j2 < 0 || jh < 0) return 0;
+      const g = (tan[j1] || warm[j1]) && (tan[j2] || warm[j2]);
+      gold[i] = g && !tan[jh] && L[jh] < Math.min(L[j1], L[j2]) - 0.08;   // ring gold, the hole darker just inside it
+      dark[i] = L[j1] < 0.33 && L[j2] < 0.33; }
+    let run = 0, best = 0; for (let i = 0; i < 2 * N; i++) { run = gold[i % N] ? run + 1 : 0; best = Math.max(best, Math.min(run, N)); }
+    if (best < 6 || (best > 13 && !full)) return 0;   // under 135° is noise; a full ring only where a whole step is missing
+    if (best > 13) return best / N;
+    const rest = gold.map((g, i) => !g).reduce((a, v, i) => a + (v && dark[i] ? 1 : 0), 0), restN = gold.filter((g) => !g).length;
+    if (rest < 0.7 * restN) return 0;      // the arc ends at a dark frame (the card that covers it), not at art or table
+    return best / N;
+  }
+  function addPartials(M, row, opts = {}) {
+    const k = M.k, R = row.r * k, syms = row.symbols.map((q) => ({ ...q, X: q.x * k, Y: q.y * k })), found = [];
+    const pos = (q) => (q.X - syms[0].X) * row.axis[0] + (q.Y - syms[0].Y) * row.axis[1];
+    syms.sort((a, b) => pos(a) - pos(b));
+    const gaps = syms.slice(1).map((b, i) => Math.hypot(b.X - syms[i].X, b.Y - syms[i].Y)), med = median(gaps);
+    for (let i = 0; i + 1 < syms.length; i++) {
+      const a = syms[i], b = syms[i + 1], d = gaps[i];
+      // only where this pair is spaced wider than the fan's usual step: a covered card leaves its trace there
+      if (d < 3 * R || d < (opts.partialGap ?? 1.12) * med) continue;
+      const full = d >= 4.3 * R, ux = (b.X - a.X) / d, uy = (b.Y - a.Y) / d; let best = null;
+      for (let t = 1.5 * R; t <= d - 1.5 * R; t += 1) for (let o = -0.3 * R; o <= 0.31 * R; o += 1) {
+        const x = a.X + ux * t - uy * o, y = a.Y + uy * t + ux * o, s = partialScore(M, x, y, R, full);
+        if (s && (!best || s > best.s)) best = { x, y, s }; }
+      if (best && best.s >= (opts.partialMin ?? 0.4)) found.push({ x: best.x / k, y: best.y / k, r: row.r, score: Math.round(best.s * 1000) / 1000, by: best.s > 13 / 16 ? "fileira (vão)" : "parcial (encoberto)", partial: true });
+    }
+    // a suggestion, not a count: the person confirms it (an arc can also be the rest of a symbol already counted)
+    if (!found.length) return row;
+    return { ...row, maybe: found, uncertain: true };
+  }
+
   // ---------- the uninkable card's symbol: a thin gold hexagon, dark inside, the white cost in the middle ----------
   // R = the hexagon's circumradius (about 0.65 of the gold disc's radius on the same photo)
   const HEX_RAYS = 12, HEX_RAD = [0.8, 0.86, 0.92, 0.98, 1.04], HEX_TO_DISC = 0.65;
   function hexScore(M, cx, cy, R) {
     const { w, h, L, warm } = M, at = (x, y) => { const xi = Math.round(x), yi = Math.round(y); return xi < 0 || yi < 0 || xi >= w || yi >= h ? -1 : yi * w + xi; };
-    let out = 0; for (let i = 0; i < 16; i++) { const a = (2 * Math.PI * i) / 16, j = at(cx + Math.cos(a) * 1.32 * R, cy + Math.sin(a) * 1.32 * R); if (j < 0) return 0; out += L[j]; }
-    if ((out /= 16) > 0.3) return 0;   // on the card's dark border
+    let dark = 0; for (let i = 0; i < 16; i++) { const a = (2 * Math.PI * i) / 16, j = at(cx + Math.cos(a) * 1.32 * R, cy + Math.sin(a) * 1.32 * R); if (j < 0) return 0; if (L[j] < 0.33) dark++; }
+    if (dark < 11) return 0;   // on the card's dark frame (most of the way round: a neighbour card's light edge may cross it)
     let cmax = 0; for (let dy = -0.3; dy <= 0.31; dy += 0.15) for (let dx = -0.3; dx <= 0.31; dx += 0.15) cmax = Math.max(cmax, L[at(cx + dx * R, cy + dy * R)]);
     if (cmax < 0.5) return 0;          // the white number
     let good = 0, gold = 0, con = 0, inn = 0;
@@ -294,9 +334,16 @@
   // stacks' ones: a willpower shield, a round shape on the playmat).
   function scan(img, opts = {}) {
     const sym = detectSymbols(img, { ...opts, withMaps: true }), M = sym.maps;
-    // a second pass with the gold of a warm, dim light (lamp light: redder, more saturated, darker); its symbols join
-    // where the neutral pass found none
-    if (opts.warm !== false) for (const q of detectSymbols(img, { ...opts, gold: opts.warmGold || WARM_GOLD })) if (q.score >= (opts.warmMin ?? 0.55) && !sym.some((p) => Math.hypot(p.x - q.x, p.y - q.y) < 1.1 * Math.max(p.r, q.r))) sym.push({ ...q, by: "cor (luz quente)" });
+    // more passes for other lights: a warm, dim lamp (redder, more saturated, darker gold) and glare (pale, washed-out
+    // gold). A symbol they find joins where the neutral pass found none, or replaces a weaker one at the same place.
+    const passes = [];
+    if (opts.warm !== false) passes.push([opts.warmGold || WARM_GOLD, "cor (luz quente)"]);
+    if (opts.pale !== false) passes.push([opts.paleGold || PALE_GOLD, "cor (reflexo)"]);
+    for (const [gold, by] of passes) for (const q of detectSymbols(img, { ...opts, gold })) {
+      if (q.score < (opts.warmMin ?? 0.55)) continue;
+      const near = sym.findIndex((p) => Math.hypot(p.x - q.x, p.y - q.y) < 1.1 * Math.max(p.r, q.r));
+      if (near < 0) sym.push({ ...q, by }); else if (sym[near].score < q.score) sym[near] = { ...q, by };
+    }
     let rows = groupStacks(sym, opts);
     rows = mergeRows(rows);
     const multi = rows.filter((r) => r.count >= 2), rRef = median(multi.length ? multi.map((r) => r.r) : rows.map((r) => r.r));
@@ -309,10 +356,22 @@
     // uninkable cards: their hexagons, in rows of at least two (one alone is too easy to mistake), at the gold discs' size
     if (opts.hex !== false && rRef > 0) {
       const hx = detectHex(M, rRef * M.k, sym, opts);
-      for (const r of mergeRows(groupStacks(hx, opts))) (r.count >= 2 && fits(r) ? stacks : stray).push(r);
+      const hrows = mergeRows(groupStacks(hx, opts));
+      for (const r of hrows) (r.count >= 2 && fits(r) ? stacks : stray).push(r);
+      // a clear hexagon row wins over weak gold "symbols" on the same cards (gold art near the frame)
+      const strongHex = hrows.filter((r) => r.count >= 2 && fits(r)).flatMap((r) => r.symbols).filter((q) => q.score >= 0.8);
+      for (let i = stacks.length - 1; i >= 0; i--) { const r = stacks[i]; if (r.symbols.some((q) => q.hex)) continue;
+        if (r.symbols.every((q) => q.score < 0.7) && r.symbols.some((q) => strongHex.some((h) => Math.hypot(h.x - q.x, h.y - q.y) < 3 * h.r))) stray.push(...stacks.splice(i, 1)); }
     }
+    // half-covered symbols need finer detail than the working copy: a second map at up to 2000 px, made only if needed
+    let MPc = null; const MP = () => MPc || (MPc = M.k * Math.max(img.width, img.height) >= Math.min(2000, Math.max(img.width, img.height)) ? M : maps(img, Math.min(1, 2000 / Math.max(img.width, img.height)), opts));
     const multiSteps = stacks.filter((r) => r.count >= 2 && r.step && r.r).map((r) => r.step / r.r), stepR = multiSteps.length ? median(multiSteps) : 0;
-    const grown = stacks.map((r) => growRow(M, r, { stepR, ...opts })), done = [];
+    // a fan's steps are 2–4 symbol radii (5 where one symbol is missing): a "row" whose every step is far longer is
+    // unrelated gold spots (text boxes, art), not a stack
+    const grown = stacks.map((r) => growRow(M, r, { stepR, ...opts })).filter((g) => {
+      if (g.count < 2) return true;
+      const st = g.symbols.slice(1).map((q, i) => Math.hypot(q.x - g.symbols[i].x, q.y - g.symbols[i].y) / g.r);
+      if (Math.min(...st) <= (opts.maxStepR ?? 5.5)) return true; stray.push(g); return false; }).map((g) => (opts.partial !== false && g.count >= 2 && !g.symbols.some((q) => q.hex) ? addPartials(MP(), g, opts) : g)), done = [];
     for (const g of grown.sort((a, b) => b.count - a.count)) if (!done.some((d) => g.symbols.some((q) => d.symbols.some((p) => Math.hypot(p.x - q.x, p.y - q.y) < 1.6 * d.r)))) done.push(g);
     done.sort((a, b) => a.center[1] - b.center[1] || a.center[0] - b.center[0]);
     return { symbols: sym.slice(), stacks: done, stray, rRef, work: { w: M.w, h: M.h, k: M.k } };
@@ -519,6 +578,11 @@
   // sleeve): the page leaves it out of the list until the person includes it
   function likelyNoCard(stack, art, opts = {}) { const top = (art || [])[0]; return stack.count === 1 && (!top || top.score < (opts.noCardArt ?? 0.53)); }
 
-  const API = { likelyNoCard, CARD, maps, symbolScore, hexScore, detectHex, detectSymbols, groupStacks, mergeRows, extendRow, growRow, scan, cardQuad, frontHypotheses, withMargin, artHypotheses, numbersIn, setsIn, lev, codeStrips, readCode, CODE_STRIPS, refineQuad, ocrImages, codeLine, cropRows, decideCard, patch, sampler, ncc };
+  // does this stack need its collector code read? Yes where the art alone leaves a choice (several printings of the
+  // same art, an unsure match, nothing named); no where the art alone already names one card. The code is then only a
+  // confirmation, read afterwards if there is time.
+  function needsCode(art, has, parse) { if (!art || !art.length || !art[0].id) return false; const d = decideCard([], art, has, parse); return !d.id || !!(d.options && d.options.length) || d.confidence === "baixa"; }
+
+  const API = { needsCode, partialScore, addPartials, likelyNoCard, CARD, maps, symbolScore, hexScore, detectHex, detectSymbols, groupStacks, mergeRows, extendRow, growRow, scan, cardQuad, frontHypotheses, withMargin, artHypotheses, numbersIn, setsIn, lev, codeStrips, readCode, CODE_STRIPS, refineQuad, ocrImages, codeLine, cropRows, decideCard, patch, sampler, ncc };
   root.INKWELL_BATCH = API;
 })(typeof window !== "undefined" ? window : globalThis);

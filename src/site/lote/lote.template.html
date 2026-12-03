@@ -65,6 +65,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:6px 4px;b
   </div>
   <div id="status" role="status" aria-live="polite">Pronto para uma foto.</div>
   <div class="bar" aria-hidden="true"><i id="prog"></i></div>
+  <button class="btn" id="moreCodes" hidden></button>
 </header>
 <main>
   <div class="grid">
@@ -145,6 +146,14 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:6px 4px;b
     return { texts };
   }
 
+  $("moreCodes").onclick = async () => {
+    const rest = (shot && shot.rest) || []; $("moreCodes").hidden = true;
+    for (const [n, st] of rest.entries()) { say(`Confirmando pelo código: ${n + 1} de ${rest.length}…`); await tick();
+      st.texts = (await readCodes(shot.img, st.art.card)).texts; st.codeRead = true;
+      const art = st.H.map((h) => ({ id: h.id, score: h.score, group: h.group })), keep = st.dec && st.dec.by === "escolhida por você";
+      if (!keep) { st.dec = B.decideCard(st.texts, art, has, PS.parseCollector); st.id = st.dec.id; }
+      renderStacks(); renderPlan(); drawPhoto(); await tick(); }
+    say(`Códigos conferidos em ${rest.length} pilha(s).`); };
   async function run(file) {
     try {
       $("stacks").innerHTML = ""; $("totalBox").hidden = $("confirmBox").hidden = true; prog(0.02);
@@ -154,6 +163,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:6px 4px;b
       const cv = document.createElement("canvas"); cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
       const cx = cv.getContext("2d", { willReadFrequently: true }); cx.imageSmoothingQuality = "high"; cx.drawImage(bmp, 0, 0, cv.width, cv.height);
       const img = cx.getImageData(0, 0, cv.width, cv.height);
+      $("moreCodes").hidden = true;
       shot = { cv, img, px: `${bmp.width}×${bmp.height}`, t0: performance.now() };
       $("photoInfo").textContent = `Foto ${bmp.width}×${bmp.height} (analisada em ${cv.width}×${cv.height})`;
       drawPhoto(); await tick();
@@ -162,18 +172,28 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:6px 4px;b
       stacks = res.stacks.map((s, i) => ({ i, s, qty: s.count, finish: "normal", on: true, dec: null, art: null }));
       drawPhoto(); renderStacks();
       if (!stacks.length) { say("Nenhuma pilha encontrada. Fotografe de cima, com luz uniforme, os símbolos de custo à mostra.", true); prog(0); return; }
+      // 1) every stack's front card by its art (fast); 2) the collector code only where the art leaves a choice;
+      // 3) the other codes on request ("Ler os códigos das demais"), as confirmation
+      const decide = (st) => { const art = st.H.map((h) => ({ id: h.id, score: h.score, group: h.group }));
+        st.dec = B.decideCard(st.texts || [], art, has, PS.parseCollector); st.id = st.dec.id;
+        if (B.likelyNoCard(st.s, art)) { st.on = false; st.dec = { ...st.dec, note: "não parece uma carta (logo do tapete?): fora da lista; toque em Incluir pilha se for" }; } };
       for (const st of stacks) {
         say(`Pilha ${st.i + 1} de ${stacks.length}: a carta da frente pela arte…`); await tick();
-        const H = B.artHypotheses(img, st.s, { quick: (p) => SE.identify(p, [[1, 0, 0], [0.93, 0, 0], [1.07, 0, 0]]), full: (p) => SE.identifyPocket(p, { detrend: true }) }, PS.warp, { full: 3 });
-        st.art = H[0] || null; prog(0.25 + (0.6 * (st.i + 0.4)) / stacks.length);
-        let texts = [];
-        if (st.art) { say(`Pilha ${st.i + 1} de ${stacks.length}: lendo o código de colecionador…`); await tick(); texts = (await readCodes(img, st.art.card)).texts; }
-        const art = H.map((h) => ({ id: h.id, score: h.score, group: h.group }));
-        st.dec = B.decideCard(texts, art, has, PS.parseCollector); st.id = st.dec.id; st.texts = texts;
-        if (B.likelyNoCard(st.s, art)) { st.on = false; st.dec = { ...st.dec, note: "não parece uma carta (logo do tapete?): fora da lista; toque em Incluir pilha se for" }; }
-        prog(0.25 + (0.6 * (st.i + 1)) / stacks.length); drawPhoto(); renderStacks(); await tick();
+        st.H = B.artHypotheses(img, st.s, { quick: (p) => SE.identify(p, [[1, 0, 0], [0.93, 0, 0], [1.07, 0, 0]]), full: (p) => SE.identifyPocket(p, { detrend: true }) }, PS.warp, { full: 3 });
+        st.art = st.H[0] || null; decide(st);
+        st.needsCode = B.needsCode(st.H.map((h) => ({ id: h.id, score: h.score, group: h.group })), has, PS.parseCollector);
+        prog(0.25 + (0.35 * (st.i + 1)) / stacks.length); drawPhoto(); renderStacks(); await tick();
       }
-      prog(1); say(`Pronto em ${((performance.now() - shot.t0) / 1000).toFixed(1)} s: ${stacks.length} pilha(s). Confira cada uma; o que estiver marcado em laranja pede atenção.`);
+      shot.tArt = performance.now();
+      const need = stacks.filter((st) => st.on && st.art && st.needsCode);
+      for (const [n, st] of need.entries()) {
+        say(`Lendo o código de colecionador onde a arte não basta: ${n + 1} de ${need.length}…`); await tick();
+        st.texts = (await readCodes(img, st.art.card)).texts; st.codeRead = true; decide(st);
+        prog(0.6 + (0.4 * (n + 1)) / Math.max(1, need.length)); drawPhoto(); renderStacks(); await tick();
+      }
+      shot.rest = stacks.filter((st) => st.on && st.art && !st.codeRead);
+      prog(1); say(`Pronto em ${((performance.now() - shot.t0) / 1000).toFixed(1)} s: ${stacks.filter((st) => st.on).length} pilha(s); código lido em ${need.length}. Confira cada uma; o que estiver marcado em laranja pede atenção.`);
+      $("moreCodes").hidden = !shot.rest.length; $("moreCodes").textContent = `Ler os códigos das demais (${shot.rest.length}) para confirmar`;
       renderPlan();
     } catch (e) { say("Não consegui analisar esta foto: " + (e && e.message ? e.message : e), true); prog(0); }
   }
@@ -192,6 +212,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:6px 4px;b
         x.fillStyle = col; x.font = `bold ${Math.round(q.r * 0.9)}px Archivo, sans-serif`; x.textAlign = "center"; x.textBaseline = "middle";
         const ax = st.s.axis, ox = -ax[1] * q.r * 1.9, oy = ax[0] * q.r * 1.9; x.fillText(String(j + 1), q.x + ox, q.y + oy);
       });
+      for (const q of st.s.maybe || []) { x.lineWidth = lw * 2; x.strokeStyle = "#ffb35b"; x.setLineDash([lw * 2, lw * 2]); x.beginPath(); x.arc(q.x, q.y, q.r * 1.15, 0, 7); x.stroke(); x.setLineDash([]); }
       const f = st.s.symbols[0]; x.font = `bold ${Math.round(f.r * 1.3)}px Archivo, sans-serif`; x.fillStyle = col; x.fillText(`${st.i + 1}`, f.x - st.s.axis[0] * f.r * 2.6, f.y - st.s.axis[1] * f.r * 2.6);
     }
   }
@@ -216,6 +237,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:6px 4px;b
         <div class="row"><div class="qty"><button class="btn" data-a="minus" aria-label="Menos uma">−</button><output>${esc(st.qty)}</output><button class="btn" data-a="plus" aria-label="Mais uma">+</button></div>
           <select data-a="finish" aria-label="Acabamento"><option value="normal">Normal</option><option value="foil">Foil</option></select>
           <button class="btn" data-a="toggle">${st.on ? "Ignorar pilha" : "Incluir pilha"}</button></div>
+        ${st.s.maybe && st.s.maybe.length && !st.maybeTaken ? `<p class="note">Há ${esc(st.s.maybe.length)} símbolo(s) meio coberto(s) marcado(s) em laranja tracejado: se for mesmo outra carta, some.</p><div class="row"><button class="btn" data-a="maybe">+${esc(st.s.maybe.length)} (símbolo meio coberto)</button></div>` : ""}
         ${d && d.options && d.options.length ? `<div class="row">${d.options.map((o) => `<button class="btn" data-pick="${esc(o)}">${esc(nameOf(o))} · ${esc(o)}</button>`).join("")}</div>` : ""}
         ${d && d.alt ? `<div class="row"><button class="btn" data-pick="${esc(d.alt)}">Usar ${esc(nameOf(d.alt))} · ${esc(d.alt)}</button></div>` : ""}
         <div class="row"><input type="search" placeholder="Trocar a carta: nome ou código (ex. 117/204 14)" aria-label="Trocar a carta"></div><div class="hits"></div>
@@ -225,6 +247,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:6px 4px;b
       el.querySelector('[data-a="minus"]').onclick = () => { st.qty = Math.max(0, st.qty - 1); renderStacks(); renderPlan(); };
       el.querySelector('[data-a="plus"]').onclick = () => { st.qty += 1; renderStacks(); renderPlan(); };
       el.querySelector('[data-a="finish"]').onchange = (e) => { st.finish = e.target.value; renderPlan(); };
+      const mb = el.querySelector('[data-a="maybe"]'); if (mb) mb.onclick = () => { st.qty += st.s.maybe.length; st.maybeTaken = true; renderStacks(); renderPlan(); };
       el.querySelector('[data-a="toggle"]').onclick = () => { st.on = !st.on; drawPhoto(); renderStacks(); renderPlan(); };
       el.querySelectorAll("[data-pick]").forEach((b) => (b.onclick = () => choose(st, b.dataset.pick)));
       const q = el.querySelector("input[type=search]"), hits = el.querySelector(".hits");
@@ -239,10 +262,15 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:6px 4px;b
   }
   function choose(st, id) { st.id = id; st.dec = { ...(st.dec || {}), id, by: "escolhida por você", confidence: "alta", note: undefined, options: undefined, alt: undefined }; renderStacks(); renderPlan(); }
   function plan() { const m = new Map(); for (const st of stacks) if (st.on && st.id && st.qty > 0) { const k = st.id + "|" + st.finish; m.set(k, (m.get(k) || 0) + st.qty); } return [...m].map(([k, n]) => { const [id, finish] = k.split("|"); return { id, finish, n }; }); }
+  // two stacks with the same card are rare in one photo (the same card is usually one fan): say so before confirming
+  function dupWarn() {
+    const by = new Map(); for (const st of stacks) if (st.on && st.id) by.set(st.id, [...(by.get(st.id) || []), st.i + 1]);
+    return [...by].filter(([, v]) => v.length > 1).map(([id, v]) => `<tr><td colspan="3" class="note dup">As pilhas ${esc(v.join(" e "))} estão como a mesma carta (${esc(nameOf(id))}): confira se não é engano antes de confirmar.</td></tr>`).join("");
+  }
   function renderPlan() {
     const p = plan(), tot = p.reduce((a, x) => a + x.n, 0), pending = stacks.filter((s) => s.on && !s.id).length;
     $("totalBox").hidden = $("confirmBox").hidden = !stacks.length; $("total").textContent = tot;
-    $("plan").innerHTML = p.map((x) => `<tr><td>${esc(nameOf(x.id))} <span class="small">${esc(x.id)}</span></td><td>${x.finish === "foil" ? "Foil" : "Normal"}</td><td class="n">${esc(x.n)}</td></tr>`).join("") + (pending ? `<tr><td colspan="3" class="small">${esc(pending)} pilha(s) sem carta escolhida ficam de fora.</td></tr>` : "");
+    $("plan").innerHTML = p.map((x) => `<tr><td>${esc(nameOf(x.id))} <span class="small">${esc(x.id)}</span></td><td>${x.finish === "foil" ? "Foil" : "Normal"}</td><td class="n">${esc(x.n)}</td></tr>`).join("") + (pending ? `<tr><td colspan="3" class="small">${esc(pending)} pilha(s) sem carta escolhida ficam de fora.</td></tr>` : "") + dupWarn();
   }
   $("keep").onclick = () => { const p = plan(); try { localStorage.setItem("inkwell-lote-previa", JSON.stringify({ at: new Date().toISOString(), plan: p })); $("kept").textContent = `Prévia guardada neste navegador (${p.reduce((a, x) => a + x.n, 0)} cartas). Nada foi enviado à coleção.`; } catch { $("kept").textContent = "Este navegador não deixou guardar a prévia."; } };
   $("copy").onclick = async () => { const t = plan().map((x) => `${x.n} ${nameOf(x.id)}${x.finish === "foil" ? " (foil)" : ""}`).join("\n"); try { await navigator.clipboard.writeText(t); $("kept").textContent = "Lista copiada."; } catch { $("kept").textContent = t; } };

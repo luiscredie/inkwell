@@ -206,3 +206,26 @@ test('a lone symbol the art cannot place is left out; a fan never is', () => {
   assert.equal(B.likelyNoCard({ count: 1 }, [{ id: 'LOR12-131', score: 0.63 }]), false);
   assert.equal(B.likelyNoCard({ count: 3 }, [{ id: 'LOR3-100', score: 0.3 }]), false);
 });
+
+// ---------- OCR priority, long-step rows, half-covered symbols ----------
+test('the code is read only where the art leaves a choice', () => {
+  assert.equal(B.needsCode(art(['LOR14-111', 0.85], ['LOR10-57', 0.6]), has, PS.parseCollector), false);   // clear art names one card
+  assert.equal(B.needsCode([{ id: 'LOR14-117', score: 0.8, group: ['LOR14-117', 'LOR14-215'] }], has, PS.parseCollector), true);   // printings of one art
+  assert.equal(B.needsCode(art(['LOR1-146', 0.62], ['LOR4-34', 0.6]), has, PS.parseCollector), true);   // unsure art
+  assert.equal(B.needsCode([], has, PS.parseCollector), false);   // nothing to confirm
+});
+test('gold spots far apart in a line are not a stack (a fan steps 2–5 symbol radii)', () => {
+  const img = canvas(1400, 500, 8); fan(img, 200, 120, 4);
+  for (const x of [250, 520, 790]) { card(img, x, 360, 18); symbol(img, x, 360, 18); }   // three lone cards, 15 radii apart
+  const st = B.scan(img).stacks.map((s) => s.count).sort();
+  assert.ok(!st.includes(3), `no 3-card "stack" from three lone cards: ${st}`);
+  assert.ok(st.includes(4));
+});
+test('a half-covered symbol between two counted ones is offered as "+1", never counted on its own', () => {
+  const img = canvas(1000, 500, 9), R = 18, xs = [300, 352, 430, 482];
+  for (let i = xs.length - 1; i >= 0; i--) { card(img, xs[i], 200, R, [1, 0]); symbol(img, xs[i], 200, R); }
+  // a fifth card between the 2nd and 3rd, its symbol half under the 3rd card's dark frame
+  symbol(img, 395, 200, R); fill(img, (x, y) => x >= 395 + 2 && x <= 430 - R * 1.2 && Math.abs(y - 200) < 2 * R, [24, 20, 26]);
+  const st = B.scan(img).stacks;
+  assert.equal(st.length, 1); assert.equal(st[0].count, 4);   // never counted by itself
+});

@@ -1,5 +1,5 @@
 {
-  "about": "Escanear lote (beta): labelled photos for tools/batchscan-bench.mjs. The photos are kept outside the repository (pass their folder to the bench); region = [x0, y0, x1, y1] as fractions of the photo, around the stack's ink symbols, only to pair detected stacks with these. Counts marked preliminary are visual labels not yet checked card by card.",
+  "about": "Escanear lote (beta): labelled photos for tools/batchscan-bench.mjs. The photos are kept outside the repository (pass their folder to the bench); region = [x0, y0, x1, y1] as fractions of the photo, around the stack's ink symbols, only to pair detected stacks with these. Counts marked preliminary are visual labels not yet checked card by card. split: \"treino\" = used while developing the scanner (never a validation); \"validação\" = labelled only after frozen predictions were recorded (tools/batchscan-blind.md).",
   "photos": [
     {
       "file": "IMG_0133.jpeg",
@@ -65,7 +65,8 @@
           ],
           "qty_source": "corrected by the owner to 6"
         }
-      ]
+      ],
+      "split": "treino"
     },
     {
       "file": "20261202_231417.jpeg",
@@ -131,7 +132,8 @@
           ],
           "qty_source": "preliminary visual label"
         }
-      ]
+      ],
+      "split": "treino"
     },
     {
       "file": "IMG_0134.jpeg",
@@ -305,7 +307,8 @@
           ],
           "qty_source": "confirmed by the owner (02/12/2026); all Normal"
         }
-      ]
+      ],
+      "split": "treino"
     },
     {
       "file": "IMG_0135.jpeg",
@@ -479,7 +482,8 @@
           ],
           "qty_source": "confirmed by the owner (02/12/2026); all Normal"
         }
-      ]
+      ],
+      "split": "treino"
     },
     {
       "file": "IMG_0136.jpeg",
@@ -653,7 +657,8 @@
           ],
           "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
         }
-      ]
+      ],
+      "split": "treino"
     },
     {
       "file": "IMG_0137.jpeg",
@@ -827,7 +832,8 @@
           ],
           "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
         }
-      ]
+      ],
+      "split": "treino"
     }
   ]
 }
