@@ -30,6 +30,40 @@ window.INKWELL_NO_STORE_MSG = "Your games appear here after you sign in.";
   const PT = {
     // page
     "Coach review": "Coach Review",
+    // opponent's win threats (threatreview.js on the simulator's rules engine)
+    "Check win threats": "Verificar ameaças de vitória", "Checking win threats…": "Verificando ameaças de vitória…",
+    "Couldn't load the rules engine or the card texts. Try again.": "Não foi possível carregar o motor de regras ou os textos das cartas. Tente de novo.",
+    "No turn where the opponent could reach 20 with the cards in play.": "Nenhum turno em que o adversário pudesse chegar a 20 com as cartas em jogo.",
+    "{n} turns with something to look at, marked below.": "{n} turnos com algo para olhar, marcados abaixo.", "1 turn with something to look at, marked below.": "1 turno com algo para olhar, marcado abaixo.",
+    "Read from the recorded log with the simulator's rules engine. The log does not record cards returned to hand or put into the inkwell from play, nor your hand: these are checks on the cards in play, not predictions.": "Lido do registro da partida com o motor de regras do simulador. O registro não mostra cartas devolvidas à mão ou postas no tinteiro a partir do jogo, nem a sua mão: são verificações sobre as cartas em jogo, não previsões.",
+    "Demonstrable win for the opponent next turn": "Vitória demonstrável do adversário no próximo turno",
+    "Concrete threat: the cards in play reach 20": "Ameaça concreta: as cartas em jogo alcançam 20",
+    "Hypothetical risk: {n} lore short with the cards in play": "Risco hipotético: faltam {n} de lore com as cartas em jogo",
+    "Threat answered": "Ameaça respondida", "The opponent won with what the board did not show": "O adversário venceu com o que o tabuleiro não mostrava",
+    "Opponent at {l} lore. In play for their next turn: {list} = {r}.": "Adversário com {l} de lore. Em jogo para o próximo turno: {list} = {r}.",
+    "Opponent at {l} lore, nothing in play that quests.": "Adversário com {l} de lore e nada em jogo que faça quest.",
+    "not seen in the last two turns": "não visto nos últimos dois turnos",
+    "Why not demonstrable:": "Por que não é demonstrável:",
+    "{c}: text not modelled by the engine": "{c}: texto não modelado pelo motor", "{c}: state not certain from the log": "{c}: estado incerto pelo registro", "{c}: not in the engine's catalogue": "{c}: fora do catálogo do motor",
+    "a card entered play without a resolved name": "uma carta entrou em jogo sem nome resolvido", "a card unknown to the catalogue": "uma carta desconhecida do catálogo",
+    "a Shift whose target is not in the log": "um Shift cujo alvo não está no registro", "a quest by a card never seen entering play": "uma quest de carta que não foi vista entrando em jogo",
+    "a challenge with a card not found": "um desafio com carta não encontrada", "a singer not found": "um cantor não encontrado", "damage to a card not found": "dano em carta não encontrada",
+    "a banish of a card not found": "um banimento de carta não encontrada", "a card left play without the log saying which": "uma carta saiu de jogo sem o registro dizer qual",
+    "Your turn: {list}.": "Seu turno: {list}.", "Your turn: no recorded action.": "Seu turno: nenhuma ação registrada.",
+    "quest {c}": "fez quest com {c}", "{c} challenges {t}": "{c} desafia {t}", "play {c}": "jogou {c}", "shift {c}": "Shift de {c}", "sing {c}": "cantou {c}", "ability of {c}": "habilidade de {c}",
+    "Checked by the engine from the start of your turn (your characters in play; cards in hand are not recorded and are not tried):": "Verificado pelo motor a partir do início do seu turno (seus personagens em jogo; cartas da mão não são registradas e não entram):",
+    "you reach {n}: you win first": "você chega a {n}: vence antes", "the opponent can reach only {n}": "o adversário alcança só {n}",
+    "depends on a choice the engine made": "depende de uma escolha feita pelo motor", "depends on text not modelled: {list}": "depende de texto não modelado: {list}",
+    "and {n} more": "e mais {n}",
+    "The threat was left without an answer, and the cards in play had one.": "A ameaça ficou sem resposta, e as cartas em jogo tinham uma.",
+    "No answer with the cards in play. This is not a decision error: there was no defence on the board.": "Nenhuma resposta com as cartas em jogo. Não é erro de decisão: não havia defesa no tabuleiro.",
+    "Inconclusive: the answers found depend on text the engine does not model or on a choice it made.": "Inconclusivo: as respostas encontradas dependem de texto que o motor não modela ou de uma escolha feita por ele.",
+    "Inconclusive: the search stopped at its limit.": "Inconclusivo: a busca parou no limite.",
+    "You answered it: after your turn the opponent could reach {n}.": "Você respondeu: depois do seu turno o adversário alcançava {n}.",
+    "You won before the opponent's turn.": "Você venceu antes do turno do adversário.",
+    "It depends on cards not seen (hand, draws: Shift, songs, effects). Not judged as a decision.": "Depende de cartas não vistas (mão, compras: Shift, canções, efeitos). Não é julgado como decisão.",
+    "The board recorded at the end of your turn did not reach 20.": "O tabuleiro registrado no fim do seu turno não chegava a 20.",
+    "Next turn the opponent won.": "No turno seguinte o adversário venceu.", "Next turn the opponent reached {n}.": "No turno seguinte o adversário chegou a {n}.",
     // opening hand and mulligan (openingreview.js + handlab.js; the same numbers as Decks › Test a hand)
     "Opening hand and mulligan": "Mão inicial e mulligan",
     "Original hand": "Mão original", "Final hand": "Mão final", "Returned ({n})": "Devolvidas ({n})", "Kept all 7": "Manteve as 7",
@@ -727,6 +761,14 @@ textarea { width: 100%; min-height: 72px; resize: vertical; }
 .deckedit #deckBox { display: grid; gap: var(--sp-2); }
 .deckedit #deckBox[hidden] { display: none; }
 .deckedit .row { display: flex; justify-content: flex-end; }
+.thr { margin-top: var(--sp-2); padding: var(--sp-2) var(--sp-3); border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface-2, rgba(255,255,255,.04)); font-size: var(--fs-small); display: grid; gap: 4px; }
+.thr.demonstrable { border-color: var(--danger, #e06666); }
+.thr.concrete { border-color: var(--warn, #e0a050); }
+.thr.answered { border-color: var(--ok, #5fb37a); }
+.thr b.h { font-size: var(--fs-small); }
+.thr ul { margin: 0; padding-left: 1.2em; }
+.thr p { margin: 0; }
+#thrSum { font-size: var(--fs-small); margin: 0; }
 .opening .ohand { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 var(--sp-2); padding: 0; list-style: none; font-size: var(--fs-small); }
 .opening .ohand li { padding: 3px 8px; border-radius: var(--r-sm, 6px); background: var(--surface-2, rgba(255,255,255,.06)); border: 1px solid var(--line); }
 .opening .ohand li.ret { text-decoration: line-through; color: var(--text-2); }
@@ -1264,6 +1306,69 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
     const s = $("rpSlot"); if (s) s.replaceWith(replayBox(s.dataset.src));
   }
 
+  // ---------- opponent's win threats: src/site/threatreview.js on the simulator's rules engine (site/coach/rules-engine.js) ----------
+  // Loaded on demand (engine ~130 kB + card texts), read only: nothing is written.
+  let rawCards = null, thrCat = null, thrDone = null;
+  async function loadCardsRaw() {
+    if (!rawCards) { const r = await fetch("../data/cards.json"); if (!r.ok) throw new Error(r.status); rawCards = (await r.json()).cards || []; aiCards ??= new Map(rawCards.map((c) => [c.card_id, c])); }
+    return rawCards;
+  }
+  function loadEngine() {
+    if (window.INKWELL_RULES) return Promise.resolve();
+    return new Promise((ok, fail) => { const sc = document.createElement("script"); sc.src = "rules-engine.js"; sc.onload = ok; sc.onerror = fail; document.head.append(sc); });
+  }
+  const THR_GAP = { unresolved_play: "a card entered play without a resolved name", unknown_card: "a card unknown to the catalogue", shift_target_missing: "a Shift whose target is not in the log",
+    quest_without_entry: "a quest by a card never seen entering play", challenge_card_missing: "a challenge with a card not found", singer_missing: "a singer not found",
+    damage_target_missing: "damage to a card not found", banish_without_entry: "a banish of a card not found", left_play_unrecorded: "a card left play without the log saying which" };
+  function threatHtml(f) {
+    const nm = (id) => cardName(id);
+    const head = { demonstrable: "Demonstrable win for the opponent next turn", concrete: "Concrete threat: the cards in play reach 20" };
+    const title = f.kind === "answered" ? Tx("Threat answered") : f.kind === "unseen" ? Tx("The opponent won with what the board did not show")
+      : f.kind === "hypothetical" ? Tx("Hypothetical risk: {n} lore short with the cards in play", { n: f.gap }) : Tx(head[f.level]);
+    const parts = f.counted.map((c) => `${nm(c.card_id)} +${c.lore}${c.confirmed ? "" : ` (${Tx("not seen in the last two turns")})`}`);
+    const ev = parts.length ? Tx("Opponent at {l} lore. In play for their next turn: {list} = {r}.", { l: f.opp_lore, list: parts.join(", "), r: f.reach }) : Tx("Opponent at {l} lore, nothing in play that quests.", { l: f.opp_lore });
+    const why = f.level === "concrete" ? [...new Map(f.doubts.bad.map((b) => [b.card_id + b.why, Tx({ text_not_modelled: "{c}: text not modelled by the engine", state_uncertain: "{c}: state not certain from the log", not_in_engine: "{c}: not in the engine's catalogue" }[b.why], { c: nm(b.card_id) })])).values(),
+      ...f.doubts.gaps.map((k) => Tx(THR_GAP[k] || k)), ...(f.reach_confirmed < f.reach && !f.doubts.bad.length && !f.doubts.gaps.length ? [Tx("not seen in the last two turns")] : [])] : [];
+    const step = (a) => ({ quest: () => Tx("quest {c}", { c: nm(a.card_id) }), challenge: () => Tx("{c} challenges {t}", { c: nm(a.card_id), t: nm(a.target) }), play: () => Tx("play {c}", { c: nm(a.card_id) }),
+      shift: () => Tx("shift {c}", { c: nm(a.card_id) }), sing: () => Tx("sing {c}", { c: nm(a.card_id) }), activate: () => Tx("ability of {c}", { c: nm(a.card_id) }) }[a.kind]?.() || a.kind);
+    const dec = f.decision.length ? Tx("Your turn: {list}.", { list: f.decision.map(step).join("; ") }) : Tx("Your turn: no recorded action.");
+    let alt = "";
+    if (f.alternatives) {
+      const L = f.alternatives.lines;
+      alt = L.length ? `<p>${Tx("Checked by the engine from the start of your turn (your characters in play; cards in hand are not recorded and are not tried):")}</p><ul data-testid="threat-lines">${L.map((l) =>
+        `<li>${esc(l.steps.map(step).join(" → ") || "—")}: ${esc(l.goal === "win" ? Tx("you reach {n}: you win first", { n: l.my_lore }) : Tx("the opponent can reach only {n}", { n: l.opp_reach }))}${l.choices ? ` <i>(${esc(Tx("depends on a choice the engine made"))})</i>` : ""}${l.notModelled.length ? ` <i>(${esc(Tx("depends on text not modelled: {list}", { list: l.notModelled.map(nm).join(", ") }))})</i>` : ""}</li>`).join("")}${f.alternatives.total > L.length ? `<li class="muted">${esc(Tx("and {n} more", { n: f.alternatives.total - L.length }))}</li>` : ""}</ul>` : "";
+    }
+    const verdict = { unanswered_with_answer: "The threat was left without an answer, and the cards in play had one.",
+      no_answer_found: "No answer with the cards in play. This is not a decision error: there was no defence on the board.",
+      inconclusive: f.alternatives?.partial ? "Inconclusive: the search stopped at its limit." : "Inconclusive: the answers found depend on text the engine does not model or on a choice it made.",
+      won_first: "You won before the opponent's turn.", depends_on_hidden: "It depends on cards not seen (hand, draws: Shift, songs, effects). Not judged as a decision.",
+      not_on_board: "The board recorded at the end of your turn did not reach 20." }[f.verdict];
+    const vtext = f.verdict === "answered" ? Tx("You answered it: after your turn the opponent could reach {n}.", { n: f.after?.reach }) : Tx(verdict);
+    const out = f.outcome.opp_won ? Tx("Next turn the opponent won.") : f.outcome.opp_lore_after != null ? Tx("Next turn the opponent reached {n}.", { n: f.outcome.opp_lore_after }) : "";
+    return `<b class="h">${esc(title)}</b><p data-testid="threat-evidence">${esc(ev)}</p>${why.length ? `<p class="muted">${esc(Tx("Why not demonstrable:"))} ${esc(why.join("; "))}.</p>` : ""}
+      <p data-testid="threat-decision">${esc(dec)}</p>${alt}<p data-testid="threat-verdict"><b>${esc(vtext)}</b></p>${out ? `<p class="muted">${esc(out)}</p>` : ""}`;
+  }
+  async function checkThreats(log, el, g) {
+    const btn = $("thrBtn"), sum = $("thrSum");
+    btn.disabled = true; sum.hidden = false; sum.textContent = Tx("Checking win threats…");
+    let r;
+    try {
+      await Promise.all([loadEngine(), loadCardsRaw()]);
+      thrCat ??= window.INKWELL_THREAT.catalogue(window.INKWELL_RULES, rawCards);
+      r = window.INKWELL_THREAT.review(log, thrCat);
+    } catch { sum.textContent = Tx("Couldn't load the rules engine or the card texts. Try again."); btn.disabled = false; return; }
+    el.querySelectorAll("[data-thr-turn]").forEach((n) => { n.hidden = true; n.innerHTML = ""; });
+    for (const f of r.findings) {
+      const n = el.querySelector(`[data-thr-turn="${f.turn}"]`); if (!n) continue;
+      n.className = `thr ${f.kind === "threat" ? f.level : f.kind}`; n.dataset.kind = f.kind; n.dataset.level = f.level || ""; n.dataset.verdict = f.verdict;
+      n.innerHTML = threatHtml(f); n.hidden = false;
+    }
+    thrDone = g.key;
+    const k = r.findings.length;
+    sum.innerHTML = `<b>${esc(k ? Tx(k === 1 ? "1 turn with something to look at, marked below." : "{n} turns with something to look at, marked below.", { n: k }) : Tx("No turn where the opponent could reach 20 with the cards in play."))}</b> <span class="muted">${esc(Tx("Read from the recorded log with the simulator's rules engine. The log does not record cards returned to hand or put into the inkwell from play, nor your hand: these are checks on the cards in play, not predictions."))}</span>`;
+    btn.disabled = false;
+  }
+
   // ---------- "Analisar com IA": the game as a prompt for the player's own AI (src/site/aiprompt.js) ----------
   // Inkwell sends nothing to any AI: it writes the text, the player copies it into ChatGPT/Claude/Gemini
   // with their own account, and may paste the answer back as a comment on the game.
@@ -1329,11 +1434,13 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
         ].filter(Boolean).map((x) => x.replace(/^./, (c) => c.toUpperCase())).join(". "))}.</span>
       </div>
       <div class="rtools">
+        ${log.turns.length ? `<button type="button" class="btn small" id="thrBtn" data-testid="threat-check">${Tx("Check win threats")}</button>` : ""}
         ${isOwner && log.turns.length ? `<button type="button" class="btn small" id="aiBtn" data-testid="ai-analyse"><i class="ic i-sparkle"></i>${Tx("Analyse with AI")}</button>` : ""}
         ${isOwner && db?.deleteGame && db.canDelete(g.key) && !/^duels[._]ink$/.test(g.doc.source || log.source || "") ? `<button type="button" class="btn ghost small danger-text" id="gameDel" data-testid="game-delete"><i class="ic i-trash"></i>${Tx("Delete game")}</button>` : ""}
         ${isOwner && db?.audiences ? `<label class="small vissel">${Tx("Who can see this game")} <select id="visSel">${db.audiences().map((o) => `<option value="${esc(o.value)}" ${o.value === (g.doc.audience || "private") ? "selected" : ""}>${esc(o.label)}</option>`).join("")}</select></label>` : isOwner ? `<span class="vis" role="group" aria-label="${Tx("Who can see this game")}"><button type="button" data-vis="private" aria-pressed="${g.coll === "games"}">${Tx("Private")}</button><button type="button" data-vis="public" aria-pressed="${g.coll === "public_games"}">${Tx("Public (one game)")}</button></span>` : `<span class="muted small">${esc(g.doc.audience_label || Tx(g.coll === "public_games" ? "Public game" : "Private game"))}</span>`}
       </div>
       ${!db ? `<div class="notice">Comments need the shared store, which isn't available in this view. You can still read the game.</div>` : !me?.id ? `<div class="notice">${Tx("Sign in to comment.")}</div>` : canWrite === false ? `<div class="notice">You can read this game. Ask the owner to make you a Contributor to comment.</div>` : ""}
+      <div id="thrSum" data-testid="threat-summary" aria-live="polite" hidden></div>
       ${rpSrc ? `<div id="rpSlot" data-src="${esc(rpSrc)}"></div>` : ""}
       ${chartBlock(g, log, meSeat)}
       <div>${add("game", Tx("Comment on the whole game"))}${notesHtml("game", profilesMap)}</div>
@@ -1359,6 +1466,7 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
         html += `<button type="button" class="act ${cls}" data-anchor="a:${a.seq}" ${canComment ? "" : "disabled"} aria-label="${esc(actionText(a, log))}${canComment ? Tx(". Comment on this play") : ""}"><span class="ic">${ICON[a.type] || "·"}</span><span>${a.by !== t.player ? `(${esc(seatName(log, a.by))}) ` : ""}${esc(actionText(a, log))}${val}</span></button>`;
         html += notesHtml(`a:${a.seq}`, profilesMap);
       }
+      if (mine) html += `<div class="thr" data-thr-turn="${t.number}" hidden></div>`;
       html += add(`t:${t.number}`, Tx("Comment on this turn")) + notesHtml(`t:${t.number}`, profilesMap) + `</section>`;
     }
     setReviewHtml(el, html);
@@ -1405,6 +1513,8 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
     $("review").querySelectorAll("[data-vis]").forEach((b) => b.addEventListener("click", () => setVisibility(g, b.dataset.vis)));
     $("visSel")?.addEventListener("change", (e) => setVisibility(g, e.target.value));
     $("aiBtn")?.addEventListener("click", () => openAi(g));
+    $("thrBtn")?.addEventListener("click", () => checkThreats(log, $("review"), g));
+    if (thrDone === g.key && $("thrBtn")) checkThreats(log, $("review"), g);   // kept across re-renders (comments)
     $("gameDel")?.addEventListener("click", async (e) => {   // only my own games, never duels.ink ones (they come back from duels.ink and are its record)
       const b = e.currentTarget;
       if (b.dataset.confirm !== "1") { b.dataset.confirm = "1"; b.innerHTML = `<i class="ic i-trash"></i>${Tx("Delete this game and its comments?")}`; setTimeout(() => { if (b.isConnected && b.dataset.confirm === "1") { b.dataset.confirm = ""; b.innerHTML = `<i class="ic i-trash"></i>${Tx("Delete game")}`; } }, 5000); return; }
@@ -1940,6 +2050,7 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
 
 <script>/*@HANDLAB_JS@*/</script>
 <script>/*@OPENING_JS@*/</script>
+<script>/*@THREAT_JS@*/</script>
 <script>/*@AIPROMPT_JS@*/</script>
 <script>window.INKWELL_SHELL = {"page": "coach"};
 /*@SHELL_JS@*/</script>
