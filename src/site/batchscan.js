@@ -599,6 +599,10 @@
   // confirmation, read afterwards if there is time.
   function needsCode(art, has, parse) { if (!art || !art.length || !art[0].id) return false; const d = decideCard([], art, has, parse); return !d.id || !!(d.options && d.options.length) || d.confidence === "baixa"; }
 
-  const API = { needsCode, partialScore, addPartials, likelyNoCard, CARD, maps, symbolScore, hexScore, detectHex, detectSymbols, groupStacks, mergeRows, extendRow, growRow, scan, cardQuad, frontHypotheses, withMargin, artHypotheses, numbersIn, setsIn, lev, codeStrips, readCode, CODE_STRIPS, refineQuad, ocrImages, codeLine, cropRows, decideCard, patch, sampler, ncc };
+  // no card named, low confidence and art that matches nothing well: most likely not a stack at all (a print on the
+  // playmat, the table's edge); a real stack in this state needs the person to name the card anyway
+  function unrecognised(dec, art, opts = {}) { const top = (art || [])[0]; return !!dec && !dec.id && dec.confidence !== "alta" && dec.confidence !== "média" && (!top || top.score < (opts.unrecognisedArt ?? 0.65)) && !(top && top.group && top.group.length > 1); }
+
+  const API = { unrecognised, needsCode, partialScore, addPartials, likelyNoCard, CARD, maps, symbolScore, hexScore, detectHex, detectSymbols, groupStacks, mergeRows, extendRow, growRow, scan, cardQuad, frontHypotheses, withMargin, artHypotheses, numbersIn, setsIn, lev, codeStrips, readCode, CODE_STRIPS, refineQuad, ocrImages, codeLine, cropRows, decideCard, patch, sampler, ncc };
   root.INKWELL_BATCH = API;
 })(typeof window !== "undefined" ? window : globalThis);

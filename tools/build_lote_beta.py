@@ -56,6 +56,7 @@ def main() -> None:
         if not a.ocr:
             cfg["ocr"] = None
     html = (SRC / "lote" / "lote.template.html").read_text(encoding="utf-8")
+    html = html.replace("/*@CARD_INDEX@*/", "null")   # the standalone bundles load data/lote-cards.json
     for marker, name in [("/*@SCANENGINE_JS@*/", "scanengine.js"), ("/*@PAGESCAN_JS@*/", "pagescan.js"), ("/*@BATCHSCAN_JS@*/", "batchscan.js")]:
         html = html.replace(marker, (SRC / name).read_text(encoding="utf-8"))
     # the default object right after the marker is replaced by the bundle's

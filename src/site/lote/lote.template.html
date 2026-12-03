@@ -123,6 +123,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:6px 4px;b
 <script>
 {
   // where the data and the OCR live: the site (../data/, tesseract from the CDN) or the beta bundle (same folder)
+const CARD_INDEX = /*@CARD_INDEX@*/;
   const CFG = /*@LOTE_CFG@*/ { data: "../data/", ocr: { script: "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" }, version: "dev" };
   const $ = (id) => document.getElementById(id), B = window.INKWELL_BATCH, SE = window.INKWELL_SCANENGINE, PS = window.INKWELL_PAGESCAN;
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -134,8 +135,8 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:6px 4px;b
   async function loadData() {
     if (CAT && IDX) return;
     say("Carregando o catálogo e o índice de arte…");
-    const [cat, meta, bin] = await Promise.all([fetch(CFG.data + "lote-cards.json").then((r) => r.json()), fetch(CFG.data + "scan-index.json").then((r) => r.json()), (CFG.indexB64 ? fetch(CFG.data + "scan-index.b64.txt").then((r) => r.text()).then((t) => Uint8Array.from(atob(t.trim()), (c) => c.charCodeAt(0)).buffer) : fetch(CFG.data + "scan-index.bin").then((r) => r.arrayBuffer()))]);
-    CAT = new Map(cat.cards.map((c) => [c[0], { id: c[0], name: c[1], rarity: c[2], type: c[3] }]));
+    const [cat, meta, bin] = await Promise.all([(CARD_INDEX ? Promise.resolve(CARD_INDEX) : fetch(CFG.data + (CFG.cards || "lote-cards.json")).then((r) => r.json())), fetch(CFG.data + "scan-index.json").then((r) => r.json()), (CFG.indexB64 ? fetch(CFG.data + "scan-index.b64.txt").then((r) => r.text()).then((t) => Uint8Array.from(atob(t.trim()), (c) => c.charCodeAt(0)).buffer) : fetch(CFG.data + "scan-index.bin").then((r) => r.arrayBuffer()))]);
+    CAT = new Map(cat.cards.map((c) => Array.isArray(c) ? [c[0], { id: c[0], name: c[1], rarity: c[2], type: c[3] }] : [c.card_id, { id: c.card_id, name: c.name_en || c.card_id, rarity: c.rarity, type: c.card_type }]));
     const D = new Int8Array(bin), n = meta.ids.length, dims = meta.dims, norm = new Float32Array(n);
     for (let i = 0; i < n; i++) { let q = 0; for (let k = i * dims; k < (i + 1) * dims; k++) q += D[k] * D[k]; norm[i] = Math.sqrt(q); }
     SE.use({ ids: meta.ids, D, dims, n, norm }); IDX = true;
@@ -203,7 +204,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:6px 4px;b
       // 3) the other codes on request ("Ler os códigos das demais"), as confirmation
       const decide = (st) => { const art = st.H.map((h) => ({ id: h.id, score: h.score, group: h.group }));
         st.dec = B.decideCard(st.texts || [], art, has, PS.parseCollector); st.id = st.dec.id;
-        if (B.likelyNoCard(st.s, art)) { st.on = false; st.dec = { ...st.dec, note: "não parece uma carta (logo do tapete?): fora da lista; toque em Incluir pilha se for" }; } };
+        if (B.likelyNoCard(st.s, art) || B.unrecognised(st.dec, art)) { st.on = false; st.dec = { ...st.dec, note: "não reconhecida (pode não ser uma pilha: logo, borda da mesa): fora da lista; toque em Incluir pilha se for e escolha a carta" }; } };
       for (const st of stacks) {
         say(`Pilha ${st.i + 1} de ${stacks.length}: a carta da frente pela arte…`); await tick();
         st.H = B.artHypotheses(img, st.s, { screen: (p) => SE.identify(p, [[1, 0, 0]]), quick: (p) => SE.identify(p, [[1, 0, 0], [0.93, 0, 0], [1.07, 0, 0]]), full: (p) => SE.identifyPocket(p, { detrend: true }) }, PS.warp, { full: 2 });
@@ -287,7 +288,8 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:6px 4px;b
       box.appendChild(el);
     }
   }
-  function choose(st, id) { st.id = id; st.dec = { ...(st.dec || {}), id, by: "escolhida por você", confidence: "alta", note: undefined, options: undefined, alt: undefined }; renderStacks(); renderPlan(); }
+  function choose(st, id) { st.id = id; st.on = true;   // naming the card includes a stack that started out of the list
+    st.dec = { ...(st.dec || {}), id, by: "escolhida por você", confidence: "alta", note: undefined, options: undefined, alt: undefined }; renderStacks(); renderPlan(); }
   function plan() { const m = new Map(); for (const st of stacks) if (st.on && st.id && st.qty > 0) { const k = st.id + "|" + st.finish; m.set(k, (m.get(k) || 0) + st.qty); } return [...m].map(([k, n]) => { const [id, finish] = k.split("|"); return { id, finish, n }; }); }
   // two stacks with the same card are rare in one photo (the same card is usually one fan): say so before confirming
   function dupWarn() {

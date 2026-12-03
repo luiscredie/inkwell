@@ -1,13 +1,13 @@
 // Escanear lote (beta) in a browser: a synthetic photo goes in, the stack and its count come out, nothing leaves the
 // device and "Guardar neste aparelho" only writes this browser's localStorage.
-//   python3 tools/build_lote_beta.py /tmp/lote-beta && (cd /tmp/lote-beta && python3 -m http.server 8091) &
-//   LOTE_URL=http://localhost:8091/index.html npx playwright test tools/lote-beta.spec.mjs
+//   (cd site && python3 -m http.server 8080) &     # the page as published: site/lote/ (python tools/build_site_pages.py)
+//   npx playwright test tools/lote-beta.spec.mjs    (LOTE_URL=… for a standalone bundle from tools/build_lote_beta.py)
 // Optional, never in CI (photos stay off GitHub): LOTE_PHOTO=/path/photo.jpg also runs a real photo and prints the result.
 import { test, expect } from '@playwright/test';
 import zlib from 'node:zlib';
 import fs from 'node:fs';
 
-const URL_ = process.env.LOTE_URL || 'http://localhost:8091/index.html';
+const URL_ = process.env.LOTE_URL || 'http://localhost:8080/lote/index.html';
 
 // ---- a synthetic photo (the same drawing as tools/batchscan.test.mjs): playmat, cards, gold ink symbols ----
 function photo(w, h, stacks) {

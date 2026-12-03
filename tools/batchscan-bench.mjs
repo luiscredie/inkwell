@@ -77,6 +77,7 @@ async function analyse(file) {
     const texts = H[0] && (OCRMODE === 'all' || !B.needsCode || B.needsCode(artL, has, PS.parseCollector)) ? await readCodes(img, H[0].card) : [];
     tOcr += Date.now() - tO; if (texts.length || (ocr && H[0] && (OCRMODE === 'all' || !B.needsCode || B.needsCode(artL, has, PS.parseCollector)))) nOcr++;
     const dec = B.decideCard(texts, H.map((h) => ({ id: h.id, score: h.score, group: h.group })), has, PS.parseCollector);
+    if (B.unrecognised && B.unrecognised(dec, artL)) continue;   // the page leaves these out of the list
     if (B.likelyNoCard && B.likelyNoCard(st, H.map((h) => ({ id: h.id, score: h.score })))) continue;   // the page leaves these out (the person can include them)
     const cx = st.symbols.reduce((a, q) => a + q.x, 0) / st.symbols.length / img.width, cy = st.symbols.reduce((a, q) => a + q.y, 0) / st.symbols.length / img.height;
     stacks.push({ count: st.count, maybe: (st.maybe || []).length, uncertain: st.uncertain, center: [+cx.toFixed(3), +cy.toFixed(3)], id: dec.id, by: dec.by, confidence: dec.confidence, options: dec.options || null, art: H[0] ? H[0].id : null, artScore: H[0] ? +H[0].score.toFixed(3) : null, read: texts.filter((x) => /\d{2}/.test(x)).slice(0, 3) });

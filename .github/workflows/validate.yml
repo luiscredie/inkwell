@@ -141,8 +141,8 @@ jobs:
         run: (cd site && python3 -m http.server 8080 &) && sleep 2
       - name: Browser smoke
         run: INKWELL_URL=http://localhost:8080/index.html npx playwright test --project=chromium tools/smoke.spec.mjs tools/home.spec.mjs tools/journeys.spec.mjs tools/login.spec.mjs tools/decks.spec.mjs tools/colecao.spec.mjs tools/precos.spec.mjs tools/perfil.spec.mjs tools/comunidades.spec.mjs tools/trades.spec.mjs tools/coach.spec.mjs tools/coach-inks.spec.mjs tools/coach-opening.spec.mjs tools/coach-threat.spec.mjs tools/pagescan.spec.mjs tools/pagescan-a3.spec.mjs tools/scan-session.spec.mjs tools/scan-review-scroll.spec.mjs tools/meta-scout-ui.spec.mjs tools/counter.spec.mjs tools/counter-wake.spec.mjs tools/overview.spec.mjs tools/sharedeck.spec.mjs tools/deckbuilder.spec.mjs tools/precos-valor.spec.mjs tools/handlab.spec.mjs
-      - name: Escanear lote (beta) in the browser (built apart from the site, not published)
-        run: python3 tools/build_lote_beta.py /tmp/lote-beta && (cd /tmp/lote-beta && python3 -m http.server 8091 &) && sleep 2 && LOTE_URL=http://localhost:8091/index.html npx playwright test --project=chromium tools/lote-beta.spec.mjs
+      - name: Escanear lote (beta) in the browser (site/lote, as published)
+        run: LOTE_URL=http://localhost:8080/lote/index.html npx playwright test --project=chromium tools/lote-beta.spec.mjs
 
   # issue #145, P0-A: the visitor journeys on an iPhone-like WebKit (Safari's engine)
   journeys-webkit:
@@ -158,4 +158,4 @@ jobs:
       - name: Serve site
         run: (cd site && python3 -m http.server 8080 &) && sleep 2
       - name: Journeys, deck overview and shared deck on iPhone (WebKit)
-        run: python3 tools/build_lote_beta.py /tmp/lote-beta && (cd /tmp/lote-beta && python3 -m http.server 8091 &) && sleep 2 && PW_WEBKIT=1 INKWELL_URL=http://localhost:8080/index.html LOTE_URL=http://localhost:8091/index.html npx playwright test --project=iphone
+        run: PW_WEBKIT=1 INKWELL_URL=http://localhost:8080/index.html LOTE_URL=http://localhost:8080/lote/index.html npx playwright test --project=iphone
