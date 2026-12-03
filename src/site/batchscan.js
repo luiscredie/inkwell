@@ -22,9 +22,12 @@
 
   // ---------- colour ----------
   // gold ("tan"): hue 25-58°, saturation 0.18-0.70, value ≥ 0.58 (the disc under room light, with some glare)
-  function maps(img, k) {
+  // the gold of the ink symbol's ring, in HSV (hue in degrees)
+  const GOLD = { h0: 25, h1: 58, s0: 0.18, s1: 0.7, v0: 0.58 }, WARM_GOLD = { h0: 18, h1: 50, s0: 0.25, s1: 0.85, v0: 0.32 };
+  function maps(img, k, o = {}) {
+    const G = o.gold || GOLD;
     const w = Math.max(1, Math.round(img.width * k)), h = Math.max(1, Math.round(img.height * k)), n = w * h;
-    const tan = new Uint8Array(n), V = new Float32Array(n), L = new Float32Array(n), st = 1 / k, { data, width: W0, height: H0 } = img;
+    const tan = new Uint8Array(n), warm = new Uint8Array(n), V = new Float32Array(n), L = new Float32Array(n), st = 1 / k, { data, width: W0, height: H0 } = img;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       // box average of the source pixels (sub-sampled), so a small working copy still sees the disc's colour
       const x0 = Math.floor(x * st), y0 = Math.floor(y * st), x1 = Math.min(W0, Math.max(x0 + 1, Math.floor((x + 1) * st))), y1 = Math.min(H0, Math.max(y0 + 1, Math.floor((y + 1) * st)));
@@ -36,12 +39,13 @@
       V[i] = mx; L[i] = 0.299 * r + 0.587 * g + 0.114 * b;
       if (d <= 1e-6 || mx <= 0) continue;
       const s = d / mx; let hue = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; hue *= 60; if (hue < 0) hue += 360;
-      if (hue >= 25 && hue <= 58 && s >= 0.18 && s <= 0.7 && mx >= 0.58) tan[i] = 1;
+      if (hue >= G.h0 && hue <= G.h1 && s >= G.s0 && s <= G.s1 && mx >= G.v0) tan[i] = 1;
+      if (hue >= 15 && hue <= 65 && s >= 0.12 && mx >= 0.35) warm[i] = 1;   // loose: the thin gold outline of an uninkable card's symbol
     }
     // integral of tan, for a quick "is there enough gold around here" test
     const I = new Float64Array((w + 1) * (h + 1));
     for (let y = 0; y < h; y++) { let row = 0; for (let x = 0; x < w; x++) { row += tan[y * w + x]; I[(y + 1) * (w + 1) + x + 1] = I[y * (w + 1) + x + 1] + row; } }
-    return { w, h, k, tan, V, L, I };
+    return { w, h, k, tan, warm, V, L, I };
   }
   const boxTan = (M, x0, y0, x1, y1) => { x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(M.w, x1); y1 = Math.min(M.h, y1); if (x1 <= x0 || y1 <= y0) return 0;
     const W = M.w + 1; return (M.I[y1 * W + x1] - M.I[y0 * W + x1] - M.I[y1 * W + x0] + M.I[y0 * W + x0]) / ((x1 - x0) * (y1 - y0)); };
@@ -70,10 +74,40 @@
     return ringTan * (1 - holeTan) * (1 - 0.5 * outTan) * Math.min(1, (ringV - holeV) / 0.3) * (goodSect / SECT);
   }
 
+
+  // ---------- the uninkable card's symbol: a thin gold hexagon, dark inside, the white cost in the middle ----------
+  // R = the hexagon's circumradius (about 0.65 of the gold disc's radius on the same photo)
+  const HEX_RAYS = 12, HEX_RAD = [0.8, 0.86, 0.92, 0.98, 1.04], HEX_TO_DISC = 0.65;
+  function hexScore(M, cx, cy, R) {
+    const { w, h, L, warm } = M, at = (x, y) => { const xi = Math.round(x), yi = Math.round(y); return xi < 0 || yi < 0 || xi >= w || yi >= h ? -1 : yi * w + xi; };
+    let out = 0; for (let i = 0; i < 16; i++) { const a = (2 * Math.PI * i) / 16, j = at(cx + Math.cos(a) * 1.32 * R, cy + Math.sin(a) * 1.32 * R); if (j < 0) return 0; out += L[j]; }
+    if ((out /= 16) > 0.3) return 0;   // on the card's dark border
+    let cmax = 0; for (let dy = -0.3; dy <= 0.31; dy += 0.15) for (let dx = -0.3; dx <= 0.31; dx += 0.15) cmax = Math.max(cmax, L[at(cx + dx * R, cy + dy * R)]);
+    if (cmax < 0.5) return 0;          // the white number
+    let good = 0, gold = 0, con = 0, inn = 0;
+    for (let i = 0; i < HEX_RAYS; i++) { const a = (2 * Math.PI * (i + 0.5)) / HEX_RAYS, c = Math.cos(a), s = Math.sin(a); let mx = 0, mj = -1;
+      for (const f of HEX_RAD) { const j = at(cx + c * f * R, cy + s * f * R); if (L[j] > mx) { mx = L[j]; mj = j; } }
+      const ji = at(cx + c * 0.6 * R, cy + s * 0.6 * R), jo = at(cx + c * 1.32 * R, cy + s * 1.32 * R); inn += L[ji];
+      const d = mx - Math.max(L[ji], L[jo]); if (d >= 0.15) good++; if (warm[mj]) gold++; con += d; }
+    if ((inn /= HEX_RAYS) > 0.35 || good < 10 || gold < 7) return 0;
+    return (good / HEX_RAYS) * Math.min(1, con / HEX_RAYS / 0.35);
+  }
+  // uninkable symbols at the size the gold discs set (rRef, working px), away from gold symbols; r = the disc-equivalent radius
+  function detectHex(M, rRef, ink, opts = {}) {
+    const cand = [], lo = (opts.hexLo ?? 0.5) * rRef, hi = (opts.hexHi ?? 0.8) * rRef;
+    for (let R = lo; R <= hi; R *= 1.08) { const st = Math.max(1, Math.floor(R / 4));
+      for (let y = Math.ceil(2 * R); y < M.h - 2 * R; y += st) for (let x = Math.ceil(2 * R); x < M.w - 2 * R; x += st) {
+        if (boxTan(M, Math.round(x - R), Math.round(y - R), Math.round(x + R), Math.round(y + R)) >= 0.2) continue;   // a gold disc, not a thin outline
+        const s = hexScore(M, x, y, R); if (s > 0) cand.push({ x, y, R, s }); } }
+    cand.sort((a, b) => b.s - a.s); const keep = [];
+    for (const c of cand) if (!keep.some((q) => Math.hypot(q.x - c.x, q.y - c.y) < 1.2 * Math.max(q.R, c.R)) && !ink.some((q) => Math.hypot(q.x * M.k - c.x, q.y * M.k - c.y) < 1.6 * q.r * M.k)) keep.push(c);
+    return keep.filter((c) => c.s >= (opts.hexMin ?? 0.6)).map((c) => ({ x: c.x / M.k, y: c.y / M.k, r: c.R / HEX_TO_DISC / M.k, hr: c.R / M.k, score: Math.round(c.s * 1000) / 1000, by: "hexágono (sem tinta)", hex: true }));
+  }
+
   // All symbols in the photo. Works on a copy whose long side is `work` px; radii from rMin to rMax (fractions of the long
   // side), so a stack photographed from near or far is found the same way.
   function detectSymbols(img, opts = {}) {
-    const work = opts.work || 1000, k = Math.min(1, work / Math.max(img.width, img.height)), M = maps(img, k), long = Math.max(M.w, M.h);
+    const work = opts.work || 1000, k = Math.min(1, work / Math.max(img.width, img.height)), M = maps(img, k, opts), long = Math.max(M.w, M.h);
     const rMin = Math.max(4, (opts.rMin || 0.006) * long), rMax = (opts.rMax || 0.035) * long, cand = [];
     for (let R = rMin; R <= rMax; R *= 1.12) {
       const step = Math.max(1, Math.floor(R / 4));
@@ -213,13 +247,15 @@
         // with two or more steps known, the next one must be like them (a fan's steps are even): the row cannot run on
         // into the front card's own text box
         const steps = chain.slice(1).map((c, i) => Math.hypot(c.x - chain[i].x, c.y - chain[i].y)), ms = steps.length >= 2 ? median(steps) : 0;
-        const lo = ms ? 0.7 * ms : nb ? 0.6 * st : 1.3 * R, hi = ms ? 1.4 * ms : nb ? 1.7 * st : 4.6 * R;
+        // a lone symbol has no step of its own: the other stacks' steps (relative to the symbol's size) bound it
+        const g = opts.stepR ? opts.stepR * R : 0;
+        const lo = ms ? 0.7 * ms : nb ? 0.6 * st : g ? 0.6 * g : 1.3 * R, hi = ms ? 1.4 * ms : nb ? 1.7 * st : g ? 1.6 * g : 4.6 * R;
         for (let y = Math.round(e.y - hi); y <= e.y + hi; y++) for (let x = Math.round(e.x - hi); x <= e.x + hi; x++) {
           const dx = x - e.x, dy = y - e.y, d = Math.hypot(dx, dy); if (d < lo || d > hi) continue;
           if (dir && (dx * dir[0] + dy * dir[1]) / (d * st) < cone) continue;
           if (x < R || y < R || x >= M.w - R || y >= M.h - R) continue;
           if (chain.some((m) => Math.hypot(m.x - x, m.y - y) < 1.6 * R)) continue;
-          const v = ncc(T, patch(at, x, y, R, F)); if (v >= thr) cands.push({ x, y, v, d, head });
+          const v = ncc(T, patch(at, x, y, R, F)); if (v >= (chain.length > 1 ? thr : Math.max(thr, opts.nccLone ?? 0.7))) cands.push({ x, y, v, d, head });
         }
         // local maxima (one per symbol), then the nearest of them
         cands.sort((a, b) => b.v - a.v); const peaks = [];
@@ -258,6 +294,9 @@
   // stacks' ones: a willpower shield, a round shape on the playmat).
   function scan(img, opts = {}) {
     const sym = detectSymbols(img, { ...opts, withMaps: true }), M = sym.maps;
+    // a second pass with the gold of a warm, dim light (lamp light: redder, more saturated, darker); its symbols join
+    // where the neutral pass found none
+    if (opts.warm !== false) for (const q of detectSymbols(img, { ...opts, gold: opts.warmGold || WARM_GOLD })) if (q.score >= (opts.warmMin ?? 0.55) && !sym.some((p) => Math.hypot(p.x - q.x, p.y - q.y) < 1.1 * Math.max(p.r, q.r))) sym.push({ ...q, by: "cor (luz quente)" });
     let rows = groupStacks(sym, opts);
     rows = mergeRows(rows);
     const multi = rows.filter((r) => r.count >= 2), rRef = median(multi.length ? multi.map((r) => r.r) : rows.map((r) => r.r));
@@ -265,9 +304,15 @@
     const stacks = [], stray = [];
     // a stack needs at least one symbol that passed the colour test clearly (the shapes on a playmat or in a text box
     // that look a little like a symbol do not); one-symbol stacks too
-    for (const r of rows) (fits(r) && Math.max(...r.symbols.map((q) => q.score || 0)) >= (opts.stackScore ?? 0.6) ? stacks : stray).push(r);
+    for (const r of rows) (fits(r) && Math.max(...r.symbols.map((q) => q.score || 0)) >= (opts.stackScore ?? 0.55) ? stacks : stray).push(r);
     // grow each stack; a stack that grew into another one's symbols is the same stack
-    const grown = stacks.map((r) => growRow(M, r, opts)), done = [];
+    // uninkable cards: their hexagons, in rows of at least two (one alone is too easy to mistake), at the gold discs' size
+    if (opts.hex !== false && rRef > 0) {
+      const hx = detectHex(M, rRef * M.k, sym, opts);
+      for (const r of mergeRows(groupStacks(hx, opts))) (r.count >= 2 && fits(r) ? stacks : stray).push(r);
+    }
+    const multiSteps = stacks.filter((r) => r.count >= 2 && r.step && r.r).map((r) => r.step / r.r), stepR = multiSteps.length ? median(multiSteps) : 0;
+    const grown = stacks.map((r) => growRow(M, r, { stepR, ...opts })), done = [];
     for (const g of grown.sort((a, b) => b.count - a.count)) if (!done.some((d) => g.symbols.some((q) => d.symbols.some((p) => Math.hypot(p.x - q.x, p.y - q.y) < 1.6 * d.r)))) done.push(g);
     done.sort((a, b) => a.center[1] - b.center[1] || a.center[0] - b.center[0]);
     return { symbols: sym.slice(), stacks: done, stray, rRef, work: { w: M.w, h: M.h, k: M.k } };
@@ -445,7 +490,8 @@
       const id = named[0];
       if (cands.includes(id)) return { ...base, id, by: "código + arte", confidence: "alta" };
       if (!artSure) return { ...base, id, by: "código", confidence: "média", note: "identificada pelo código; a arte não confirmou" };
-      return { ...base, id: top.id, by: "arte", confidence: "baixa", alt: id, note: `o código lido (${id}) e a arte apontam cartas diferentes: confira` };
+      // code and clear art disagree: no card until the person picks one of the two (never a low-confidence guess)
+      return { ...base, id: null, by: "arte", confidence: "baixa", alt: id, options: [top.id, id], note: `o código lido (${id}) e a arte apontam cartas diferentes: escolha` };
     }
     // 3: partial readings choose among the art's candidates
     const allText = (texts || []).join(" | "), nums = numbersIn(allText), sets = setsIn(allText);
@@ -464,10 +510,15 @@
     // same art in several printings and no code to tell them apart: no card until the person picks the printing
     // (a guess here would put copies of the wrong printing in the list)
     if (top && group) return { ...base, id: null, by: "arte", confidence: "baixa", options: group, note: "mesma arte em várias impressões e código ilegível: escolha a impressão" };
-    if (top) return { ...base, id: top.id, by: "arte", confidence: "baixa", options: [...new Set((art || []).map((c) => c.id).filter(Boolean))].slice(0, 5), note: "código ilegível e arte incerta: confira" };
+    // unsure art and no code: candidates only — a low-confidence guess would still be a fabricated match
+    if (top) return { ...base, id: null, by: "arte", confidence: "baixa", options: [...new Set((art || []).map((c) => c.id).filter(Boolean))].slice(0, 5), note: "código ilegível e arte incerta: escolha a carta" };
     return { ...base, id: null, by: null, confidence: "nenhuma", note: "não identificada: escolha a carta" };
   }
 
-  const API = { CARD, maps, symbolScore, detectSymbols, groupStacks, mergeRows, extendRow, growRow, scan, cardQuad, frontHypotheses, withMargin, artHypotheses, numbersIn, setsIn, lev, codeStrips, readCode, CODE_STRIPS, refineQuad, ocrImages, codeLine, cropRows, decideCard, patch, sampler, ncc };
+  // a lone "symbol" whose card the art cannot place at all is most likely not a card (the playmat's logo, a print on a
+  // sleeve): the page leaves it out of the list until the person includes it
+  function likelyNoCard(stack, art, opts = {}) { const top = (art || [])[0]; return stack.count === 1 && (!top || top.score < (opts.noCardArt ?? 0.53)); }
+
+  const API = { likelyNoCard, CARD, maps, symbolScore, hexScore, detectHex, detectSymbols, groupStacks, mergeRows, extendRow, growRow, scan, cardQuad, frontHypotheses, withMargin, artHypotheses, numbersIn, setsIn, lev, codeStrips, readCode, CODE_STRIPS, refineQuad, ocrImages, codeLine, cropRows, decideCard, patch, sampler, ncc };
   root.INKWELL_BATCH = API;
 })(typeof window !== "undefined" ? window : globalThis);

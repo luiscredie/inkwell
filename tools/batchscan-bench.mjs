@@ -22,6 +22,7 @@ const D = new Int8Array(bin.buffer, bin.byteOffset, bin.length), n = meta.ids.le
 for (let i = 0; i < n; i++) { let q = 0; for (let k = i * dims; k < (i + 1) * dims; k++) q += D[k] * D[k]; norm[i] = Math.sqrt(q); }
 E.use({ ids: meta.ids, D, dims, n, norm });
 const CAT = new Map(JSON.parse(fs.readFileSync(ROOT + 'site/data/cards.json', 'utf8').replace(/^﻿/, '')).cards.map((c) => [c.card_id, c.name_en]));
+const SCANOPTS = process.env.BATCH_OPTS ? JSON.parse(process.env.BATCH_OPTS) : {};   // experiments only
 const has = (id) => CAT.has(id), truth = JSON.parse(fs.readFileSync(opt('--truth') || ROOT + 'tools/batchscan-truth.json', 'utf8'));
 
 // minimal PNG writer, for the OCR
@@ -64,20 +65,21 @@ function decode(file) {   // RGBA, EXIF orientation applied, long side ≤ 2600 
 const report = { created: new Date().toISOString(), ocr: !!ocr, photos: [] };
 for (const ph of truth.photos) {
   const file = path.join(DIR, ph.file); if (!fs.existsSync(file)) { report.photos.push({ file: ph.file, missing: true }); continue; }
-  const img = decode(file), t0 = Date.now(), res = B.scan(img), stacks = [];
+  const img = decode(file), t0 = Date.now(), res = B.scan(img, SCANOPTS), stacks = [];
   for (const st of res.stacks) {
     const H = B.artHypotheses(img, st, { quick: (p) => E.identify(p, [[1, 0, 0], [0.93, 0, 0], [1.07, 0, 0]]), full: (p) => E.identifyPocket(p, { detrend: true }) }, PS.warp, { full: 3 });
     const texts = H[0] ? await readCodes(img, H[0].card) : [];
     const dec = B.decideCard(texts, H.map((h) => ({ id: h.id, score: h.score, group: h.group })), has, PS.parseCollector);
+    if (B.likelyNoCard(st, H.map((h) => ({ id: h.id, score: h.score })))) continue;   // the page leaves these out (the person can include them)
     const cx = st.symbols.reduce((a, q) => a + q.x, 0) / st.symbols.length / img.width, cy = st.symbols.reduce((a, q) => a + q.y, 0) / st.symbols.length / img.height;
-    stacks.push({ count: st.count, uncertain: st.uncertain, center: [+cx.toFixed(3), +cy.toFixed(3)], id: dec.id, by: dec.by, confidence: dec.confidence, options: dec.options || null, art: H[0] ? H[0].id : null, read: texts.filter((x) => /\d{2}/.test(x)).slice(0, 3) });
+    stacks.push({ count: st.count, uncertain: st.uncertain, center: [+cx.toFixed(3), +cy.toFixed(3)], id: dec.id, by: dec.by, confidence: dec.confidence, options: dec.options || null, art: H[0] ? H[0].id : null, artScore: H[0] ? +H[0].score.toFixed(3) : null, read: texts.filter((x) => /\d{2}/.test(x)).slice(0, 3) });
   }
   const ms = Date.now() - t0, used = new Set(), rows = [];
   for (const t of ph.stacks) {
     const [x0, y0, x1, y1] = t.region, k = stacks.findIndex((s, i) => !used.has(i) && s.center[0] >= x0 && s.center[0] <= x1 && s.center[1] >= y0 && s.center[1] <= y1);
     if (k >= 0) used.add(k);
     const s = stacks[k];
-    rows.push({ truth: { id: t.id, qty: t.qty }, found: !!s, id: s ? s.id : null, qty: s ? s.count : null, idRight: !!s && s.id === t.id, idUndecided: !!s && !s.id, qtyRight: !!s && s.count === t.qty, by: s ? s.by : null, confidence: s ? s.confidence : null, uncertain: s ? s.uncertain : null, read: s ? s.read : [] });
+    rows.push({ truth: { id: t.id, qty: t.qty }, found: !!s, artScore: s ? s.artScore : null, id: s ? s.id : null, qty: s ? s.count : null, idRight: !!s && s.id === t.id, idUndecided: !!s && !s.id, qtyRight: !!s && s.count === t.qty, by: s ? s.by : null, confidence: s ? s.confidence : null, uncertain: s ? s.uncertain : null, read: s ? s.read : [] });
   }
   const falseStacks = stacks.filter((_, i) => !used.has(i));
   report.photos.push({ file: ph.file, size: `${img.width}x${img.height}`, ms, rows, falseStacks });

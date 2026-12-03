@@ -170,6 +170,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:6px 4px;b
         if (st.art) { say(`Pilha ${st.i + 1} de ${stacks.length}: lendo o código de colecionador…`); await tick(); texts = (await readCodes(img, st.art.card)).texts; }
         const art = H.map((h) => ({ id: h.id, score: h.score, group: h.group }));
         st.dec = B.decideCard(texts, art, has, PS.parseCollector); st.id = st.dec.id; st.texts = texts;
+        if (B.likelyNoCard(st.s, art)) { st.on = false; st.dec = { ...st.dec, note: "não parece uma carta (logo do tapete?): fora da lista; toque em Incluir pilha se for" }; }
         prog(0.25 + (0.6 * (st.i + 1)) / stacks.length); drawPhoto(); renderStacks(); await tick();
       }
       prog(1); say(`Pronto em ${((performance.now() - shot.t0) / 1000).toFixed(1)} s: ${stacks.length} pilha(s). Confira cada uma; o que estiver marcado em laranja pede atenção.`);

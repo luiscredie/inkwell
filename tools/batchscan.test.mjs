@@ -123,9 +123,9 @@ test('code and art agree: high confidence', () => {
   const d = B.decideCard(['111/204 · EN · 14'], art(['LOR14-111', 0.85], ['LOR10-57', 0.6]), has, PS.parseCollector);
   assert.deepEqual([d.id, d.confidence], ['LOR14-111', 'alta']);
 });
-test('a clear code against clear art of another card: the art\'s card, low confidence, both shown', () => {
+test('a clear code against clear art of another card: no card, both offered', () => {
   const d = B.decideCard(['10/204 · EN · 14'], art(['LOR14-111', 0.85], ['LOR10-57', 0.6]), has, PS.parseCollector);
-  assert.deepEqual([d.id, d.confidence, d.alt], ['LOR14-111', 'baixa', 'LOR14-10']);
+  assert.deepEqual([d.id, d.confidence, d.options], [null, 'baixa', ['LOR14-111', 'LOR14-10']]);
 });
 test('a code alone decides when the art is unsure', () => {
   const d = B.decideCard(['117/204 · EN · 14'], art(['LOR3-5', 0.55], ['LOR4-9', 0.53]), has, PS.parseCollector);
@@ -151,9 +151,9 @@ test('no code, clear art: the art\'s card, said so; nothing at all: not identifi
   const n = B.decideCard([], [], has, PS.parseCollector);
   assert.deepEqual([n.id, n.confidence], [null, 'nenhuma']);
 });
-test('unsure art and no code: low confidence, options offered', () => {
+test('unsure art and no code: no card is named (never a low-confidence guess), options offered', () => {
   const d = B.decideCard([], art(['LOR1-146', 0.62], ['LOR4-34', 0.6]), has, PS.parseCollector);
-  assert.equal(d.confidence, 'baixa'); assert.ok(d.options.length >= 2);
+  assert.equal(d.id, null); assert.equal(d.confidence, 'baixa'); assert.ok(d.options.length >= 2);
 });
 
 // ---------- geometry ----------
@@ -171,4 +171,38 @@ test('the front card lies below its symbol, portrait, for every direction tried'
 test('options never repeat a card (several hypotheses can land on the same printing)', () => {
   const d = B.decideCard([], [{ id: 'LOR14-136', score: 0.5 }, { id: 'LOR14-136', score: 0.48 }, { id: 'LOR10-135', score: 0.4 }], has, PS.parseCollector);
   assert.deepEqual(d.options, [...new Set(d.options)]);
+});
+
+// ---------- uninkable cards, warm light, lone cards, the playmat's logo ----------
+// an uninkable card's symbol: a thin gold hexagon outline, dark inside, the white cost in the middle
+function hexSymbol(img, cx, cy, R) {   // R: the gold disc's radius on the same photo; the hexagon is about half of it
+  const Rh = R * 0.5, hexD = (x, y) => { const dx = Math.abs(x - cx), dy = Math.abs(y - cy); return Math.max(dy / 0.866, dx + dy * 0.577); };
+  fill(img, (x, y) => Math.hypot(x - cx, y - cy) <= Rh * 1.7, [24, 20, 26]);   // on the card's dark frame
+  fill(img, (x, y) => { const d = hexD(x, y); return d <= Rh && d >= Rh - 2; }, [214, 184, 120]);
+  fill(img, (x, y) => Math.abs(y - cy) <= Rh * 0.14 && Math.abs(x - cx) <= Rh * 0.32, [240, 240, 240]);
+}
+function hexFan(img, x, y, n, { R = 18, step = 52 } = {}) {
+  for (let i = n - 1; i >= 0; i--) { const cx = x + step * i; card(img, cx, y, R, [1, 0]); hexSymbol(img, cx, y, R); }
+}
+test('uninkable cards (a thin hexagon, no gold disc) are found and counted next to inkable stacks', () => {
+  const img = canvas(1000, 700, 5); fan(img, 300, 100, 4); hexFan(img, 300, 400, 3);
+  const st = B.scan(img).stacks;
+  assert.deepEqual(st.map((s) => s.count), [4, 3]);
+  assert.ok(st[1].symbols.some((q) => /hexágono/.test(q.by)));
+});
+test('warm, dim light: the darker, redder gold is still found', () => {
+  const img = canvas(800, 500, 6); fan(img, 250, 150, 5);
+  for (let i = 0; i < img.data.length; i += 4) { img.data[i] *= 0.78; img.data[i + 1] *= 0.62; img.data[i + 2] *= 0.42; }
+  assert.deepEqual(B.scan(img, { warm: false }).stacks.map((s) => s.count), []);   // the neutral gold alone misses it
+  assert.deepEqual(B.scan(img).stacks.map((s) => s.count), [5]);
+});
+test('a lone card next to fans stays one card (its row does not grow into the noise)', () => {
+  const img = canvas(1000, 700, 7); fan(img, 300, 100, 5); card(img, 300, 420, 18); symbol(img, 300, 420, 18);
+  assert.deepEqual(B.scan(img).stacks.map((s) => s.count).sort(), [1, 5]);
+});
+test('a lone symbol the art cannot place is left out; a fan never is', () => {
+  assert.equal(B.likelyNoCard({ count: 1 }, [{ id: 'LOR3-100', score: 0.49 }]), true);
+  assert.equal(B.likelyNoCard({ count: 1 }, []), true);
+  assert.equal(B.likelyNoCard({ count: 1 }, [{ id: 'LOR12-131', score: 0.63 }]), false);
+  assert.equal(B.likelyNoCard({ count: 3 }, [{ id: 'LOR3-100', score: 0.3 }]), false);
 });
