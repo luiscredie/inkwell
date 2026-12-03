@@ -56,8 +56,15 @@ window.INKWELL_NO_STORE_MSG = "Your games appear here after you sign in.";
     "depends on a choice the engine made": "depende de uma escolha feita pelo motor", "depends on text not modelled: {list}": "depende de texto não modelado: {list}",
     "and {n} more": "e mais {n}",
     "The threat was left without an answer, and the cards in play had one.": "A ameaça ficou sem resposta, e as cartas em jogo tinham uma.",
-    "No answer with the cards in play. This is not a decision error: there was no defence on the board.": "Nenhuma resposta com as cartas em jogo. Não é erro de decisão: não havia defesa no tabuleiro.",
-    "Inconclusive: the answers found depend on text the engine does not model or on a choice it made.": "Inconclusivo: as respostas encontradas dependem de texto que o motor não modela ou de uma escolha feita por ele.",
+    "No defence found among the actions analysed (quests and challenges by your characters in play). Not treated as a decision error.": "Nenhuma defesa encontrada entre as ações analisadas (quests e desafios dos seus personagens em jogo). Não é tratado como erro de decisão.",
+    "{list}: text not modelled by the engine, so they may have had other options.": "{list}: texto não modelado pelo motor; pode haver outras opções.",
+    "the lore of {list} is not known (text not modelled, never seen questing)": "o lore de {list} não é conhecido (texto não modelado, nunca visto em quest)",
+    "Inconclusive: the answers found depend on {why}.": "Inconclusivo: as respostas encontradas dependem de {why}.",
+    "text the engine does not model ({list})": "texto que o motor não modela ({list})", "a choice the engine made": "uma escolha feita pelo motor",
+    "Up to {n} counting each character at the most it was seen questing for.": "Até {n} contando cada personagem pelo maior lore com que foi visto em quest.",
+    "{c}: probably banished (damage at or above willpower), not in the log": "{c}: provavelmente banido (dano igual ou acima da resistência), sem registro",
+    "a card with damage at or above its willpower and no banish recorded": "uma carta com dano igual ou acima da resistência e sem banimento registrado",
+    "Engine coverage: {a}. Missing information: {b}.": "Cobertura do motor: {a}. Falta de informação: {b}.",
     "Inconclusive: the search stopped at its limit.": "Inconclusivo: a busca parou no limite.",
     "You answered it: after your turn the opponent could reach {n}.": "Você respondeu: depois do seu turno o adversário alcançava {n}.",
     "You won before the opponent's turn.": "Você venceu antes do turno do adversário.",
@@ -1319,7 +1326,8 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
   }
   const THR_GAP = { unresolved_play: "a card entered play without a resolved name", unknown_card: "a card unknown to the catalogue", shift_target_missing: "a Shift whose target is not in the log",
     quest_without_entry: "a quest by a card never seen entering play", challenge_card_missing: "a challenge with a card not found", singer_missing: "a singer not found",
-    damage_target_missing: "damage to a card not found", banish_without_entry: "a banish of a card not found", left_play_unrecorded: "a card left play without the log saying which" };
+    damage_target_missing: "damage to a card not found", banish_without_entry: "a banish of a card not found", left_play_unrecorded: "a card left play without the log saying which",
+    implied_banish: "a card with damage at or above its willpower and no banish recorded" };
   function threatHtml(f) {
     const nm = (id) => cardName(id);
     const head = { demonstrable: "Demonstrable win for the opponent next turn", concrete: "Concrete threat: the cards in play reach 20" };
@@ -1327,7 +1335,8 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
       : f.kind === "hypothetical" ? Tx("Hypothetical risk: {n} lore short with the cards in play", { n: f.gap }) : Tx(head[f.level]);
     const parts = f.counted.map((c) => `${nm(c.card_id)} +${c.lore}${c.confirmed ? "" : ` (${Tx("not seen in the last two turns")})`}`);
     const ev = parts.length ? Tx("Opponent at {l} lore. In play for their next turn: {list} = {r}.", { l: f.opp_lore, list: parts.join(", "), r: f.reach }) : Tx("Opponent at {l} lore, nothing in play that quests.", { l: f.opp_lore });
-    const why = f.level === "concrete" ? [...new Map(f.doubts.bad.map((b) => [b.card_id + b.why, Tx({ text_not_modelled: "{c}: text not modelled by the engine", state_uncertain: "{c}: state not certain from the log", not_in_engine: "{c}: not in the engine's catalogue" }[b.why], { c: nm(b.card_id) })])).values(),
+    const evHigh = f.reach_high > f.reach ? " " + Tx("Up to {n} counting each character at the most it was seen questing for.", { n: f.reach_high }) : "";
+    const why = f.level === "concrete" ? [...new Map(f.doubts.bad.map((b) => [b.card_id + b.why, Tx({ text_not_modelled: "{c}: text not modelled by the engine", state_uncertain: "{c}: state not certain from the log", not_in_engine: "{c}: not in the engine's catalogue", likely_banished: "{c}: probably banished (damage at or above willpower), not in the log" }[b.why], { c: nm(b.card_id) })])).values(),
       ...f.doubts.gaps.map((k) => Tx(THR_GAP[k] || k)), ...(f.reach_confirmed < f.reach && !f.doubts.bad.length && !f.doubts.gaps.length ? [Tx("not seen in the last two turns")] : [])] : [];
     const step = (a) => ({ quest: () => Tx("quest {c}", { c: nm(a.card_id) }), challenge: () => Tx("{c} challenges {t}", { c: nm(a.card_id), t: nm(a.target) }), play: () => Tx("play {c}", { c: nm(a.card_id) }),
       shift: () => Tx("shift {c}", { c: nm(a.card_id) }), sing: () => Tx("sing {c}", { c: nm(a.card_id) }), activate: () => Tx("ability of {c}", { c: nm(a.card_id) }) }[a.kind]?.() || a.kind);
@@ -1336,16 +1345,22 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
     if (f.alternatives) {
       const L = f.alternatives.lines;
       alt = L.length ? `<p>${Tx("Checked by the engine from the start of your turn (your characters in play; cards in hand are not recorded and are not tried):")}</p><ul data-testid="threat-lines">${L.map((l) =>
-        `<li>${esc(l.steps.map(step).join(" → ") || "—")}: ${esc(l.goal === "win" ? Tx("you reach {n}: you win first", { n: l.my_lore }) : Tx("the opponent can reach only {n}", { n: l.opp_reach }))}${l.choices ? ` <i>(${esc(Tx("depends on a choice the engine made"))})</i>` : ""}${l.notModelled.length ? ` <i>(${esc(Tx("depends on text not modelled: {list}", { list: l.notModelled.map(nm).join(", ") }))})</i>` : ""}</li>`).join("")}${f.alternatives.total > L.length ? `<li class="muted">${esc(Tx("and {n} more", { n: f.alternatives.total - L.length }))}</li>` : ""}</ul>` : "";
+        `<li>${esc(l.steps.map(step).join(" → ") || "—")}: ${esc(l.goal === "win" ? Tx("you reach {n}: you win first", { n: l.my_lore }) : Tx("the opponent can reach only {n}", { n: l.opp_reach }))}${l.choices ? ` <i>(${esc(Tx("depends on a choice the engine made"))})</i>` : ""}${l.notModelled.length ? ` <i>(${esc(Tx("depends on text not modelled: {list}", { list: l.notModelled.map(nm).join(", ") }))})</i>` : ""}${(l.unseenLore || []).length ? ` <i>(${esc(Tx("the lore of {list} is not known (text not modelled, never seen questing)", { list: l.unseenLore.map(nm).join(", ") }))})</i>` : ""}</li>`).join("")}${f.alternatives.total > L.length ? `<li class="muted">${esc(Tx("and {n} more", { n: f.alternatives.total - L.length }))}</li>` : ""}</ul>` : "";
     }
     const verdict = { unanswered_with_answer: "The threat was left without an answer, and the cards in play had one.",
-      no_answer_found: "No answer with the cards in play. This is not a decision error: there was no defence on the board.",
-      inconclusive: f.alternatives?.partial ? "Inconclusive: the search stopped at its limit." : "Inconclusive: the answers found depend on text the engine does not model or on a choice it made.",
+      no_answer_found: "No defence found among the actions analysed (quests and challenges by your characters in play). Not treated as a decision error.",
+      inconclusive: "Inconclusive: the search stopped at its limit.",
       won_first: "You won before the opponent's turn.", depends_on_hidden: "It depends on cards not seen (hand, draws: Shift, songs, effects). Not judged as a decision.",
       not_on_board: "The board recorded at the end of your turn did not reach 20." }[f.verdict];
-    const vtext = f.verdict === "answered" ? Tx("You answered it: after your turn the opponent could reach {n}.", { n: f.after?.reach }) : Tx(verdict);
+    let vtext = f.verdict === "answered" ? Tx("You answered it: after your turn the opponent could reach {n}.", { n: f.after?.reach }) : Tx(verdict);
+    if (f.verdict === "inconclusive" && !f.alternatives.partial) {
+      const L = f.alternatives.lines, nmod = [...new Set(L.flatMap((l) => [...l.notModelled, ...(l.unseenLore || [])]))];
+      vtext = Tx("Inconclusive: the answers found depend on {why}.", { why: [nmod.length ? Tx("text the engine does not model ({list})", { list: nmod.map(nm).join(", ") }) : "", L.some((l) => l.choices) ? Tx("a choice the engine made") : ""].filter(Boolean).join("; ") });
+    }
+    if (f.verdict === "no_answer_found" && f.alternatives.mineUnmodelled?.length) vtext += " " + Tx("{list}: text not modelled by the engine, so they may have had other options.", { list: f.alternatives.mineUnmodelled.map(nm).join(", ") });
     const out = f.outcome.opp_won ? Tx("Next turn the opponent won.") : f.outcome.opp_lore_after != null ? Tx("Next turn the opponent reached {n}.", { n: f.outcome.opp_lore_after }) : "";
-    return `<b class="h">${esc(title)}</b><p data-testid="threat-evidence">${esc(ev)}</p>${why.length ? `<p class="muted">${esc(Tx("Why not demonstrable:"))} ${esc(why.join("; "))}.</p>` : ""}
+    const split = f.level === "concrete" ? `<p class="muted small" data-testid="threat-doubt-split">${esc(Tx("Engine coverage: {a}. Missing information: {b}.", { a: f.doubts.coverage, b: f.doubts.information }))}</p>` : "";
+    return `<b class="h">${esc(title)}</b>${split}<p data-testid="threat-evidence">${esc(ev + evHigh)}</p>${why.length ? `<p class="muted">${esc(Tx("Why not demonstrable:"))} ${esc(why.join("; "))}.</p>` : ""}
       <p data-testid="threat-decision">${esc(dec)}</p>${alt}<p data-testid="threat-verdict"><b>${esc(vtext)}</b></p>${out ? `<p class="muted">${esc(out)}</p>` : ""}`;
   }
   async function checkThreats(log, el, g) {

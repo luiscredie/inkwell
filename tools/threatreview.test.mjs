@@ -202,6 +202,66 @@ const find = (r, turn) => r.findings.find((f) => f.turn === turn);
   t('U: ambiguous copy: concrete', f?.level === 'concrete' && f?.doubts.bad.some((b) => b.why === 'state_uncertain'), f);
 }
 
+// ---------- regressions from the validation on real games (docs/coach-ameacas-validacao.md) ----------
+{   // R1 (real game, card ids only): one challenge left the opponent at 20 by the lore Lilo was seen questing for (2, printed 1).
+    // Before the fix the page said "had an answer" with that one challenge. Now: no line is "verified"; the two-challenge
+    // answer goes through Gaetan Moliere, whose text is not modelled: inconclusive.
+  const c = (by, card_id, target, d, k) => chal(by, card_id, target, d, k);
+  const turns = [
+    T(1, 'p2', [play('p2', 'LOR13-180')], 0, 0), T(2, 'p1', [play('p1', 'LOR11-89')], 0, 0),
+    T(3, 'p2', [play('p2', 'LOR11-195'), quest('p2', 'LOR13-180', 1)], 0, 1),
+    T(4, 'p1', [play('p1', 'LOR3-90'), c('p1', 'LOR11-89', 'LOR13-180', 2, 1)], 0, 1),
+    T(5, 'p2', [{ by: 'p2', type: 'shift', card_id: 'LOR13-31', targets: ['LOR13-180'] }, quest('p2', 'LOR13-31', 3), quest('p2', 'LOR11-195', 2)], 0, 6),
+    T(6, 'p1', [play('p1', 'LOR14-178'), c('p1', 'LOR3-90', 'LOR11-195', 0, 1), c('p1', 'LOR11-89', 'LOR11-195', 2, 1), banish('p1', 'LOR11-89'), banish('p2', 'LOR11-195')], 0, 6),
+    T(7, 'p2', [play('p2', 'LOR11-13'), play('p2', 'LOR11-13'), play('p2', 'LOR11-2')], 0, 6),
+    T(8, 'p1', [play('p1', 'LOR12-80')], 0, 6),
+    T(9, 'p2', [play('p2', 'LOR12-22'), play('p2', 'LOR11-3'), quest('p2', 'LOR11-2', 2), quest('p2', 'LOR13-31', 3), quest('p2', 'LOR11-13', 1), quest('p2', 'LOR11-13', 1)], 0, 13),
+    T(10, 'p1', [c('p1', 'LOR12-80', 'LOR11-2', 2, 2), banish('p2', 'LOR11-2'), c('p1', 'LOR14-178', 'LOR11-13', 6, 2), banish('p2', 'LOR11-13'), quest('p1', 'LOR3-90', 1)], 2, 13),
+    T(11, 'p2', [quest('p2', 'LOR13-31', 3), quest('p2', 'LOR11-13', 1), quest('p2', 'LOR12-22', 2), quest('p2', 'LOR11-3', 1)], 2, 20),
+  ];
+  const f = find(TH.review(game(turns, 'p2'), cat), 10);
+  t('R1: threat, concrete', f?.kind === 'threat' && f?.level === 'concrete' && f?.reach === 20, f);
+  t('R1: never "had an answer"', f?.verdict === 'inconclusive', f?.verdict);
+  const one = (f?.alternatives.lines || []).find((l) => l.steps.length === 1 && l.goal === 'defend');
+  t('R1: one challenge is not an answer (20 by observed lore)', !one, f?.alternatives.lines);
+  const two = (f?.alternatives.lines || []).find((l) => l.steps.some((s) => s.target === 'LOR13-31') && l.steps.some((s) => s.card_id === 'LOR12-80'));
+  t('R1: the two-challenge answer is shown and flagged', two && two.notModelled.includes('LOR12-80') && two.opp_reach < 20, f?.alternatives.lines);
+}
+{   // R2: damage at or above willpower with no banish recorded, and the card never acts again: out of the low estimate,
+    // in the high one, said
+  const turns = base(); turns[4] = T(5, 'p1', [chal('p1', MAUI, STITCH, 8, 4)], 0, 12); turns[5] = T(6, 'p2', [quest('p2', HANS, 3)], 0, 15);
+  const f = find(TH.review(game([...turns, T(7, 'p1', [], 0, 15)]), cat), 7);
+  t('R2: Stitch most likely banished: low 18, high 21', f?.reach === 18 && f?.reach_high === 21, f && [f.reach, f.reach_high]);
+  t('R2: said as missing information', f?.doubts.bad.some((b) => b.card_id === STITCH && b.why === 'likely_banished') && f?.doubts.information > 0);
+}
+{   // R3: an unmodelled character seen questing for more than its printed lore: the high estimate uses what was seen
+  const turns = base(); turns[1] = T(2, 'p2', [play('p2', STITCH), play('p2', ARIEL)], 0, 9);
+  turns[5] = T(6, 'p2', [quest('p2', STITCH, 3), quest('p2', HANS, 3), quest('p2', ARIEL, 4)], 0, 13);
+  const f = find(TH.review(game([...turns, T(7, 'p1', [], 0, 13)]), cat), 7);
+  t('R3: observed 4 > printed 2', f?.reach === 21 && f?.reach_high === 23 && f?.counted.find((x) => x.card_id === ARIEL)?.observed === 4, f && [f.reach, f.reach_high]);
+  t('R3: coverage counted apart from information', f?.doubts.coverage >= 1);
+}
+{   // R4: no defence found, but one of your characters is not modelled: said with the verdict
+  const turns = base([MINNIE, ARIEL]); turns[5] = T(6, 'p2', [quest('p2', STITCH, 3), quest('p2', HANS, 3)], 0, 17);
+  const f = find(TH.review(game([...turns, T(7, 'p1', [], 0, 17)]), cat), 7);
+  t('R4: no defence found', f?.verdict === 'no_answer_found', f?.alternatives);
+  t('R4: your unmodelled character is named', f?.alternatives.mineUnmodelled.includes(ARIEL), f?.alternatives.mineUnmodelled);
+}
+
+{   // R5: an answer that leaves an unmodelled opponent character never seen questing: its lore is unknown, so not "verified"
+  const turns = base(); turns[5] = T(6, 'p2', [play('p2', ARIEL), quest('p2', STITCH, 3), quest('p2', HANS, 3)], 0, 13);
+  const f = find(TH.review(game([...turns, T(7, 'p1', [quest('p1', MAUI, 3)], 3, 13)]), cat), 7);
+  const l = (f?.alternatives.lines || []).find((x) => x.goal === 'defend');
+  t('R5: the line names the unknown lore', l && l.unseenLore.includes(ARIEL), f?.alternatives.lines);
+  t('R5: inconclusive, not "had an answer"', f?.verdict === 'inconclusive', f?.verdict);
+}
+{   // R6 (real game J7): damage counted up to willpower, but the card quested afterwards: it is alive (the log missed
+    // a damage removal), counted again, and its state stays uncertain
+  const turns = base(); turns[4] = T(5, 'p1', [chal('p1', MAUI, STITCH, 8, 4)], 0, 12);
+  const f = find(TH.review(game([...turns, T(7, 'p1', [], 0, 15)]), cat), 7);   // turn 6 of base(): Stitch quests
+  t('R6: Stitch acted after the damage: counted (21)', f?.reach === 21, f && [f.reach, f.reach_high]);
+  t('R6: and uncertain', f?.level === 'concrete' && f?.doubts.bad.some((b) => b.card_id === STITCH && b.why === 'state_uncertain'), f?.doubts);
+}
 // ---------- a real duels.ink game (tools/fixtures/duels-game.json): no threat claimed against a game you won ----------
 {
   const log = JSON.parse(fs.readFileSync(new URL('./fixtures/duels-game.json', import.meta.url), 'utf8'));

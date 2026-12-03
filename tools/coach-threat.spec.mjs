@@ -90,7 +90,7 @@ test('no defence on the board is never called a mistake', async ({ page }) => {
   await page.getByTestId('threat-check').click();
   const b = box(page, 7);
   await expect(b).toHaveAttribute('data-verdict', 'no_answer_found');
-  await expect(b.getByTestId('threat-verdict')).toContainText('Não é erro de decisão');
+  await expect(b.getByTestId('threat-verdict')).toContainText('Nenhuma defesa encontrada entre as ações analisadas');
   await expect(b.getByTestId('threat-lines')).toHaveCount(0);
 });
 
