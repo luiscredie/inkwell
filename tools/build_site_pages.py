@@ -66,6 +66,11 @@ def coach_index(catalog: dict) -> dict:
     return {"generated_at": catalog.get("generated_at"), "cards": rows}
 
 
+def lote_index(catalog: dict) -> dict:
+    """Escanear lote (beta): [id, name, rarity, type] for every card (names for the stacks, search to correct them)."""
+    return {"cards": [[c["card_id"], c.get("name_en") or c["card_id"], c.get("rarity"), c.get("card_type")] for c in catalog["cards"]]}
+
+
 PAGES = {   # site dir -> card index it embeds
     "feed": site_index,   # the public home shows example profiles with card art
     "colecao": site_index,
@@ -81,6 +86,7 @@ PAGES = {   # site dir -> card index it embeds
     "amigos": site_index,   # Amigos: friends, their avatars (card art), what they share with me
     "eventos": None,   # Play Hub events near me + my community tables (rph-events edge function)
     "counter": None,   # the Lore Counter (offline app); its sw.js and manifest are plain files next to it
+    "lote": lote_index,   # Escanear lote (beta): many copies of several cards in one photo; a preview, nothing is saved
     "meta": None,      # Meta Scout: Most Played Cards from authorized tournament data (site/data/meta-scout/), or "unavailable"
 }
 
@@ -140,9 +146,10 @@ def render(name: str, catalog: dict) -> str:
     html = html.replace("/*@HANDLAB_JS@*/", (SRC / "handlab.js").read_text(encoding="utf-8"))
     html = html.replace("/*@OPENING_JS@*/", (SRC / "openingreview.js").read_text(encoding="utf-8"))
     html = html.replace("/*@THREAT_JS@*/", (SRC / "threatreview.js").read_text(encoding="utf-8"))
+    html = html.replace("/*@BATCHSCAN_JS@*/", (SRC / "batchscan.js").read_text(encoding="utf-8"))
     if PAGES[name]:
         html = html.replace("/*@CARD_INDEX@*/", json.dumps(PAGES[name](catalog), ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/"))
-    for marker in ("/*@CLOUD_JS@*/", "/*@SHELL_JS@*/", "/*@PICKER_JS@*/", "/*@AIPROMPT_JS@*/", "/*@COLLIMPORT_JS@*/", "/*@PAGESCAN_JS@*/", "/*@SCANENGINE_JS@*/", "/*@STILLCAPTURE_JS@*/", "/*@CARDLANG_JS@*/", "/*@DECKVIEW_JS@*/", "/*@HANDLAB_JS@*/", "/*@OPENING_JS@*/", "/*@THREAT_JS@*/", "/*@CARD_INDEX@*/"):
+    for marker in ("/*@CLOUD_JS@*/", "/*@SHELL_JS@*/", "/*@PICKER_JS@*/", "/*@AIPROMPT_JS@*/", "/*@COLLIMPORT_JS@*/", "/*@PAGESCAN_JS@*/", "/*@SCANENGINE_JS@*/", "/*@STILLCAPTURE_JS@*/", "/*@CARDLANG_JS@*/", "/*@DECKVIEW_JS@*/", "/*@HANDLAB_JS@*/", "/*@OPENING_JS@*/", "/*@THREAT_JS@*/", "/*@BATCHSCAN_JS@*/", "/*@CARD_INDEX@*/"):
         if marker in html:
             raise SystemExit(f"{name}: marker {marker} left unfilled")
     return site_html.hide_img_from_preloader(html)
