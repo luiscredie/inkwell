@@ -52,6 +52,11 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:6px 4px;b
 .confirm{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:14px}
 .small{font-size:13px;color:var(--mute)}
 @media (prefers-reduced-motion:reduce){.bar>i{transition:none}}
+  .guide { margin: 0 0 14px; border: 1px solid var(--line, #3a3640); border-radius: 12px; padding: 10px 14px; }
+  .guide summary { cursor: pointer; font-weight: 600; }
+  .guide-body svg { width: 100%; max-width: 360px; display: block; margin: 8px 0; }
+  .guide-body ol { margin: 6px 0; padding-left: 20px; line-height: 1.5; }
+  .guide-body li { margin: 4px 0; }
 </style>
 </head>
 <body>
@@ -68,6 +73,28 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:6px 4px;b
   <button class="btn" id="moreCodes" hidden></button>
 </header>
 <main>
+  <details class="guide" id="guide" open>
+    <summary>Como montar a foto</summary>
+    <div class="guide-body">
+      <svg viewBox="0 0 300 150" role="img" aria-label="Leque certo: cada símbolo de custo inteiro à vista; errado: símbolos cobertos">
+        <g fill="#2a2730" stroke="#8b8794" stroke-width="1"><rect x="20" y="10" width="64" height="90" rx="4"/><rect x="20" y="32" width="64" height="90" rx="4"/><rect x="20" y="54" width="64" height="90" rx="4"/></g>
+        <g fill="#d9b673" stroke="#6b5326"><circle cx="31" cy="21" r="7"/><circle cx="31" cy="43" r="7"/><circle cx="31" cy="65" r="7"/></g>
+        <text x="96" y="40" fill="var(--ink)" font-size="13">✓ cada símbolo</text><text x="96" y="56" fill="var(--ink)" font-size="13">inteiro à vista</text>
+        <g fill="#2a2730" stroke="#8b8794" stroke-width="1"><rect x="200" y="10" width="64" height="90" rx="4"/><rect x="200" y="19" width="64" height="90" rx="4"/><rect x="200" y="28" width="64" height="90" rx="4"/></g>
+        <g fill="#d9b673" stroke="#6b5326"><circle cx="211" cy="21" r="7"/></g>
+        <text x="232" y="136" fill="var(--doubt)" font-size="13" text-anchor="middle">✗ cobertos</text>
+      </svg>
+      <ol>
+        <li><b>Uma pilha por carta.</b> Todas as cópias da mesma carta num só leque.</li>
+        <li><b>Abra o leque numa direção</b>, deslocando cada carta o bastante para o <b>símbolo de custo</b> (canto de cima à esquerda) aparecer <b>inteiro</b>: uns 2 símbolos de distância. A carta da frente fica inteira, por cima: é pela arte dela que a carta é reconhecida.</li>
+        <li><b>Deixe espaço entre as pilhas</b> (um dedo basta). Cartas sozinhas também valem.</li>
+        <li><b>Luz difusa, sem reflexo</b> nas cartas. Reflexo de lâmpada e luz amarelada fraca fazem pilhas sumirem.</li>
+        <li><b>Foto de cima</b>, com o celular paralelo à mesa, todas as pilhas no quadro e nítidas. Use a foto <b>original</b>: uma foto reduzida (como a que vai por mensagem) perde pilhas.</li>
+        <li>Evite <b>desenhos dourados</b> do tapete perto das cartas: o logo já foi confundido com uma pilha.</li>
+      </ol>
+      <p class="small">A orientação da foto não importa. Mesmo assim, confira cada pilha antes de confirmar: nada é gravado sem a sua confirmação.</p>
+    </div>
+  </details>
   <div class="grid">
     <section aria-label="Foto">
       <div class="photo"><canvas id="photo" width="10" height="10" aria-label="Foto com as pilhas encontradas"></canvas></div>
@@ -163,7 +190,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:6px 4px;b
       const cv = document.createElement("canvas"); cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
       const cx = cv.getContext("2d", { willReadFrequently: true }); cx.imageSmoothingQuality = "high"; cx.drawImage(bmp, 0, 0, cv.width, cv.height);
       const img = cx.getImageData(0, 0, cv.width, cv.height);
-      $("moreCodes").hidden = true;
+      $("moreCodes").hidden = true; $("guide").open = false;
       shot = { cv, img, px: `${bmp.width}×${bmp.height}`, t0: performance.now() };
       $("photoInfo").textContent = `Foto ${bmp.width}×${bmp.height} (analisada em ${cv.width}×${cv.height})`;
       drawPhoto(); await tick();
@@ -179,7 +206,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:6px 4px;b
         if (B.likelyNoCard(st.s, art)) { st.on = false; st.dec = { ...st.dec, note: "não parece uma carta (logo do tapete?): fora da lista; toque em Incluir pilha se for" }; } };
       for (const st of stacks) {
         say(`Pilha ${st.i + 1} de ${stacks.length}: a carta da frente pela arte…`); await tick();
-        st.H = B.artHypotheses(img, st.s, { quick: (p) => SE.identify(p, [[1, 0, 0], [0.93, 0, 0], [1.07, 0, 0]]), full: (p) => SE.identifyPocket(p, { detrend: true }) }, PS.warp, { full: 3 });
+        st.H = B.artHypotheses(img, st.s, { screen: (p) => SE.identify(p, [[1, 0, 0]]), quick: (p) => SE.identify(p, [[1, 0, 0], [0.93, 0, 0], [1.07, 0, 0]]), full: (p) => SE.identifyPocket(p, { detrend: true }) }, PS.warp, { full: 2 });
         st.art = st.H[0] || null; decide(st);
         st.needsCode = B.needsCode(st.H.map((h) => ({ id: h.id, score: h.score, group: h.group })), has, PS.parseCollector);
         prog(0.25 + (0.35 * (st.i + 1)) / stacks.length); drawPhoto(); renderStacks(); await tick();

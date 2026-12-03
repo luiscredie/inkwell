@@ -289,7 +289,8 @@
         const steps = chain.slice(1).map((c, i) => Math.hypot(c.x - chain[i].x, c.y - chain[i].y)), ms = steps.length >= 2 ? median(steps) : 0;
         // a lone symbol has no step of its own: the other stacks' steps (relative to the symbol's size) bound it
         const g = opts.stepR ? opts.stepR * R : 0;
-        const lo = ms ? 0.7 * ms : nb ? 0.6 * st : g ? 0.6 * g : 1.3 * R, hi = ms ? 1.4 * ms : nb ? 1.7 * st : g ? 1.6 * g : 4.6 * R;
+        // never under 1.3 symbol radii: no fan steps that short (the shortest measured is 1.9; 1.6 cost real glare rows), so a closer "symbol" is the same one again
+        const lo = Math.max((opts.minStepR ?? 1.3) * R, ms ? 0.7 * ms : nb ? 0.6 * st : g ? 0.6 * g : 1.3 * R), hi = ms ? 1.4 * ms : nb ? 1.7 * st : g ? 1.6 * g : 4.6 * R;
         for (let y = Math.round(e.y - hi); y <= e.y + hi; y++) for (let x = Math.round(e.x - hi); x <= e.x + hi; x++) {
           const dx = x - e.x, dy = y - e.y, d = Math.hypot(dx, dy); if (d < lo || d > hi) continue;
           if (dir && (dx * dir[0] + dy * dir[1]) / (d * st) < cone) continue;
@@ -365,13 +366,26 @@
     }
     // half-covered symbols need finer detail than the working copy: a second map at up to 2000 px, made only if needed
     let MPc = null; const MP = () => MPc || (MPc = M.k * Math.max(img.width, img.height) >= Math.min(2000, Math.max(img.width, img.height)) ? M : maps(img, Math.min(1, 2000 / Math.max(img.width, img.height)), opts));
+    // a "symbol" squeezed between two others at well under the fan's usual step is an echo of a neighbour (weak gold
+    // between two strong rings): keep the stronger of the two that are too close
+    const squeeze = (g) => {
+      if (g.count < 4) return g;
+      let sy = g.symbols.slice();
+      for (let pass = 0; pass < 3; pass++) {
+        const d = sy.slice(1).map((q, i) => Math.hypot(q.x - sy[i].x, q.y - sy[i].y)), med = median(d.slice());
+        const i = d.findIndex((v) => v < 0.65 * med && v < 2 * g.r); if (i < 0) break;
+        const sc = (q) => (q.by === "fileira" ? q.ncc ?? 0 : q.score ?? 0), drop = sc(sy[i]) < sc(sy[i + 1]) ? i : i + 1;
+        sy = sy.filter((_, j) => j !== drop);
+      }
+      return sy.length === g.symbols.length ? g : { ...g, symbols: sy, count: sy.length };
+    };
     const multiSteps = stacks.filter((r) => r.count >= 2 && r.step && r.r).map((r) => r.step / r.r), stepR = multiSteps.length ? median(multiSteps) : 0;
     // a fan's steps are 2–4 symbol radii (5 where one symbol is missing): a "row" whose every step is far longer is
     // unrelated gold spots (text boxes, art), not a stack
     const grown = stacks.map((r) => growRow(M, r, { stepR, ...opts })).filter((g) => {
       if (g.count < 2) return true;
       const st = g.symbols.slice(1).map((q, i) => Math.hypot(q.x - g.symbols[i].x, q.y - g.symbols[i].y) / g.r);
-      if (Math.min(...st) <= (opts.maxStepR ?? 5.5)) return true; stray.push(g); return false; }).map((g) => (opts.partial !== false && g.count >= 2 && !g.symbols.some((q) => q.hex) ? addPartials(MP(), g, opts) : g)), done = [];
+      if (Math.min(...st) <= (opts.maxStepR ?? 5.5)) return true; stray.push(g); return false; }).map(squeeze).map((g) => (opts.partial !== false && g.count >= 2 && !g.symbols.some((q) => q.hex) ? addPartials(MP(), g, opts) : g)), done = [];
     for (const g of grown.sort((a, b) => b.count - a.count)) if (!done.some((d) => g.symbols.some((q) => d.symbols.some((p) => Math.hypot(p.x - q.x, p.y - q.y) < 1.6 * d.r)))) done.push(g);
     done.sort((a, b) => a.center[1] - b.center[1] || a.center[0] - b.center[0]);
     return { symbols: sym.slice(), stacks: done, stray, rRef, work: { w: M.w, h: M.h, k: M.k } };
@@ -437,9 +451,11 @@
       const q = withMargin(h.quad, 0.1);
       if (q.some(([x, y]) => x < -0.15 * img.width || y < -0.15 * img.height || x > 1.15 * img.width || y > 1.15 * img.height)) continue;   // mostly off the photo
       let pocket; try { pocket = { width: 300, height: 420, data: warp(img, q, 300, 420).data }; } catch { continue; }
-      const res = quick(pocket); if (res) scored.push({ ...h, pocket, res });
+      const res = (identify.screen || quick)(pocket); if (res) scored.push({ ...h, pocket, res });
     }
     scored.sort((a, b) => b.res.score - a.res.score);
+    // a one-scale screen ranks every hypothesis; the few best are then scored at all scales (same result, a third of the work)
+    if (identify.screen) { for (const h of scored.slice(0, opts.rescore ?? 4)) h.res = quick(h.pocket) || h.res; scored.sort((a, b) => b.res.score - a.res.score); }
     const out = scored.slice(0, opts.full ?? 3).map((h) => { const r = full(h.pocket) || h.res, box = r.box || h.res.box || null;
       return { ...h, pocket: undefined, id: r.id, score: r.score, gap: r.gap, top: r.top || [], group: r.group || [], confident: !!r.confident, box, card: box ? refineQuad(h.quad, box) : h.quad }; });
     return out.sort((a, b) => b.score - a.score);

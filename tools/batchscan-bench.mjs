@@ -72,7 +72,7 @@ function decode(file) {   // RGBA, EXIF orientation applied, long side ≤ 2600 
 async function analyse(file) {
   const img = decode(file), t0 = Date.now(), res = B.scan(img, SCANOPTS), tScan = Date.now() - t0, stacks = []; let tOcr = 0, nOcr = 0;
   for (const st of res.stacks) {
-    const H = B.artHypotheses(img, st, { quick: (p) => E.identify(p, [[1, 0, 0], [0.93, 0, 0], [1.07, 0, 0]]), full: (p) => E.identifyPocket(p, { detrend: true }) }, PS.warp, { full: 3 });
+    const H = B.artHypotheses(img, st, { ...(process.env.ART_SCREEN === '0' ? {} : { screen: (p) => E.identify(p, [[1, 0, 0]]) }), quick: (p) => E.identify(p, [[1, 0, 0], [0.93, 0, 0], [1.07, 0, 0]]), full: (p) => E.identifyPocket(p, { detrend: true }) }, PS.warp, { full: +(process.env.ART_FULL || 2) });
     const artL = H.map((h) => ({ id: h.id, score: h.score, group: h.group })), tO = Date.now();
     const texts = H[0] && (OCRMODE === 'all' || !B.needsCode || B.needsCode(artL, has, PS.parseCollector)) ? await readCodes(img, H[0].card) : [];
     tOcr += Date.now() - tO; if (texts.length || (ocr && H[0] && (OCRMODE === 'all' || !B.needsCode || B.needsCode(artL, has, PS.parseCollector)))) nOcr++;
