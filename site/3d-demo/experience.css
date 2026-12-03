@@ -151,3 +151,8 @@
 @keyframes mobile-prev-natural{from{transform:translateX(0) rotateY(0);opacity:1}to{transform:translateX(24%) rotateY(24deg);opacity:.3}}
 }
 @media(prefers-reduced-motion:reduce){.binder-book.is-turning-next .binder-page.right,.binder-book.is-turning-prev .binder-page.left{animation:none!important}}
+
+/* P0 #170: mobile hero artwork must never sit beneath a glass blur layer. */
+@media(max-width:850px){
+.hero-stories.glass,.hero-stories{backdrop-filter:none;-webkit-backdrop-filter:none}
+}
