@@ -70,3 +70,7 @@ Cobertura conta cartas sem texto modelado. Falta de informação conta estado in
 - A busca não usa cartas da mão, porque o registro não as contém. Também não usa habilidades ativadas, Move nem Boost.
 - Dez partidas validam o comportamento, não uma taxa de acerto.
 - O corte de 4 de lore para o risco hipotético segue sem calibração.
+
+## Pendências
+- **Validação autenticada no site real (aberta em 03/12/2026).** O #384 foi publicado no commit `2a7dfbe` (deploy 47186799442). O motor e a página publicados são idênticos à main byte a byte. Falta abrir J4, J9 e J1 logado e conferir nas requisições de rede que nada é gravado. A página de Jogos exige login, que depende de um código enviado ao e-mail do dono. A pendência não bloqueia o desenvolvimento.
+- **Lote Core 1 (`docs/coach-cobertura-core.md`).** J4 continua inconclusivo, agora porque o lore de Pudge - Controls the Weather é desconhecido; antes era porque Gaetan Moliere não era modelado.

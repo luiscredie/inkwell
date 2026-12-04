@@ -63,6 +63,11 @@
     const remove = (seat, inst) => { board[seat] = board[seat].filter((x) => x !== inst); };
     const snap = () => JSON.parse(JSON.stringify(board));
     const note = (seat, t, what) => incomplete[seat].push({ turn: t, what });
+    // a modelled card whose ability, when it fires, leaves an effect with a duration (a buff, a keyword, a restriction):
+    // the rebuilt board does not replay triggered abilities, so that effect is not on it. Said, for the next two turns.
+    const LASTING = /"kind":"(modify|grantKeywords|grantTriggered|restrict|bindTarget)"[^]*?"duration"|"duration"[^]*?"kind":"(modify|grantKeywords|grantTriggered|restrict|bindTarget)"/;
+    const lasting = (id, on) => (cat.resolve(id)?.abilities || []).some((ab) => ab.kind !== "static" && (ab.kind === "activated" ? on === "activate" : ab.when?.on === on) && LASTING.test(JSON.stringify(ab.effect || {})));
+    const lastingNote = (seat, t, id, on) => { if (lasting(id, on)) note(seat, t, "lasting_effect_not_replayed"); };
 
     for (const turn of log.turns || []) {
       const A = turn.player, t = turn.number;
@@ -78,6 +83,7 @@
             const ty = typeOf(a.card_id);
             if (ty === "character" || ty === "location" || ty === "item") add(by, a.card_id, t);
             else if (!ty) note(by, t, "unknown_card");
+            lastingNote(by, t, a.card_id, "played");
             acts.push({ kind: "play", card_id: a.card_id, by });
             break;
           }
@@ -95,6 +101,7 @@
             let x = a.card_id && find(by, a.card_id, (y) => !y.exerted && !y.drying);
             if (!x) { if (a.card_id) x = add(by, a.card_id, t); note(by, t, "quest_without_entry"); }
             if (x) { x.exerted = true; x.seen = t; revive(x); if (+a.value > 0) x.obs = Math.max(x.obs || 0, +a.value); }
+            lastingNote(by, t, a.card_id, "quests");
             acts.push({ kind: "quest", card_id: a.card_id, by, value: a.value });
             break;
           }
@@ -108,6 +115,7 @@
             if (m) { if (tg) tg.damage += +m[1]; if (at) at.damage += +m[2]; }
             else { if (tg) tg.known = false; if (at) at.known = false; }
             if (tg) tg.seen = t;
+            lastingNote(by, t, a.card_id, "challenges");
             acts.push({ kind: "challenge", card_id: a.card_id, target: tgId || null, by });
             break;
           }
@@ -118,6 +126,7 @@
               if (x) { x.exerted = true; x.seen = t; revive(x); } else note(by, t, "singer_missing");
             }
             if (!names.length) note(by, t, "singer_missing");
+            lastingNote(by, t, a.card_id, "played");
             acts.push({ kind: "sing", card_id: a.card_id, by });
             break;
           }
@@ -137,6 +146,7 @@
           case "activate": {
             const x = a.card_id && find(by, a.card_id);
             if (x) { x.known = false; x.seen = t; revive(x); }   // an ability can exert, ready, move or change the card
+            lastingNote(by, t, a.card_id, "activate");
             acts.push({ kind: "activate", card_id: a.card_id, by });
             break;
           }
@@ -165,8 +175,10 @@
       startingPlayer: idx[active], activePlayer: idx[active], turnNumber: 1, phase: "main", startStep: null, winner: null, endReason: null };
     const g = new R.Game(cat.defs, state, "threat");
     g.choices = 0;
-    const ask = (name) => (...args) => { g.choices++; return R_FIRST[name](...args); };
-    const R_FIRST = { orderTriggers: () => 0, chooseTargets: (_g, _p, r) => r.pool.slice(0, r.max), confirmOptional: () => true,
+    const ask = (name) => (...args) => { if (name !== "confirmOptional") g.choices++; return R_FIRST[name](...args); };
+    // "you may" effects are declined: the search looks only at lore and challenges, and declining is always legal.
+    // Any other choice the engine has to make marks the line as depending on it.
+    const R_FIRST = { orderTriggers: () => 0, chooseTargets: (_g, _p, r) => r.pool.slice(0, r.max), confirmOptional: () => false,
       chooseOption: () => 0, chooseCardInHand: (_g, _p, h) => h[0], chooseFromCards: (_g, _p, r) => r.pool.slice(0, r.max) };
     g.decisions = Object.fromEntries(Object.keys(R_FIRST).map((k) => [k, ask(k)]));
     const map = new Map();   // engine id -> rebuilt instance
@@ -206,7 +218,7 @@
     return { total, parts };
   }
 
-  function modelled(cat, g, map, unknown, inc) {
+  function modelled(cat, g, map, unknown, inc, turnNumber = 0) {
     const bad = [];
     for (const [id, x] of map) {
       const d = g.def(id);
@@ -214,7 +226,7 @@
       else if (!x.known) bad.push({ card_id: x.card_id, why: "state_uncertain" });
     }
     for (const x of unknown) bad.push({ card_id: x.card_id, why: "not_in_engine" });
-    const gaps = [...new Set([...inc.p1, ...inc.p2].map((n) => n.what))];
+    const gaps = [...new Set([...inc.p1, ...inc.p2].filter((n) => n.what !== "lasting_effect_not_replayed" || n.turn >= turnNumber - 1).map((n) => n.what))];
     // two different reasons for doubt, reported apart: what the engine does not model, and what the log does not say
     const coverage = bad.filter((b) => b.why !== "state_uncertain").length;
     const information = bad.filter((b) => b.why === "state_uncertain").length + gaps.length;
@@ -275,7 +287,7 @@
     const { g, map, unknown, gone } = engineGame(cat, snap, me, me);
     const oppGone = gone.filter((y) => y.seat !== me).map((y) => ({ seat: "opp", x: y.x }));
     const all = reach(cat, g, { map }), confirmed = reach(cat, g, { confirmedFrom: turnNumber - 1, map }), high = reach(cat, g, { map, high: true, gone: oppGone });
-    const m = modelled(cat, g, map, unknown, snap.incomplete);
+    const m = modelled(cat, g, map, unknown, snap.incomplete, turnNumber);
     for (const y of gone) m.bad.push({ card_id: y.x.card_id, why: "likely_banished" });
     if (gone.length) { m.ok = false; m.information += gone.length; }
     const counted = all.parts.map((p) => ({ card_id: map.get(p.id).card_id, lore: p.lore, observed: map.get(p.id).obs || null, kind: p.kind, confirmed: (map.get(p.id).seen ?? -1) >= turnNumber - 1, modelled: g.def(p.id).implemented && map.get(p.id).known }));

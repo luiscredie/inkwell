@@ -1476,6 +1476,11 @@ function checkCondition(game, reference, c) {
       return countFor(game, reference, c.what) >= c.value;
     case "countAtMost":
       return countFor(game, reference, c.what) <= c.value;
+    // Inkwell Coach, lote Core 1: "if an opponent has more cards in their hand than you"
+    case "opponentHasMoreCardsInHand": {
+      const dono = game.card(reference).owner;
+      return game.player(otherPlayer(dono)).hand.length > game.player(dono).hand.length;
+    }
   }
 }
 
@@ -1489,6 +1494,12 @@ function staticConditionMet(game, source, cond) {
     if (!has) return false;
   }
   if (cond.handAtLeast !== void 0 && game.player(card.owner).hand.length < cond.handAtLeast) return false;
+  // Inkwell Coach, lote Core 1: "while/if you have a character named X in play" [CR 5.2.6: "A & B" carries both names].
+  // The source itself does not count, unless the text says so (cond.includeSelf).
+  if (cond.youControlNamed) {
+    const tem = game.player(card.owner).play.some((id) => (cond.includeSelf || id !== source) && game.def(id).type === "character" && game.def(id).names.includes(cond.youControlNamed));
+    if (!tem) return false;
+  }
   if (cond.yourFirstTurnOnTheDraw) {
     const st = game.state;
     const naoInicial = card.owner !== st.startingPlayer;
