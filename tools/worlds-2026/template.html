@@ -201,6 +201,10 @@ const DATA_URL = "https://raw.githubusercontent.com/luiscredie/inkwell/worlds-da
 let D = EMBED, TAB = (location.hash || "#agora").slice(1), SUB = {class: "oficial", conf: null};
 const LIVE_MAX_MIN = 12, STALE_MIN = 30;
 const BRT = "America/Sao_Paulo", HST = "Pacific/Honolulu";
+const COUNTRY = {NL:"Holanda",US:"Estados Unidos",CL:"Chile",IT:"Itália",FR:"França",PL:"Polônia",AT:"Áustria",JP:"Japão",CA:"Canadá",DE:"Alemanha",CN:"China",PH:"Filipinas",BR:"Brasil",AU:"Austrália",GB:"Reino Unido"};
+const flag = c => c && c.length === 2 ? String.fromCodePoint(...[...c.toUpperCase()].map(ch => 0x1F1E6 + ch.charCodeAt(0) - 65)) : "";
+const countryTxt = p => p.country ? `${flag(p.country)} ${COUNTRY[p.country] || p.country}` : "País desconhecido";
+const countryBadge = p => !p.country ? "" : p.country_status === "comunidade" ? '<span class="w-badge">indicação da comunidade</span>' : '<span class="w-badge w">confirmado</span>';
 const INK = {amber:"Âmbar",amethyst:"Ametista",emerald:"Esmeralda",ruby:"Rubi",sapphire:"Safira",steel:"Aço"};
 const TB = {opponent_match_win_percentage:"OMW% (partidas dos adversários)",game_win_percentage:"GW% (games)",opponent_game_win_percentage:"OGW% (games dos adversários)"};
 const FMT = {super_sealed:"Super Sealed",core:"Core",infinity:"Infinity"};
@@ -273,7 +277,7 @@ function vAgora(){
   const done = phases().flatMap(p => p.rounds.filter(r => r.status === "COMPLETE" && r.type !== "DECKBUILDING")).length;
   let html = `<div class="w-kpis">${now}
     <div class="w-kpi"><div class="l">Rodadas suíças</div><div class="v">${done}/${t.swiss_rounds || 11}</div><div class="s">3 Sealed · 4 Core · 4 Infinity</div></div>
-    <div class="w-kpi"><div class="l">Jogadores</div><div class="v">${players().length}</div><div class="s">roster oficial do Play Hub</div></div>
+    <div class="w-kpi"><div class="l">Jogadores</div><div class="v">${players().length}</div><div class="s">${new Set(players().map(p => p.country).filter(Boolean)).size} países · roster oficial do Play Hub</div></div>
     <div class="w-kpi"><div class="l">Transmissão</div><div class="v"><a href="${esc(t.stream)}" target="_blank" rel="noopener">Twitch</a></div><div class="s">canal oficial Disney Lorcana</div></div></div>`;
   // Rodada em andamento / últimos resultados
   const ms = (D.matches || []);
@@ -288,7 +292,7 @@ function vAgora(){
 function guideCard(){
   const t = D.tournament || {}, pz = t.prizes, w = t.watch || [];
   let h = "";
-  if (w.length) h += `<section class="w-card"><h2 class="w-h2">Onde assistir</h2><div class="w-list">${w.map(x => `<a class="pl" href="${esc(x.url)}" target="_blank" rel="noopener"><span><span class="nm">${esc(x.name)}</span><br><span class="small muted">${esc(x.url.replace(/^https:\/\/(www\.)?/, ""))}</span></span><span class="w-badge ${x.type === "oficial" ? "g" : ""}">${esc(x.type)}</span></a>`).join("")}</div></section>`;
+  if (w.length) h += `<section class="w-card"><h2 class="w-h2">Onde assistir</h2><div class="w-list">${w.map(x => `<a class="pl" href="${esc(x.url)}" target="_blank" rel="noopener"><span><span class="nm">${esc(x.name)}</span><br><span class="small muted">${esc(x.url.replace(/^https:\/\/(www\.)?/, ""))}</span>${x.when ? `<br><span class="small">${esc(x.when)}</span>` : ""}</span><span class="w-badge ${x.type === "oficial" ? "g" : ""}">${esc(x.type)}</span></a>`).join("")}</div></section>`;
   if (pz) h += `<section class="w-card"><h2 class="w-h2">O que está em jogo</h2><table>${pz.tiers.map(([k, v]) => `<tr><td><b>${esc(k)}</b></td><td>${esc(v)}</td></tr>`).join("")}</table><p class="small muted">${esc(pz.note || "")} Fonte: <a href="${esc(pz.source_url)}" target="_blank" rel="noopener">Lorcana Player</a> (secundária).</p></section>`;
   h += `<section class="w-card"><h2 class="w-h2">Os três formatos</h2><dl class="kv"><dt>Super Sealed</dt><dd>18 boosters (6 Wilds Unknown, 6 Attack of the Vine!, 6 Hyperia City), deck de 50+ cartas, até 3 tintas</dd><dt>Core</dt><dd>Coleções 9 a 14, 60+ cartas, até 2 tintas</dd><dt>Infinity</dt><dd>Coleções 1 a 14, 60+ cartas, até 2 tintas</dd><dt>Final</dt><dd>Melhor de 3 confrontos, um por formato, cada um BO3; o Infinity só se estiver 1 a 1</dd></dl></section>`;
   return h;
@@ -357,10 +361,10 @@ function vJog(){
   const regs = [...new Set(players().map(p => p.qualification?.region || "Não levantada"))].sort();
   const q = (SUB.jq || "").toLowerCase(), rf = SUB.jr || "";
   const st = officialStandings(), rank = st ? Object.fromEntries(st.rows.map(r => [r.id, r])) : {};
-  const list = players().filter(p => (!q || (p.nickname + " " + (p.historical_name || "") + " " + (p.short_name || "")).toLowerCase().includes(q)) && (!rf || (p.qualification?.region || "Não levantada") === rf));
-  return `<section class="w-card"><div class="w-row"><input class="w-input" type="search" id="jq" placeholder="Buscar por nick ou nome" value="${esc(SUB.jq || "")}" aria-label="Buscar jogador"><select class="w-input" id="jr" aria-label="Filtrar por região da vaga"><option value="">Todas as regiões de vaga</option>${regs.map(r => `<option ${r === rf ? "selected" : ""}>${esc(r)}</option>`).join("")}</select></div>
-  <p class="small muted">${list.length} de ${players().length}. País: só aparece quando confirmado por fonte; região é a da vaga, não a nacionalidade.</p>
-  <div class="w-list">${list.map(p => { const r = rank[p.id]; return `<button class="pl" data-p="${p.id}"><span class="w-pl-main"><span class="w-av" aria-hidden="true">${esc(initials(p.nickname))}</span><span><span class="nm">${esc(p.nickname)}</span><br><span class="small muted">${esc(p.historical_name || p.community_name?.name || p.short_name)}${p.match === "provável" ? " · identificação provável" : ""} · ${esc(p.qualification?.region || "vaga não levantada")}</span></span></span><span class="w-rec">${r ? `<b>#${r.rank}</b> <span class="small muted">${r.w}-${r.l}-${r.d}</span>` : '<span class="w-badge">País desconhecido</span>'}</span></button>`; }).join("")}</div></section>`;
+  const list = players().filter(p => (!q || (p.nickname + " " + (p.historical_name || "") + " " + (p.short_name || "")).toLowerCase().includes(q)) && (!rf || (p.qualification?.region || "Não levantada") === rf) && (!SUB.jc || (SUB.jc === "?" ? !p.country : p.country === SUB.jc)));
+  return `<section class="w-card"><div class="w-row"><input class="w-input" type="search" id="jq" placeholder="Buscar por nick ou nome" value="${esc(SUB.jq || "")}" aria-label="Buscar jogador"><select class="w-input" id="jr" aria-label="Filtrar por região da vaga"><option value="">Todas as regiões de vaga</option>${regs.map(r => `<option ${r === rf ? "selected" : ""}>${esc(r)}</option>`).join("")}</select><select class="w-input" id="jc" aria-label="Filtrar por país"><option value="">Todos os países</option>${[...new Set(players().map(p => p.country).filter(Boolean))].sort((a, b) => (COUNTRY[a] || a).localeCompare(COUNTRY[b] || b)).map(c => `<option value="${c}" ${c === (SUB.jc || "") ? "selected" : ""}>${esc(flag(c) + " " + (COUNTRY[c] || c))}</option>`).join("")}<option value="?" ${SUB.jc === "?" ? "selected" : ""}>País desconhecido</option></select></div>
+  <p class="small muted">${list.length} de ${players().length}. País <span class="w-badge w">confirmado</span> = declaração explícita em fonte (recap oficial, imprensa, perfil); <span class="w-badge">indicação da comunidade</span> = bandeira em guia de criadores. Região é a da vaga, não a nacionalidade.</p>
+  <div class="w-list">${list.map(p => { const r = rank[p.id]; return `<button class="pl" data-p="${p.id}"><span class="w-pl-main"><span class="w-av" aria-hidden="true">${esc(initials(p.nickname))}</span><span><span class="nm">${esc(p.nickname)}</span><br><span class="small muted">${p.country ? esc(flag(p.country)) + " " : ""}${esc(p.historical_name || p.community_name?.name || p.short_name)}${p.match === "provável" ? " · identificação provável" : ""} · ${esc(p.qualification?.region || "vaga não levantada")}</span></span></span><span class="w-rec">${r ? `<b>#${r.rank}</b> <span class="small muted">${r.w}-${r.l}-${r.d}</span>` : `<span class="small">${esc(countryTxt(p))}</span>`}</span></button>`; }).join("")}</div></section>`;
 }
 function openPlayer(id){
   const p = pById(id); if (!p) return;
@@ -372,7 +376,7 @@ function openPlayer(id){
   document.getElementById("dlgB").innerHTML = `
    <dl class="kv"><dt>Nome (fonte)</dt><dd>${esc(p.historical_name || "não identificado na lista de classificados")}${p.match ? ` <span class="w-badge ${p.match === "confirmado" ? "w" : "g"}">${esc(p.match)}</span>` : ""}</dd>
    ${p.community_name ? `<dt>Nome (comunidade)</dt><dd>${esc(p.community_name.name)}${p.community_name.conflict ? ` <span class="w-badge g">divergente</span><div class="small muted">${esc(p.community_name.conflict)}</div>` : ""}</dd>` : ""}
-   <dt>País</dt><dd>${p.country ? esc(p.country) + ` <span class="small muted">(${esc(p.country_status)})</span>` : "Desconhecido"}</dd>
+   <dt>País</dt><dd>${p.country ? `${esc(countryTxt(p))} ${countryBadge(p)}<div class="small muted">${esc(p.country_info?.evidence || "")}${p.country_info?.conflict ? `<br>Divergência: ${esc(p.country_info.conflict)}` : ""}${p.country_info?.source_url ? ` · <a href="${esc(p.country_info.source_url)}" target="_blank" rel="noopener">fonte</a>` : ""}</div>` : "Desconhecido"}</dd>
    <dt>Vaga</dt><dd>${q ? esc(q.events.join(" + ")) + ` <span class="small muted">· região ${esc(q.region)}</span>` : "fora da lista histórica de 32 classificados; origem da vaga não levantada"}</dd>
    <dt>Classificação</dt><dd>${r ? `#${r.rank} · ${r.w}-${r.l}-${r.d} · ${r.points} pts` : "—"}</dd>
    <dt>Play Hub</dt><dd><span class="small">id ${p.id}</span></dd></dl>
@@ -435,7 +439,7 @@ function vDecks(){
     }
   } else if (SUB.dk === "infinity") body = `<div class="w-empty">Decks Infinity do Mundial ainda não incorporados ao Inkwell.</div>`;
   else body = `<div class="w-empty">Decks Super Sealed do Mundial ainda não incorporados ao Inkwell.</div>
-   <h3 class="w-h3">Regras do Super Sealed</h3><dl class="kv"><dt>Boosters</dt><dd>${Object.entries(ss.boosters || {}).map(([k, v]) => `${v} ${esc(k)}`).join(" · ")} (${ss.total_boosters})</dd><dt>Deck</dt><dd>mínimo ${ss.deck_min} cartas, até ${ss.max_inks} tintas</dd><dt>Construção</dt><dd>${ss.build_minutes} min <span class="small muted">(fonte secundária)</span></dd></dl><p class="small muted">A confirmar: ${(ss.unconfirmed || []).map(esc).join("; ")}.</p>`;
+   <h3 class="w-h3">Regras do Super Sealed</h3><dl class="kv"><dt>Boosters</dt><dd>${Object.entries(ss.boosters || {}).map(([k, v]) => `${v} ${esc(k)}`).join(" · ")} (${ss.total_boosters})</dd><dt>Deck</dt><dd>mínimo ${ss.deck_min} cartas, até ${ss.max_inks} tintas</dd><dt>Construção</dt><dd>${ss.build_note ? esc(ss.build_note) : ss.build_minutes + " min"} <span class="small muted">(fontes secundárias)</span></dd>${ss.final_same_deck ? `<dt>Final</dt><dd>${esc(ss.final_same_deck)}</dd>` : ""}</dl><p class="small muted">A confirmar: ${(ss.unconfirmed || []).map(esc).join("; ")}.</p>`;
   return `<section class="w-card"><div class="w-seg" role="group" aria-label="Formato">${segs.map(([k, l]) => `<button data-dk="${k}" aria-pressed="${SUB.dk === k}">${l}</button>`).join("")}</div>${body}</section>
    <section class="w-card"><h2 class="w-h2">Quer jogar com o que vencer em Aulani?</h2><p class="small muted">Monte a lista no Inkwell e veja o que já tem na coleção, o que falta e quanto custa em reais.</p>${ctaInline("Comece montando seu deck agora.", "../decks/", "Abrir Decks")}</section>`;
 }
@@ -492,7 +496,7 @@ document.getElementById("view").addEventListener("change", e => {
   if (e.target.id === "cmpA" || e.target.id === "cmpB") { SUB[e.target.id] = e.target.value; document.getElementById("cmpOut").innerHTML = compare(); }
 });
 document.getElementById("view").addEventListener("input", e => {
-  const id = e.target.id; if (!["q", "jq", "jr"].includes(id)) return;
+  const id = e.target.id; if (!["q", "jq", "jr", "jc"].includes(id)) return;
   SUB[id] = e.target.value; const pos = e.target.selectionStart; render();
   const el = document.getElementById(id); if (el) { el.focus(); if (pos != null && el.setSelectionRange) try { el.setSelectionRange(pos, pos); } catch (_) {} }
 });
@@ -504,7 +508,12 @@ function keepStatic(j){
   const et = EMBED.tournament || {}, jt = j.tournament || (j.tournament = {});
   for (const k of ["prizes", "watch", "brazil_slots"]) if (jt[k] == null && et[k] != null) jt[k] = et[k];
   const cn = Object.fromEntries((EMBED.players || []).map(p => [p.id, p.community_name]));
-  (j.players || []).forEach(p => { if (p.community_name == null && cn[p.id]) p.community_name = cn[p.id]; });
+  const ep = Object.fromEntries((EMBED.players || []).map(p => [p.id, p]));
+  (j.players || []).forEach(p => {
+    if (p.community_name == null && cn[p.id]) p.community_name = cn[p.id];
+    const e = ep[p.id];
+    if (e && p.country_info === undefined) { p.country = e.country; p.country_info = e.country_info; p.country_status = e.country_status; p.brazil = e.brazil; }
+  });
   for (const k of Object.keys(EMBED.sources || {})) if (!(j.sources || {})[k]) (j.sources ||= {})[k] = EMBED.sources[k];
 }
 async function refresh(){

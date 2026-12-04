@@ -24,7 +24,19 @@
       "url": "https://www.instagram.com/onemorelore.au/",
       "type": "origem declarada pela reprodução",
       "fetched_at": null,
-      "note": "Creditado pelo post do @illumineercarioca como fonte do conteúdo e das imagens. Publicação original não localizada; nomes ficam como 'comunidade' até conferência."
+      "note": "Origem das imagens dos 38 jogadores (marca d'água instagram.com/onemorelore.au nas artes, repostadas no Instagram e no Reddit). Bandeiras são escolha do autor, não declaração dos jogadores."
+    },
+    "reddit_gallery": {
+      "url": "https://www.reddit.com/r/Lorcana/ (post de u/Waiting_for_Dentice, 'Meet the 38 players…')",
+      "type": "reprodução (comunidade)",
+      "fetched_at": "2026-12-04T17:04:00Z",
+      "note": "Galeria no r/Lorcana que credita as fotos a @onemorelore.au; as imagens trazem a marca instagram.com/onemorelore.au. Mesma origem do post do @illumineercarioca, então não é fonte independente. Conferida por capturas de tela enviadas pelo Luis (o Reddit não abre daqui)."
+    },
+    "reddit_event_guide": {
+      "url": "https://www.reddit.com/r/Lorcana/ (Event Guide & Discussion Thread, u/DorkyDisneyDad)",
+      "type": "comunidade",
+      "fetched_at": "2026-12-04T17:05:00Z",
+      "note": "Guia do evento no r/Lorcana (PDF enviado pelo Luis): formatos, coleções, horários da transmissão e prêmios. Comentário de participante do fórum relata 60 min de construção + 10 min de conferência do pool e que o deck Super Sealed é o mesmo no domingo."
     }
   },
   "not_in_roster": [
@@ -570,7 +582,9 @@
     {
       "name": "Disney Lorcana (oficial, inglês)",
       "url": "https://www.twitch.tv/disneylorcana",
-      "type": "oficial"
+      "type": "oficial",
+      "when": "Transmissão às 9h no Havaí (16h em Brasília); a retransmissão no YouTube abre uns 15 min antes. Horário sujeito a mudança.",
+      "when_source": "reddit_event_guide"
     },
     {
       "name": "Roda de Lore (resenha ao vivo em português)",
@@ -578,5 +592,220 @@
       "type": "comunidade",
       "source": "instagram_illumineercarioca"
     }
-  ]
+  ],
+  "countries": {
+    "37302": {
+      "code": "NL",
+      "status": "confirmado",
+      "source_url": "https://mtg.wiki/page/Frank_Karsten",
+      "evidence": "Perfil: nacionalidade holandesa, residência em Eindhoven"
+    },
+    "41528": {
+      "code": "US",
+      "status": "confirmado",
+      "source_url": "https://www.disneylorcana.com/en-US/news_/2026_/04_/challenge-sao-paulo",
+      "evidence": "Recap oficial DLC São Paulo: 'Zan Syed from the United States'"
+    },
+    "265940": {
+      "code": "CL",
+      "status": "confirmado",
+      "source_url": "https://www.disneylorcana.com/en-US/news/2026/04/challenge-sao-paulo",
+      "evidence": "Recap oficial DLC São Paulo: 'Hailing from Santiago de Chile'"
+    },
+    "22772": {
+      "code": "IT",
+      "status": "confirmado",
+      "source_url": "https://www.disneylorcana.com/en-US/news/2026/06/dortmund-recap",
+      "evidence": "Recap oficial DLC Dortmund: 'Hailing from Rome'"
+    },
+    "11933": {
+      "code": "FR",
+      "status": "confirmado",
+      "source_url": "https://www.disneylorcana.com/en-US/news/2025/10/2025-10_disney-lorcana-challenge-bologna",
+      "evidence": "Recap oficial DLC Bologna: 'Hailing from Orléans, France'"
+    },
+    "7337": {
+      "code": "US",
+      "status": "confirmado",
+      "source_url": "https://www.disneylorcana.com/en-US/news/2026/03/challenge-melbourne-2026",
+      "evidence": "Recap oficial DLC Melbourne: 'Hailing from Southern California'"
+    },
+    "30812": {
+      "code": "PL",
+      "status": "confirmado",
+      "source_url": "https://lorcanaplayer.com/european-championship-2026-results/",
+      "evidence": "Lorcana Player, EU Championship: 'hailing from Poland'"
+    },
+    "30715": {
+      "code": "AT",
+      "status": "confirmado",
+      "source_url": "https://lorcana.cardsrealm.com/en-au/articles/lorcana-dlc-singapore-review-and-decklists",
+      "evidence": "Cardsrealm, DLC Singapore: 'Jacob Frank, from Austria'"
+    },
+    "603406": {
+      "code": "JP",
+      "status": "confirmado",
+      "source_url": "https://tinpanblog.com/disney-lorcana-japan-championship-2026-results-musshiimouse/",
+      "evidence": "Japan Championship 2026: jogador de Osaka (Card Shop Hacchi)",
+      "conflict": "A arte de @onemorelore.au mostra bandeira dos EUA; o relato do Japan Championship 2026 (tinpanblog) diz que ele é de Osaka. Mantido JP pela fonte textual."
+    },
+    "595851": {
+      "code": "JP",
+      "status": "comunidade",
+      "source_url": "https://www.instagram.com/p/DgaLU9skTjU/",
+      "evidence": "Bandeira no guia do @illumineercarioca (imagens creditadas a @onemorelore.au); não é declaração do jogador"
+    },
+    "603373": {
+      "code": "JP",
+      "status": "comunidade",
+      "source_url": "https://www.instagram.com/p/DgaLU9skTjU/",
+      "evidence": "Bandeira no guia do @illumineercarioca (imagens creditadas a @onemorelore.au); não é declaração do jogador"
+    },
+    "23822": {
+      "code": "US",
+      "status": "comunidade",
+      "source_url": "https://www.instagram.com/p/DgaLU9skTjU/",
+      "evidence": "Bandeira no guia do @illumineercarioca (imagens creditadas a @onemorelore.au); não é declaração do jogador"
+    },
+    "20329": {
+      "code": "CA",
+      "status": "comunidade",
+      "source_url": "https://www.instagram.com/p/DgaLU9skTjU/",
+      "evidence": "Bandeira no guia do @illumineercarioca (imagens creditadas a @onemorelore.au); não é declaração do jogador"
+    },
+    "7644": {
+      "code": "US",
+      "status": "comunidade",
+      "source_url": "https://www.instagram.com/p/DgaLU9skTjU/",
+      "evidence": "Bandeira no guia do @illumineercarioca (imagens creditadas a @onemorelore.au); não é declaração do jogador"
+    },
+    "41871": {
+      "code": "IT",
+      "status": "comunidade",
+      "source_url": "https://www.instagram.com/p/DgaLU9skTjU/",
+      "evidence": "Bandeira no guia do @illumineercarioca (imagens creditadas a @onemorelore.au); não é declaração do jogador"
+    },
+    "29008": {
+      "code": "DE",
+      "status": "comunidade",
+      "source_url": "https://www.instagram.com/p/DgaLU9skTjU/",
+      "evidence": "Bandeira no guia do @illumineercarioca (imagens creditadas a @onemorelore.au); não é declaração do jogador"
+    },
+    "15193": {
+      "code": "US",
+      "status": "comunidade",
+      "source_url": "https://www.instagram.com/p/DgaLU9skTjU/",
+      "evidence": "Bandeira no guia do @illumineercarioca (imagens creditadas a @onemorelore.au); não é declaração do jogador"
+    },
+    "20766": {
+      "code": "FR",
+      "status": "comunidade",
+      "source_url": "https://www.instagram.com/p/DgaLU9skTjU/",
+      "evidence": "Bandeira no guia do @illumineercarioca (imagens creditadas a @onemorelore.au); não é declaração do jogador"
+    },
+    "6809": {
+      "code": "US",
+      "status": "comunidade",
+      "source_url": "https://www.instagram.com/p/DgaLU9skTjU/",
+      "evidence": "Bandeira no guia do @illumineercarioca (imagens creditadas a @onemorelore.au); não é declaração do jogador"
+    },
+    "7157": {
+      "code": "US",
+      "status": "comunidade",
+      "source_url": "https://www.instagram.com/p/DgaLU9skTjU/",
+      "evidence": "Bandeira no guia do @illumineercarioca (imagens creditadas a @onemorelore.au); não é declaração do jogador"
+    },
+    "74838": {
+      "code": "US",
+      "status": "comunidade",
+      "source_url": "https://www.instagram.com/p/DgaLU9skTjU/",
+      "evidence": "Bandeira no guia do @illumineercarioca (imagens creditadas a @onemorelore.au); não é declaração do jogador"
+    },
+    "39634": {
+      "code": "US",
+      "status": "comunidade",
+      "source_url": "https://www.instagram.com/p/DgaLU9skTjU/",
+      "evidence": "Bandeira no guia do @illumineercarioca (imagens creditadas a @onemorelore.au); não é declaração do jogador"
+    },
+    "7566": {
+      "code": "US",
+      "status": "comunidade",
+      "source_url": "https://www.instagram.com/p/DgaLU9skTjU/",
+      "evidence": "Bandeira no guia do @illumineercarioca (imagens creditadas a @onemorelore.au); não é declaração do jogador"
+    },
+    "29739": {
+      "code": "IT",
+      "status": "comunidade",
+      "source_url": "https://www.instagram.com/p/DgaLU9skTjU/",
+      "evidence": "Bandeira no guia do @illumineercarioca (imagens creditadas a @onemorelore.au); não é declaração do jogador"
+    },
+    "227959": {
+      "code": "IT",
+      "status": "comunidade",
+      "source_url": "https://www.instagram.com/p/DgaLU9skTjU/",
+      "evidence": "Bandeira no guia do @illumineercarioca (imagens creditadas a @onemorelore.au); não é declaração do jogador"
+    },
+    "242285": {
+      "code": "CN",
+      "status": "comunidade",
+      "source_url": "https://www.instagram.com/p/DgaLU9skTjU/",
+      "evidence": "Bandeira no guia do @illumineercarioca (imagens creditadas a @onemorelore.au); não é declaração do jogador"
+    },
+    "18546": {
+      "code": "DE",
+      "status": "comunidade",
+      "source_url": "https://www.instagram.com/p/DgaLU9skTjU/",
+      "evidence": "Bandeira no guia do @illumineercarioca (imagens creditadas a @onemorelore.au); não é declaração do jogador"
+    },
+    "29320": {
+      "code": "FR",
+      "status": "comunidade",
+      "source_url": "https://www.instagram.com/p/DgaLU9skTjU/",
+      "evidence": "Bandeira no guia do @illumineercarioca (imagens creditadas a @onemorelore.au); não é declaração do jogador"
+    },
+    "31078": {
+      "code": "FR",
+      "status": "comunidade",
+      "source_url": "https://www.instagram.com/p/DgaLU9skTjU/",
+      "evidence": "Bandeira no guia do @illumineercarioca (imagens creditadas a @onemorelore.au); não é declaração do jogador"
+    },
+    "42490": {
+      "code": "US",
+      "status": "comunidade",
+      "source_url": "https://www.instagram.com/p/DgaLU9skTjU/",
+      "evidence": "Bandeira no guia do @illumineercarioca (imagens creditadas a @onemorelore.au); não é declaração do jogador"
+    },
+    "42681": {
+      "code": "US",
+      "status": "comunidade",
+      "source_url": "https://www.instagram.com/p/DgaLU9skTjU/",
+      "evidence": "Bandeira no guia do @illumineercarioca (imagens creditadas a @onemorelore.au); não é declaração do jogador"
+    },
+    "41843": {
+      "code": "AU",
+      "status": "comunidade",
+      "source_url": "https://www.instagram.com/onemorelore.au/",
+      "evidence": "Bandeira da Austrália na arte de @onemorelore.au (estrelas brancas; conferida em ampliação da galeria do Reddit). Corrigido de US, lido errado antes. A vaga veio do NA Championship, o que não define nacionalidade."
+    },
+    "8730": {
+      "code": "CA",
+      "status": "comunidade",
+      "source_url": "https://www.instagram.com/p/DgaLU9skTjU/",
+      "evidence": "Bandeira no guia do @illumineercarioca (imagens creditadas a @onemorelore.au); não é declaração do jogador"
+    },
+    "41853": {
+      "code": "PH",
+      "status": "comunidade",
+      "source_url": "https://www.instagram.com/p/DgaLU9skTjU/",
+      "evidence": "Bandeira no guia do @illumineercarioca (imagens creditadas a @onemorelore.au); não é declaração do jogador"
+    },
+    "38899": {
+      "code": "AU",
+      "status": "comunidade",
+      "source_url": "https://tcg.ravensburgerplay.com/events/448575",
+      "evidence": "Bandeira da Austrália na arte de @onemorelore.au; o mesmo usuário (JV, id 38899) jogou um Set Championship em Penrith, NSW, Austrália (Play Hub 448575). Local de jogo não é declaração de nacionalidade."
+    }
+  },
+  "countries_checked_at": "2026-12-04T17:15:00Z",
+  "countries_note": "Sem país: Jonathan Lam (a arte não tem bandeira), real G e CharlesWang (fora da galeria). Divergência registrada: Musshi (arte com bandeira dos EUA x relato de Osaka; mantido JP)."
 }
