@@ -164,12 +164,14 @@ def normalize_roster(regs: list, recon: dict, fetched_at: str) -> list:
             continue
         seen.add(uid)
         c = known.get(str(uid), {})
+        cn = (recon.get("community_names") or {}).get(str(uid))
         cc = (r.get("user") or {}).get("country_code")
         q = c.get("qualification")
         region = (q or {}).get("region") or ""
         out.append(dict(
             id=uid, registration_id=r.get("id"), nickname=r.get("best_identifier"),
             short_name=(r.get("user") or {}).get("best_identifier"), historical_name=c.get("historical_name"),
+            community_name=cn,
             match=c.get("match"),
             country=cc, country_status="confirmado (Play Hub)" if cc else "desconhecido",
             qualification=q, qualification_source="lorcanaplayer_tracker" if q else None,
@@ -364,6 +366,7 @@ def collect(fetch=get) -> dict:
     sources = dict(recon["sources"])
     sources["rph_api"] = dict(url=EVENT_URL, api=f"{API}/events/{EVENT_ID}/", type="oficial", fetched_at=t,
                               terms="robots.txt: use=reference, ai-train=no")
+    tour.update(prizes=recon.get("prizes"), watch=recon.get("watch"), brazil_slots=recon.get("brazil_slots"))
     return dict(tournament=tour, players=players, not_in_roster=recon.get("not_in_roster", []), sources=sources,
                 matches=matches, standings_snapshots=snaps)
 

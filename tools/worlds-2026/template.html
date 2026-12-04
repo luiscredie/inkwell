@@ -78,6 +78,7 @@ tr.top8 td.rk{color:var(--accent-ink)}
 .w-list{display:grid;gap:8px}
 .pl{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--surface-1);border:1px solid var(--line);border-radius:var(--r-md);padding:10px 12px;width:100%;color:var(--text);font:inherit;text-align:left;min-height:52px;cursor:pointer;transition:border-color var(--t-fast) var(--ease)}
 .pl:hover{border-color:var(--line-strong)}
+a.pl{text-decoration:none}
 .pl.flat{border:0;padding:0;background:none;min-height:36px}
 .pl .nm{font-weight:700;overflow-wrap:break-word;word-break:normal;min-width:0}
 .pl .w-rec{white-space:nowrap;flex:none}
@@ -280,8 +281,17 @@ function vAgora(){
   html += `<section class="w-card"><h2 class="w-h2">${lr ? `Mesas da rodada ${lr.r.number} — ${esc(lr.ph.label)}` : "Rodada em andamento"}</h2>${focus.length ? focus.map(mRow).join("") : `<div class="w-empty">${lr ? "Pareamentos ainda não publicados." : "Nenhuma rodada em andamento no Play Hub."}</div>`}</section>`;
   html += `<section class="w-card"><h2 class="w-h2">Classificação oficial ${st ? `· após ${esc(phaseOf(st.phase)?.short || "")} R${st.round}` : ""}</h2>${st ? standingsTable(st.rows.slice(0, 8)) + `<p class="small"><a href="#class">Ver as ${st.rows.length} posições →</a></p>` : `<div class="w-empty">Ainda não publicada. A classificação aparece quando o Play Hub fechar a primeira rodada.</div>`}</section>`;
   html += scheduleCard();
+  html += guideCard();
   html += PROMO;
   return html;
+}
+function guideCard(){
+  const t = D.tournament || {}, pz = t.prizes, w = t.watch || [];
+  let h = "";
+  if (w.length) h += `<section class="w-card"><h2 class="w-h2">Onde assistir</h2><div class="w-list">${w.map(x => `<a class="pl" href="${esc(x.url)}" target="_blank" rel="noopener"><span><span class="nm">${esc(x.name)}</span><br><span class="small muted">${esc(x.url.replace(/^https:\/\/(www\.)?/, ""))}</span></span><span class="w-badge ${x.type === "oficial" ? "g" : ""}">${esc(x.type)}</span></a>`).join("")}</div></section>`;
+  if (pz) h += `<section class="w-card"><h2 class="w-h2">O que está em jogo</h2><table>${pz.tiers.map(([k, v]) => `<tr><td><b>${esc(k)}</b></td><td>${esc(v)}</td></tr>`).join("")}</table><p class="small muted">${esc(pz.note || "")} Fonte: <a href="${esc(pz.source_url)}" target="_blank" rel="noopener">Lorcana Player</a> (secundária).</p></section>`;
+  h += `<section class="w-card"><h2 class="w-h2">Os três formatos</h2><dl class="kv"><dt>Super Sealed</dt><dd>18 boosters (6 Wilds Unknown, 6 Attack of the Vine!, 6 Hyperia City), deck de 50+ cartas, até 3 tintas</dd><dt>Core</dt><dd>Coleções 9 a 14, 60+ cartas, até 2 tintas</dd><dt>Infinity</dt><dd>Coleções 1 a 14, 60+ cartas, até 2 tintas</dd><dt>Final</dt><dd>Melhor de 3 confrontos, um por formato, cada um BO3; o Infinity só se estiver 1 a 1</dd></dl></section>`;
+  return h;
 }
 function scheduleCard(){
   const t = D.tournament || {}, s = t.start;
@@ -350,7 +360,7 @@ function vJog(){
   const list = players().filter(p => (!q || (p.nickname + " " + (p.historical_name || "") + " " + (p.short_name || "")).toLowerCase().includes(q)) && (!rf || (p.qualification?.region || "Não levantada") === rf));
   return `<section class="w-card"><div class="w-row"><input class="w-input" type="search" id="jq" placeholder="Buscar por nick ou nome" value="${esc(SUB.jq || "")}" aria-label="Buscar jogador"><select class="w-input" id="jr" aria-label="Filtrar por região da vaga"><option value="">Todas as regiões de vaga</option>${regs.map(r => `<option ${r === rf ? "selected" : ""}>${esc(r)}</option>`).join("")}</select></div>
   <p class="small muted">${list.length} de ${players().length}. País: só aparece quando confirmado por fonte; região é a da vaga, não a nacionalidade.</p>
-  <div class="w-list">${list.map(p => { const r = rank[p.id]; return `<button class="pl" data-p="${p.id}"><span class="w-pl-main"><span class="w-av" aria-hidden="true">${esc(initials(p.nickname))}</span><span><span class="nm">${esc(p.nickname)}</span><br><span class="small muted">${esc(p.historical_name || p.short_name)}${p.match === "provável" ? " · identificação provável" : ""} · ${esc(p.qualification?.region || "vaga não levantada")}</span></span></span><span class="w-rec">${r ? `<b>#${r.rank}</b> <span class="small muted">${r.w}-${r.l}-${r.d}</span>` : '<span class="w-badge">País desconhecido</span>'}</span></button>`; }).join("")}</div></section>`;
+  <div class="w-list">${list.map(p => { const r = rank[p.id]; return `<button class="pl" data-p="${p.id}"><span class="w-pl-main"><span class="w-av" aria-hidden="true">${esc(initials(p.nickname))}</span><span><span class="nm">${esc(p.nickname)}</span><br><span class="small muted">${esc(p.historical_name || p.community_name?.name || p.short_name)}${p.match === "provável" ? " · identificação provável" : ""} · ${esc(p.qualification?.region || "vaga não levantada")}</span></span></span><span class="w-rec">${r ? `<b>#${r.rank}</b> <span class="small muted">${r.w}-${r.l}-${r.d}</span>` : '<span class="w-badge">País desconhecido</span>'}</span></button>`; }).join("")}</div></section>`;
 }
 function openPlayer(id){
   const p = pById(id); if (!p) return;
@@ -361,6 +371,7 @@ function openPlayer(id){
   const q = p.qualification;
   document.getElementById("dlgB").innerHTML = `
    <dl class="kv"><dt>Nome (fonte)</dt><dd>${esc(p.historical_name || "não identificado na lista de classificados")}${p.match ? ` <span class="w-badge ${p.match === "confirmado" ? "w" : "g"}">${esc(p.match)}</span>` : ""}</dd>
+   ${p.community_name ? `<dt>Nome (comunidade)</dt><dd>${esc(p.community_name.name)}${p.community_name.conflict ? ` <span class="w-badge g">divergente</span><div class="small muted">${esc(p.community_name.conflict)}</div>` : ""}</dd>` : ""}
    <dt>País</dt><dd>${p.country ? esc(p.country) + ` <span class="small muted">(${esc(p.country_status)})</span>` : "Desconhecido"}</dd>
    <dt>Vaga</dt><dd>${q ? esc(q.events.join(" + ")) + ` <span class="small muted">· região ${esc(q.region)}</span>` : "fora da lista histórica de 32 classificados; origem da vaga não levantada"}</dd>
    <dt>Classificação</dt><dd>${r ? `#${r.rank} · ${r.w}-${r.l}-${r.d} · ${r.points} pts` : "—"}</dd>
@@ -446,7 +457,8 @@ function vBr(){
   const qb = players().filter(p => p.brazil?.qualified_in_brazil);
   const nat = players().filter(p => p.brazil?.nationality === "brasileira (confirmada)");
   return `<section class="w-card"><h2 class="w-h2">Nacionalidade brasileira confirmada</h2>${nat.length ? nat.map(p => `<button class="pl" data-p="${p.id}">${esc(p.nickname)}</button>`).join("") : '<div class="w-empty">Nenhuma confirmada por fonte até agora.</div>'}</section>
-  <section class="w-card"><h2 class="w-h2">Vaga obtida no Brasil</h2><p class="small muted">Ter se classificado num torneio no Brasil <b>não</b> torna o jogador brasileiro.</p><div class="w-list">${qb.map(p => `<button class="pl" data-p="${p.id}"><span><span class="nm">${esc(p.nickname)}</span><br><span class="small muted">${esc(p.qualification.events.filter(e => /Brazil|São Paulo/.test(e)).join(" + "))}</span></span><span class="w-badge">nacionalidade desconhecida</span></button>`).join("")}</div></section>
+  ${(D.tournament?.brazil_slots || []).length ? `<section class="w-card"><h2 class="w-h2">As três vagas do circuito brasileiro</h2><p class="small muted">Quem se classificou e quem está usando a vaga em Aulani. Repasse de convite divulgado pela comunidade ainda não aparece em lista oficial.</p><div class="w-scroll"><table><thead><tr><th>Torneio</th><th>Classificado</th><th>Joga em Aulani</th></tr></thead><tbody>${D.tournament.brazil_slots.map(b => `<tr><td>${esc(b.event)}</td><td>${esc(b.original)}</td><td>${b.used_by_id ? `<button class="pl flat" data-p="${b.used_by_id}"><span class="nm">${esc(b.used_by)}</span></button>` : esc(b.used_by)}<div class="small muted">${esc(b.status)}</div></td></tr>`).join("")}</tbody></table></div></section>` : ""}
+  <section class="w-card"><h2 class="w-h2">Classificados em torneios no Brasil</h2><p class="small muted">Ter se classificado num torneio no Brasil <b>não</b> torna o jogador brasileiro.</p><div class="w-list">${qb.map(p => `<button class="pl" data-p="${p.id}"><span><span class="nm">${esc(p.nickname)}</span><br><span class="small muted">${esc(p.qualification.events.filter(e => /Brazil|São Paulo/.test(e)).join(" + "))}</span></span><span class="w-badge">nacionalidade desconhecida</span></button>`).join("")}</div></section>
   <section class="w-card"><h2 class="w-h2">Participação em torneios brasileiros</h2><div class="w-empty">Ainda não levantada.</div>${ctaInline("O próximo classificado pode sair da sua loja. Encontre torneios no Brasil.", "../eventos/", "Ver eventos")}</section>`;
 }
 
@@ -488,12 +500,19 @@ document.getElementById("dlg").addEventListener("click", e => { const d = e.curr
 document.getElementById("dlgX").addEventListener("click", () => document.getElementById("dlg").close());
 window.addEventListener("hashchange", () => { TAB = location.hash.slice(1) || "agora"; render(); });
 
+function keepStatic(j){
+  const et = EMBED.tournament || {}, jt = j.tournament || (j.tournament = {});
+  for (const k of ["prizes", "watch", "brazil_slots"]) if (jt[k] == null && et[k] != null) jt[k] = et[k];
+  const cn = Object.fromEntries((EMBED.players || []).map(p => [p.id, p.community_name]));
+  (j.players || []).forEach(p => { if (p.community_name == null && cn[p.id]) p.community_name = cn[p.id]; });
+  for (const k of Object.keys(EMBED.sources || {})) if (!(j.sources || {})[k]) (j.sources ||= {})[k] = EMBED.sources[k];
+}
 async function refresh(){
   try {
     const r = await fetch(DATA_URL + "?t=" + Date.now(), {cache: "no-store"});
     if (!r.ok) throw new Error(r.status);
     const j = await r.json();
-    if (j && j.health && (!D.health || (j.health.last_attempt_at || "") >= (D.health.last_attempt_at || ""))) { if (!j.decklists && EMBED.decklists) j.decklists = EMBED.decklists; D = j; render(); }
+    if (j && j.health && (!D.health || (j.health.last_attempt_at || "") >= (D.health.last_attempt_at || ""))) { if (!j.decklists && EMBED.decklists) j.decklists = EMBED.decklists; keepStatic(j); D = j; render(); }
   } catch (_) { /* sem dado ao vivo: fica a versão embutida; o indicador de frescor mostra a idade real */ render(); }
 }
 function themeBtn(){ const n = document.documentElement.dataset.theme === "noite"; const b = document.getElementById("wTheme"); b.innerHTML = `<i class="ic ${n ? "i-sun" : "i-moon"}"></i>`; b.setAttribute("aria-label", n ? "Usar o tema claro" : "Usar o tema escuro"); }
