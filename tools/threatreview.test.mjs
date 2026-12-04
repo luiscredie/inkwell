@@ -225,7 +225,9 @@ const find = (r, turn) => r.findings.find((f) => f.turn === turn);
   const one = (f?.alternatives.lines || []).find((l) => l.steps.length === 1 && l.goal === 'defend');
   t('R1: one challenge is not an answer (20 by observed lore)', !one, f?.alternatives.lines);
   const two = (f?.alternatives.lines || []).find((l) => l.steps.some((s) => s.target === 'LOR13-31') && l.steps.some((s) => s.card_id === 'LOR12-80'));
-  t('R1: the two-challenge answer is shown and flagged', two && two.notModelled.includes('LOR12-80') && two.opp_reach < 20, f?.alternatives.lines);
+  // since lote Core 1 Gaetan Moliere is modelled: the line is no longer held back by him, but by Pudge (LOR11-3), whose
+  // text is not modelled and who was never seen questing: its lore is not known, so the answer is still not "verified"
+  t('R1: the two-challenge answer is shown and flagged', two && two.opp_reach < 20 && (two.notModelled.includes('LOR12-80') || two.unseenLore.includes('LOR11-3')), f?.alternatives.lines);
 }
 {   // R2: damage at or above willpower with no banish recorded, and the card never acts again: out of the low estimate,
     // in the high one, said
@@ -261,6 +263,25 @@ const find = (r, turn) => r.findings.find((f) => f.turn === turn);
   const f = find(TH.review(game([...turns, T(7, 'p1', [], 0, 15)]), cat), 7);   // turn 6 of base(): Stitch quests
   t('R6: Stitch acted after the damage: counted (21)', f?.reach === 21, f && [f.reach, f.reach_high]);
   t('R6: and uncertain', f?.level === 'concrete' && f?.doubts.bad.some((b) => b.card_id === STITCH && b.why === 'state_uncertain'), f?.doubts);
+}
+{   // R7 (lote Core 1): a modelled card whose ability leaves an effect with a duration (Pocahontas - Peacekeeper, played
+    // by the opponent last turn): the rebuilt board does not replay it, so the threat is never "demonstrable"
+  const turns = base(); turns[5].actions.unshift(play('p2', 'LOR11-22'));
+  const f = find(TH.review(game([...turns, T(7, 'p1', [], 0, 15)]), cat), 7);
+  t('R7: lasting effect said, concrete', f?.level === 'concrete' && f?.doubts.gaps.includes('lasting_effect_not_replayed'), f?.doubts);
+  const b2 = base(), old = [...b2.slice(0, 1), T(2, 'p2', [play('p2', STITCH), play('p2', 'LOR11-22')], 0, 9), ...b2.slice(2)];
+  const g = find(TH.review(game([...old, T(7, 'p1', [], 0, 15)]), cat), 7);
+  t('R7: an old one (turn 2) no longer matters', !g?.doubts.gaps.includes('lasting_effect_not_replayed'), g?.doubts);
+}
+{   // R8 (lote Core 1): a "you may" on quest (Gaetan Moliere, now modelled) is declined, not counted as a choice:
+    // a quest-to-win line through him is a usable answer
+  const turns = [
+    T(1, 'p1', [play('p1', 'LOR12-80')], 0, 0), T(2, 'p2', [play('p2', STITCH), play('p2', HANS)], 0, 0), T(3, 'p1', [quest('p1', 'LOR12-80', 1)], 19, 0),
+    T(4, 'p2', [quest('p2', STITCH, 3), quest('p2', HANS, 3)], 19, 15), T(5, 'p1', [], 19, 15), T(6, 'p2', [quest('p2', STITCH, 3), quest('p2', HANS, 3)], 19, 21),
+  ];
+  const f = find(TH.review(game(turns, 'p2'), cat), 5);
+  const win = f?.alternatives.lines.find((l) => l.goal === 'win');
+  t('R8: win line through Gaetan, no choice', win && !win.choices && !win.notModelled.length && f?.verdict === 'unanswered_with_answer', f?.alternatives);
 }
 // ---------- a real duels.ink game (tools/fixtures/duels-game.json): no threat claimed against a game you won ----------
 {

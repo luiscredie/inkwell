@@ -32,6 +32,8 @@ jobs:
         run: node tools/openingreview.test.mjs
       - name: Win threats review (Coach, rules engine)
         run: node tools/threatreview.test.mjs
+      - name: Rules lot Core 1 (Coach engine)
+        run: node tools/rules-core-lot1.test.mjs
       - name: Scanner 2.0 page geometry (pagescan)
         run: node tools/pagescan.test.mjs
       - name: Deploy guards (fake GitHub API)

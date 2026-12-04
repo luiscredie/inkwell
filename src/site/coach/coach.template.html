@@ -64,6 +64,7 @@ window.INKWELL_NO_STORE_MSG = "Your games appear here after you sign in.";
     "Up to {n} counting each character at the most it was seen questing for.": "Até {n} contando cada personagem pelo maior lore com que foi visto em quest.",
     "{c}: probably banished (damage at or above willpower), not in the log": "{c}: provavelmente banido (dano igual ou acima da resistência), sem registro",
     "a card with damage at or above its willpower and no banish recorded": "uma carta com dano igual ou acima da resistência e sem banimento registrado",
+    "an ability with a lasting effect (a buff, a keyword, a restriction) fired in the last two turns and is not on the rebuilt board": "uma habilidade com efeito duradouro (bônus, palavra-chave, restrição) disparou nos últimos dois turnos e não está no tabuleiro reconstruído",
     "Engine coverage: {a}. Missing information: {b}.": "Cobertura do motor: {a}. Falta de informação: {b}.",
     "Inconclusive: the search stopped at its limit.": "Inconclusivo: a busca parou no limite.",
     "You answered it: after your turn the opponent could reach {n}.": "Você respondeu: depois do seu turno o adversário alcançava {n}.",
@@ -1327,7 +1328,8 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
   const THR_GAP = { unresolved_play: "a card entered play without a resolved name", unknown_card: "a card unknown to the catalogue", shift_target_missing: "a Shift whose target is not in the log",
     quest_without_entry: "a quest by a card never seen entering play", challenge_card_missing: "a challenge with a card not found", singer_missing: "a singer not found",
     damage_target_missing: "damage to a card not found", banish_without_entry: "a banish of a card not found", left_play_unrecorded: "a card left play without the log saying which",
-    implied_banish: "a card with damage at or above its willpower and no banish recorded" };
+    implied_banish: "a card with damage at or above its willpower and no banish recorded",
+    lasting_effect_not_replayed: "an ability with a lasting effect (a buff, a keyword, a restriction) fired in the last two turns and is not on the rebuilt board" };
   function threatHtml(f) {
     const nm = (id) => cardName(id);
     const head = { demonstrable: "Demonstrable win for the opponent next turn", concrete: "Concrete threat: the cards in play reach 20" };
