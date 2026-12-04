@@ -166,6 +166,9 @@ def normalize_roster(regs: list, recon: dict, fetched_at: str) -> list:
         c = known.get(str(uid), {})
         cn = (recon.get("community_names") or {}).get(str(uid))
         cc = (r.get("user") or {}).get("country_code")
+        cinfo = (recon.get("countries") or {}).get(str(uid))
+        if cc:
+            cinfo = dict(code=cc, status="oficial", source_url=EVENT_URL, evidence="Play Hub (country_code)")
         q = c.get("qualification")
         region = (q or {}).get("region") or ""
         out.append(dict(
@@ -173,9 +176,11 @@ def normalize_roster(regs: list, recon: dict, fetched_at: str) -> list:
             short_name=(r.get("user") or {}).get("best_identifier"), historical_name=c.get("historical_name"),
             community_name=cn,
             match=c.get("match"),
-            country=cc, country_status="confirmado (Play Hub)" if cc else "desconhecido",
+            country=(cinfo or {}).get("code"), country_info=cinfo,
+            country_status=(cinfo or {}).get("status", "desconhecido"),
             qualification=q, qualification_source="lorcanaplayer_tracker" if q else None,
-            brazil=dict(nationality="desconhecida", qualified_in_brazil="Brasil" in region,
+            brazil=dict(nationality="brasileira (confirmada)" if cinfo and cinfo["code"] == "BR" and cinfo["status"] in ("oficial", "confirmado")
+                        else "desconhecida", qualified_in_brazil="Brasil" in region,
                         qualified_in_brazil_source="lorcanaplayer_tracker" if "Brasil" in region else None),
             team=r.get("player_team_name") or r.get("team_name"), status=r.get("registration_status"),
             source="rph_roster", fetched_at=fetched_at,

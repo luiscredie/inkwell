@@ -80,6 +80,14 @@ class Roster(unittest.TestCase):
     RECON = {"players": {"1": {"historical_name": "Frank Karsten", "match": "confirmado",
                                "qualification": {"events": ["DLC Milwaukee", "Brazilian Championship"], "region": "NA + Brasil"}}}}
 
+    def test_community_flag_never_makes_brazilian(self):
+        rc = {"players": {}, "countries": {"9": {"code": "BR", "status": "comunidade", "source_url": "https://x", "evidence": "flag"}}}
+        p = W.normalize_roster([reg(9, "a", "A")], rc, T0)[0]
+        self.assertEqual(p["country"], "BR")
+        self.assertEqual(p["brazil"]["nationality"], "desconhecida")
+        rc["countries"]["9"]["status"] = "confirmado"
+        self.assertEqual(W.normalize_roster([reg(9, "a", "A")], rc, T0)[0]["brazil"]["nationality"], "brasileira (confirmada)")
+
     def test_dedup_unknown_country_and_brazil_rules(self):
         ps = W.normalize_roster([reg(1, "Frank Karsten", "Frank K"), reg(1, "dup", "dup", rid=99), reg(2, "x", "X Y")],
                                 self.RECON, T0)
@@ -282,13 +290,30 @@ class Community(unittest.TestCase):
         self.rc = json.loads((HERE / "worlds-2026" / "reconciliation.json").read_text(encoding="utf-8"))
         self.snap = json.loads((HERE / "worlds-2026" / "snapshot.json").read_text(encoding="utf-8"))
 
-    def test_community_names_map_to_roster_and_never_set_country(self):
+    def test_community_names_map_to_roster(self):
         ids = {str(p["id"]) for p in self.snap["players"]}
         self.assertTrue(set(self.rc["community_names"]) <= ids)
         for p in self.snap["players"]:
-            self.assertIsNone(p["country"])  # bandeira de post não é prova
             if p["community_name"]:
                 self.assertEqual(p["community_name"]["source"], "instagram_illumineercarioca")
+
+    def test_countries_have_tier_source_and_evidence(self):
+        ids = {str(p["id"]) for p in self.snap["players"]}
+        for k, c in self.rc["countries"].items():
+            self.assertIn(k, ids)
+            self.assertIn(c["status"], ("confirmado", "comunidade"))
+            self.assertTrue(c["source_url"].startswith("https://"))
+            self.assertTrue(c["evidence"])
+            self.assertRegex(c["code"], r"^[A-Z]{2}$")
+        for p in self.snap["players"]:
+            if p["country"]:
+                self.assertEqual(p["country_status"], p["country_info"]["status"])
+            else:
+                self.assertEqual(p["country_status"], "desconhecido")
+            # nacionalidade brasileira só com confirmação; bandeira de comunidade não basta
+            if p["brazil"]["nationality"] != "desconhecida":
+                self.assertEqual(p["country"], "BR")
+                self.assertIn(p["country_status"], ("oficial", "confirmado"))
 
     def test_brazil_slots_point_to_roster_and_flag_unconfirmed_passdowns(self):
         ids = {p["id"] for p in self.snap["players"]}
