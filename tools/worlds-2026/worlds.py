@@ -440,9 +440,16 @@ def build(data_path: str | None = None):
     if dl:
         data["decklists"] = dl
     tpl = (HERE / "template.html").read_text(encoding="utf-8")
+    fan = HERE / "fantasy.json"
+    if fan.exists():
+        data["fantasy"] = json.loads(fan.read_text(encoding="utf-8"))
     payload = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
+    cloud = (ROOT / "src" / "site" / "cloud.js").read_text(encoding="utf-8")
+    cfg = {"url": "https://sorefaetiaebmjploanp.supabase.co", "key": "sb_publishable_RkAWW-ENz70CXA6_QV7aHw_MpfD7Gn2", "redirect": "../worlds-2026/"}
+    html = (tpl.replace("/*@CLOUD@*/", f"window.INKWELL_CLOUD_CONFIG = {json.dumps(cfg)};\n{cloud}")
+               .replace("__DATA__", payload))
     PAGE.parent.mkdir(parents=True, exist_ok=True)
-    PAGE.write_text(tpl.replace("__DATA__", payload), encoding="utf-8")
+    PAGE.write_text(html, encoding="utf-8")
     return PAGE
 
 
