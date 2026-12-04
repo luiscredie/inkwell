@@ -498,7 +498,8 @@ function fanRank(teams){
     return { ...t, lore: ps.reduce((a, p) => a + p.lore, 0), proj: ps.reduce((a, p) => a + (p.proj ?? 0), 0), best: Math.min(...ps.map(p => p.rank ?? 999)), wins: ps.reduce((a, p) => a + p.w, 0) };
   }).sort((a, b) => b.lore - a.lore || b.proj - a.proj || a.best - b.best || b.wins - a.wins || a.spent - b.spent || (a.updated_at < b.updated_at ? -1 : 1));
 }
-function pname(id){ const p = players().find(x => String(x.id) === String(id)); return p ? (p.community_name?.name || p.nickname) : `#${id}`; }
+const ID_ALIAS = { "68427": "39634" };   // SKY: id no databorn x id no Play Hub do Mundial (fantasy.json id_notes)
+function pname(id){ id = ID_ALIAS[id] || id; const p = players().find(x => String(x.id) === String(id)); return p ? (p.community_name?.name || p.nickname) : `#${id}`; }
 async function fanLoad(){
   if (!CLOUD || FAN.loading) return; FAN.loading = true;
   try {
