@@ -312,7 +312,8 @@ window.INKWELL_CLOUD = (() => {
 }
 html, body { height: 100%; }
 body { margin: 0; background: var(--night); color: var(--text); font-family: var(--font); overflow: hidden; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:where(*) { touch-action: manipulation; }   /* no double-tap zoom anywhere on the counter; pinch zoom stays */
 :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
 .table { position: relative; height: 100%; display: grid; gap: 10px; box-sizing: border-box;
