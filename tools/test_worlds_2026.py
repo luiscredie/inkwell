@@ -315,14 +315,15 @@ class Community(unittest.TestCase):
                 self.assertEqual(p["country"], "BR")
                 self.assertIn(p["country_status"], ("oficial", "confirmado"))
 
-    def test_brazil_slots_point_to_roster_and_flag_unconfirmed_passdowns(self):
+    def test_brazil_slots_point_to_roster_and_cite_passdowns(self):
         ids = {p["id"] for p in self.snap["players"]}
         slots = self.snap["tournament"]["brazil_slots"]
         self.assertEqual(len(slots), 3)
         for b in slots:
             self.assertIn(b["used_by_id"], ids)
             if b["original"] != b["used_by"]:
-                self.assertIn("não confirmado", b["status"])
+                self.assertIn("pass-down", b["status"])
+                self.assertIn(b["status_source"], self.snap["sources"])
         for p in self.snap["players"]:
             self.assertEqual(p["brazil"]["nationality"], "desconhecida")
 
