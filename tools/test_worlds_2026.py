@@ -278,7 +278,36 @@ class Page(unittest.TestCase):
             self.assertIn(must, tpl)
         page = (HERE.parent / "site" / "worlds-2026" / "index.html").read_text(encoding="utf-8")
         self.assertNotIn("__DATA__", page)
-        self.assertNotIn("token", page.lower().replace("tokens", ""))
+        # o adaptador de login do site (src/site/cloud.js) fala de tokens de sessão; o que não pode ter token são os dados coletados
+        cloud = (HERE.parent / "src" / "site" / "cloud.js").read_text(encoding="utf-8")
+        self.assertIn(cloud, page)
+        rest = page.replace(cloud, "")
+        self.assertNotIn("token", rest.lower().replace("tokens", ""))
+        self.assertNotIn("service_role", page)
+        self.assertNotIn("/*@CLOUD@*/", page)
+
+
+class Fantasy(unittest.TestCase):
+    def setUp(self):
+        self.f = json.loads((HERE / "worlds-2026" / "fantasy.json").read_text(encoding="utf-8"))
+        self.snap = json.loads((HERE / "worlds-2026" / "snapshot.json").read_text(encoding="utf-8"))
+
+    def test_costs_cover_the_roster_and_cite_source(self):
+        ids = {str(p["id"]) for p in self.snap["players"]}
+        self.assertEqual(set(self.f["costs"]), ids)
+        self.assertTrue(self.f["source"]["url"].startswith("https://databorn.ink/"))
+        self.assertEqual((self.f["slots"], self.f["budget"]), (5, 95))
+
+    def test_sql_seed_matches_json(self):
+        sql = (HERE.parent / "supabase" / "worlds_fantasy.sql").read_text(encoding="utf-8")
+        for pid, cost in self.f["costs"].items():
+            self.assertIn(f"('{self.f['event_id']}', '{pid}', {cost})", sql)
+        self.assertIn(f"'{self.f['event_id']}', {self.f['budget']}, {self.f['slots']}, '{self.f['locks_at']}'", sql)
+
+    def test_page_has_fantasy_tab(self):
+        page = (HERE.parent / "site" / "worlds-2026" / "index.html").read_text(encoding="utf-8")
+        for must in ('data-t="fan"', "Sou do Brasil", "databorn.ink", "my_worlds_fantasy_team", "sorefaetiaebmjploanp.supabase.co"):
+            self.assertIn(must, page)
 
 
 if __name__ == "__main__":

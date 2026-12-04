@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://raw.githubusercontent.com; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://raw.githubusercontent.com https://sorefaetiaebmjploanp.supabase.co; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b192c">
 <link rel="icon" href="../ink/icon-192.png">
@@ -144,6 +144,7 @@ footer.w-foot b{font:800 var(--fs-small) var(--display);color:var(--text)}
 @media (prefers-reduced-motion:reduce){.w-dot.live{animation:none}.w-promo a{transition:none}}
 [hidden]{display:none!important}
 :focus-visible{outline:none;box-shadow:var(--focus)}
+.w-err{color:var(--danger,#b3261e)}
 </style>
 </head>
 <body>
@@ -175,6 +176,7 @@ footer.w-foot b{font:800 var(--fs-small) var(--display);color:var(--text)}
   <button role="tab" data-t="jog">Jogadores</button>
   <button role="tab" data-t="decks">Decks</button>
   <button role="tab" data-t="br">Brasil</button>
+  <button role="tab" data-t="fan">Fantasy</button>
   <button role="tab" data-t="fontes">Fontes</button>
 </nav>
 
@@ -194,6 +196,7 @@ footer.w-foot b{font:800 var(--fs-small) var(--display);color:var(--text)}
 
 <dialog id="dlg" aria-labelledby="dlgT"><div class="hd"><div><div class="small muted" id="dlgS"></div><h2 id="dlgT"></h2></div><button class="x" id="dlgX" aria-label="Fechar">×</button></div><div class="bd" id="dlgB"></div></dialog>
 
+<script>/*@CLOUD@*/</script>
 <script>
 "use strict";
 const EMBED = __DATA__;
@@ -456,6 +459,107 @@ function compare(){
   return `<p class="small"><b>${same} de 60</b> cartas em comum · ${names.length} linhas diferentes</p><div class="w-scroll"><table><thead><tr><th>Carta</th><th class="n">${esc(A.nickname)}</th><th class="n">${esc(B.nickname)}</th></tr></thead><tbody>${names.map(k => `<tr><td>${esc(k)}</td><td class="n">${qa[k] || "—"}</td><td class="n">${qb[k] || "—"}</td></tr>`).join("")}</tbody></table></div>`;
 }
 
+// ------------------------------------------------------------------ Fantasy
+// Regras e custos do Fantasy Lorcana (databorn.ink); times guardados no Supabase do Inkwell (supabase/worlds_fantasy.sql).
+// A pontuação sai daqui, dos resultados e da classificação oficiais do Play Hub.
+const CLOUD = window.INKWELL_CLOUD || null;
+const FAN = { teams: null, mine: undefined, pick: null, msg: "", busy: false, seg: "br", loading: false };
+function FC(){ return D.fantasy || EMBED.fantasy || null; }
+function fanFinal(){ return (D.tournament?.status || "") === "COMPLETE"; }
+function fanLocked(){ const f = FC(); return !f || Date.now() >= Date.parse(f.locks_at); }
+function fanPlaces(){
+  const s = D.standings_snapshots || [];
+  const latest = (ok) => s.filter(ok).reduce((a, b) => !a || b.phase > a.phase || (b.phase === a.phase && (b.round > a.round || (b.round === a.round && b.fetched_at > a.fetched_at))) ? b : a, null);
+  const sw = latest(x => x.phase < 4), el = latest(x => x.phase >= 4), out = {};
+  for (const r of sw?.rows || []) out[r.id] = r.rank;
+  for (const r of el?.rows || []) if (r.rank <= 8) out[r.id] = r.rank;
+  return out;
+}
+function fanPlayerLore(){
+  const f = FC(), rec = {}, places = fanPlaces();
+  for (const m of D.matches || []) if (m.status === "COMPLETE") for (const p of m.players) {
+    const r = rec[p.id] ??= { w: 0, d: 0 };
+    if (m.draw) r.d++; else if (m.bye || m.winner === p.id) r.w++;
+  }
+  const band = (rank) => { for (const [a, b, l] of f.finish_lore) if (rank >= a && rank <= b) return l; return f.floor_lore; };
+  const out = {};
+  for (const id of Object.keys(f.costs)) {
+    const r = rec[id] || { w: 0, d: 0 }, rank = places[id] ?? null, fin = rank ? band(rank) : 0, ml = r.w * f.win_lore + r.d * f.draw_lore;
+    // a colocação só conta quando o torneio acaba; antes disso vira uma projeção pela classificação oficial do momento
+    out[id] = { w: r.w, d: r.d, rank, finish: fin, lore: ml + (fanFinal() ? fin : 0), proj: ml + fin };
+  }
+  return out;
+}
+function fanRank(teams){
+  const pl = fanPlayerLore();
+  return teams.map(t => {
+    const ps = t.picks.map(id => pl[id] || { w: 0, d: 0, rank: null, lore: 0 });
+    return { ...t, lore: ps.reduce((a, p) => a + p.lore, 0), proj: ps.reduce((a, p) => a + (p.proj ?? 0), 0), best: Math.min(...ps.map(p => p.rank ?? 999)), wins: ps.reduce((a, p) => a + p.w, 0) };
+  }).sort((a, b) => b.lore - a.lore || b.proj - a.proj || a.best - b.best || b.wins - a.wins || a.spent - b.spent || (a.updated_at < b.updated_at ? -1 : 1));
+}
+function pname(id){ const p = players().find(x => String(x.id) === String(id)); return p ? (p.community_name?.name || p.nickname) : `#${id}`; }
+async function fanLoad(){
+  if (!CLOUD || FAN.loading) return; FAN.loading = true;
+  try {
+    FAN.teams = await CLOUD.api(`worlds_fantasy_teams?event_id=eq.${FC().event_id}&select=id,team_name,handle,from_brazil,picks,spent,created_at,updated_at`, { anon: true });
+    if (CLOUD.user()) { const r = await CLOUD.api("rpc/my_worlds_fantasy_team", { method: "POST", body: { p_event: FC().event_id } }); FAN.mine = r?.[0] || null; }
+    else FAN.mine = undefined;
+    if (FAN.pick === null) FAN.pick = new Set(FAN.mine?.picks || []);
+  } catch (e) { FAN.msg = "Não foi possível carregar os times agora."; console.error(e); }
+  FAN.loading = false; if (TAB === "fan") render();
+}
+async function fanSave(){
+  const f = FC(), name = document.getElementById("fName")?.value.trim(), handle = document.getElementById("fHandle")?.value.trim(), br = document.getElementById("fBr")?.checked;
+  if (!name || !handle) { FAN.msg = "Dê um nome ao time e um apelido."; render(); return; }
+  if (!FAN.pick.size) { FAN.msg = "Escolha pelo menos um jogador."; render(); return; }
+  const body = { team_name: name, handle, from_brazil: !!br, picks: [...FAN.pick] };
+  FAN.busy = true; FAN.msg = ""; render();
+  try {
+    if (FAN.mine) await CLOUD.api(`worlds_fantasy_teams?id=eq.${FAN.mine.id}`, { method: "PATCH", prefer: "return=minimal", body });
+    else await CLOUD.api("worlds_fantasy_teams", { method: "POST", prefer: "return=minimal", body: { event_id: f.event_id, ...body } });
+    FAN.msg = "Time salvo.";
+  } catch (e) { FAN.msg = "Não salvou: " + (e.why || "tente de novo em instantes."); }
+  FAN.busy = false; FAN.draft = null; await fanLoad(); render();
+}
+async function fanDelete(){
+  if (!FAN.mine || !confirm("Apagar seu time do fantasy?")) return;
+  try { await CLOUD.api(`worlds_fantasy_teams?id=eq.${FAN.mine.id}`, { method: "DELETE", prefer: "return=minimal" }); FAN.pick = new Set(); FAN.msg = "Time apagado."; }
+  catch (e) { FAN.msg = "Não apagou: " + (e.why || "tente de novo."); }
+  await fanLoad(); render();
+}
+function vFan(){
+  const f = FC(); if (!f) return `<div class="w-empty">Fantasy indisponível.</div>`;
+  if (FAN.teams === null && !FAN.loading) setTimeout(fanLoad, 0);
+  const pl = fanPlayerLore(), locked = fanLocked(), signed = !!CLOUD?.user(), sel = FAN.pick || new Set();
+  const spent = [...sel].reduce((a, id) => a + (f.costs[id] || 0), 0), over = spent > f.budget || sel.size > f.slots;
+  const final = fanFinal();
+  const intro = `<section class="w-card"><h2 class="w-h2">Fantasy do Mundial</h2>
+    <p>Monte um time com até <b>${f.slots} jogadores</b> gastando até <b>${f.budget} de tinta</b>. Cada jogador pontua pela colocação final (1º = 25, 2º = 20, 3º–4º = 15, 5º–8º = 12, 9º–16º = 9, 17º–32º = 5, 33º–38º = 3) mais <b>${f.win_lore} por vitória</b> e ${f.draw_lore} por empate, em todas as rodadas.</p>
+    <p class="small muted">${esc(f.lock_note)} ${final ? "" : "Até o fim do torneio, \"Pontos\" somam só vitórias e empates; \"Projeção\" soma também a colocação que o jogador teria se a classificação oficial de agora fosse a final."}</p>
+    <p class="small">Custos, teto e tabela de pontos: <a href="${esc(f.source.url)}" target="_blank" rel="noopener">${esc(f.source.name)}</a> (<a href="${esc(f.source.rules_url)}" target="_blank" rel="noopener">regras</a>). ${esc(f.source.note)}</p></section>`;
+  let mine;
+  if (!CLOUD) mine = `<div class="w-empty">Login indisponível nesta página.</div>`;
+  else if (!signed) mine = `<p>Entre na sua conta do Inkwell para montar o seu time.</p><button class="btn primary" id="fLogin">Entrar para montar meu time</button>`;
+  else if (FAN.mine === undefined) mine = `<div class="w-empty">Carregando seu time…</div>`;
+  else {
+    const rows = Object.entries(f.costs).sort((a, b) => b[1] - a[1] || pname(a[0]).localeCompare(pname(b[0])));
+    mine = `<div class="w-row"><input class="w-input" id="fName" maxlength="40" placeholder="Nome do time" value="${esc((FAN.draft?.n ?? FAN.mine?.team_name) || "")}" ${locked ? "disabled" : ""} aria-label="Nome do time"><input class="w-input" id="fHandle" maxlength="30" placeholder="Seu apelido (aparece no ranking)" value="${esc((FAN.draft?.h ?? FAN.mine?.handle) || "")}" ${locked ? "disabled" : ""} aria-label="Apelido"></div>
+      <label class="small"><input type="checkbox" id="fBr" ${(FAN.draft?.b ?? FAN.mine?.from_brazil) ? "checked" : ""} ${locked ? "disabled" : ""}> Sou do Brasil (entra no ranking dos brasileiros)</label>
+      <p class="${over ? "w-err" : ""}"><b>${spent}/${f.budget}</b> de tinta · <b>${sel.size}/${f.slots}</b> jogadores</p>
+      <div class="w-scroll"><table><thead><tr><th></th><th>Jogador</th><th>Custo</th><th>Pontos</th></tr></thead><tbody>${rows.map(([id, c]) => `<tr><td><input type="checkbox" data-fp="${id}" ${sel.has(id) ? "checked" : ""} ${locked ? "disabled" : ""} aria-label="Escolher ${esc(pname(id))}"></td><td><button class="pl flat" data-p="${id}"><span class="nm">${esc(pname(id))}</span></button></td><td>${c}</td><td>${pl[id].lore}</td></tr>`).join("")}</tbody></table></div>
+      ${locked ? `<p class="small muted">Os times já fecharam.</p>` : `<div class="w-row"><button class="btn primary" id="fSave" ${over || FAN.busy ? "disabled" : ""}>${FAN.mine ? "Salvar alterações" : "Inscrever meu time"}</button>${FAN.mine ? `<button class="btn ghost" id="fDel">Apagar meu time</button>` : ""}</div>`}`;
+  }
+  const all = FAN.teams || [], list = fanRank(FAN.seg === "br" ? all.filter(t => t.from_brazil) : all);
+  const rank = FAN.teams === null ? `<div class="w-empty">Carregando…</div>` : !list.length ? `<div class="w-empty">${FAN.seg === "br" ? "Nenhum time de brasileiro ainda. Seja o primeiro." : "Nenhum time ainda."}</div>` :
+    `<div class="w-scroll"><table><thead><tr><th>#</th><th>Time</th><th>Escolhas</th><th>Tinta</th><th>Pontos</th>${final ? "" : `<th>Projeção</th>`}<th class="tb2">Inscrito</th></tr></thead><tbody>${list.map((t, i) => `<tr><td>${i + 1}</td><td><b>${esc(t.team_name)}</b><div class="small muted">${esc(t.handle)}${t.from_brazil ? " " + flag("BR") : ""}</div></td><td class="small">${t.picks.map(id => esc(pname(id))).join(", ")}</td><td>${t.spent}</td><td><b>${t.lore}</b></td>${final ? "" : `<td>${t.proj}</td>`}<td class="small tb2">${fmtT(t.created_at, BRT)}</td></tr>`).join("")}</tbody></table></div>`;
+  const counts = {}; for (const t of all) for (const id of t.picks) counts[id] = (counts[id] || 0) + 1;
+  return `${intro}
+  <section class="w-card"><h2 class="w-h2">Meu time</h2>${FAN.msg ? `<p class="small" role="status">${esc(FAN.msg)}</p>` : ""}${mine}</section>
+  <section class="w-card"><h2 class="w-h2">Ranking</h2><div class="w-seg" role="group" aria-label="Ranking"><button data-fseg="br" aria-pressed="${FAN.seg === "br"}">Brasileiros</button><button data-fseg="all" aria-pressed="${FAN.seg === "all"}">Todos no Inkwell</button></div>
+  <p class="small muted">"Brasileiros" são quem marcou "Sou do Brasil" ao inscrever o time. Ranking só dos times montados no Inkwell; o do databorn.ink é outro.</p>${rank}</section>
+  ${all.length ? `<section class="w-card"><h2 class="w-h2">Mais escolhidos</h2><div class="w-scroll"><table><thead><tr><th>Jogador</th><th>Custo</th><th>Times</th><th>Pontos</th></tr></thead><tbody>${Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([id, n]) => `<tr><td>${esc(pname(id))}</td><td>${f.costs[id]}</td><td>${n} de ${all.length}</td><td>${pl[id]?.lore ?? 0}</td></tr>`).join("")}</tbody></table></div></section>` : ""}`;
+}
+
 // ------------------------------------------------------------------ Brasil
 function brRows(){
   const byId = Object.fromEntries(players().map(p => [p.id, p])), out = new Map();
@@ -486,7 +590,7 @@ function vFontes(){
 }
 
 // ------------------------------------------------------------------ montagem
-const VIEWS = {agora: vAgora, class: vClass, conf: vConf, jog: vJog, decks: vDecks, br: vBr, fontes: vFontes};
+const VIEWS = {agora: vAgora, class: vClass, conf: vConf, jog: vJog, decks: vDecks, br: vBr, fan: vFan, fontes: vFontes};
 function render(){
   if (!VIEWS[TAB]) TAB = "agora";
   header();
@@ -496,6 +600,12 @@ function render(){
 }
 document.querySelector("nav.w-tabs").addEventListener("click", e => { const b = e.target.closest("button[data-t]"); if (!b) return; TAB = b.dataset.t; history.replaceState(null, "", "#" + TAB); render(); });
 document.getElementById("view").addEventListener("click", e => {
+  const fs = e.target.closest("[data-fseg]"); if (fs) { FAN.seg = fs.dataset.fseg; render(); return; }
+  if (e.target.id === "fLogin") { try { localStorage.setItem("inkwell-return", JSON.stringify({ path: location.pathname + "#fan", at: Date.now() })); } catch (_) {} location.href = "../entrar/"; return; }
+  if (e.target.id === "fSave") { fanSave(); return; }
+  if (e.target.id === "fDel") { fanDelete(); return; }
+  const fp = e.target.closest("[data-fp]"); if (fp) { const keep = { n: document.getElementById("fName")?.value, h: document.getElementById("fHandle")?.value, b: document.getElementById("fBr")?.checked };
+    FAN.pick ??= new Set(); fp.checked ? FAN.pick.add(fp.dataset.fp) : FAN.pick.delete(fp.dataset.fp); FAN.draft = keep; render(); return; }
   const s = e.target.closest("[data-sub]"); if (s) { SUB.class = s.dataset.sub; render(); return; }
   const k = e.target.closest("[data-dk]"); if (k) { SUB.dk = k.dataset.dk; render(); return; }
   const f = e.target.closest("[data-af]"); if (f) { SUB.af = SUB.af === f.dataset.af ? "" : f.dataset.af; render(); return; }
@@ -531,7 +641,7 @@ async function refresh(){
     const r = await fetch(DATA_URL + "?t=" + Date.now(), {cache: "no-store"});
     if (!r.ok) throw new Error(r.status);
     const j = await r.json();
-    if (j && j.health && (!D.health || (j.health.last_attempt_at || "") >= (D.health.last_attempt_at || ""))) { if (!j.decklists && EMBED.decklists) j.decklists = EMBED.decklists; keepStatic(j); D = j; render(); }
+    if (j && j.health && (!D.health || (j.health.last_attempt_at || "") >= (D.health.last_attempt_at || ""))) { if (!j.decklists && EMBED.decklists) j.decklists = EMBED.decklists; if (!j.fantasy && EMBED.fantasy) j.fantasy = EMBED.fantasy; keepStatic(j); D = j; render(); }
   } catch (_) { /* sem dado ao vivo: fica a versão embutida; o indicador de frescor mostra a idade real */ render(); }
 }
 function themeBtn(){ const n = document.documentElement.dataset.theme === "noite"; const b = document.getElementById("wTheme"); b.innerHTML = `<i class="ic ${n ? "i-sun" : "i-moon"}"></i>`; b.setAttribute("aria-label", n ? "Usar o tema claro" : "Usar o tema escuro"); }
