@@ -58,6 +58,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:6px 4px;b
   .guide-body ol { margin: 6px 0; padding-left: 20px; line-height: 1.5; }
   .guide-body li { margin: 4px 0; }
   .back { display: inline-block; margin: 0 0 6px; color: var(--muted, inherit); text-decoration: none; font-size: 14px; }
+  .warn-box { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--doubt); color: var(--ink); background: transparent; font-size: 14px; line-height: 1.45; }
 </style>
 </head>
 <body>
@@ -72,6 +73,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:6px 4px;b
   </div>
   <div id="status" role="status" aria-live="polite">Pronto para uma foto.</div>
   <div class="bar" aria-hidden="true"><i id="prog"></i></div>
+  <p class="warn-box" id="tooMany" role="status" hidden data-testid="lote-too-many"></p>
   <button class="btn" id="moreCodes" hidden></button>
 </header>
 <main>
@@ -87,6 +89,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:6px 4px;b
         <text x="232" y="136" fill="var(--doubt)" font-size="13" text-anchor="middle">✗ cobertos</text>
       </svg>
       <ol>
+        <li><b>Até 6 pilhas por foto</b>, em <b>3 colunas × 2 linhas</b>, ocupando a foto inteira. Com menos pilhas, cada carta sai maior na foto e o código de colecionador fica legível. Tem mais cartas? Tire mais fotos.</li>
         <li><b>Uma pilha por carta.</b> Todas as cópias da mesma carta num só leque.</li>
         <li><b>Abra o leque numa direção</b>, deslocando cada carta o bastante para o <b>símbolo de custo</b> (canto de cima à esquerda) aparecer <b>inteiro</b>: uns 2 símbolos de distância. A carta da frente fica inteira, por cima: é pela arte dela que a carta é reconhecida.</li>
         <li><b>Deixe espaço entre as pilhas</b> (um dedo basta). Cartas sozinhas também valem.</li>
@@ -126,6 +129,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:6px 4px;b
 {
   // where the data and the OCR live: the site (../data/, tesseract from the CDN) or the beta bundle (same folder)
 const CARD_INDEX = /*@CARD_INDEX@*/;
+  const MAX_STACKS = 6;   // the photo guide: up to 6 stacks, 3 columns × 2 rows
   const CFG = /*@LOTE_CFG@*/ { data: "../data/", ocr: { script: "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" }, version: "dev" };
   const $ = (id) => document.getElementById(id), B = window.INKWELL_BATCH, SE = window.INKWELL_SCANENGINE, PS = window.INKWELL_PAGESCAN;
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -193,7 +197,7 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
       const cv = document.createElement("canvas"); cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
       const cx = cv.getContext("2d", { willReadFrequently: true }); cx.imageSmoothingQuality = "high"; cx.drawImage(bmp, 0, 0, cv.width, cv.height);
       const img = cx.getImageData(0, 0, cv.width, cv.height);
-      $("moreCodes").hidden = true; $("guide").open = false;
+      $("moreCodes").hidden = true; $("tooMany").hidden = true; $("guide").open = false;
       shot = { cv, img, px: `${bmp.width}×${bmp.height}`, t0: performance.now() };
       $("photoInfo").textContent = `Foto ${bmp.width}×${bmp.height} (analisada em ${cv.width}×${cv.height})`;
       drawPhoto(); await tick();
@@ -222,7 +226,11 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
         prog(0.6 + (0.4 * (n + 1)) / Math.max(1, need.length)); drawPhoto(); renderStacks(); await tick();
       }
       shot.rest = stacks.filter((st) => st.on && st.art && !st.codeRead);
-      prog(1); say(`Pronto em ${((performance.now() - shot.t0) / 1000).toFixed(1)} s: ${stacks.filter((st) => st.on).length} pilha(s); código lido em ${need.length}. Confira cada uma; o que estiver marcado em laranja pede atenção.`);
+      const nOn = stacks.filter((st) => st.on).length;
+      prog(1); say(`Pronto em ${((performance.now() - shot.t0) / 1000).toFixed(1)} s: ${nOn} pilha(s); código lido em ${need.length}. Confira cada uma; o que estiver marcado em laranja pede atenção.`);
+      // more than 6 stacks: each card is small in the photo and recognition gets worse (measured); suggest smaller photos
+      $("tooMany").hidden = stacks.length <= MAX_STACKS;
+      $("tooMany").textContent = `Esta foto tem ${stacks.length} pilhas. O reconhecimento é melhor com até ${MAX_STACKS} (3 colunas × 2 linhas): confira com atenção ou divida em fotos menores.`;
       $("moreCodes").hidden = !shot.rest.length; $("moreCodes").textContent = `Ler os códigos das demais (${shot.rest.length}) para confirmar`;
       renderPlan();
     } catch (e) { say("Não consegui analisar esta foto: " + (e && e.message ? e.message : e), true); prog(0); }

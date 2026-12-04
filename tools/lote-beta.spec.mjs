@@ -70,6 +70,21 @@ test('two stacks set to the same card by hand: the preview warns before confirmi
   expect(errs).toEqual([]);
 });
 
+test('more than 6 stacks: a warning suggests photos of up to 6 (3×2); up to 6, none', async ({ page }) => {
+  const { errs } = await open(page);
+  const many = [0, 1, 2, 3].flatMap((r) => [0, 1].map((c) => ({ x: 120 + c * 470, y: 70 + r * 160, n: 2 })));   // 8 stacks
+  await page.setInputFiles('#file', { name: 'muitas.png', mimeType: 'image/png', buffer: png(photo(1000, 720, many)) });
+  await done(page);
+  expect(await page.evaluate(() => window.__lote.stacks().length)).toBe(8);
+  await expect(page.getByTestId('lote-too-many')).toBeVisible();
+  await expect(page.getByTestId('lote-too-many')).toContainText('até 6 (3 colunas × 2 linhas)');
+  await page.setInputFiles('#file', { name: 'poucas.png', mimeType: 'image/png', buffer: png(photo(900, 700, [{ x: 300, y: 120, n: 5 }, { x: 300, y: 420, n: 3, step: 60 }])) });
+  await done(page);
+  await expect(page.getByTestId('lote-too-many')).toBeHidden();
+  await expect(page.locator('#guide li').first()).toContainText('Até 6 pilhas por foto');
+  expect(errs).toEqual([]);
+});
+
 test('an empty photo: no stack is invented', async ({ page }) => {
   const { errs } = await open(page);
   await page.setInputFiles('#file', { name: 'vazia.png', mimeType: 'image/png', buffer: png(photo(600, 450, [])) });
