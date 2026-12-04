@@ -1,0 +1,1193 @@
+{
+ "schema_version": 1,
+ "tournament": {
+  "id": 1294131,
+  "name": "Disney Lorcana World Championship",
+  "source_url": "https://tcg.ravensburgerplay.com/events/1294131",
+  "timezone": "Pacific/Honolulu",
+  "start": "2026-12-04T18:00:00+00:00",
+  "end": "2026-12-05T08:00:00+00:00",
+  "end_estimated": true,
+  "address": "92-1185 Aliinui Dr, Kapolei, HI 96707, USA",
+  "status": "upcoming",
+  "event_status": "SCHEDULED",
+  "players": 38,
+  "starting_players": 38,
+  "tiebreakers": [
+   "opponent_match_win_percentage",
+   "game_win_percentage",
+   "opponent_game_win_percentage"
+  ],
+  "decklist_status": "PUBLISHED",
+  "stream": "https://www.twitch.tv/disneylorcana",
+  "phases": [
+   {
+    "id": 1240918,
+    "order": 1,
+    "name": "Phase 1",
+    "format": "super_sealed",
+    "label": "Super Sealed",
+    "short": "Sealed",
+    "day": 1,
+    "round_type": "SWISS",
+    "first_round_type": "DECKBUILDING",
+    "rounds_planned": 3,
+    "cut": null,
+    "best_of": 3,
+    "best_of_api": 3,
+    "best_of_conflict": false,
+    "status": "UPCOMING",
+    "rounds": []
+   },
+   {
+    "id": 1240919,
+    "order": 2,
+    "name": "Phase 2",
+    "format": "core",
+    "label": "Core Constructed",
+    "short": "Core",
+    "day": 1,
+    "round_type": "SWISS",
+    "first_round_type": "PLAY_VS_OPPONENT",
+    "rounds_planned": 4,
+    "cut": null,
+    "best_of": 3,
+    "best_of_api": 3,
+    "best_of_conflict": false,
+    "status": "UPCOMING",
+    "rounds": []
+   },
+   {
+    "id": 1240920,
+    "order": 3,
+    "name": "Phase 3",
+    "format": "infinity",
+    "label": "Infinity Constructed",
+    "short": "Infinity",
+    "day": 2,
+    "round_type": "SWISS",
+    "first_round_type": "PLAY_VS_OPPONENT",
+    "rounds_planned": 4,
+    "cut": null,
+    "best_of": 3,
+    "best_of_api": 3,
+    "best_of_conflict": false,
+    "status": "UPCOMING",
+    "rounds": []
+   },
+   {
+    "id": 1240921,
+    "order": 4,
+    "name": "Phase 4",
+    "format": "core",
+    "label": "Top 8 · Core Constructed",
+    "short": "Top 8",
+    "day": 2,
+    "round_type": "RANKED_SINGLE_ELIMINATION",
+    "first_round_type": null,
+    "rounds_planned": null,
+    "cut": 8,
+    "best_of": 5,
+    "best_of_api": 3,
+    "best_of_conflict": true,
+    "status": "UPCOMING",
+    "rounds": []
+   }
+  ],
+  "phase_format_source": {
+   "url": "https://www.takaratomy.co.jp/products/disneylorcana/event/world-championship/",
+   "status": "oficial",
+   "note": "Formato e melhor-de de cada fase pelo regulamento oficial; a ordem das fases e o número de rodadas conferem com o Play Hub."
+  },
+  "fetched_at": "2026-12-04T15:41:25Z",
+  "swiss_rounds": 11,
+  "super_sealed": {
+   "boosters": {
+    "Wilds Unknown": 6,
+    "Attack of the Vine!": 6,
+    "Hyperia City": 6
+   },
+   "total_boosters": 18,
+   "deck_min": 50,
+   "max_inks": 3,
+   "build_minutes": 60,
+   "sources": {
+    "boosters": "https://www.takaratomy.co.jp/products/disneylorcana/event/world-championship/",
+    "deck_min": "https://www.takaratomy.co.jp/products/disneylorcana/event/world-championship/",
+    "max_inks": "https://www.takaratomy.co.jp/products/disneylorcana/event/world-championship/",
+    "build_minutes": "https://lorcanaplayer.com/disney-lorcana-challenge-season-2-tracker/"
+   },
+   "unconfirmed": [
+    "tempo de construção (60 min: fonte secundária, não consta da página oficial)",
+    "modificações do deck entre partidas (sideboard)",
+    "se o deck Super Sealed da final é o mesmo das rodadas suíças"
+   ]
+  },
+  "final": {
+   "plan": [
+    {
+     "game": 1,
+     "format": "super_sealed",
+     "label": "Super Sealed",
+     "best_of": 3,
+     "conditional": false
+    },
+    {
+     "game": 2,
+     "format": "core",
+     "label": "Core Constructed",
+     "best_of": 3,
+     "conditional": false
+    },
+    {
+     "game": 3,
+     "format": "infinity",
+     "label": "Infinity Constructed",
+     "best_of": 3,
+     "conditional": true
+    }
+   ],
+   "status": "não publicada no Play Hub"
+  },
+  "schedule": [
+   {
+    "day": 1,
+    "date": "2026-12-04",
+    "stages": [
+     "Construção Super Sealed",
+     "3 suíças Super Sealed",
+     "4 suíças Core"
+    ]
+   },
+   {
+    "day": 2,
+    "date": "2026-12-05",
+    "stages": [
+     "4 suíças Infinity",
+     "Corte para o top 8 (11 suíças)",
+     "Quartas e semifinais Core BO5"
+    ]
+   },
+   {
+    "day": 3,
+    "date": "2026-12-06",
+    "stages": [
+     "Grande final: Super Sealed BO3",
+     "Core BO3",
+     "Infinity BO3 (se necessário)"
+    ]
+   }
+  ],
+  "rules_url": "https://www.takaratomy.co.jp/products/disneylorcana/event/world-championship/"
+ },
+ "players": [
+  {
+   "id": 265940,
+   "registration_id": 6105807,
+   "nickname": "[CG]BaconStripsCL",
+   "short_name": "MANUEL CHRISTOPHER A",
+   "historical_name": null,
+   "match": null,
+   "country": null,
+   "country_status": "desconhecido",
+   "qualification": null,
+   "qualification_source": null,
+   "brazil": {
+    "nationality": "desconhecida",
+    "qualified_in_brazil": false,
+    "qualified_in_brazil_source": null
+   },
+   "team": null,
+   "status": "COMPLETE",
+   "source": "rph_roster",
+   "fetched_at": "2026-12-04T15:41:25Z"
+  },
+  {
+   "id": 29320,
+   "registration_id": 6105833,
+   "nickname": "[LF] Clement Fusade",
+   "short_name": "Clément F",
+   "historical_name": null,
+   "match": null,
+   "country": null,
+   "country_status": "desconhecido",
+   "qualification": null,
+   "qualification_source": null,
+   "brazil": {
+    "nationality": "desconhecida",
+    "qualified_in_brazil": false,
+    "qualified_in_brazil_source": null
+   },
+   "team": null,
+   "status": "COMPLETE",
+   "source": "rph_roster",
+   "fetched_at": "2026-12-04T15:41:25Z"
+  },
+  {
+   "id": 20766,
+   "registration_id": 6105830,
+   "nickname": "[LF] Neoh",
+   "short_name": "Florian B",
+   "historical_name": "Florian Bertin",
+   "match": "provável",
+   "country": null,
+   "country_status": "desconhecido",
+   "qualification": {
+    "events": [
+     "EU Championship Top 8"
+    ],
+    "region": "EU"
+   },
+   "qualification_source": "lorcanaplayer_tracker",
+   "brazil": {
+    "nationality": "desconhecida",
+    "qualified_in_brazil": false,
+    "qualified_in_brazil_source": null
+   },
+   "team": null,
+   "status": "COMPLETE",
+   "source": "rph_roster",
+   "fetched_at": "2026-12-04T15:41:25Z"
+  },
+  {
+   "id": 11933,
+   "registration_id": 6105779,
+   "nickname": "[NG] Minato",
+   "short_name": "Lukas M",
+   "historical_name": "Lükas Marcellin",
+   "match": "provável",
+   "country": null,
+   "country_status": "desconhecido",
+   "qualification": {
+    "events": [
+     "DLC Bologna"
+    ],
+    "region": "EU"
+   },
+   "qualification_source": "lorcanaplayer_tracker",
+   "brazil": {
+    "nationality": "desconhecida",
+    "qualified_in_brazil": false,
+    "qualified_in_brazil_source": null
+   },
+   "team": null,
+   "status": "COMPLETE",
+   "source": "rph_roster",
+   "fetched_at": "2026-12-04T15:41:25Z"
+  },
+  {
+   "id": 30812,
+   "registration_id": 6105825,
+   "nickname": "[OSA] Moluk🇵🇱🏔️",
+   "short_name": "Wojciech Z",
+   "historical_name": "Wojciech Złomek",
+   "match": "confirmado",
+   "country": null,
+   "country_status": "desconhecido",
+   "qualification": {
+    "events": [
+     "EU Championship (LCQ)"
+    ],
+    "region": "EU"
+   },
+   "qualification_source": "lorcanaplayer_tracker",
+   "brazil": {
+    "nationality": "desconhecida",
+    "qualified_in_brazil": false,
+    "qualified_in_brazil_source": null
+   },
+   "team": null,
+   "status": "COMPLETE",
+   "source": "rph_roster",
+   "fetched_at": "2026-12-04T15:41:25Z"
+  },
+  {
+   "id": 41843,
+   "registration_id": 6105822,
+   "nickname": "Alphos",
+   "short_name": "Harvey (Alphos) P",
+   "historical_name": "Alphos",
+   "match": "confirmado",
+   "country": null,
+   "country_status": "desconhecido",
+   "qualification": {
+    "events": [
+     "NA Championship Top 8"
+    ],
+    "region": "NA"
+   },
+   "qualification_source": "lorcanaplayer_tracker",
+   "brazil": {
+    "nationality": "desconhecida",
+    "qualified_in_brazil": false,
+    "qualified_in_brazil_source": null
+   },
+   "team": null,
+   "status": "COMPLETE",
+   "source": "rph_roster",
+   "fetched_at": "2026-12-04T15:41:25Z"
+  },
+  {
+   "id": 42681,
+   "registration_id": 6105818,
+   "nickname": "Attackfortwo",
+   "short_name": "Dave S",
+   "historical_name": "David Solberg",
+   "match": "provável",
+   "country": null,
+   "country_status": "desconhecido",
+   "qualification": {
+    "events": [
+     "NA Championship Top 8"
+    ],
+    "region": "NA"
+   },
+   "qualification_source": "lorcanaplayer_tracker",
+   "brazil": {
+    "nationality": "desconhecida",
+    "qualified_in_brazil": false,
+    "qualified_in_brazil_source": null
+   },
+   "team": null,
+   "status": "COMPLETE",
+   "source": "rph_roster",
+   "fetched_at": "2026-12-04T15:41:25Z"
+  },
+  {
+   "id": 23822,
+   "registration_id": 6105828,
+   "nickname": "CarlGoBoom",
+   "short_name": "Junior F",
+   "historical_name": "Junior Franco",
+   "match": "confirmado",
+   "country": null,
+   "country_status": "desconhecido",
+   "qualification": {
+    "events": [
+     "EU Championship Top 8"
+    ],
+    "region": "EU"
+   },
+   "qualification_source": "lorcanaplayer_tracker",
+   "brazil": {
+    "nationality": "desconhecida",
+    "qualified_in_brazil": false,
+    "qualified_in_brazil_source": null
+   },
+   "team": null,
+   "status": "COMPLETE",
+   "source": "rph_roster",
+   "fetched_at": "2026-12-04T15:41:25Z"
+  },
+  {
+   "id": 242283,
+   "registration_id": 6105789,
+   "nickname": "CharlesWang",
+   "short_name": "JIANIAN W",
+   "historical_name": null,
+   "match": null,
+   "country": null,
+   "country_status": "desconhecido",
+   "qualification": null,
+   "qualification_source": null,
+   "brazil": {
+    "nationality": "desconhecida",
+    "qualified_in_brazil": false,
+    "qualified_in_brazil_source": null
+   },
+   "team": null,
+   "status": "COMPLETE",
+   "source": "rph_roster",
+   "fetched_at": "2026-12-04T15:41:25Z"
+  },
+  {
+   "id": 7566,
+   "registration_id": 6105808,
+   "nickname": "Chris_Oyola",
+   "short_name": "Chris O",
+   "historical_name": "Chris Oyola",
+   "match": "confirmado",
+   "country": null,
+   "country_status": "desconhecido",
+   "qualification": {
+    "events": [
+     "DLC São Paulo #2"
+    ],
+    "region": "Brasil"
+   },
+   "qualification_source": "lorcanaplayer_tracker",
+   "brazil": {
+    "nationality": "desconhecida",
+    "qualified_in_brazil": true,
+    "qualified_in_brazil_source": "lorcanaplayer_tracker"
+   },
+   "team": null,
+   "status": "COMPLETE",
+   "source": "rph_roster",
+   "fetched_at": "2026-12-04T15:41:25Z"
+  },
+  {
+   "id": 74838,
+   "registration_id": 6105819,
+   "nickname": "Dylan Brown",
+   "short_name": "Dylan B",
+   "historical_name": "Dylan Brown",
+   "match": "confirmado",
+   "country": null,
+   "country_status": "desconhecido",
+   "qualification": {
+    "events": [
+     "NA Championship Top 8"
+    ],
+    "region": "NA"
+   },
+   "qualification_source": "lorcanaplayer_tracker",
+   "brazil": {
+    "nationality": "desconhecida",
+    "qualified_in_brazil": false,
+    "qualified_in_brazil_source": null
+   },
+   "team": null,
+   "status": "COMPLETE",
+   "source": "rph_roster",
+   "fetched_at": "2026-12-04T15:41:25Z"
+  },
+  {
+   "id": 15193,
+   "registration_id": 6105803,
+   "nickname": "Ed",
+   "short_name": "Edmond C",
+   "historical_name": "Edmond Chiu",
+   "match": "provável",
+   "country": null,
+   "country_status": "desconhecido",
+   "qualification": {
+    "events": [
+     "DLC Taipei",
+     "China Championship"
+    ],
+    "region": "Ásia + China"
+   },
+   "qualification_source": "lorcanaplayer_tracker",
+   "brazil": {
+    "nationality": "desconhecida",
+    "qualified_in_brazil": false,
+    "qualified_in_brazil_source": null
+   },
+   "team": null,
+   "status": "COMPLETE",
+   "source": "rph_roster",
+   "fetched_at": "2026-12-04T15:41:25Z"
+  },
+  {
+   "id": 242285,
+   "registration_id": 6105793,
+   "nickname": "FL-rui",
+   "short_name": "guo r",
+   "historical_name": "Ruizhe Guo",
+   "match": "provável",
+   "country": null,
+   "country_status": "desconhecido",
+   "qualification": {
+    "events": [
+     "DLC Hong Kong"
+    ],
+    "region": "Ásia"
+   },
+   "qualification_source": "lorcanaplayer_tracker",
+   "brazil": {
+    "nationality": "desconhecida",
+    "qualified_in_brazil": false,
+    "qualified_in_brazil_source": null
+   },
+   "team": null,
+   "status": "COMPLETE",
+   "source": "rph_roster",
+   "fetched_at": "2026-12-04T15:41:25Z"
+  },
+  {
+   "id": 37302,
+   "registration_id": 6105783,
+   "nickname": "Frank Karsten",
+   "short_name": "Frank K",
+   "historical_name": "Frank Karsten",
+   "match": "confirmado",
+   "country": null,
+   "country_status": "desconhecido",
+   "qualification": {
+    "events": [
+     "DLC Milwaukee",
+     "Brazilian Championship"
+    ],
+    "region": "NA + Brasil"
+   },
+   "qualification_source": "lorcanaplayer_tracker",
+   "brazil": {
+    "nationality": "desconhecida",
+    "qualified_in_brazil": true,
+    "qualified_in_brazil_source": "lorcanaplayer_tracker"
+   },
+   "team": null,
+   "status": "COMPLETE",
+   "source": "rph_roster",
+   "fetched_at": "2026-12-04T15:41:25Z"
+  },
+  {
+   "id": 42490,
+   "registration_id": 6105784,
+   "nickname": "Fungus",
+   "short_name": "James G",
+   "historical_name": "James Gray",
+   "match": "provável",
+   "country": null,
+   "country_status": "desconhecido",
+   "qualification": {
+    "events": [
+     "DLC Richmond"
+    ],
+    "region": "NA"
+   },
+   "qualification_source": "lorcanaplayer_tracker",
+   "brazil": {
+    "nationality": "desconhecida",
+    "qualified_in_brazil": false,
+    "qualified_in_brazil_source": null
+   },
+   "team": null,
+   "status": "COMPLETE",
+   "source": "rph_roster",
+   "fetched_at": "2026-12-04T15:41:25Z"
+  },
+  {
+   "id": 603373,
+   "registration_id": 6105805,
+   "nickname": "HAYAO",
+   "short_name": "Jun O",
+   "historical_name": "Hayao",
+   "match": "confirmado",
+   "country": null,
+   "country_status": "desconhecido",
+   "qualification": {
+    "events": [
+     "DLC Yokohama"
+    ],
+    "region": "Japão"
+   },
+   "qualification_source": "lorcanaplayer_tracker",
+   "brazil": {
+    "nationality": "desconhecida",
+    "qualified_in_brazil": false,
+    "qualified_in_brazil_source": null
+   },
+   "team": null,
+   "status": "COMPLETE",
+   "source": "rph_roster",
+   "fetched_at": "2026-12-04T15:41:25Z"
+  },
+  {
+   "id": 22772,
+   "registration_id": 6105782,
+   "nickname": "IHT_Alessandro Danesi",
+   "short_name": "Alessandro D",
+   "historical_name": "Alessandro Danesi",
+   "match": "confirmado",
+   "country": null,
+   "country_status": "desconhecido",
+   "qualification": {
+    "events": [
+     "DLC Dortmund",
+     "EU Championship Top 8"
+    ],
+    "region": "EU"
+   },
+   "qualification_source": "lorcanaplayer_tracker",
+   "brazil": {
+    "nationality": "desconhecida",
+    "qualified_in_brazil": false,
+    "qualified_in_brazil_source": null
+   },
+   "team": null,
+   "status": "COMPLETE",
+   "source": "rph_roster",
+   "fetched_at": "2026-12-04T15:41:25Z"
+  },
+  {
+   "id": 29739,
+   "registration_id": 6105824,
+   "nickname": "IHT_Michele_Carretta",
+   "short_name": "Michele C",
+   "historical_name": "Michele Carretta",
+   "match": "confirmado",
+   "country": null,
+   "country_status": "desconhecido",
+   "qualification": {
+    "events": [
+     "Asia Championship"
+    ],
+    "region": "Ásia"
+   },
+   "qualification_source": "lorcanaplayer_tracker",
+   "brazil": {
+    "nationality": "desconhecida",
+    "qualified_in_brazil": false,
+    "qualified_in_brazil_source": null
+   },
+   "team": null,
+   "status": "COMPLETE",
+   "source": "rph_roster",
+   "fetched_at": "2026-12-04T15:41:25Z"
+  },
+  {
+   "id": 18546,
+   "registration_id": 6105831,
+   "nickname": "IKO_xsolution",
+   "short_name": "Martin S",
+   "historical_name": "Martin Schlusche",
+   "match": "confirmado",
+   "country": null,
+   "country_status": "desconhecido",
+   "qualification": {
+    "events": [
+     "EU Championship Top 8"
+    ],
+    "region": "EU"
+   },
+   "qualification_source": "lorcanaplayer_tracker",
+   "brazil": {
+    "nationality": "desconhecida",
+    "qualified_in_brazil": false,
+    "qualified_in_brazil_source": null
+   },
+   "team": null,
+   "status": "COMPLETE",
+   "source": "rph_roster",
+   "fetched_at": "2026-12-04T15:41:25Z"
+  },
+  {
+   "id": 41853,
+   "registration_id": 6105804,
+   "nickname": "Juancho Morales",
+   "short_name": "Juancho M",
+   "historical_name": null,
+   "match": null,
+   "country": null,
+   "country_status": "desconhecido",
+   "qualification": null,
+   "qualification_source": null,
+   "brazil": {
+    "nationality": "desconhecida",
+    "qualified_in_brazil": false,
+    "qualified_in_brazil_source": null
+   },
+   "team": null,
+   "status": "COMPLETE",
+   "source": "rph_roster",
+   "fetched_at": "2026-12-04T15:41:25Z"
+  },
+  {
+   "id": 38899,
+   "registration_id": 6105809,
+   "nickname": "JV",
+   "short_name": "Jordan V",
+   "historical_name": null,
+   "match": null,
+   "country": null,
+   "country_status": "desconhecido",
+   "qualification": null,
+   "qualification_source": null,
+   "brazil": {
+    "nationality": "desconhecida",
+    "qualified_in_brazil": false,
+    "qualified_in_brazil_source": null
+   },
+   "team": null,
+   "status": "COMPLETE",
+   "source": "rph_roster",
+   "fetched_at": "2026-12-04T15:41:25Z"
+  },
+  {
+   "id": 8999,
+   "registration_id": 6105790,
+   "nickname": "LamChopss",
+   "short_name": "Jonathan L",
+   "historical_name": "Jonathan Lam",
+   "match": "provável",
+   "country": null,
+   "country_status": "desconhecido",
+   "qualification": {
+    "events": [
+     "DLC Beijing #2"
+    ],
+    "region": "China"
+   },
+   "qualification_source": "lorcanaplayer_tracker",
+   "brazil": {
+    "nationality": "desconhecida",
+    "qualified_in_brazil": false,
+    "qualified_in_brazil_source": null
+   },
+   "team": null,
+   "status": "COMPLETE",
+   "source": "rph_roster",
+   "fetched_at": "2026-12-04T15:41:25Z"
+  },
+  {
+   "id": 7337,
+   "registration_id": 6105806,
+   "nickname": "MoleStar",
+   "short_name": "Dillon L",
+   "historical_name": "Dillon LeDuc",
+   "match": "provável",
+   "country": null,
+   "country_status": "desconhecido",
+   "qualification": {
+    "events": [
+     "DLC Melbourne",
+     "DLC Manila",
+     "NA Championship"
+    ],
+    "region": "Oceania + Ásia + NA"
+   },
+   "qualification_source": "lorcanaplayer_tracker",
+   "brazil": {
+    "nationality": "desconhecida",
+    "qualified_in_brazil": false,
+    "qualified_in_brazil_source": null
+   },
+   "team": null,
+   "status": "COMPLETE",
+   "source": "rph_roster",
+   "fetched_at": "2026-12-04T15:41:25Z"
+  },
+  {
+   "id": 31078,
+   "registration_id": 6105826,
+   "nickname": "MTM-Baoxsb",
+   "short_name": "Fabrice B",
+   "historical_name": "Fabrice Bailleux",
+   "match": "provável",
+   "country": null,
+   "country_status": "desconhecido",
+   "qualification": {
+    "events": [
+     "EU Championship Top 8"
+    ],
+    "region": "EU"
+   },
+   "qualification_source": "lorcanaplayer_tracker",
+   "brazil": {
+    "nationality": "desconhecida",
+    "qualified_in_brazil": false,
+    "qualified_in_brazil_source": null
+   },
+   "team": null,
+   "status": "COMPLETE",
+   "source": "rph_roster",
+   "fetched_at": "2026-12-04T15:41:25Z"
+  },
+  {
+   "id": 603406,
+   "registration_id": 6105812,
+   "nickname": "mussymouse",
+   "short_name": "Mushika K",
+   "historical_name": "Musshi Mouse",
+   "match": "provável",
+   "country": null,
+   "country_status": "desconhecido",
+   "qualification": {
+    "events": [
+     "Japan Championship"
+    ],
+    "region": "Japão"
+   },
+   "qualification_source": "lorcanaplayer_tracker",
+   "brazil": {
+    "nationality": "desconhecida",
+    "qualified_in_brazil": false,
+    "qualified_in_brazil_source": null
+   },
+   "team": null,
+   "status": "COMPLETE",
+   "source": "rph_roster",
+   "fetched_at": "2026-12-04T15:41:25Z"
+  },
+  {
+   "id": 595851,
+   "registration_id": 6105550,
+   "nickname": "NISHIOKA",
+   "short_name": "西岡 大",
+   "historical_name": "Nishioka",
+   "match": "confirmado",
+   "country": null,
+   "country_status": "desconhecido",
+   "qualification": {
+    "events": [
+     "DLC Tokyo"
+    ],
+    "region": "Japão"
+   },
+   "qualification_source": "lorcanaplayer_tracker",
+   "brazil": {
+    "nationality": "desconhecida",
+    "qualified_in_brazil": false,
+    "qualified_in_brazil_source": null
+   },
+   "team": null,
+   "status": "COMPLETE",
+   "source": "rph_roster",
+   "fetched_at": "2026-12-04T15:41:25Z"
+  },
+  {
+   "id": 20329,
+   "registration_id": 6105820,
+   "nickname": "PandemoniumHeart",
+   "short_name": "Joseph Q",
+   "historical_name": "Joseph Quigley",
+   "match": "provável",
+   "country": null,
+   "country_status": "desconhecido",
+   "qualification": {
+    "events": [
+     "NA Championship Top 8"
+    ],
+    "region": "NA"
+   },
+   "qualification_source": "lorcanaplayer_tracker",
+   "brazil": {
+    "nationality": "desconhecida",
+    "qualified_in_brazil": false,
+    "qualified_in_brazil_source": null
+   },
+   "team": null,
+   "status": "COMPLETE",
+   "source": "rph_roster",
+   "fetched_at": "2026-12-04T15:41:25Z"
+  },
+  {
+   "id": 603407,
+   "registration_id": 6105834,
+   "nickname": "real G",
+   "short_name": "Hao Z",
+   "historical_name": null,
+   "match": null,
+   "country": null,
+   "country_status": "desconhecido",
+   "qualification": null,
+   "qualification_source": null,
+   "brazil": {
+    "nationality": "desconhecida",
+    "qualified_in_brazil": false,
+    "qualified_in_brazil_source": null
+   },
+   "team": null,
+   "status": "COMPLETE",
+   "source": "rph_roster",
+   "fetched_at": "2026-12-04T15:41:25Z"
+  },
+  {
+   "id": 30715,
+   "registration_id": 6105791,
+   "nickname": "RHS_Jacob Frank",
+   "short_name": "Jacob F",
+   "historical_name": "Jacob Frank",
+   "match": "confirmado",
+   "country": null,
+   "country_status": "desconhecido",
+   "qualification": {
+    "events": [
+     "DLC Singapore"
+    ],
+    "region": "Ásia"
+   },
+   "qualification_source": "lorcanaplayer_tracker",
+   "brazil": {
+    "nationality": "desconhecida",
+    "qualified_in_brazil": false,
+    "qualified_in_brazil_source": null
+   },
+   "team": null,
+   "status": "COMPLETE",
+   "source": "rph_roster",
+   "fetched_at": "2026-12-04T15:41:25Z"
+  },
+  {
+   "id": 41528,
+   "registration_id": 6105781,
+   "nickname": "RHS_Zan Syed",
+   "short_name": "Zan S",
+   "historical_name": "Zan Syed",
+   "match": "confirmado",
+   "country": null,
+   "country_status": "desconhecido",
+   "qualification": {
+    "events": [
+     "DLC Ghent",
+     "DLC São Paulo #1"
+    ],
+    "region": "EU + Brasil"
+   },
+   "qualification_source": "lorcanaplayer_tracker",
+   "brazil": {
+    "nationality": "desconhecida",
+    "qualified_in_brazil": true,
+    "qualified_in_brazil_source": "lorcanaplayer_tracker"
+   },
+   "team": null,
+   "status": "COMPLETE",
+   "source": "rph_roster",
+   "fetched_at": "2026-12-04T15:41:25Z"
+  },
+  {
+   "id": 8730,
+   "registration_id": 6105815,
+   "nickname": "s4iler",
+   "short_name": "Pierre-Marc D",
+   "historical_name": "Pierre-Marc Duguay",
+   "match": "confirmado",
+   "country": null,
+   "country_status": "desconhecido",
+   "qualification": {
+    "events": [
+     "NA Championship Top 8"
+    ],
+    "region": "NA"
+   },
+   "qualification_source": "lorcanaplayer_tracker",
+   "brazil": {
+    "nationality": "desconhecida",
+    "qualified_in_brazil": false,
+    "qualified_in_brazil_source": null
+   },
+   "team": null,
+   "status": "COMPLETE",
+   "source": "rph_roster",
+   "fetched_at": "2026-12-04T15:41:25Z"
+  },
+  {
+   "id": 227959,
+   "registration_id": 6105827,
+   "nickname": "Saddler_hs",
+   "short_name": "Daniele S",
+   "historical_name": "Daniele Stella",
+   "match": "provável",
+   "country": null,
+   "country_status": "desconhecido",
+   "qualification": {
+    "events": [
+     "EU Championship Top 8"
+    ],
+    "region": "EU"
+   },
+   "qualification_source": "lorcanaplayer_tracker",
+   "brazil": {
+    "nationality": "desconhecida",
+    "qualified_in_brazil": false,
+    "qualified_in_brazil_source": null
+   },
+   "team": null,
+   "status": "COMPLETE",
+   "source": "rph_roster",
+   "fetched_at": "2026-12-04T15:41:25Z"
+  },
+  {
+   "id": 7644,
+   "registration_id": 6105823,
+   "nickname": "ShanersEdict",
+   "short_name": "Shane D",
+   "historical_name": null,
+   "match": null,
+   "country": null,
+   "country_status": "desconhecido",
+   "qualification": null,
+   "qualification_source": null,
+   "brazil": {
+    "nationality": "desconhecida",
+    "qualified_in_brazil": false,
+    "qualified_in_brazil_source": null
+   },
+   "team": null,
+   "status": "COMPLETE",
+   "source": "rph_roster",
+   "fetched_at": "2026-12-04T15:41:25Z"
+  },
+  {
+   "id": 39634,
+   "registration_id": 6105813,
+   "nickname": "SKY",
+   "short_name": "Schuyler D",
+   "historical_name": "Schuyler Duntz",
+   "match": "confirmado",
+   "country": null,
+   "country_status": "desconhecido",
+   "qualification": {
+    "events": [
+     "NA Championship Top 8"
+    ],
+    "region": "NA"
+   },
+   "qualification_source": "lorcanaplayer_tracker",
+   "brazil": {
+    "nationality": "desconhecida",
+    "qualified_in_brazil": false,
+    "qualified_in_brazil_source": null
+   },
+   "team": null,
+   "status": "COMPLETE",
+   "source": "rph_roster",
+   "fetched_at": "2026-12-04T15:41:25Z"
+  },
+  {
+   "id": 7157,
+   "registration_id": 6105787,
+   "nickname": "SplooshMcgoo",
+   "short_name": "Bryan P",
+   "historical_name": "Bryan Pereira",
+   "match": "provável",
+   "country": null,
+   "country_status": "desconhecido",
+   "qualification": {
+    "events": [
+     "DLC Indianapolis"
+    ],
+    "region": "NA"
+   },
+   "qualification_source": "lorcanaplayer_tracker",
+   "brazil": {
+    "nationality": "desconhecida",
+    "qualified_in_brazil": false,
+    "qualified_in_brazil_source": null
+   },
+   "team": null,
+   "status": "COMPLETE",
+   "source": "rph_roster",
+   "fetched_at": "2026-12-04T15:41:25Z"
+  },
+  {
+   "id": 29008,
+   "registration_id": 6105832,
+   "nickname": "TSR_BBop",
+   "short_name": "Konstantin S",
+   "historical_name": null,
+   "match": null,
+   "country": null,
+   "country_status": "desconhecido",
+   "qualification": null,
+   "qualification_source": null,
+   "brazil": {
+    "nationality": "desconhecida",
+    "qualified_in_brazil": false,
+    "qualified_in_brazil_source": null
+   },
+   "team": null,
+   "status": "COMPLETE",
+   "source": "rph_roster",
+   "fetched_at": "2026-12-04T15:41:25Z"
+  },
+  {
+   "id": 41871,
+   "registration_id": 6105829,
+   "nickname": "TT_Cav0",
+   "short_name": "Alessandro C",
+   "historical_name": "Alessandro Cavalli",
+   "match": "provável",
+   "country": null,
+   "country_status": "desconhecido",
+   "qualification": {
+    "events": [
+     "EU Championship Top 8"
+    ],
+    "region": "EU"
+   },
+   "qualification_source": "lorcanaplayer_tracker",
+   "brazil": {
+    "nationality": "desconhecida",
+    "qualified_in_brazil": false,
+    "qualified_in_brazil_source": null
+   },
+   "team": null,
+   "status": "COMPLETE",
+   "source": "rph_roster",
+   "fetched_at": "2026-12-04T15:41:25Z"
+  },
+  {
+   "id": 6809,
+   "registration_id": 6105817,
+   "nickname": "vVonderland",
+   "short_name": "Luke v",
+   "historical_name": "Luke vVonderland",
+   "match": "confirmado",
+   "country": null,
+   "country_status": "desconhecido",
+   "qualification": {
+    "events": [
+     "NA Championship Top 8"
+    ],
+    "region": "NA"
+   },
+   "qualification_source": "lorcanaplayer_tracker",
+   "brazil": {
+    "nationality": "desconhecida",
+    "qualified_in_brazil": false,
+    "qualified_in_brazil_source": null
+   },
+   "team": null,
+   "status": "COMPLETE",
+   "source": "rph_roster",
+   "fetched_at": "2026-12-04T15:41:25Z"
+  }
+ ],
+ "not_in_roster": [
+  {
+   "historical_name": "Zhen Ji",
+   "qualification": {
+    "events": [
+     "DLC Beijing #1"
+    ],
+    "region": "China"
+   },
+   "note": "Consta na lista histórica, mas não aparece entre os 38 inscritos do Play Hub em 04/12/2026."
+  },
+  {
+   "historical_name": "竹沼贤者",
+   "qualification": {
+    "events": [
+     "DLC Suzhou"
+    ],
+    "region": "China"
+   },
+   "note": "Consta na lista histórica, mas não aparece entre os 38 inscritos do Play Hub em 04/12/2026."
+  }
+ ],
+ "sources": {
+  "rph_roster": {
+   "url": "https://tcg.ravensburgerplay.com/events/1294131",
+   "api": "https://api.cloudflare.ravensburgerplay.com/hydraproxy/api/v2/events/1294131/registrations/",
+   "type": "oficial",
+   "fetched_at": "2026-12-04T14:15:15Z"
+  },
+  "lorcanaplayer_tracker": {
+   "url": "https://lorcanaplayer.com/disney-lorcana-challenge-season-2-tracker/",
+   "type": "secundária",
+   "fetched_at": "2026-12-04T14:25:00Z",
+   "note": "Lista 32 de 38 convidados com evento e região da vaga; a página não mostra data de atualização."
+  },
+  "rph_api": {
+   "url": "https://tcg.ravensburgerplay.com/events/1294131",
+   "api": "https://api.cloudflare.ravensburgerplay.com/hydraproxy/api/v2/events/1294131/",
+   "type": "oficial",
+   "fetched_at": "2026-12-04T15:41:25Z",
+   "terms": "robots.txt: use=reference, ai-train=no"
+  }
+ },
+ "matches": [],
+ "standings_snapshots": [],
+ "phase_records": {},
+ "corrections": [],
+ "health": {
+  "last_attempt_at": "2026-12-04T15:41:25Z",
+  "last_success_at": "2026-12-04T15:41:28Z",
+  "ok": true,
+  "error": null,
+  "consecutive_failures": 0
+ }
+}

@@ -1,0 +1,54 @@
+{
+  "_doc": "Conciliação curada do roster oficial (Play Hub, evento 1294131) com a lista histórica de classificados. Chave: id do usuário no Play Hub (user.id). Nunca inventar país: country fica null até haver fonte. 'match' = confirmado (identificador do Play Hub coincide com o nome/nickname da fonte) | provável (só prenome + inicial do sobrenome coincidem). Região = região da vaga, não nacionalidade.",
+  "checked_at": "2026-12-04T14:30:00Z",
+  "sources": {
+    "rph_roster": {
+      "url": "https://tcg.ravensburgerplay.com/events/1294131",
+      "api": "https://api.cloudflare.ravensburgerplay.com/hydraproxy/api/v2/events/1294131/registrations/",
+      "type": "oficial",
+      "fetched_at": "2026-12-04T14:15:15Z"
+    },
+    "lorcanaplayer_tracker": {
+      "url": "https://lorcanaplayer.com/disney-lorcana-challenge-season-2-tracker/",
+      "type": "secundária",
+      "fetched_at": "2026-12-04T14:25:00Z",
+      "note": "Lista 32 de 38 convidados com evento e região da vaga; a página não mostra data de atualização."
+    }
+  },
+  "not_in_roster": [
+    {"historical_name": "Zhen Ji", "qualification": {"events": ["DLC Beijing #1"], "region": "China"}, "note": "Consta na lista histórica, mas não aparece entre os 38 inscritos do Play Hub em 04/12/2026."},
+    {"historical_name": "竹沼贤者", "qualification": {"events": ["DLC Suzhou"], "region": "China"}, "note": "Consta na lista histórica, mas não aparece entre os 38 inscritos do Play Hub em 04/12/2026."}
+  ],
+  "players": {
+    "37302": {"historical_name": "Frank Karsten", "match": "confirmado", "qualification": {"events": ["DLC Milwaukee", "Brazilian Championship"], "region": "NA + Brasil"}},
+    "42490": {"historical_name": "James Gray", "match": "provável", "qualification": {"events": ["DLC Richmond"], "region": "NA"}},
+    "41528": {"historical_name": "Zan Syed", "match": "confirmado", "qualification": {"events": ["DLC Ghent", "DLC São Paulo #1"], "region": "EU + Brasil"}},
+    "11933": {"historical_name": "Lükas Marcellin", "match": "provável", "qualification": {"events": ["DLC Bologna"], "region": "EU"}},
+    "595851": {"historical_name": "Nishioka", "match": "confirmado", "qualification": {"events": ["DLC Tokyo"], "region": "Japão"}},
+    "30715": {"historical_name": "Jacob Frank", "match": "confirmado", "qualification": {"events": ["DLC Singapore"], "region": "Ásia"}},
+    "242285": {"historical_name": "Ruizhe Guo", "match": "provável", "qualification": {"events": ["DLC Hong Kong"], "region": "Ásia"}},
+    "7337": {"historical_name": "Dillon LeDuc", "match": "provável", "qualification": {"events": ["DLC Melbourne", "DLC Manila", "NA Championship"], "region": "Oceania + Ásia + NA"}},
+    "15193": {"historical_name": "Edmond Chiu", "match": "provável", "qualification": {"events": ["DLC Taipei", "China Championship"], "region": "Ásia + China"}},
+    "22772": {"historical_name": "Alessandro Danesi", "match": "confirmado", "qualification": {"events": ["DLC Dortmund", "EU Championship Top 8"], "region": "EU"}},
+    "8999": {"historical_name": "Jonathan Lam", "match": "provável", "qualification": {"events": ["DLC Beijing #2"], "region": "China"}},
+    "7157": {"historical_name": "Bryan Pereira", "match": "provável", "qualification": {"events": ["DLC Indianapolis"], "region": "NA"}},
+    "7566": {"historical_name": "Chris Oyola", "match": "confirmado", "qualification": {"events": ["DLC São Paulo #2"], "region": "Brasil"}},
+    "603373": {"historical_name": "Hayao", "match": "confirmado", "qualification": {"events": ["DLC Yokohama"], "region": "Japão"}},
+    "603406": {"historical_name": "Musshi Mouse", "match": "provável", "qualification": {"events": ["Japan Championship"], "region": "Japão"}},
+    "39634": {"historical_name": "Schuyler Duntz", "match": "confirmado", "qualification": {"events": ["NA Championship Top 8"], "region": "NA"}},
+    "8730": {"historical_name": "Pierre-Marc Duguay", "match": "confirmado", "qualification": {"events": ["NA Championship Top 8"], "region": "NA"}},
+    "6809": {"historical_name": "Luke vVonderland", "match": "confirmado", "qualification": {"events": ["NA Championship Top 8"], "region": "NA"}},
+    "42681": {"historical_name": "David Solberg", "match": "provável", "qualification": {"events": ["NA Championship Top 8"], "region": "NA"}},
+    "74838": {"historical_name": "Dylan Brown", "match": "confirmado", "qualification": {"events": ["NA Championship Top 8"], "region": "NA"}},
+    "20329": {"historical_name": "Joseph Quigley", "match": "provável", "qualification": {"events": ["NA Championship Top 8"], "region": "NA"}},
+    "41843": {"historical_name": "Alphos", "match": "confirmado", "qualification": {"events": ["NA Championship Top 8"], "region": "NA"}},
+    "29739": {"historical_name": "Michele Carretta", "match": "confirmado", "qualification": {"events": ["Asia Championship"], "region": "Ásia"}},
+    "30812": {"historical_name": "Wojciech Złomek", "match": "confirmado", "qualification": {"events": ["EU Championship (LCQ)"], "region": "EU"}},
+    "31078": {"historical_name": "Fabrice Bailleux", "match": "provável", "qualification": {"events": ["EU Championship Top 8"], "region": "EU"}},
+    "227959": {"historical_name": "Daniele Stella", "match": "provável", "qualification": {"events": ["EU Championship Top 8"], "region": "EU"}},
+    "23822": {"historical_name": "Junior Franco", "match": "confirmado", "qualification": {"events": ["EU Championship Top 8"], "region": "EU"}},
+    "41871": {"historical_name": "Alessandro Cavalli", "match": "provável", "qualification": {"events": ["EU Championship Top 8"], "region": "EU"}},
+    "20766": {"historical_name": "Florian Bertin", "match": "provável", "qualification": {"events": ["EU Championship Top 8"], "region": "EU"}},
+    "18546": {"historical_name": "Martin Schlusche", "match": "confirmado", "qualification": {"events": ["EU Championship Top 8"], "region": "EU"}}
+  }
+}

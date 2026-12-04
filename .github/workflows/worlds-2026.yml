@@ -1,0 +1,64 @@
+name: Worlds 2026 — dados ao vivo
+
+# Coleta no Play Hub (API pública usada pela própria página do evento 1294131) o roster, as rodadas, os
+# pareamentos, os resultados e a classificação oficial do Mundial, e grava worlds-2026.json no branch
+# worlds-data (um único commit, sobrescrito). A página site/worlds-2026/ lê esse arquivo pelo
+# raw.githubusercontent.com e, sem ele, mostra a versão embutida com o horário real da coleta.
+# Mesmo padrão do DLC Londres: não toca na main, sem deploy do site.
+# Intervalo de 5 min só na janela do evento (4 a 7/12/2026 UTC); fora dela o job sai sem coletar.
+# Agendamento só passa a valer depois que este arquivo estiver na main (exige autorização do Luis).
+on:
+  schedule:
+    - cron: '*/5 * 4-7 12 *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: worlds-2026
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Janela do evento
+        id: window
+        run: |
+          d=$(date -u +%Y%m%d)
+          if [ "$d" -lt 20261204 ] || [ "$d" -gt 20261207 ]; then echo "run=false" >> "$GITHUB_OUTPUT"; echo "Fora da janela."; else echo "run=true" >> "$GITHUB_OUTPUT"; fi
+
+      - uses: actions/checkout@v5
+        if: steps.window.outputs.run == 'true'
+        with:
+          sparse-checkout: tools/worlds-2026
+
+      - uses: actions/setup-python@v7
+        if: steps.window.outputs.run == 'true'
+        with:
+          python-version: '3.12'
+
+      - name: Dado anterior (fusão sem regressão)
+        if: steps.window.outputs.run == 'true'
+        run: |
+          curl -fsS "https://raw.githubusercontent.com/${{ github.repository }}/worlds-data/worlds-2026.json" -o "$RUNNER_TEMP/prev.json" || echo "sem dado anterior"
+
+      - name: Coletar no Play Hub
+        if: steps.window.outputs.run == 'true'
+        # Falha de coleta não derruba o dado: o script mantém o anterior e registra o erro na saúde do coletor.
+        run: python tools/worlds-2026/worlds.py collect --prev "$RUNNER_TEMP/prev.json" --out "$RUNNER_TEMP/worlds-2026.json" || true
+
+      - name: Publicar no branch worlds-data
+        if: steps.window.outputs.run == 'true'
+        run: |
+          test -s "$RUNNER_TEMP/worlds-2026.json" || exit 0
+          mkdir "$RUNNER_TEMP/out" && cd "$RUNNER_TEMP/out"
+          cp "$RUNNER_TEMP/worlds-2026.json" .
+          git init -q -b worlds-data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
+          git add worlds-2026.json
+          git commit -q -m "Worlds 2026: dados de $(date -u +%H:%M) UTC"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" worlds-data
