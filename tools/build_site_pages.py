@@ -147,6 +147,7 @@ def render(name: str, catalog: dict) -> str:
     html = html.replace("/*@OPENING_JS@*/", (SRC / "openingreview.js").read_text(encoding="utf-8"))
     html = html.replace("/*@THREAT_JS@*/", (SRC / "threatreview.js").read_text(encoding="utf-8"))
     html = html.replace("/*@BATCHSCAN_JS@*/", (SRC / "batchscan.js").read_text(encoding="utf-8"))
+    html = html.replace('version: "dev"', 'version: "beta"')   # Escanear lote: the footer says "Versão beta" on the site
     if PAGES[name]:
         html = html.replace("/*@CARD_INDEX@*/", json.dumps(PAGES[name](catalog), ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/"))
     for marker in ("/*@CLOUD_JS@*/", "/*@SHELL_JS@*/", "/*@PICKER_JS@*/", "/*@AIPROMPT_JS@*/", "/*@COLLIMPORT_JS@*/", "/*@PAGESCAN_JS@*/", "/*@SCANENGINE_JS@*/", "/*@STILLCAPTURE_JS@*/", "/*@CARDLANG_JS@*/", "/*@DECKVIEW_JS@*/", "/*@HANDLAB_JS@*/", "/*@OPENING_JS@*/", "/*@THREAT_JS@*/", "/*@BATCHSCAN_JS@*/", "/*@CARD_INDEX@*/"):

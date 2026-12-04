@@ -103,6 +103,10 @@ test('Escanear página: nine pockets, corrections, nothing saved before confirmi
   const calls = await setup(page);
   await page.goto(BASE);
   await page.getByRole('button', { name: 'Escanear' }).click();
+  // the third mode is a link to the batch scanner page, marked beta
+  await expect(page.getByTestId('scan-mode-lote')).toHaveAttribute('href', '../lote/');
+  await expect(page.getByTestId('scan-mode-lote')).toContainText('Lote');
+  await expect(page.getByTestId('scan-mode-lote').locator('.beta')).toHaveText('beta');
   await page.getByTestId('scan-mode').getByRole('button', { name: 'Página 3×3' }).click();
   await expect(page.locator('#scanGuide')).toHaveClass(/page/);
   if (!STILL(page)) await expect(page.locator('#scanSay')).toContainText('Enquadre a página inteira');
