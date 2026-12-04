@@ -244,9 +244,30 @@ for(const width of [390,1280]){
     await page.goto(url,{waitUntil:'domcontentloaded'});
     await page.locator('.hero-stories .fan .card3d').first().waitFor();
     if(width===390){
-      const blurred=await page.locator('.hero-stories .fan .card3d').evaluateAll(cards=>
-        cards.some(card=>getComputedStyle(card).filter.includes('blur(')));
-      assert.equal(blurred,false,'Default-motion mobile cards are blurred');
+      // Check actual rendering with animations enabled: ancestor filters and
+      // overlays can obscure the artwork even when the card's filter is clear.
+      const clarity=await page.locator('.hero-stories .fan .card3d').evaluateAll(cards=>{
+        const center=cards[1];
+        const rect=center.getBoundingClientRect();
+        const x=rect.left+rect.width/2,y=rect.top+rect.height/2;
+        const hit=document.elementFromPoint(x,y);
+        const blurred=cards.some(card=>{
+          for(let el=card;el;el=el.parentElement){
+            const style=getComputedStyle(el);
+            if(/blur\\s*\\(/i.test(style.filter)||/blur\\s*\\(/i.test(style.backdropFilter||'')||
+               /blur\\s*\\(/i.test(style.webkitBackdropFilter||''))return true;
+          }
+          return false;
+        });
+        return {blurred,centerVisible:!!hit&&(hit===center||center.contains(hit)),
+          centerInViewport:x>=0&&x<innerWidth&&y>=0&&y<innerHeight,
+          overflow:document.documentElement.scrollWidth-innerWidth};
+      });
+      assert.equal(clarity.blurred,false,'Default-motion mobile artwork blurred by card or ancestor');
+      assert.equal(clarity.centerInViewport,true,'Default-motion central card outside viewport');
+      assert.equal(clarity.centerVisible,true,'Default-motion central card obscured by overlay');
+      assert(clarity.overflow<=2,'Default-motion horizontal overflow: '+clarity.overflow+'px');
+      await page.screenshot({path:join(output,'home-default-motion-390.png'),fullPage:true});
     }
     await page.evaluate(()=>navigate('Coleção'));
     await page.locator('.binder-book').waitFor();
