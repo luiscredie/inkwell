@@ -57,9 +57,11 @@ SUPER_SEALED_RULES = dict(
     deck_min=50, max_inks=3, build_minutes=60,
     sources=dict(boosters=OFFICIAL_RULES_URL, deck_min=OFFICIAL_RULES_URL, max_inks=OFFICIAL_RULES_URL,
                  build_minutes="https://lorcanaplayer.com/disney-lorcana-challenge-season-2-tracker/"),
-    unconfirmed=["tempo de construção (60 min: fonte secundária, não consta da página oficial)",
+    build_note="60 min de construção + 10 min para conferir o pool (Lorcana Player e relato no fórum r/Lorcana)",
+    final_same_deck="mesmo deck no domingo, segundo relato no fórum r/Lorcana (não oficial)",
+    unconfirmed=["tempo de construção (60 min: fontes secundárias, não consta da página oficial)",
                  "modificações do deck entre partidas (sideboard)",
-                 "se o deck Super Sealed da final é o mesmo das rodadas suíças"],
+                 "se o deck Super Sealed da final é o mesmo das rodadas suíças (só há relato de comunidade)"],
 )
 # Grande final (domingo): ainda não existe no Play Hub; fica como etapa planejada até ser publicada.
 FINAL_PLAN = [dict(game=1, format="super_sealed", label="Super Sealed", best_of=3, conditional=False),

@@ -24,7 +24,19 @@
       "url": "https://www.instagram.com/onemorelore.au/",
       "type": "origem declarada pela reprodução",
       "fetched_at": null,
-      "note": "Creditado pelo post do @illumineercarioca como fonte do conteúdo e das imagens. Publicação original não localizada; nomes ficam como 'comunidade' até conferência."
+      "note": "Origem das imagens dos 38 jogadores (marca d'água instagram.com/onemorelore.au nas artes, repostadas no Instagram e no Reddit). Bandeiras são escolha do autor, não declaração dos jogadores."
+    },
+    "reddit_gallery": {
+      "url": "https://www.reddit.com/r/Lorcana/ (post de u/Waiting_for_Dentice, 'Meet the 38 players…')",
+      "type": "reprodução (comunidade)",
+      "fetched_at": "2026-12-04T17:04:00Z",
+      "note": "Galeria no r/Lorcana que credita as fotos a @onemorelore.au; as imagens trazem a marca instagram.com/onemorelore.au. Mesma origem do post do @illumineercarioca, então não é fonte independente. Conferida por capturas de tela enviadas pelo Luis (o Reddit não abre daqui)."
+    },
+    "reddit_event_guide": {
+      "url": "https://www.reddit.com/r/Lorcana/ (Event Guide & Discussion Thread, u/DorkyDisneyDad)",
+      "type": "comunidade",
+      "fetched_at": "2026-12-04T17:05:00Z",
+      "note": "Guia do evento no r/Lorcana (PDF enviado pelo Luis): formatos, coleções, horários da transmissão e prêmios. Comentário de participante do fórum relata 60 min de construção + 10 min de conferência do pool e que o deck Super Sealed é o mesmo no domingo."
     }
   },
   "not_in_roster": [
@@ -570,7 +582,9 @@
     {
       "name": "Disney Lorcana (oficial, inglês)",
       "url": "https://www.twitch.tv/disneylorcana",
-      "type": "oficial"
+      "type": "oficial",
+      "when": "Transmissão às 9h no Havaí (16h em Brasília); a retransmissão no YouTube abre uns 15 min antes. Horário sujeito a mudança.",
+      "when_source": "reddit_event_guide"
     },
     {
       "name": "Roda de Lore (resenha ao vivo em português)",
@@ -632,7 +646,8 @@
       "code": "JP",
       "status": "confirmado",
       "source_url": "https://tinpanblog.com/disney-lorcana-japan-championship-2026-results-musshiimouse/",
-      "evidence": "Japan Championship 2026: jogador de Osaka (Card Shop Hacchi)"
+      "evidence": "Japan Championship 2026: jogador de Osaka (Card Shop Hacchi)",
+      "conflict": "A arte de @onemorelore.au mostra bandeira dos EUA; o relato do Japan Championship 2026 (tinpanblog) diz que ele é de Osaka. Mantido JP pela fonte textual."
     },
     "595851": {
       "code": "JP",
@@ -767,10 +782,10 @@
       "evidence": "Bandeira no guia do @illumineercarioca (imagens creditadas a @onemorelore.au); não é declaração do jogador"
     },
     "41843": {
-      "code": "US",
+      "code": "AU",
       "status": "comunidade",
-      "source_url": "https://www.instagram.com/p/DgaLU9skTjU/",
-      "evidence": "Bandeira no guia do @illumineercarioca (imagens creditadas a @onemorelore.au); não é declaração do jogador"
+      "source_url": "https://www.instagram.com/onemorelore.au/",
+      "evidence": "Bandeira da Austrália na arte de @onemorelore.au (estrelas brancas; conferida em ampliação da galeria do Reddit). Corrigido de US, lido errado antes. A vaga veio do NA Championship, o que não define nacionalidade."
     },
     "8730": {
       "code": "CA",
@@ -783,8 +798,14 @@
       "status": "comunidade",
       "source_url": "https://www.instagram.com/p/DgaLU9skTjU/",
       "evidence": "Bandeira no guia do @illumineercarioca (imagens creditadas a @onemorelore.au); não é declaração do jogador"
+    },
+    "38899": {
+      "code": "AU",
+      "status": "comunidade",
+      "source_url": "https://tcg.ravensburgerplay.com/events/448575",
+      "evidence": "Bandeira da Austrália na arte de @onemorelore.au; o mesmo usuário (JV, id 38899) jogou um Set Championship em Penrith, NSW, Austrália (Play Hub 448575). Local de jogo não é declaração de nacionalidade."
     }
   },
   "countries_checked_at": "2026-12-04T17:15:00Z",
-  "countries_note": "Sem país: Jordan Verity (JV) e Jonathan Lam (bandeira ilegível ou ausente), real G e CharlesWang (fora do guia). Nas 8 confirmações, a bandeira da comunidade bateu com a fonte em todas."
+  "countries_note": "Sem país: Jonathan Lam (a arte não tem bandeira), real G e CharlesWang (fora da galeria). Divergência registrada: Musshi (arte com bandeira dos EUA x relato de Osaka; mantido JP)."
 }

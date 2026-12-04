@@ -292,7 +292,7 @@ function vAgora(){
 function guideCard(){
   const t = D.tournament || {}, pz = t.prizes, w = t.watch || [];
   let h = "";
-  if (w.length) h += `<section class="w-card"><h2 class="w-h2">Onde assistir</h2><div class="w-list">${w.map(x => `<a class="pl" href="${esc(x.url)}" target="_blank" rel="noopener"><span><span class="nm">${esc(x.name)}</span><br><span class="small muted">${esc(x.url.replace(/^https:\/\/(www\.)?/, ""))}</span></span><span class="w-badge ${x.type === "oficial" ? "g" : ""}">${esc(x.type)}</span></a>`).join("")}</div></section>`;
+  if (w.length) h += `<section class="w-card"><h2 class="w-h2">Onde assistir</h2><div class="w-list">${w.map(x => `<a class="pl" href="${esc(x.url)}" target="_blank" rel="noopener"><span><span class="nm">${esc(x.name)}</span><br><span class="small muted">${esc(x.url.replace(/^https:\/\/(www\.)?/, ""))}</span>${x.when ? `<br><span class="small">${esc(x.when)}</span>` : ""}</span><span class="w-badge ${x.type === "oficial" ? "g" : ""}">${esc(x.type)}</span></a>`).join("")}</div></section>`;
   if (pz) h += `<section class="w-card"><h2 class="w-h2">O que está em jogo</h2><table>${pz.tiers.map(([k, v]) => `<tr><td><b>${esc(k)}</b></td><td>${esc(v)}</td></tr>`).join("")}</table><p class="small muted">${esc(pz.note || "")} Fonte: <a href="${esc(pz.source_url)}" target="_blank" rel="noopener">Lorcana Player</a> (secundária).</p></section>`;
   h += `<section class="w-card"><h2 class="w-h2">Os três formatos</h2><dl class="kv"><dt>Super Sealed</dt><dd>18 boosters (6 Wilds Unknown, 6 Attack of the Vine!, 6 Hyperia City), deck de 50+ cartas, até 3 tintas</dd><dt>Core</dt><dd>Coleções 9 a 14, 60+ cartas, até 2 tintas</dd><dt>Infinity</dt><dd>Coleções 1 a 14, 60+ cartas, até 2 tintas</dd><dt>Final</dt><dd>Melhor de 3 confrontos, um por formato, cada um BO3; o Infinity só se estiver 1 a 1</dd></dl></section>`;
   return h;
@@ -376,7 +376,7 @@ function openPlayer(id){
   document.getElementById("dlgB").innerHTML = `
    <dl class="kv"><dt>Nome (fonte)</dt><dd>${esc(p.historical_name || "não identificado na lista de classificados")}${p.match ? ` <span class="w-badge ${p.match === "confirmado" ? "w" : "g"}">${esc(p.match)}</span>` : ""}</dd>
    ${p.community_name ? `<dt>Nome (comunidade)</dt><dd>${esc(p.community_name.name)}${p.community_name.conflict ? ` <span class="w-badge g">divergente</span><div class="small muted">${esc(p.community_name.conflict)}</div>` : ""}</dd>` : ""}
-   <dt>País</dt><dd>${p.country ? `${esc(countryTxt(p))} ${countryBadge(p)}<div class="small muted">${esc(p.country_info?.evidence || "")}${p.country_info?.source_url ? ` · <a href="${esc(p.country_info.source_url)}" target="_blank" rel="noopener">fonte</a>` : ""}</div>` : "Desconhecido"}</dd>
+   <dt>País</dt><dd>${p.country ? `${esc(countryTxt(p))} ${countryBadge(p)}<div class="small muted">${esc(p.country_info?.evidence || "")}${p.country_info?.conflict ? `<br>Divergência: ${esc(p.country_info.conflict)}` : ""}${p.country_info?.source_url ? ` · <a href="${esc(p.country_info.source_url)}" target="_blank" rel="noopener">fonte</a>` : ""}</div>` : "Desconhecido"}</dd>
    <dt>Vaga</dt><dd>${q ? esc(q.events.join(" + ")) + ` <span class="small muted">· região ${esc(q.region)}</span>` : "fora da lista histórica de 32 classificados; origem da vaga não levantada"}</dd>
    <dt>Classificação</dt><dd>${r ? `#${r.rank} · ${r.w}-${r.l}-${r.d} · ${r.points} pts` : "—"}</dd>
    <dt>Play Hub</dt><dd><span class="small">id ${p.id}</span></dd></dl>
@@ -439,7 +439,7 @@ function vDecks(){
     }
   } else if (SUB.dk === "infinity") body = `<div class="w-empty">Decks Infinity do Mundial ainda não incorporados ao Inkwell.</div>`;
   else body = `<div class="w-empty">Decks Super Sealed do Mundial ainda não incorporados ao Inkwell.</div>
-   <h3 class="w-h3">Regras do Super Sealed</h3><dl class="kv"><dt>Boosters</dt><dd>${Object.entries(ss.boosters || {}).map(([k, v]) => `${v} ${esc(k)}`).join(" · ")} (${ss.total_boosters})</dd><dt>Deck</dt><dd>mínimo ${ss.deck_min} cartas, até ${ss.max_inks} tintas</dd><dt>Construção</dt><dd>${ss.build_minutes} min <span class="small muted">(fonte secundária)</span></dd></dl><p class="small muted">A confirmar: ${(ss.unconfirmed || []).map(esc).join("; ")}.</p>`;
+   <h3 class="w-h3">Regras do Super Sealed</h3><dl class="kv"><dt>Boosters</dt><dd>${Object.entries(ss.boosters || {}).map(([k, v]) => `${v} ${esc(k)}`).join(" · ")} (${ss.total_boosters})</dd><dt>Deck</dt><dd>mínimo ${ss.deck_min} cartas, até ${ss.max_inks} tintas</dd><dt>Construção</dt><dd>${ss.build_note ? esc(ss.build_note) : ss.build_minutes + " min"} <span class="small muted">(fontes secundárias)</span></dd>${ss.final_same_deck ? `<dt>Final</dt><dd>${esc(ss.final_same_deck)}</dd>` : ""}</dl><p class="small muted">A confirmar: ${(ss.unconfirmed || []).map(esc).join("; ")}.</p>`;
   return `<section class="w-card"><div class="w-seg" role="group" aria-label="Formato">${segs.map(([k, l]) => `<button data-dk="${k}" aria-pressed="${SUB.dk === k}">${l}</button>`).join("")}</div>${body}</section>
    <section class="w-card"><h2 class="w-h2">Quer jogar com o que vencer em Aulani?</h2><p class="small muted">Monte a lista no Inkwell e veja o que já tem na coleção, o que falta e quanto custa em reais.</p>${ctaInline("Comece montando seu deck agora.", "../decks/", "Abrir Decks")}</section>`;
 }
