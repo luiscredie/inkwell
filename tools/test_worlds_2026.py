@@ -229,6 +229,31 @@ class Network(unittest.TestCase):
         self.assertEqual(res["health"]["consecutive_failures"], 1)
 
 
+class Light(unittest.TestCase):
+    def test_light_mode_skips_closed_rounds(self):
+        ev = json.loads(json.dumps(EVENT))
+        ev["tournament_phases"][0]["rounds"] = [dict(id=11, round_number=1, status="COMPLETE", round_type="PLAY_VS_OPPONENT")]
+        calls = []
+
+        def fetch(path):
+            calls.append(path)
+            if path.startswith("events/1294131/registrations"):
+                return {"results": [], "next": None}
+            if path.startswith("events/"):
+                return ev
+            if "matches" in path:
+                return {"results": [match(1, (1, "a"), (2, "b"), win=1)], "next": None}
+            return {"results": [dict(player=dict(id=1), rank=1, match_record="1-0-0", match_points=3)], "next": None}
+        first = W.collect(fetch)
+        prev = W.merge(None, first)
+        calls.clear()
+        W.collect(fetch, prev, refresh_all=False)
+        self.assertFalse(any("tournament-rounds" in c for c in calls))
+        calls.clear()
+        W.collect(fetch, prev, refresh_all=True)
+        self.assertTrue(any("tournament-rounds" in c for c in calls))
+
+
 class Time(unittest.TestCase):
     def test_hst_utc_brt(self):
         start = datetime.fromisoformat("2026-12-04T18:00:00+00:00")
