@@ -464,6 +464,7 @@ function compare(){
 // A pontuação sai daqui, dos resultados e da classificação oficiais do Play Hub.
 const CLOUD = window.INKWELL_CLOUD || null;
 const FAN = { teams: null, mine: undefined, pick: null, msg: "", busy: false, seg: "br", loading: false };
+const EVENT_ID_FAN = "1294131";
 function FC(){ return D.fantasy || EMBED.fantasy || null; }
 function fanFinal(){ return (D.tournament?.status || "") === "COMPLETE"; }
 function fanLocked(){ const f = FC(); return !f || Date.now() >= Date.parse(f.locks_at); }
@@ -527,14 +528,61 @@ async function fanDelete(){
   catch (e) { FAN.msg = "Não apagou: " + (e.why || "tente de novo."); }
   await fanLoad(); render();
 }
+// Fantasy Lorcana do databorn.ink: classificação pública lida pelo coletor (D.databorn); quem é do Brasil indica o próprio time.
+const DBF = { claims: null, mine: undefined, q: "", msg: "", loading: false };
+async function dbfLoad(){
+  if (!CLOUD || DBF.loading) return; DBF.loading = true;
+  try {
+    DBF.claims = (await CLOUD.api(`worlds_fantasy_claims?event_id=eq.${EVENT_ID_FAN}&select=code,created_at`, { anon: true })) || [];
+    DBF.mine = CLOUD.user() ? (await CLOUD.api("rpc/my_worlds_fantasy_claim", { method: "POST", body: { p_event: EVENT_ID_FAN } })) || null : undefined;
+  } catch (e) { DBF.msg = "Não foi possível carregar a lista dos brasileiros agora."; console.error(e); }
+  DBF.loading = false; if (TAB === "fan") render();
+}
+async function dbfClaim(code){
+  try { await CLOUD.api("worlds_fantasy_claims", { method: "POST", prefer: "return=minimal", body: { event_id: EVENT_ID_FAN, code } }); DBF.msg = "Pronto: seu time entrou no ranking dos brasileiros."; }
+  catch (e) { DBF.msg = /duplicate|unique|23505/.test(e.why || "") ? "Esse time já foi indicado por outra conta, ou você já indicou um time." : "Não deu certo: " + (e.why || "tente de novo."); }
+  DBF.q = ""; await dbfLoad();
+}
+async function dbfUnclaim(){
+  try { await CLOUD.api(`worlds_fantasy_claims?event_id=eq.${EVENT_ID_FAN}&code=eq.${DBF.mine}`, { method: "DELETE", prefer: "return=minimal" }); DBF.msg = "Indicação removida."; }
+  catch (e) { DBF.msg = "Não removeu: " + (e.why || "tente de novo."); }
+  await dbfLoad();
+}
+function vDataborn(){
+  const db = D.databorn || null, src = db?.source_url || `https://databorn.ink/fantasy/live.html?e=${EVENT_ID_FAN}`;
+  if (DBF.claims === null && !DBF.loading) setTimeout(dbfLoad, 0);
+  const head = `<section class="w-card"><h2 class="w-h2">Fantasy Lorcana (databorn.ink)</h2>
+    <p>O fantasy da comunidade para o Mundial é o <a href="https://databorn.ink/fantasy/index.html?e=${EVENT_ID_FAN}" target="_blank" rel="noopener"><b>Fantasy Lorcana do databorn.ink</b></a>${db ? `, com <b>${db.total} times</b>` : ""}. As inscrições lá fecharam hoje às 16h; agora é acompanhar.</p>
+    <p class="small muted">Classificação lida da <a href="${esc(src)}" target="_blank" rel="noopener">página pública do databorn</a>${db ? `, atualizada às ${fmtT(db.fetched_at, BRT)} (a cada 15 min)` : ""}. Os pontos são deles e provisórios até o fim do torneio. O databorn não informa país: o ranking abaixo mostra quem indicou o próprio time como brasileiro.</p>
+    <a class="btn primary" href="${esc(src)}" target="_blank" rel="noopener">Ver a classificação completa no databorn</a></section>`;
+  if (!db?.teams?.length) return head + `<section class="w-card"><div class="w-empty">A classificação do databorn aparece aqui na próxima atualização.</div></section>`;
+  const byCode = Object.fromEntries(db.teams.map(t => [t.code, t]));
+  const row = (t) => `<tr><td class="rk">${t.place ?? "–"}</td><td><b>${esc(t.name)}</b><div class="small muted">${esc(t.username || "")}</div></td><td class="small">${(t.picks || []).map(p => esc(pname(p.id))).join(", ")}</td><td><b>${t.now ?? 0}</b></td></tr>`;
+  const table = (list) => `<div class="w-scroll"><table><thead><tr><th>Geral</th><th>Time</th><th>Escolhas</th><th>Pontos</th></tr></thead><tbody>${list.map(row).join("")}</tbody></table></div>`;
+  const br = (DBF.claims || []).map(c => byCode[c.code]).filter(Boolean).sort((a, b) => (a.place ?? 1e9) - (b.place ?? 1e9));
+  let claim;
+  if (!CLOUD) claim = "";
+  else if (!CLOUD.user()) claim = `<p class="small">Jogou no databorn e é do Brasil? Entre no Inkwell e indique seu time.</p><button class="btn" id="fLogin">Entrar para indicar meu time</button>`;
+  else if (DBF.mine) claim = `<p class="small">Seu time: <b>${esc(byCode[DBF.mine]?.name || DBF.mine)}</b></p><button class="btn ghost" id="dbUn">Remover minha indicação</button>`;
+  else {
+    const q = DBF.q.trim().toLowerCase(), hits = q.length < 2 ? [] : db.teams.filter(t => (t.name || "").toLowerCase().includes(q) || (t.username || "").toLowerCase().includes(q)).slice(0, 8);
+    claim = `<p class="small">É do Brasil e montou time no databorn? Busque pelo nome do time ou pelo seu apelido de lá.</p><input class="w-input" type="search" id="dbq" placeholder="Nome do time ou apelido no databorn" value="${esc(DBF.q)}" aria-label="Buscar meu time no databorn">
+      ${hits.length ? `<div class="w-list">${hits.map(t => `<button class="pl" data-claim="${esc(t.code)}"><span><span class="nm">${esc(t.name)}</span><br><span class="small muted">${esc(t.username || "")} · ${t.now ?? 0} pontos</span></span><span class="w-badge g">É o meu ${flag("BR")}</span></button>`).join("")}</div>` : q.length >= 2 ? `<div class="w-empty">Nenhum time com esse nome.</div>` : ""}`;
+  }
+  return head + `<section class="w-card"><h2 class="w-h2">${flag("BR")} Brasileiros no databorn</h2>${DBF.msg ? `<p class="small" role="status">${esc(DBF.msg)}</p>` : ""}
+    ${DBF.claims === null ? `<div class="w-empty">Carregando…</div>` : br.length ? table(br) : `<div class="w-empty">Nenhum time indicado ainda. Seja o primeiro.</div>`}
+    <div class="w-cta-inline" style="display:block">${claim}</div></section>
+    <section class="w-card"><h2 class="w-h2">Top 10 geral do databorn</h2>${table(db.teams.slice().sort((a, b) => (a.place ?? 1e9) - (b.place ?? 1e9)).slice(0, 10))}</section>`;
+}
+
 function vFan(){
   const f = FC(); if (!f) return `<div class="w-empty">Fantasy indisponível.</div>`;
   if (FAN.teams === null && !FAN.loading) setTimeout(fanLoad, 0);
   const pl = fanPlayerLore(), locked = fanLocked(), signed = !!CLOUD?.user(), sel = FAN.pick || new Set();
   const spent = [...sel].reduce((a, id) => a + (f.costs[id] || 0), 0), over = spent > f.budget || sel.size > f.slots;
   const final = fanFinal();
-  const intro = `<section class="w-card"><h2 class="w-h2">Fantasy do Mundial</h2>
-    <p>Monte um time com até <b>${f.slots} jogadores</b> gastando até <b>${f.budget} de tinta</b>. Cada jogador pontua pela colocação final (1º = 25, 2º = 20, 3º–4º = 15, 5º–8º = 12, 9º–16º = 9, 17º–32º = 5, 33º–38º = 3) mais <b>${f.win_lore} por vitória</b> e ${f.draw_lore} por empate, em todas as rodadas.</p>
+  const intro = `<section class="w-card"><h2 class="w-h2">Perdeu o prazo? Fantasy do Inkwell</h2>
+    <p>Para quem não entrou no databorn: mesmos custos e pontos, inscrições até sábado às 15h. Monte um time com até <b>${f.slots} jogadores</b> gastando até <b>${f.budget} de tinta</b>. Cada jogador pontua pela colocação final (1º = 25, 2º = 20, 3º–4º = 15, 5º–8º = 12, 9º–16º = 9, 17º–32º = 5, 33º–38º = 3) mais <b>${f.win_lore} por vitória</b> e ${f.draw_lore} por empate, em todas as rodadas.</p>
     <p class="small muted">${esc(f.lock_note)} ${final ? "" : "Até o fim do torneio, \"Pontos\" somam só vitórias e empates; \"Projeção\" soma também a colocação que o jogador teria se a classificação oficial de agora fosse a final."}</p>
     <p class="small">Custos, teto e tabela de pontos: <a href="${esc(f.source.url)}" target="_blank" rel="noopener">${esc(f.source.name)}</a> (<a href="${esc(f.source.rules_url)}" target="_blank" rel="noopener">regras</a>). ${esc(f.source.note)}</p></section>`;
   let mine;
@@ -553,7 +601,7 @@ function vFan(){
   const rank = FAN.teams === null ? `<div class="w-empty">Carregando…</div>` : !list.length ? `<div class="w-empty">${FAN.seg === "br" ? "Nenhum time de brasileiro ainda. Seja o primeiro." : "Nenhum time ainda."}</div>` :
     `<div class="w-scroll"><table><thead><tr><th>#</th><th>Time</th><th>Escolhas</th><th>Tinta</th><th>Pontos</th>${final ? "" : `<th>Projeção</th>`}<th class="tb2">Inscrito</th></tr></thead><tbody>${list.map((t, i) => `<tr><td>${i + 1}</td><td><b>${esc(t.team_name)}</b><div class="small muted">${esc(t.handle)}${t.from_brazil ? " " + flag("BR") : ""}</div></td><td class="small">${t.picks.map(id => esc(pname(id))).join(", ")}</td><td>${t.spent}</td><td><b>${t.lore}</b></td>${final ? "" : `<td>${t.proj}</td>`}<td class="small tb2">${fmtT(t.created_at, BRT)}</td></tr>`).join("")}</tbody></table></div>`;
   const counts = {}; for (const t of all) for (const id of t.picks) counts[id] = (counts[id] || 0) + 1;
-  return `${intro}
+  return `${vDataborn()}${intro}
   <section class="w-card"><h2 class="w-h2">Meu time</h2>${FAN.msg ? `<p class="small" role="status">${esc(FAN.msg)}</p>` : ""}${mine}</section>
   <section class="w-card"><h2 class="w-h2">Ranking</h2><div class="w-seg" role="group" aria-label="Ranking"><button data-fseg="br" aria-pressed="${FAN.seg === "br"}">Brasileiros</button><button data-fseg="all" aria-pressed="${FAN.seg === "all"}">Todos no Inkwell</button></div>
   <p class="small muted">"Brasileiros" são quem marcou "Sou do Brasil" ao inscrever o time. Ranking só dos times montados no Inkwell; o do databorn.ink é outro.</p>${rank}</section>
@@ -602,6 +650,8 @@ document.querySelector("nav.w-tabs").addEventListener("click", e => { const b = 
 document.getElementById("view").addEventListener("click", e => {
   const fs = e.target.closest("[data-fseg]"); if (fs) { FAN.seg = fs.dataset.fseg; render(); return; }
   if (e.target.id === "fLogin") { try { localStorage.setItem("inkwell-return", JSON.stringify({ path: location.pathname + "#fan", at: Date.now() })); } catch (_) {} location.href = "../entrar/"; return; }
+  if (e.target.id === "dbUn") { dbfUnclaim(); return; }
+  const cl = e.target.closest("[data-claim]"); if (cl) { dbfClaim(cl.dataset.claim); return; }
   if (e.target.id === "fSave") { fanSave(); return; }
   if (e.target.id === "fDel") { fanDelete(); return; }
   const fp = e.target.closest("[data-fp]"); if (fp) { const keep = { n: document.getElementById("fName")?.value, h: document.getElementById("fHandle")?.value, b: document.getElementById("fBr")?.checked };
@@ -616,8 +666,8 @@ document.getElementById("view").addEventListener("change", e => {
   if (e.target.id === "cmpA" || e.target.id === "cmpB") { SUB[e.target.id] = e.target.value; document.getElementById("cmpOut").innerHTML = compare(); }
 });
 document.getElementById("view").addEventListener("input", e => {
-  const id = e.target.id; if (!["q", "jq", "jr", "jc"].includes(id)) return;
-  SUB[id] = e.target.value; const pos = e.target.selectionStart; render();
+  const id = e.target.id; if (!["q", "jq", "jr", "jc", "dbq"].includes(id)) return;
+  if (id === "dbq") DBF.q = e.target.value; else SUB[id] = e.target.value; const pos = e.target.selectionStart; render();
   const el = document.getElementById(id); if (el) { el.focus(); if (pos != null && el.setSelectionRange) try { el.setSelectionRange(pos, pos); } catch (_) {} }
 });
 document.getElementById("dlg").addEventListener("click", e => { const d = e.currentTarget; if (e.target === d) d.close(); const dk = e.target.closest("[data-deck]"); if (dk) { openDeck(dk.dataset.deck, dk.dataset.pid ? +dk.dataset.pid : null); return; } const p = e.target.closest("[data-p]"); if (p) openPlayer(+p.dataset.p); });
@@ -641,7 +691,7 @@ async function refresh(){
     const r = await fetch(DATA_URL + "?t=" + Date.now(), {cache: "no-store"});
     if (!r.ok) throw new Error(r.status);
     const j = await r.json();
-    if (j && j.health && (!D.health || (j.health.last_attempt_at || "") >= (D.health.last_attempt_at || ""))) { if (!j.decklists && EMBED.decklists) j.decklists = EMBED.decklists; if (!j.fantasy && EMBED.fantasy) j.fantasy = EMBED.fantasy; keepStatic(j); D = j; render(); }
+    if (j && j.health && (!D.health || (j.health.last_attempt_at || "") >= (D.health.last_attempt_at || ""))) { if (!j.decklists && EMBED.decklists) j.decklists = EMBED.decklists; if (!j.fantasy && EMBED.fantasy) j.fantasy = EMBED.fantasy; if (!j.databorn && D.databorn) j.databorn = D.databorn; keepStatic(j); D = j; render(); }
   } catch (_) { /* sem dado ao vivo: fica a versão embutida; o indicador de frescor mostra a idade real */ render(); }
 }
 function themeBtn(){ const n = document.documentElement.dataset.theme === "noite"; const b = document.getElementById("wTheme"); b.innerHTML = `<i class="ic ${n ? "i-sun" : "i-moon"}"></i>`; b.setAttribute("aria-label", n ? "Usar o tema claro" : "Usar o tema escuro"); }

@@ -57,5 +57,21 @@ fail $A authenticated "update public.worlds_fantasy_teams set team_name='tarde' 
 [ "$(val '' postgres "select count(*) from public.worlds_fantasy_teams")" = 2 ] || { echo "FAIL apagou time alheio"; exit 1; }
 ok  $A authenticated "delete from public.worlds_fantasy_teams where handle='ana'"
 [ "$(val '' postgres "select count(*) from public.worlds_fantasy_teams")" = 1 ] || { echo "FAIL apagar o próprio"; exit 1; }
+# indicação do time no databorn
+"${P[@]}" -f "$ROOT/supabase/worlds_fantasy_claims.sql" >/dev/null
+"${P[@]}" -f "$ROOT/supabase/worlds_fantasy_claims.sql" >/dev/null
+fail "" anon "insert into public.worlds_fantasy_claims (event_id, code) values ('$E','ABC123')"
+fail $A authenticated "insert into public.worlds_fantasy_claims (event_id, code) values ('$E','abc')"
+fail $A authenticated "insert into public.worlds_fantasy_claims (event_id, code) values ('999','ABC123')"
+ok  $A authenticated "insert into public.worlds_fantasy_claims (event_id, code) values ('$E','ABC123')"
+fail $A authenticated "insert into public.worlds_fantasy_claims (event_id, code) values ('$E','XYZ999')"   # um por pessoa
+fail $B authenticated "insert into public.worlds_fantasy_claims (event_id, code) values ('$E','ABC123')"   # código já indicado
+fail $B authenticated "insert into public.worlds_fantasy_claims (event_id, owner_id, code) values ('$E','$A','QQQ111')"
+[ "$(val '' anon "select code from public.worlds_fantasy_claims")" = ABC123 ] || { echo "FAIL leitura claims"; exit 1; }
+fail "" anon "select owner_id from public.worlds_fantasy_claims"
+[ "$(val $A authenticated "select public.my_worlds_fantasy_claim('$E')")" = ABC123 ] || { echo "FAIL meu claim"; exit 1; }
+"${P[@]}" -c "set t.uid = '$B'; set role authenticated; delete from public.worlds_fantasy_claims" >/dev/null
+[ "$(val '' postgres "select count(*) from public.worlds_fantasy_claims")" = 1 ] || { echo "FAIL apagou claim alheio"; exit 1; }
+ok  $A authenticated "delete from public.worlds_fantasy_claims where code='ABC123'"
 "${P[@]}" -f "$ROOT/supabase/worlds_fantasy_rollback.sql" >/dev/null
 echo "worlds_fantasy.sql: OK"
