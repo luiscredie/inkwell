@@ -457,19 +457,29 @@ function compare(){
 }
 
 // ------------------------------------------------------------------ Brasil
+function brRows(){
+  const byId = Object.fromEntries(players().map(p => [p.id, p])), out = new Map();
+  const add = (p, t) => { if (p) out.set(p.id, [p, out.has(p.id) ? out.get(p.id)[1] + " · " + t : t]); };
+  for (const b of (D.tournament?.brazil_slots || [])) {
+    const o = players().find(p => (p.community_name?.name || p.historical_name) === b.original);
+    if (b.original === b.used_by) add(byId[b.used_by_id], `Classificado no ${b.event}; usa a própria vaga`);
+    else { add(o, `Classificado no ${b.event}; já tinha convite, a vaga passou para ${b.used_by}`); add(byId[b.used_by_id], `Joga com a vaga do ${b.event} (pass-down de ${b.original})`); }
+  }
+  for (const p of players().filter(p => p.brazil?.qualified_in_brazil)) if (!out.has(p.id)) add(p, (p.qualification?.events || []).filter(e => /Brazil|São Paulo/.test(e)).join(" + "));
+  return [...out.values()];
+}
 function vBr(){
-  const qb = players().filter(p => p.brazil?.qualified_in_brazil);
   const nat = players().filter(p => p.brazil?.nationality === "brasileira (confirmada)");
   return `<section class="w-card"><h2 class="w-h2">Nacionalidade brasileira confirmada</h2>${nat.length ? nat.map(p => `<button class="pl" data-p="${p.id}">${esc(p.nickname)}</button>`).join("") : '<div class="w-empty">Nenhuma confirmada por fonte até agora.</div>'}</section>
-  ${(D.tournament?.brazil_slots || []).length ? `<section class="w-card"><h2 class="w-h2">As três vagas do circuito brasileiro</h2><p class="small muted">Quem se classificou e quem está usando a vaga em Aulani. Repasse de convite divulgado pela comunidade ainda não aparece em lista oficial.</p><div class="w-scroll"><table><thead><tr><th>Torneio</th><th>Classificado</th><th>Joga em Aulani</th></tr></thead><tbody>${D.tournament.brazil_slots.map(b => `<tr><td>${esc(b.event)}</td><td>${esc(b.original)}</td><td>${b.used_by_id ? `<button class="pl flat" data-p="${b.used_by_id}"><span class="nm">${esc(b.used_by)}</span></button>` : esc(b.used_by)}<div class="small muted">${esc(b.status)}</div></td></tr>`).join("")}</tbody></table></div></section>` : ""}
-  <section class="w-card"><h2 class="w-h2">Classificados em torneios no Brasil</h2><p class="small muted">Ter se classificado num torneio no Brasil <b>não</b> torna o jogador brasileiro.</p><div class="w-list">${qb.map(p => `<button class="pl" data-p="${p.id}"><span><span class="nm">${esc(p.nickname)}</span><br><span class="small muted">${esc(p.qualification.events.filter(e => /Brazil|São Paulo/.test(e)).join(" + "))}</span></span><span class="w-badge">nacionalidade desconhecida</span></button>`).join("")}</div></section>
+  ${(D.tournament?.brazil_slots || []).length ? `<section class="w-card"><h2 class="w-h2">As três vagas do circuito brasileiro</h2><p class="small muted">Quem se classificou e quem está usando a vaga em Aulani. Quando o classificado já tinha convite, a vaga passou (pass-down) para o próximo da lista. Usar vaga do Brasil não define nacionalidade.</p><div class="w-scroll"><table><thead><tr><th>Torneio</th><th>Classificado</th><th>Joga em Aulani</th></tr></thead><tbody>${D.tournament.brazil_slots.map(b => `<tr><td>${esc(b.event)}</td><td>${esc(b.original)}</td><td>${b.used_by_id ? `<button class="pl flat" data-p="${b.used_by_id}"><span class="nm">${esc(b.used_by)}</span></button>` : esc(b.used_by)}<div class="small muted">${esc(b.status)}</div></td></tr>`).join("")}</tbody></table></div></section>` : ""}
+  <section class="w-card"><h2 class="w-h2">Ligados aos torneios do Brasil</h2><p class="small muted">Quem se classificou ou joga com vaga de torneio no Brasil. Isso <b>não</b> torna ninguém brasileiro: o país ao lado vem de fonte própria.</p><div class="w-list">${brRows().map(([p, why]) => `<button class="pl" data-p="${p.id}"><span><span class="nm">${esc(p.community_name?.name || p.nickname)}</span><br><span class="small muted">${esc(why)}</span></span><span class="w-badge">${esc(countryTxt(p))}</span></button>`).join("")}</div></section>
   <section class="w-card"><h2 class="w-h2">Participação em torneios brasileiros</h2><div class="w-empty">Ainda não levantada.</div>${ctaInline("O próximo classificado pode sair da sua loja. Encontre torneios no Brasil.", "../eventos/", "Ver eventos")}</section>`;
 }
 
 // ------------------------------------------------------------------ Fontes
 function vFontes(){
   const s = D.sources || {}, h = D.health || {}, t = D.tournament || {};
-  return `<section class="w-card"><h2 class="w-h2">Fontes</h2><table>${Object.entries(s).map(([k, v]) => `<tr><td><a href="${esc(v.url)}" target="_blank" rel="noopener">${esc(k)}</a><div class="small muted">${esc(v.note || v.terms || "")}</div></td><td>${esc(v.type)}</td><td class="small">${fmtT(v.fetched_at, BRT)}</td></tr>`).join("")}
+  return `<section class="w-card"><h2 class="w-h2">Fontes</h2><table>${Object.entries(s).map(([k, v]) => `<tr><td><a href="${esc(v.url)}" target="_blank" rel="noopener">${esc(v.name || k)}</a><div class="small muted">${esc(v.note || v.terms || "")}</div></td><td>${esc(v.type)}</td><td class="small">${fmtT(v.fetched_at, BRT)}</td></tr>`).join("")}
    <tr><td><a href="${esc(t.rules_url)}" target="_blank" rel="noopener">Regulamento (Takara Tomy)</a><div class="small muted">Formato e melhor-de de cada fase</div></td><td>oficial</td><td></td></tr></table></section>
    <section class="w-card"><h2 class="w-h2">Saúde do coletor</h2><dl class="kv"><dt>Última tentativa</dt><dd>${fmtT(h.last_attempt_at, BRT)}</dd><dt>Último sucesso</dt><dd>${fmtT(h.last_success_at, BRT)}</dd><dt>Falhas seguidas</dt><dd>${h.consecutive_failures ?? 0}</dd>${h.error ? `<dt>Erro</dt><dd>${esc(h.error)}</dd>` : ""}<dt>Correções de resultado</dt><dd>${(D.corrections || []).length}</dd></dl></section>
    ${(D.not_in_roster || []).length ? `<section class="w-card"><h2 class="w-h2">Na lista histórica, fora do roster</h2>${D.not_in_roster.map(x => `<p class="small">${esc(x.historical_name)} — ${esc(x.qualification.events.join(", "))}. ${esc(x.note)}</p>`).join("")}</section>` : ""}`;

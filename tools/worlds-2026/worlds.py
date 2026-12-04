@@ -60,7 +60,7 @@ SUPER_SEALED_RULES = dict(
     build_note="60 min de construção + 10 min para conferir o pool (Lorcana Player e relato no fórum r/Lorcana)",
     final_same_deck="mesmo deck no domingo, segundo relato no fórum r/Lorcana (não oficial)",
     unconfirmed=["tempo de construção (60 min: fontes secundárias, não consta da página oficial)",
-                 "modificações do deck entre partidas (sideboard)",
+                 "troca de cartas entre partidas (a Flow Games diz que pode; sem fonte oficial)",
                  "se o deck Super Sealed da final é o mesmo das rodadas suíças (só há relato de comunidade)"],
 )
 # Grande final (domingo): ainda não existe no Play Hub; fica como etapa planejada até ser publicada.
@@ -382,7 +382,7 @@ def collect(fetch=get, prev=None, refresh_all=True) -> dict:
                 st = [x for x in st if x.get("round_number") in (None, r["number"])]
                 snaps.append(normalize_standings(st, ph, r["number"], t))
     sources = dict(recon["sources"])
-    sources["rph_api"] = dict(url=EVENT_URL, api=f"{API}/events/{EVENT_ID}/", type="oficial", fetched_at=t,
+    sources["rph_api"] = dict(name="Play Hub: API do evento (ao vivo)", url=EVENT_URL, api=f"{API}/events/{EVENT_ID}/", type="oficial", fetched_at=t,
                               terms="robots.txt: use=reference, ai-train=no")
     tour.update(prizes=recon.get("prizes"), watch=recon.get("watch"), brazil_slots=recon.get("brazil_slots"))
     return dict(tournament=tour, players=players, not_in_roster=recon.get("not_in_roster", []), sources=sources,
