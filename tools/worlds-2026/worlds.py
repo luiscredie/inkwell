@@ -389,6 +389,44 @@ def collect(fetch=get, prev=None, refresh_all=True) -> dict:
                 matches=matches, standings_snapshots=snaps)
 
 
+# ---------------------------------------------------------------- Fantasy Lorcana (databorn.ink)
+# Classificação pública do fantasy da comunidade (databorn.ink/fantasy/live.html). Lida no máximo a cada 15 min,
+# só para referência (robots.txt: use=reference, ai-train=no), com a fonte citada na página. Guardamos só o que a
+# página mostra: código, nome e apelido do time, colocação, pontos e as escolhas.
+DATABORN_LIVE = f"https://databorn.ink/fantasy/api.php?action=live&e={EVENT_ID}"
+DATABORN_EVERY_S = 15 * 60
+
+
+def fetch_databorn(opener=urllib.request.urlopen):
+    req = urllib.request.Request(DATABORN_LIVE, headers={
+        "User-Agent": "Inkwell (inkwell.com.br; inkwell.lorcana@gmail.com)", "Accept": "application/json"})
+    with opener(req, timeout=30) as r:
+        j = json.loads(r.read().decode("utf-8"))
+    st = (j or {}).get("standings") or {}
+    teams = [dict(code=t.get("code"), name=t.get("name"), username=t.get("username"), place=t.get("place"),
+                  now=t.get("now"), max=t.get("max"), alive=t.get("alive"),
+                  picks=[dict(id=str(p.get("playhub_id")), record=p.get("record"), now=p.get("now")) for p in t.get("picks") or []])
+             for t in st.get("teams") or [] if t.get("code")]
+    if not teams:
+        raise ValueError("databorn sem times")
+    return dict(fetched_at=now_iso(), total=len(teams), provisional=bool(((j.get("stats") or {}).get("provisional"))),
+                source_url=f"https://databorn.ink/fantasy/live.html?e={EVENT_ID}", teams=teams)
+
+
+def refresh_databorn(prev_db, fetch=fetch_databorn, now=None):
+    """Busca de novo só se a última leitura tem mais de 15 min; se falhar, mantém a anterior."""
+    now = now or datetime.now(timezone.utc)
+    last = (prev_db or {}).get("fetched_at")
+    if last and (now - datetime.fromisoformat(last.replace("Z", "+00:00"))).total_seconds() < DATABORN_EVERY_S:
+        return prev_db
+    try:
+        return fetch()
+    except Exception as e:  # o databorn fora do ar não derruba a coleta do Play Hub
+        out = dict(prev_db or {})
+        out["error"] = str(e)[:200]
+        return out or None
+
+
 def run_collect(prev_path: str | None, out_path: str, fetch=get, refresh_all: bool = True) -> dict:
     prev = None
     if prev_path and Path(prev_path).exists():
@@ -410,6 +448,12 @@ def run_collect(prev_path: str | None, out_path: str, fetch=get, refresh_all: bo
                  consecutive_failures=int(h.get("consecutive_failures") or 0) + 1)
         data = dict(prev or {})
         data["health"] = h
+    if fetch is get:   # nos testes (fetch falso) o databorn não é chamado
+        db = refresh_databorn((prev or {}).get("databorn"))
+        if db:
+            data["databorn"] = db
+    elif (prev or {}).get("databorn"):
+        data["databorn"] = prev["databorn"]
     Path(out_path).write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
     return data
 

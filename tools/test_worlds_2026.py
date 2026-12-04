@@ -1,6 +1,7 @@
 """Testes do Inkwell Worlds 2026 (tools/worlds-2026/worlds.py). Fixtures abaixo são sintéticas, só para teste."""
 import importlib.util
 import json
+import sys
 import unittest
 import urllib.error
 from datetime import datetime
@@ -304,9 +305,30 @@ class Fantasy(unittest.TestCase):
             self.assertIn(f"('{self.f['event_id']}', '{pid}', {cost})", sql)
         self.assertIn(f"'{self.f['event_id']}', {self.f['budget']}, {self.f['slots']}, '{self.f['locks_at']}'", sql)
 
+    def test_databorn_reader(self):
+        import io, contextlib
+        sys.path.insert(0, str(HERE / "worlds-2026")); import worlds
+        body = json.dumps({"standings": {"teams": [{"code": "ABC123", "name": "T", "username": "u", "place": 1, "now": 9, "max": 99,
+                 "alive": True, "picks": [{"playhub_id": "37302", "record": "2-0-0", "now": 7}]}]}, "stats": {"provisional": True}}).encode()
+        class R(io.BytesIO):
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+        seen = []
+        def opener(req, timeout=0): seen.append(req.full_url); return R(body)
+        db = worlds.fetch_databorn(opener)
+        self.assertEqual((db["total"], db["teams"][0]["picks"][0]["id"]), (1, "37302"))
+        self.assertTrue(seen[0].startswith("https://databorn.ink/fantasy/api.php?action=live"))
+        # dentro de 15 min não busca de novo; com erro mantém o anterior
+        from datetime import datetime, timezone, timedelta
+        t0 = datetime(2026, 12, 4, 21, 0, tzinfo=timezone.utc)
+        prev = dict(db, fetched_at="2026-12-04T20:50:00Z")
+        self.assertIs(worlds.refresh_databorn(prev, fetch=lambda: 1 / 0, now=t0), prev)
+        late = worlds.refresh_databorn(prev, fetch=lambda: 1 / 0, now=t0 + timedelta(minutes=20))
+        self.assertEqual((late["total"], "error" in late), (1, True))
+
     def test_page_has_fantasy_tab(self):
         page = (HERE.parent / "site" / "worlds-2026" / "index.html").read_text(encoding="utf-8")
-        for must in ('data-t="fan"', "Sou do Brasil", "databorn.ink", "my_worlds_fantasy_team", "sorefaetiaebmjploanp.supabase.co"):
+        for must in ('data-t="fan"', "Sou do Brasil", "Brasileiros no databorn", "worlds_fantasy_claims", "databorn.ink", "my_worlds_fantasy_team", "sorefaetiaebmjploanp.supabase.co"):
             self.assertIn(must, page)
 
 
