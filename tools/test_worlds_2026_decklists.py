@@ -54,7 +54,8 @@ class Data(unittest.TestCase):
     def test_not_presented_as_official(self):
         pv = self.data["provenance"]
         self.assertFalse(pv["official"])
-        self.assertEqual(pv["primary_source"], "não localizada")
+        self.assertEqual(pv["primary_source"], "não acessível")
+        self.assertEqual([c["step"] for c in pv["chain"]][:2], ["coleta oficial", "primeira publicação pública localizada"])
         self.assertTrue(all("não validada" in d["verification"] for d in self.data["decks"]))
 
     def test_corrections_are_explicit(self):

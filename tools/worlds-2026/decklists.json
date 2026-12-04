@@ -5,8 +5,29 @@
  "provenance": {
   "type": "transcrição do usuário",
   "detail": "38 capturas enviadas pelo usuário (dois carrosséis de 19)",
-  "primary_source": "não localizada",
-  "official": false
+  "official": false,
+  "primary_source": "não acessível",
+  "chain": [
+   {
+    "step": "coleta oficial",
+    "where": "Play Hub, evento 1294131",
+    "url": "https://tcg.ravensburgerplay.com/events/1294131",
+    "evidence": "configuração do evento: decklist_status PUBLISHED, decklists_on_spicerack true; listas não expostas na página pública",
+    "status": "confirmado (metadado), conteúdo não acessível"
+   },
+   {
+    "step": "primeira publicação pública localizada",
+    "where": "InkDecks, 'Disney Lorcana World Championship Core Decklists @ Fanfinity'",
+    "url": "https://inkdecks.com/lorcana-tournaments/disney-lorcana-world-championship-core-decklists-tournament-decks-364486",
+    "evidence": "38 listas, mesmos 38 jogadores e mesma distribuição de tintas (11/10/6/5/4/1/1); a ordem dos carrosséis acompanha a da página",
+    "status": "terceiros; cartas não conferidas (páginas das listas bloqueadas pelo Cloudflare; termos restringem reuso)"
+   },
+   {
+    "step": "reprodução",
+    "where": "carrosséis em redes sociais (capturas enviadas ao Inkwell)",
+    "status": "reprodução"
+   }
+  ]
  },
  "decks": [
   {

@@ -6,17 +6,21 @@ Arquivos: `tools/worlds-2026/decklists_transcricao.json` (entrada, como recebida
 
 ## A. Fontes (consultadas em 04/12/2026)
 
-| Fonte | Tipo | O que mostra | Status |
-|---|---|---|---|
-| Transcrição do usuário (38 capturas) | dado de trabalho | 38 listas completas | base atual, **não oficial** |
-| lorcana.unityleague.gg/decklists/events/53993/ | plataforma de inscrição de listas do evento (organizador Fanfinity) | 0 listas públicas; prazo 04/12 08:00 HST; rodapé proíbe reprodução sem consentimento | primária provável, **sem listas visíveis** |
-| tcg.ravensburgerplay.com (evento 1294131) | oficial | `decklist_status: PUBLISHED`, mas listas não expostas ao público | sem listas acessíveis |
-| inkdecks.com (torneios 364484/85/86: Super Sealed, Infinity, Core) | terceiros | páginas do Mundial com listas por jogador | **existe**; usada só como referência (termos restringem reuso; sem coleta) |
+Cadeia encontrada, da origem à reprodução:
 
-Fonte primária das 38 listas: **não localizada**. Nada foi atribuído a outra origem.
-Conferência parcial por metadados (resultado de busca do InkDecks, sem abrir as listas): 8 jogadores aparecem com as
-mesmas tintas da transcrição (HAYAO, CarlGoBoom, ShanersEdict, RHS_Zan Syed, MoleStar e Ed em Sapphire/Amber;
-[LF] Clement Fusade em Ruby/Emerald; Frank Karsten em Steel/Amber). Isso confirma tintas, não cartas.
+1. **Coleta oficial — Play Hub (evento 1294131).** A configuração do evento registra `decklist_status: PUBLISHED` e
+   `decklists_on_spicerack: true`: as listas foram entregues pelo sistema do Play Hub (Spicerack). A página pública do
+   evento não as mostra, e o Spicerack não abriu. Status: confirmado como metadado; conteúdo não acessível.
+2. **Primeira publicação aberta — InkDecks**, três páginas do evento "@ Fanfinity" (Core 364486, Infinity 364485,
+   Super Sealed 364484), 38 listas cada, data 04/12/26, organizador Fanfinity. A página Core bate com a transcrição em
+   jogadores (inclusive `MTM-Baoxsb`) e na distribuição de tintas (11 Amber/Emerald, 10 Amber/Sapphire, 6 Emerald/Ruby,
+   5 Amber/Steel, 4 Emerald/Steel, 1 Amethyst/Emerald, 1 Amethyst/Steel); a ordem dos dois carrosséis acompanha a ordem da
+   página. As páginas de cada lista foram bloqueadas pelo Cloudflare e os termos do InkDecks restringem reuso: as cartas
+   não foram conferidas lá nem coletadas.
+3. **Reprodução — carrosséis em redes sociais**, de onde vieram as 38 capturas.
+
+Não é fonte das listas: Unity League (`/decklists/events/53993/`, 0 listas públicas, prazo 04/12 08:00 HST) e o guia do
+@illumineercarioca, que credita conteúdo e imagens a @onemorelore.au e não traz listas.
 
 ## B. Validação linha a linha
 
