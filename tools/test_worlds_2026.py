@@ -229,6 +229,31 @@ class Network(unittest.TestCase):
         self.assertEqual(res["health"]["consecutive_failures"], 1)
 
 
+class Light(unittest.TestCase):
+    def test_light_mode_skips_closed_rounds(self):
+        ev = json.loads(json.dumps(EVENT))
+        ev["tournament_phases"][0]["rounds"] = [dict(id=11, round_number=1, status="COMPLETE", round_type="PLAY_VS_OPPONENT")]
+        calls = []
+
+        def fetch(path):
+            calls.append(path)
+            if path.startswith("events/1294131/registrations"):
+                return {"results": [], "next": None}
+            if path.startswith("events/"):
+                return ev
+            if "matches" in path:
+                return {"results": [match(1, (1, "a"), (2, "b"), win=1)], "next": None}
+            return {"results": [dict(player=dict(id=1), rank=1, match_record="1-0-0", match_points=3)], "next": None}
+        first = W.collect(fetch)
+        prev = W.merge(None, first)
+        calls.clear()
+        W.collect(fetch, prev, refresh_all=False)
+        self.assertFalse(any("tournament-rounds" in c for c in calls))
+        calls.clear()
+        W.collect(fetch, prev, refresh_all=True)
+        self.assertTrue(any("tournament-rounds" in c for c in calls))
+
+
 class Time(unittest.TestCase):
     def test_hst_utc_brt(self):
         start = datetime.fromisoformat("2026-12-04T18:00:00+00:00")
@@ -250,3 +275,33 @@ class Page(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Community(unittest.TestCase):
+    def setUp(self):
+        self.rc = json.loads((HERE / "worlds-2026" / "reconciliation.json").read_text(encoding="utf-8"))
+        self.snap = json.loads((HERE / "worlds-2026" / "snapshot.json").read_text(encoding="utf-8"))
+
+    def test_community_names_map_to_roster_and_never_set_country(self):
+        ids = {str(p["id"]) for p in self.snap["players"]}
+        self.assertTrue(set(self.rc["community_names"]) <= ids)
+        for p in self.snap["players"]:
+            self.assertIsNone(p["country"])  # bandeira de post não é prova
+            if p["community_name"]:
+                self.assertEqual(p["community_name"]["source"], "instagram_illumineercarioca")
+
+    def test_brazil_slots_point_to_roster_and_flag_unconfirmed_passdowns(self):
+        ids = {p["id"] for p in self.snap["players"]}
+        slots = self.snap["tournament"]["brazil_slots"]
+        self.assertEqual(len(slots), 3)
+        for b in slots:
+            self.assertIn(b["used_by_id"], ids)
+            if b["original"] != b["used_by"]:
+                self.assertIn("não confirmado", b["status"])
+        for p in self.snap["players"]:
+            self.assertEqual(p["brazil"]["nationality"], "desconhecida")
+
+    def test_live_data_keeps_static_guide(self):
+        tpl = (HERE / "worlds-2026" / "template.html").read_text(encoding="utf-8")
+        self.assertIn("function keepStatic", tpl)
+        self.assertIn("keepStatic(j)", tpl)

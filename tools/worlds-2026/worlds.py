@@ -164,12 +164,14 @@ def normalize_roster(regs: list, recon: dict, fetched_at: str) -> list:
             continue
         seen.add(uid)
         c = known.get(str(uid), {})
+        cn = (recon.get("community_names") or {}).get(str(uid))
         cc = (r.get("user") or {}).get("country_code")
         q = c.get("qualification")
         region = (q or {}).get("region") or ""
         out.append(dict(
             id=uid, registration_id=r.get("id"), nickname=r.get("best_identifier"),
             short_name=(r.get("user") or {}).get("best_identifier"), historical_name=c.get("historical_name"),
+            community_name=cn,
             match=c.get("match"),
             country=cc, country_status="confirmado (Play Hub)" if cc else "desconhecido",
             qualification=q, qualification_source="lorcanaplayer_tracker" if q else None,
@@ -343,7 +345,16 @@ def load_recon():
     return json.loads((HERE / "reconciliation.json").read_text(encoding="utf-8"))
 
 
-def collect(fetch=get) -> dict:
+def _round_done(prev, phase_order, round_number):
+    """Rodada já fechada e guardada: partidas todas COMPLETE e classificação dessa rodada salva."""
+    if not prev:
+        return False
+    ms = [m for m in prev.get("matches") or [] if m["phase"] == phase_order and m["round"] == round_number]
+    snap = any(s["phase"] == phase_order and s["round"] == round_number for s in prev.get("standings_snapshots") or [])
+    return bool(ms) and all(m["status"] == "COMPLETE" for m in ms) and snap
+
+
+def collect(fetch=get, prev=None, refresh_all=True) -> dict:
     t = now_iso()
     recon = load_recon()
     ev = fetch(f"events/{EVENT_ID}/")
@@ -355,6 +366,8 @@ def collect(fetch=get) -> dict:
         for r in ph["rounds"]:
             if r["status"] not in ("COMPLETE", "IN_PROGRESS") or r.get("type") == "DECKBUILDING":
                 continue
+            if not refresh_all and r["status"] == "COMPLETE" and _round_done(prev, ph["order"], r["number"]):
+                continue  # rodada fechada já guardada: não repete a consulta (rechecada a cada ciclo completo)
             ms = pages(f"tournament-rounds/{r['id']}/matches/paginated/", fetch)
             matches += [normalize_match(m, ph, r["number"], t) for m in ms]
             if r["status"] == "COMPLETE" or (ms and all(m.get("status") == "COMPLETE" for m in ms)):
@@ -364,11 +377,12 @@ def collect(fetch=get) -> dict:
     sources = dict(recon["sources"])
     sources["rph_api"] = dict(url=EVENT_URL, api=f"{API}/events/{EVENT_ID}/", type="oficial", fetched_at=t,
                               terms="robots.txt: use=reference, ai-train=no")
+    tour.update(prizes=recon.get("prizes"), watch=recon.get("watch"), brazil_slots=recon.get("brazil_slots"))
     return dict(tournament=tour, players=players, not_in_roster=recon.get("not_in_roster", []), sources=sources,
                 matches=matches, standings_snapshots=snaps)
 
 
-def run_collect(prev_path: str | None, out_path: str, fetch=get) -> dict:
+def run_collect(prev_path: str | None, out_path: str, fetch=get, refresh_all: bool = True) -> dict:
     prev = None
     if prev_path and Path(prev_path).exists():
         try:
@@ -380,7 +394,7 @@ def run_collect(prev_path: str | None, out_path: str, fetch=get) -> dict:
     attempt = now_iso()
     h = dict((prev or {}).get("health") or {})
     try:
-        fresh = collect(fetch)
+        fresh = collect(fetch, prev, refresh_all)
         h.update(last_attempt_at=attempt, last_success_at=now_iso(), ok=True, error=None, consecutive_failures=0)
         fresh["health"] = h
         data = merge(prev, fresh)
@@ -429,7 +443,7 @@ def main(argv):
     if len(argv) > 1 and argv[1] == "collect":
         prev = argv[argv.index("--prev") + 1] if "--prev" in argv else None
         out = argv[argv.index("--out") + 1] if "--out" in argv else str(SNAPSHOT)
-        d = run_collect(prev, out)
+        d = run_collect(prev, out, refresh_all="--light" not in argv)
         h = d.get("health") or {}
         print(f"ok={h.get('ok')} partidas={len(d.get('matches') or [])} snapshots={len(d.get('standings_snapshots') or [])} "
               f"erro={h.get('error')}")
