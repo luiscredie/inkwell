@@ -393,8 +393,31 @@ def run_collect(prev_path: str | None, out_path: str, fetch=get) -> dict:
     return data
 
 
+def compact_decklists(path=HERE / "decklists.json"):
+    """Resumo das decklists validadas para a página (sem campos internos)."""
+    if not path.exists():
+        return None
+    d = json.loads(path.read_text(encoding="utf-8"))
+    m = d["metagame"]
+    return dict(
+        provenance=d["provenance"], format=d["format"],
+        decks=[dict(player_id=x["player"].get("id"), nickname=x["player"].get("nickname") or x["player"]["transcribed"],
+                    match=x["player"].get("match"), archetype=x["archetype"], inks=[i.lower() for i in x["inks"]],
+                    hash=x["hash"], status=x["status"], verification=x["verification"],
+                    cards=[dict(q=c["quantity"], name=c.get("catalog_name") or c["card"], id=c.get("card_id"),
+                                cost=c.get("cost"), inks=[i.lower() for i in c.get("inks") or []], type=c.get("type"))
+                           for c in x["cards"]]) for x in d["decks"]],
+        archetypes=m["archetypes"], identical=m["identical_lists"], cards=m["cards"][:40],
+        per_archetype={k: dict(decks=v["decks"], core_cards=v["core_cards"], mean_overlap=v["mean_overlap"])
+                       for k, v in m["per_archetype"].items()},
+    )
+
+
 def build(data_path: str | None = None):
     data = json.loads(Path(data_path or SNAPSHOT).read_text(encoding="utf-8"))
+    dl = compact_decklists()
+    if dl:
+        data["decklists"] = dl
     tpl = (HERE / "template.html").read_text(encoding="utf-8")
     payload = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
     PAGE.parent.mkdir(parents=True, exist_ok=True)

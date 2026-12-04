@@ -240,7 +240,7 @@ class Page(unittest.TestCase):
     def test_template_and_built_page(self):
         tpl = (HERE / "worlds-2026" / "template.html").read_text(encoding="utf-8")
         self.assertIn("__DATA__", tpl)
-        for must in ("Super Sealed", "Desconhecido", "Deck do Mundial não divulgado", "Ao vivo", "America/Sao_Paulo",
+        for must in ("Super Sealed", "Desconhecido", "Deck Core do Mundial não divulgado", "Transcrição, não publicação oficial", "Ao vivo", "America/Sao_Paulo",
                      'name="viewport"', "connect-src 'self' https://raw.githubusercontent.com"):
             self.assertIn(must, tpl)
         page = (HERE.parent / "site" / "worlds-2026" / "index.html").read_text(encoding="utf-8")

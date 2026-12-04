@@ -96,7 +96,7 @@ html[data-theme="dia"] .w-badge.w{color:#1c7a4f}
 .m .p{min-width:0;overflow-wrap:anywhere}.m .p.r{text-align:right}.m .p.r .pl{justify-content:flex-end}.m .win{color:var(--win)}
 html[data-theme="dia"] .m .win{color:#1c7a4f}
 .m .sc{text-align:center;font:800 1rem var(--display);min-width:58px;padding:4px 8px;border-radius:8px;background:var(--field)}
-.w-inks{display:inline-flex;gap:1px;vertical-align:middle}.w-inks i{width:18px;height:18px;display:inline-block;background:center/contain no-repeat}
+.w-inks{display:inline-flex;gap:1px;vertical-align:middle}.w-inks i{width:18px;height:18px;display:inline-block;background-position:center;background-size:contain;background-repeat:no-repeat}
 .w-ink-amber{background-image:url(../ink/amber.svg)}.w-ink-amethyst{background-image:url(../ink/amethyst.svg)}.w-ink-emerald{background-image:url(../ink/emerald.svg)}.w-ink-ruby{background-image:url(../ink/ruby.svg)}.w-ink-sapphire{background-image:url(../ink/sapphire.svg)}.w-ink-steel{background-image:url(../ink/steel.svg)}
 .w-empty{padding:var(--sp-5) var(--sp-4);text-align:center;color:var(--text-2);border:1px dashed var(--line-strong);border-radius:var(--r-md);background:var(--field)}
 .w-warn{border-left:3px solid var(--accent);padding:10px 12px;background:var(--accent-soft);border-radius:0 var(--r-md) var(--r-md) 0;font-size:var(--fs-small);margin:0 0 var(--sp-3)}
@@ -107,6 +107,20 @@ dialog .bd{padding:var(--sp-4);display:grid;gap:var(--sp-4)}
 #dlgT{font:800 1.375rem/1.15 var(--display);margin:2px 0 0;overflow-wrap:anywhere}
 .x{background:var(--surface-2);border:1px solid var(--line);color:var(--text);border-radius:var(--r-md);min-width:44px;min-height:44px;font-size:20px;cursor:pointer}
 dl.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0;font-size:var(--fs-body)}dl.kv dt{color:var(--text-2)}dl.kv dd{margin:0}
+.w-bars{display:grid;gap:6px;margin-bottom:var(--sp-3)}
+.w-bar{display:grid;grid-template-columns:minmax(0,9.5em) 1fr 2em 3em;gap:8px;align-items:center;background:none;border:1px solid transparent;border-radius:8px;padding:4px 6px;color:var(--text);font:600 var(--fs-small) var(--font);text-align:left;cursor:pointer;min-height:36px}
+.w-bar:hover{background:var(--hover-tint)}.w-bar[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft)}
+.w-bar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.w-bar i{display:block;height:10px;border-radius:999px;background:linear-gradient(90deg,var(--accent),#c9a8ff)}
+.w-bar b{text-align:right}.w-bar em{font-style:normal;color:var(--text-2);text-align:right}
+.w-curve{display:grid;grid-template-columns:repeat(9,1fr);gap:4px;align-items:end;height:96px;padding:6px 0 0}
+.w-curve div{display:grid;justify-items:center;align-content:end;gap:2px;font-size:11px;color:var(--text-2)}
+.w-curve i{display:block;width:70%;min-height:2px;border-radius:4px 4px 0 0;background:var(--accent)}
+.w-curve b{font-size:11px;color:var(--text);order:-1}
+table.w-deck td{padding:5px 4px}
+.w-cost{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;font:800 11px var(--display);background:var(--surface-3);color:var(--text);vertical-align:middle}
+html[data-theme="dia"] .w-cost{background:#13243d;color:#fff}
+.linkbtn{background:none;border:0;padding:0;color:var(--accent-ink);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
 /* chamadas para o Inkwell */
 .w-promo{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--sp-3)}
 @media (max-width:760px){.w-promo{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -353,24 +367,78 @@ function openPlayer(id){
    <dt>Play Hub</dt><dd><span class="small">id ${p.id}</span></dd></dl>
    <div class="w-kpis">${[1, 2, 3, 4].map(o => { const x = recs[o], ph = phaseOf(o); return `<div class="w-kpi"><div class="l">${esc(ph?.short || "")}</div><div class="v">${x ? `${x.w}-${x.l}-${x.d}` : "—"}</div><div class="s">${x ? `games ${x.gw}-${x.gl}` : "sem partidas"}</div></div>`; }).join("")}</div>
    <div><h2 class="w-h2">Rodada a rodada</h2>${ms.length ? ms.map(m => { const o = m.players.find(x => x.id !== id), me = m.players.find(x => x.id === id); const res = m.status !== "COMPLETE" ? statusTxt(m) : m.bye ? "V (bye)" : m.draw ? "E" : m.winner === id ? "V" : "D"; return `<div class="m" style="grid-template-columns:auto 1fr auto"><span class="w-badge">${esc(FMT[m.format] || m.format)} R${m.round}</span><span>${o ? "vs " + esc(o.nickname) + " " + inks(o.inks) : "sem adversário"}</span><b class="${res[0] === "V" ? "win" : ""}" style="${res[0] === "D" ? "color:var(--loss)" : ""}">${esc(res)}${m.score && !m.bye && !m.draw ? ` ${m.winner === id ? m.score.join("-") : [...m.score].reverse().join("-")}` : ""}</b></div>`; }).join("") : '<div class="w-empty">Nenhuma partida publicada.</div>'}</div>
-   <div><h2 class="w-h2">Deck do Mundial</h2><div class="w-empty">Deck do Mundial não divulgado.</div></div>
+   <div><h2 class="w-h2">Decks do Mundial</h2>${(() => { const dk = deckOf(id); return dk ? `<button class="pl" data-deck="${dk.hash}" data-pid="${id}"><span class="w-pl-main">${inks(dk.inks)}<span><span class="nm">Core · ${esc(dk.archetype)}</span><br><span class="small muted">transcrição, fonte primária não localizada</span></span></span><span class="w-badge g">ver lista</span></button>` : '<div class="w-empty">Deck Core do Mundial não divulgado.</div>'; })()}<p class="small muted">Infinity e Super Sealed: não divulgados.</p></div>
    <p class="small muted">Histórico competitivo de 2025–2026 ainda não levantado nesta versão.</p>
    ${ctaInline("Treine contra o meta do Mundial e guarde seus resultados.", "../counter/", "Abrir o Contador")}`;
   const d = document.getElementById("dlg"); d.showModal ? d.showModal() : d.setAttribute("open", "");
 }
 
 // ------------------------------------------------------------------ Decks
+function DL(){ return D.decklists || EMBED.decklists || null; }
+function deckOf(pid){ const d = DL(); return d ? d.decks.find(x => x.player_id === pid) : null; }
+const TYPE_PT = {Character:"Personagens",Action:"Ações",Song:"Canções",Item:"Itens",Location:"Locais"};
+function deckBody(dk){
+  const groups = {};
+  for (const c of dk.cards) { const t = /song/i.test(c.type || "") ? "Song" : (c.type || "Outros").split(/[ ·-]/)[0]; (groups[t] ||= []).push(c); }
+  const curve = Array(10).fill(0); dk.cards.forEach(c => { if (c.cost != null) curve[Math.min(9, c.cost)] += c.q; });
+  const mx = Math.max(...curve, 1);
+  return `<div class="w-curve" role="img" aria-label="Curva de custo: ${curve.map((n, i) => `${n} de custo ${i}`).filter(x => !x.startsWith("0 ")).join(", ")}">${curve.slice(1).map((n, i) => `<div><i style="height:${Math.round(n / mx * 56)}px"></i><span>${i + 1}${i === 8 ? "+" : ""}</span><b>${n || ""}</b></div>`).join("")}</div>
+  ${Object.entries(groups).map(([t, cs]) => `<h3 class="w-h3">${esc(TYPE_PT[t] || t)} <span class="w-badge">${cs.reduce((a, c) => a + c.q, 0)}</span></h3><table class="w-deck">${cs.sort((a, b) => (a.cost ?? 99) - (b.cost ?? 99) || a.name.localeCompare(b.name)).map(c => `<tr><td class="n">${c.q}×</td><td><span class="w-cost">${c.cost ?? "?"}</span> ${inks(c.inks)} ${esc(c.name)}</td></tr>`).join("")}</table>`).join("")}`;
+}
+function openDeck(hash, pid){
+  const d = DL(); const dk = d.decks.find(x => x.hash === hash && (pid == null || x.player_id === pid)) || d.decks.find(x => x.hash === hash);
+  const twins = d.decks.filter(x => x.hash === dk.hash && x !== dk).map(x => x.nickname);
+  document.getElementById("dlgS").textContent = `Core · ${dk.archetype}`;
+  document.getElementById("dlgT").textContent = dk.nickname;
+  document.getElementById("dlgB").innerHTML = `<p class="w-warn">Lista transcrita de capturas enviadas ao Inkwell. Fonte primária ainda não localizada; conferida contra o catálogo (60 cartas, legal no Core, tintas coerentes).</p>
+   ${twins.length ? `<p class="small">Lista idêntica, carta por carta, à de ${twins.map(esc).join(", ")}.</p>` : ""}
+   <div class="small muted">${inks(dk.inks)} ${esc(dk.inks.map(i => INK[i] || i).join(" / "))} · 60 cartas</div>
+   ${deckBody(dk)}
+   ${ctaInline("Veja quais dessas cartas você já tem e quanto falta em reais.", "../decks/", "Abrir Decks")}`;
+  const g = document.getElementById("dlg"); if (!g.open) g.showModal ? g.showModal() : g.setAttribute("open", "");
+  g.querySelector(".bd").scrollTop = 0;
+}
 function vDecks(){
-  const by = {};
-  for (const m of D.matches || []) for (const p of m.players) if (p.inks) { const k = m.format; (by[k] ||= {})[p.id] = p.inks.join("+"); }
-  const sec = (f, label) => { const x = by[f] || {}; const n = Object.keys(x).length; const c = {}; Object.values(x).forEach(k => c[k] = (c[k] || 0) + 1);
-    return `<section class="w-card"><h2 class="w-h2">${label}</h2>${n ? `<p class="small muted">Tintas registradas no Play Hub: ${n} de ${players().length} jogadores.</p><table>${Object.entries(c).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<tr><td>${inks(k.split("+"))} ${esc(k.split("+").map(i => INK[i] || i).join("/"))}</td><td class="n">${v}</td></tr>`).join("")}</table>` : `<div class="w-empty">Decks do Mundial não divulgados. O Play Hub ainda não mostra tintas nem listas deste formato.</div>`}</section>`; };
-  const ss = D.tournament?.super_sealed || {};
-  return `<p class="w-warn">Decklists oficiais entram quando forem publicadas por fonte autorizada. Nada aqui é estimado a partir de imagens ou resultados.</p>
-   ${sec("super_sealed", "Super Sealed")}
-   <section class="w-card"><h2 class="w-h2">Regras do Super Sealed</h2><dl class="kv"><dt>Boosters</dt><dd>${Object.entries(ss.boosters || {}).map(([k, v]) => `${v} ${esc(k)}`).join(" · ")} (${ss.total_boosters})</dd><dt>Deck</dt><dd>mínimo ${ss.deck_min} cartas, até ${ss.max_inks} tintas</dd><dt>Construção</dt><dd>${ss.build_minutes} min <span class="small muted">(fonte secundária)</span></dd></dl><p class="small muted">A confirmar: ${(ss.unconfirmed || []).map(esc).join("; ")}.</p></section>
-   ${sec("core", "Core Constructed (coleções 9–14)")}${sec("infinity", "Infinity Constructed (coleções 1–14)")}
-   <section class="w-card"><h2 class="w-h2">Quer jogar com o que vencer em Aulani?</h2><p class="small muted">Quando as listas saírem, você confere no Inkwell o que já tem na coleção, o que falta e quanto custa em reais.</p>${ctaInline("Comece montando seu deck agora.", "../decks/", "Abrir Decks")}</section>`;
+  const d = DL(), ss = D.tournament?.super_sealed || {};
+  const segs = [["core", "Core"], ["infinity", "Infinity"], ["sealed", "Super Sealed"]];
+  SUB.dk = SUB.dk || "core";
+  let body = "";
+  if (SUB.dk === "core") {
+    if (!d) body = `<div class="w-empty">Decks Core do Mundial não divulgados.</div>`;
+    else {
+      const n = d.decks.length, af = SUB.af || "";
+      const arch = Object.entries(d.archetypes);
+      const list = d.decks.filter(x => !af || x.archetype === af).sort((a, b) => a.archetype.localeCompare(b.archetype) || a.nickname.localeCompare(b.nickname));
+      const hs = d.decks.map(x => x.hash);
+      body = `<p class="w-warn"><b>Transcrição, não publicação oficial.</b> ${n} listas transcritas de capturas enviadas ao Inkwell; a fonte primária ainda não foi localizada. Todas conferidas contra o catálogo: 60 cartas, cartas legais no Core, no máximo 4 cópias e tintas coerentes. Os nomes de arquétipo são rótulos de trabalho.</p>
+      <h3 class="w-h3">Arquétipos <span class="w-badge">${n} de ${players().length} jogadores</span></h3>
+      <div class="w-bars">${arch.map(([k, v]) => `<button class="w-bar" data-af="${esc(k)}" aria-pressed="${af === k}"><span>${esc(k)}</span><i style="width:${Math.round(v / arch[0][1] * 100)}%"></i><b>${v}</b><em>${Math.round(v / n * 100)}%</em></button>`).join("")}</div>
+      ${af ? `<p class="small">Filtrando: <b>${esc(af)}</b> · cartas presentes em todas as ${d.per_archetype[af].decks} listas: ${d.per_archetype[af].core_cards.length} · semelhança média entre as listas: ${Math.round((d.per_archetype[af].mean_overlap ?? 1) * 100)}% <button class="linkbtn" data-af="">limpar</button></p>` : ""}
+      <h3 class="w-h3">Listas</h3>
+      <div class="w-list">${list.map(x => { const tw = hs.filter(h => h === x.hash).length; return `<button class="pl" data-deck="${x.hash}" data-pid="${x.player_id ?? ""}"><span class="w-pl-main">${inks(x.inks)}<span><span class="nm">${esc(x.nickname)}</span><br><span class="small muted">${esc(x.archetype)}${x.match === "provável" ? " · jogador provável" : ""}</span></span></span><span>${tw > 1 ? `<span class="w-badge g">idêntica ×${tw}</span>` : ""}</span></button>`; }).join("")}</div>
+      <h3 class="w-h3">Comparar duas listas</h3>
+      <div class="w-row"><select class="w-input" id="cmpA" aria-label="Primeira lista">${d.decks.map(x => `<option value="${x.hash}|${x.player_id}" ${SUB.cmpA === `${x.hash}|${x.player_id}` ? "selected" : ""}>${esc(x.nickname)} · ${esc(x.archetype)}</option>`).join("")}</select><select class="w-input" id="cmpB" aria-label="Segunda lista">${d.decks.map((x, i) => `<option value="${x.hash}|${x.player_id}" ${(SUB.cmpB ? SUB.cmpB === `${x.hash}|${x.player_id}` : i === 1) ? "selected" : ""}>${esc(x.nickname)} · ${esc(x.archetype)}</option>`).join("")}</select></div>
+      <div id="cmpOut">${compare()}</div>
+      <h3 class="w-h3">Cartas mais jogadas</h3><p class="small muted">Em quantas das ${n} listas a carta aparece, e a média de cópias quando aparece.</p>
+      <div class="w-scroll"><table><thead><tr><th>Carta</th><th class="n">Listas</th><th class="n">Média</th></tr></thead><tbody>${d.cards.slice(0, 25).map(c => `<tr><td>${esc(c.card)}</td><td class="n">${c.decks}/${n}</td><td class="n">${c.avg_copies_when_played.toFixed(1)}</td></tr>`).join("")}</tbody></table></div>`;
+    }
+  } else if (SUB.dk === "infinity") body = `<div class="w-empty">Decks Infinity do Mundial ainda não incorporados ao Inkwell.</div>`;
+  else body = `<div class="w-empty">Decks Super Sealed do Mundial ainda não incorporados ao Inkwell.</div>
+   <h3 class="w-h3">Regras do Super Sealed</h3><dl class="kv"><dt>Boosters</dt><dd>${Object.entries(ss.boosters || {}).map(([k, v]) => `${v} ${esc(k)}`).join(" · ")} (${ss.total_boosters})</dd><dt>Deck</dt><dd>mínimo ${ss.deck_min} cartas, até ${ss.max_inks} tintas</dd><dt>Construção</dt><dd>${ss.build_minutes} min <span class="small muted">(fonte secundária)</span></dd></dl><p class="small muted">A confirmar: ${(ss.unconfirmed || []).map(esc).join("; ")}.</p>`;
+  return `<section class="w-card"><div class="w-seg" role="group" aria-label="Formato">${segs.map(([k, l]) => `<button data-dk="${k}" aria-pressed="${SUB.dk === k}">${l}</button>`).join("")}</div>${body}</section>
+   <section class="w-card"><h2 class="w-h2">Quer jogar com o que vencer em Aulani?</h2><p class="small muted">Monte a lista no Inkwell e veja o que já tem na coleção, o que falta e quanto custa em reais.</p>${ctaInline("Comece montando seu deck agora.", "../decks/", "Abrir Decks")}</section>`;
+}
+function compare(){
+  const d = DL(); if (!d) return "";
+  const a = document.getElementById("cmpA")?.value || SUB.cmpA || `${d.decks[0].hash}|${d.decks[0].player_id}`;
+  const b = document.getElementById("cmpB")?.value || SUB.cmpB || `${d.decks[1].hash}|${d.decks[1].player_id}`;
+  const get = v => { const [h, p] = v.split("|"); return d.decks.find(x => x.hash === h && String(x.player_id) === p) || d.decks.find(x => x.hash === h); };
+  const A = get(a), B = get(b); if (!A || !B) return "";
+  const qa = Object.fromEntries(A.cards.map(c => [c.name, c.q])), qb = Object.fromEntries(B.cards.map(c => [c.name, c.q]));
+  const names = [...new Set([...Object.keys(qa), ...Object.keys(qb)])].filter(k => (qa[k] || 0) !== (qb[k] || 0)).sort();
+  const same = [...new Set([...Object.keys(qa), ...Object.keys(qb)])].reduce((s, k) => s + Math.min(qa[k] || 0, qb[k] || 0), 0);
+  if (!names.length) return `<p class="small"><b>Listas idênticas</b> (60 de 60 cartas iguais).</p>`;
+  return `<p class="small"><b>${same} de 60</b> cartas em comum · ${names.length} linhas diferentes</p><div class="w-scroll"><table><thead><tr><th>Carta</th><th class="n">${esc(A.nickname)}</th><th class="n">${esc(B.nickname)}</th></tr></thead><tbody>${names.map(k => `<tr><td>${esc(k)}</td><td class="n">${qa[k] || "—"}</td><td class="n">${qb[k] || "—"}</td></tr>`).join("")}</tbody></table></div>`;
 }
 
 // ------------------------------------------------------------------ Brasil
@@ -403,14 +471,20 @@ function render(){
 document.querySelector("nav.w-tabs").addEventListener("click", e => { const b = e.target.closest("button[data-t]"); if (!b) return; TAB = b.dataset.t; history.replaceState(null, "", "#" + TAB); render(); });
 document.getElementById("view").addEventListener("click", e => {
   const s = e.target.closest("[data-sub]"); if (s) { SUB.class = s.dataset.sub; render(); return; }
+  const k = e.target.closest("[data-dk]"); if (k) { SUB.dk = k.dataset.dk; render(); return; }
+  const f = e.target.closest("[data-af]"); if (f) { SUB.af = SUB.af === f.dataset.af ? "" : f.dataset.af; render(); return; }
+  const dk = e.target.closest("[data-deck]"); if (dk) { openDeck(dk.dataset.deck, dk.dataset.pid ? +dk.dataset.pid : null); return; }
   const p = e.target.closest("[data-p]"); if (p) openPlayer(+p.dataset.p);
+});
+document.getElementById("view").addEventListener("change", e => {
+  if (e.target.id === "cmpA" || e.target.id === "cmpB") { SUB[e.target.id] = e.target.value; document.getElementById("cmpOut").innerHTML = compare(); }
 });
 document.getElementById("view").addEventListener("input", e => {
   const id = e.target.id; if (!["q", "jq", "jr"].includes(id)) return;
   SUB[id] = e.target.value; const pos = e.target.selectionStart; render();
   const el = document.getElementById(id); if (el) { el.focus(); if (pos != null && el.setSelectionRange) try { el.setSelectionRange(pos, pos); } catch (_) {} }
 });
-document.getElementById("dlg").addEventListener("click", e => { const d = e.currentTarget; if (e.target === d) d.close(); const p = e.target.closest("[data-p]"); if (p) openPlayer(+p.dataset.p); });
+document.getElementById("dlg").addEventListener("click", e => { const d = e.currentTarget; if (e.target === d) d.close(); const dk = e.target.closest("[data-deck]"); if (dk) { openDeck(dk.dataset.deck, dk.dataset.pid ? +dk.dataset.pid : null); return; } const p = e.target.closest("[data-p]"); if (p) openPlayer(+p.dataset.p); });
 document.getElementById("dlgX").addEventListener("click", () => document.getElementById("dlg").close());
 window.addEventListener("hashchange", () => { TAB = location.hash.slice(1) || "agora"; render(); });
 
@@ -419,7 +493,7 @@ async function refresh(){
     const r = await fetch(DATA_URL + "?t=" + Date.now(), {cache: "no-store"});
     if (!r.ok) throw new Error(r.status);
     const j = await r.json();
-    if (j && j.health && (!D.health || (j.health.last_attempt_at || "") >= (D.health.last_attempt_at || ""))) { D = j; render(); }
+    if (j && j.health && (!D.health || (j.health.last_attempt_at || "") >= (D.health.last_attempt_at || ""))) { if (!j.decklists && EMBED.decklists) j.decklists = EMBED.decklists; D = j; render(); }
   } catch (_) { /* sem dado ao vivo: fica a versão embutida; o indicador de frescor mostra a idade real */ render(); }
 }
 function themeBtn(){ const n = document.documentElement.dataset.theme === "noite"; const b = document.getElementById("wTheme"); b.innerHTML = `<i class="ic ${n ? "i-sun" : "i-moon"}"></i>`; b.setAttribute("aria-label", n ? "Usar o tema claro" : "Usar o tema escuro"); }
