@@ -345,6 +345,10 @@
       const near = sym.findIndex((p) => Math.hypot(p.x - q.x, p.y - q.y) < 1.1 * Math.max(p.r, q.r));
       if (near < 0) sym.push({ ...q, by }); else if (sym[near].score < q.score) sym[near] = { ...q, by };
     }
+    // with a few clear symbols the size is known: the smaller gold rings (ink/lore icons in text boxes, a stat badge)
+    // are not symbols. Copies of one photo show their symbols at the same size, give or take the perspective.
+    const clear0 = sym.filter((q) => (q.score || 0) >= 0.7);
+    if (clear0.length >= 3) { const r0 = median(clear0.map((q) => q.r)); for (let i = sym.length - 1; i >= 0; i--) if (sym[i].r < (opts.minRFrac ?? 0.84) * r0 || sym[i].r > 1.4 * r0) sym.splice(i, 1); }
     let rows = groupStacks(sym, opts);
     rows = mergeRows(rows);
     // the symbols' size: from the clearest symbols when there are a few (single cards laid out side by side have no
@@ -355,13 +359,19 @@
     const stacks = [], stray = [];
     // a stack needs at least one symbol that passed the colour test clearly (the shapes on a playmat or in a text box
     // that look a little like a symbol do not); one-symbol stacks too
-    for (const r of rows) (fits(r) && Math.max(...r.symbols.map((q) => q.score || 0)) >= (opts.stackScore ?? 0.55) ? stacks : stray).push(r);
+    // single cards side by side (several clear symbols of one size): a stack needs a clear symbol of its own, so the
+    // weaker rings of a text box do not make one
+    const needScore = clear.length >= 3 ? Math.max(0.7, opts.stackScore ?? 0.55) : (opts.stackScore ?? 0.55);
+    for (const r of rows) (fits(r) && Math.max(...r.symbols.map((q) => q.score || 0)) >= needScore ? stacks : stray).push(r);
     // grow each stack; a stack that grew into another one's symbols is the same stack
     // uninkable cards: their hexagons, in rows of at least two (one alone is too easy to mistake), at the gold discs' size
     if (opts.hex !== false && rRef > 0) {
       const hx = detectHex(M, rRef * M.k, sym, opts);
       const hrows = mergeRows(groupStacks(hx, opts));
-      for (const r of hrows) (r.count >= 2 && fits(r) ? stacks : stray).push(r);
+      // a hexagon alone counts too when the photo has several clear gold symbols of the same size (single cards laid
+      // side by side: an uninkable card among them shows only its own hexagon)
+      const loose = clear.length >= 3;
+      for (const r of hrows) ((r.count >= 2 || (loose && Math.max(...r.symbols.map((q) => q.score || 0)) >= 0.8)) && fits(r) ? stacks : stray).push(r);
       // a clear hexagon row wins over weak gold "symbols" on the same cards (gold art near the frame)
       const strongHex = hrows.filter((r) => r.count >= 2 && fits(r)).flatMap((r) => r.symbols).filter((q) => q.score >= 0.8);
       for (let i = stacks.length - 1; i >= 0; i--) { const r = stacks[i]; if (r.symbols.some((q) => q.hex)) continue;
@@ -385,11 +395,20 @@
     const multiSteps = stacks.filter((r) => r.count >= 2 && r.step && r.r).map((r) => r.step / r.r), stepR = multiSteps.length ? median(multiSteps) : 0;
     // a fan's steps are 2–4 symbol radii (5 where one symbol is missing): a "row" whose every step is far longer is
     // unrelated gold spots (text boxes, art), not a stack
-    const grown = stacks.map((r) => growRow(M, r, { stepR, ...opts })).filter((g) => {
+    const splitOut = [];
+    const grown0 = stacks.map((r) => growRow(M, r, { stepR, ...opts })).filter((g) => {
       if (g.count < 2) return true;
       const st = g.symbols.slice(1).map((q, i) => Math.hypot(q.x - g.symbols[i].x, q.y - g.symbols[i].y) / g.r);
-      if (Math.min(...st) <= (opts.maxStepR ?? 5.5)) return true; stray.push(g); return false; }).map(squeeze).map((g) => (opts.partial !== false && g.count >= 2 && !g.symbols.some((q) => q.hex) ? addPartials(MP(), g, opts) : g)), done = [];
+      if (median(st.slice()) <= (opts.maxStepR ?? (clear.length >= 3 ? 4.5 : 5.5))) return true;   // single cards side by side: a fan is tighter
+      // far apart: not a fan but separate cards; each symbol that passed the colour test clearly is one card
+      for (const q of g.symbols) if (q.by !== "fileira" ? (q.score || 0) >= 0.7 : (q.ncc || 0) >= (opts.splitNcc ?? 0.8)) splitOut.push({ symbols: [q], outliers: [], axis: [1, 0], center: [q.x, q.y], r: q.r, step: 0, count: 1, gaps: 0, uncertain: true });
+      stray.push(g); return false; }).map(squeeze).map((g) => (opts.partial !== false && g.count >= 2 && !g.symbols.some((q) => q.hex) ? addPartials(MP(), g, opts) : g)), done = [];
+    const grown = grown0.concat(splitOut);
     for (const g of grown.sort((a, b) => b.count - a.count)) if (!done.some((d) => g.symbols.some((q) => d.symbols.some((p) => Math.hypot(p.x - q.x, p.y - q.y) < 1.6 * d.r)))) done.push(g);
+    // single cards side by side are one size: one symbol's own radius is noisy (glare, the template's guess), the
+    // median of the clear ones is not, and the card's place for the art follows from it
+    if (clear.length >= 3) for (let i = 0; i < done.length; i++) if (done[i].count === 1 && done[i].symbols[0].by === "fileira" && Math.abs(done[i].r / rRef - 1) > 0.06) {
+      const q = { ...done[i].symbols[0], r: rRef }; done[i] = { ...done[i], symbols: [q], r: rRef }; }
     done.sort((a, b) => a.center[1] - b.center[1] || a.center[0] - b.center[0]);
     return { symbols: sym.slice(), stacks: done, stray, rRef, work: { w: M.w, h: M.h, k: M.k } };
   }
