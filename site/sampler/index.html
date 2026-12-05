@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' https: data:; connect-src 'self' https://sorefaetiaebmjploanp.supabase.co; frame-src https://www.youtube.com https://www.youtube-nocookie.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#13102a">
+<meta name="description" content="Inkwell Sampler: toque nas cartas Song dos seus decks de Disney Lorcana e ouça trechos por vídeos oficiais.">
+<title>Músicas dos decks · Inkwell</title>
+<link rel="icon" href="../ink/icon-192.png">
+<link rel="stylesheet" href="../ui/tokens.css">
+<link rel="stylesheet" href="./sampler.css">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("inkwell-theme")==="noite"?"noite":"dia"}catch(e){document.documentElement.dataset.theme="dia"}</script>
+<script src="./sampler.js" defer></script>
+</head>
+<body>
+<header class="sampler-header">
+  <a href="../decks/" class="back" aria-label="Voltar aos decks">← <span>Decks</span></a>
+  <a href="../feed/" class="brand"><img src="../ink/logo-coin.png" alt="" width="32" height="32"> Inkwell</a>
+  <span class="header-name">Músicas</span>
+</header>
+<main class="sampler-main">
+<section class="hero" aria-labelledby="title">
+  <p class="eyebrow">INKWELL • SONG SAMPLER</p>
+  <h1 id="title">Se a carta é uma música, <em>toque para cantar.</em></h1>
+  <p>Escolha um dos seus decks. Toque na carta e o vídeo oficial começa no trecho escolhido.</p>
+  <div class="filters">
+    <label for="deck">Músicas de</label>
+    <select id="deck" aria-label="Filtrar músicas por deck"><option value="all">Todos os meus decks</option></select>
+    <label for="search" class="sr-only">Buscar música</label>
+    <input id="search" type="search" placeholder="Buscar música…" autocomplete="off">
+  </div>
+  <p class="status" id="status" role="status" aria-live="polite">Carregando músicas…</p>
+</section>
+<section class="player" id="playerSection" aria-labelledby="nowTitle" hidden>
+  <div class="player-head"><div><p class="eyebrow">TOCANDO AGORA</p><h2 id="nowTitle"></h2><p id="nowVideo" class="muted"></p></div><button id="stop" type="button" class="stop">■ Parar</button></div>
+  <div class="yt" id="yt" aria-label="Player oficial do YouTube"></div>
+  <div class="controls">
+    <label>Início (segundos) <input id="start" type="number" min="0" max="7200" step="1" value="0"></label>
+    <label>Duração (segundos) <input id="duration" type="number" min="5" max="120" step="1" value="30"></label>
+    <button type="button" id="replay">▶ Repetir trecho</button>
+    <button type="button" id="save">Salvar meu trecho</button>
+    <a id="youtubeLink" target="_blank" rel="noopener noreferrer">Abrir no YouTube</a>
+  </div>
+  <p class="small muted">O vídeo e os controles do YouTube ficam visíveis. Se o navegador não iniciar automaticamente, toque em ▶ no vídeo. O trecho padrão de 30 segundos ainda não corresponde ao corte do duels.ink.</p>
+</section>
+<section class="results" aria-labelledby="resultsTitle"><div class="results-head"><h2 id="resultsTitle">Cartas Song</h2><span id="count" class="muted"></span></div><div id="cards" class="song-grid"></div></section>
+<footer><span>Inkwell · Lorcana</span><span>Vídeos incorporados do YouTube, sem cópia ou download de áudio.</span></footer>
+</main>
+</body>
+</html>
