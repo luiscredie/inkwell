@@ -81,9 +81,17 @@ def resolve(name, by, legal):
     return dict(
         status="ok" if name == pick["name_en"] else "ok (normalizado)",
         catalog_name=pick["name_en"], card_id=pick["card_id"], printings=sorted({c["card_id"] for c in hits}),
-        core_legal=bool(core), inks=sorted(inks), cost=pick.get("ink_cost"), type=pick.get("card_type"),
+        core_legal=bool(core), inks=sorted(inks), cost=pick.get("ink_cost"), type=card_type(pick),
         inkable=pick.get("inkable"),
     )
+
+
+def card_type(c):
+    """Song for every song: the catalogue files some as type Action with classification Song, others as type Song."""
+    t = c.get("card_type")
+    if t == "Song" or "song" in (c.get("classification") or "").lower() or "sing this song" in (c.get("ability_text_raw") or "").lower():
+        return "Song"
+    return t
 
 
 def deck_hash(cards):

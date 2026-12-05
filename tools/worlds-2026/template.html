@@ -395,6 +395,13 @@ function openPlayer(id){
 function DL(){ return D.decklists || EMBED.decklists || null; }
 function deckOf(pid){ const d = DL(); return d ? d.decks.find(x => x.player_id === pid) : null; }
 const TYPE_PT = {Character:"Personagens",Action:"Ações",Song:"Canções",Item:"Itens",Location:"Locais"};
+// "4 Name - Version" a line, the format the deck builders import (Dreamborn, Inkable, Lorcanito, the Inkwell's own Decks)
+function deckText(dk){ return dk.cards.slice().sort((a, b) => (a.cost ?? 99) - (b.cost ?? 99) || a.name.localeCompare(b.name)).map(c => `${c.q} ${c.name.replace(/[\u2010-\u2013]/g, "-").replace(/[\u2018\u2019]/g, "'")}`).join("\n"); }   // plain hyphens and apostrophes: importers match on them
+async function copyText(t){
+  try { await navigator.clipboard.writeText(t); return true; }
+  catch (_) { const a = document.createElement("textarea"); a.value = t; a.setAttribute("readonly", ""); a.style.position = "fixed"; a.style.opacity = "0"; document.body.appendChild(a); a.select();
+    let ok = false; try { ok = document.execCommand("copy"); } catch (__) {} a.remove(); return ok; }
+}
 function deckBody(dk){
   const groups = {};
   for (const c of dk.cards) { const t = /song/i.test(c.type || "") ? "Song" : (c.type || "Outros").split(/[ ·-]/)[0]; (groups[t] ||= []).push(c); }
@@ -411,6 +418,7 @@ function openDeck(hash, pid){
   document.getElementById("dlgB").innerHTML = `<p class="w-warn">Lista transcrita de capturas enviadas ao Inkwell; publicada antes no InkDecks (evento Fanfinity), conferida contra o catálogo (60 cartas, legal no Core, tintas coerentes).</p>
    ${twins.length ? `<p class="small">Lista idêntica, carta por carta, à de ${twins.map(esc).join(", ")}.</p>` : ""}
    <div class="small muted">${inks(dk.inks)} ${esc(dk.inks.map(i => INK[i] || i).join(" / "))} · 60 cartas</div>
+   <div class="w-row"><button class="btn primary" id="dkCopy" data-copy="${esc(deckText(dk))}">Copiar lista</button><span class="small muted" id="dkCopied" role="status"></span></div>
    ${deckBody(dk)}
    ${ctaInline("Veja quais dessas cartas você já tem e quanto falta em reais.", "../decks/", "Abrir Decks")}`;
   const g = document.getElementById("dlg"); if (!g.open) g.showModal ? g.showModal() : g.setAttribute("open", "");
@@ -671,7 +679,9 @@ document.getElementById("view").addEventListener("input", e => {
   if (id === "dbq") DBF.q = e.target.value; else SUB[id] = e.target.value; const pos = e.target.selectionStart; render();
   const el = document.getElementById(id); if (el) { el.focus(); if (pos != null && el.setSelectionRange) try { el.setSelectionRange(pos, pos); } catch (_) {} }
 });
-document.getElementById("dlg").addEventListener("click", e => { const d = e.currentTarget; if (e.target === d) d.close(); const dk = e.target.closest("[data-deck]"); if (dk) { openDeck(dk.dataset.deck, dk.dataset.pid ? +dk.dataset.pid : null); return; } const p = e.target.closest("[data-p]"); if (p) openPlayer(+p.dataset.p); });
+document.getElementById("dlg").addEventListener("click", e => { const d = e.currentTarget; if (e.target === d) d.close();
+  const cp = e.target.closest("#dkCopy"); if (cp) { copyText(cp.dataset.copy).then(ok => { const m = document.getElementById("dkCopied"); if (m) m.textContent = ok ? "Lista copiada. Cole no seu construtor de decks." : "Não deu para copiar; selecione a lista abaixo."; }); return; }
+  const dk = e.target.closest("[data-deck]"); if (dk) { openDeck(dk.dataset.deck, dk.dataset.pid ? +dk.dataset.pid : null); return; } const p = e.target.closest("[data-p]"); if (p) openPlayer(+p.dataset.p); });
 document.getElementById("dlgX").addEventListener("click", () => document.getElementById("dlg").close());
 window.addEventListener("hashchange", () => { TAB = location.hash.slice(1) || "agora"; render(); });
 
