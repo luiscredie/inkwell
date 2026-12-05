@@ -127,6 +127,10 @@ test('a clear code against clear art of another card: no card, both offered', ()
   const d = B.decideCard(['10/204 · EN · 14'], art(['LOR14-111', 0.85], ['LOR10-57', 0.6]), has, PS.parseCollector);
   assert.deepEqual([d.id, d.confidence, d.options], [null, 'baixa', ['LOR14-111', 'LOR14-10']]);
 });
+test('set read one digit short ("EN · 4" for "EN · 14") with the same number as the art: the art\'s card (Tinker Bell 14-45, not Isabela 4-45)', () => {
+  const d = B.decideCard(['45/204 · EN · 4'], art(['LOR14-45', 0.8], ['LOR6-34', 0.6]), has, PS.parseCollector);
+  assert.deepEqual([d.id, d.confidence], ['LOR14-45', 'média']);
+});
 test('a code alone decides when the art is unsure', () => {
   const d = B.decideCard(['117/204 · EN · 14'], art(['LOR3-5', 0.55], ['LOR4-9', 0.53]), has, PS.parseCollector);
   assert.deepEqual([d.id, d.by, d.confidence], ['LOR14-117', 'código', 'média']);
