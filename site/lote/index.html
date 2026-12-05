@@ -735,7 +735,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:6px 4px;b
       const step = Math.max(1, Math.floor(R / 4));
       for (let y = Math.ceil(R * 1.35); y < M.h - R * 1.35; y += step) for (let x = Math.ceil(R * 1.35); x < M.w - R * 1.35; x += step) {
         const bt = boxTan(M, Math.round(x - R), Math.round(y - R), Math.round(x + R), Math.round(y + R));
-        if (bt < 0.35 || bt > 0.95) continue;   // a disc with a hole fills about half to three quarters of its box with gold
+        if (bt < (opts.boxMin ?? 0.18) || bt > 0.95) continue;   // a disc with a hole fills a fifth (thin ring around a big hexagon, set 14 frames) to three quarters of its box with gold
         const s = symbolScore(M, x, y, R); if (s > 0) cand.push({ x, y, r: R, score: s });
       }
     }
@@ -929,7 +929,10 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:6px 4px;b
     }
     let rows = groupStacks(sym, opts);
     rows = mergeRows(rows);
-    const multi = rows.filter((r) => r.count >= 2), rRef = median(multi.length ? multi.map((r) => r.r) : rows.map((r) => r.r));
+    // the symbols' size: from the clearest symbols when there are a few (single cards laid out side by side have no
+    // rows of two, and the small ink/lore icons in their text boxes do line up in rows), else from the rows of two or more
+    const multi = rows.filter((r) => r.count >= 2), clear = sym.filter((q) => (q.score || 0) >= 0.7);
+    const rRef = clear.length >= 3 ? median(clear.map((q) => q.r)) : median(multi.length ? multi.map((r) => r.r) : rows.map((r) => r.r));
     const fits = (r) => rRef > 0 && r.r > 0.72 * rRef && r.r < 1.4 * rRef;
     const stacks = [], stray = [];
     // a stack needs at least one symbol that passed the colour test clearly (the shapes on a playmat or in a text box
