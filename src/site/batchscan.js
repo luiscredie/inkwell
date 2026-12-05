@@ -409,6 +409,15 @@
     // median of the clear ones is not, and the card's place for the art follows from it
     if (clear.length >= 3) for (let i = 0; i < done.length; i++) if (done[i].count === 1 && done[i].symbols[0].by === "fileira" && Math.abs(done[i].r / rRef - 1) > 0.06) {
       const q = { ...done[i].symbols[0], r: rRef }; done[i] = { ...done[i], symbols: [q], r: rRef }; }
+    // single cards side by side: a "symbol" inside another card's body (an ink icon in its rules text, a stat badge) is
+    // that card's print, not a card of its own. The true symbol is at its card's top-left, so it is never inside the
+    // card of the false one. Cards lie square to the camera here; the card is taken upright, a little inside its edges.
+    if (clear.length >= 3) {
+      const singles = done.filter((g) => g.count === 1), inside = (q, g) => { const c = cardQuad(g.symbols[0], [0, -1]);
+        const xs = c.map((p) => p[0]), ys = c.map((p) => p[1]), w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys);
+        return q.x > Math.min(...xs) + 0.05 * w && q.x < Math.max(...xs) - 0.05 * w && q.y > Math.min(...ys) + 0.05 * h && q.y < Math.max(...ys) - 0.05 * h && Math.hypot(q.x - g.symbols[0].x, q.y - g.symbols[0].y) > 3 * g.r; };
+      for (const g of singles) if (singles.some((o) => o !== g && inside(g.symbols[0], o))) { stray.push(g); done.splice(done.indexOf(g), 1); }
+    }
     done.sort((a, b) => a.center[1] - b.center[1] || a.center[0] - b.center[0]);
     return { symbols: sym.slice(), stacks: done, stray, rRef, work: { w: M.w, h: M.h, k: M.k } };
   }
@@ -586,6 +595,11 @@
     if (named.length === 1) {
       const id = named[0];
       if (cands.includes(id)) return { ...base, id, by: "código + arte", confidence: "alta" };
+      // the number agrees with the art's card and the set differs by one digit ("EN · 4" read for "EN · 14", the "1"
+      // lost against the frame): the art's card, not another set's card that happens to share the number
+      const mc = /^LOR(\d+)-(\d+)$/.exec(id), mt = top && /^LOR(\d+)-(\d+)$/.exec(top.id || "");
+      if (mc && mt && mc[2] === mt[2] && mc[1] !== mt[1] && lev(mc[1], mt[1]) === 1 && top.score >= (opts.artNumber ?? 0.6))
+        return { ...base, id: top.id, by: "arte + número do código", confidence: "média", note: `código lido como ${id}; o número bate com a arte (${top.id})` };
       if (!artSure) return { ...base, id, by: "código", confidence: "média", note: "identificada pelo código; a arte não confirmou" };
       // code and clear art disagree: no card until the person picks one of the two (never a low-confidence guess)
       return { ...base, id: null, by: "arte", confidence: "baixa", alt: id, options: [top.id, id], note: `o código lido (${id}) e a arte apontam cartas diferentes: escolha` };
