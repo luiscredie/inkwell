@@ -1,949 +1,1342 @@
 {
-  "about": "Escanear lote (beta): labelled photos for tools/batchscan-bench.mjs. The photos are kept outside the repository (pass their folder to the bench); region = [x0, y0, x1, y1] as fractions of the photo, around the stack's ink symbols, only to pair detected stacks with these. Counts marked preliminary are visual labels not yet checked card by card. split: \"treino\" = used while developing the scanner (never a validation); \"validação\" = labelled only after frozen predictions were recorded (tools/batchscan-blind.md).",
-  "photos": [
+ "about": "Escanear lote (beta): labelled photos for tools/batchscan-bench.mjs. The photos are kept outside the repository (pass their folder to the bench); region = [x0, y0, x1, y1] as fractions of the photo, around the stack's ink symbols, only to pair detected stacks with these. Counts marked preliminary are visual labels not yet checked card by card. split: \"treino\" = used while developing the scanner (never a validation); \"validação\" = labelled only after frozen predictions were recorded (tools/batchscan-blind.md).",
+ "photos": [
+  {
+   "file": "IMG_0133.jpeg",
+   "note": "reference photo (02/12/2026): 5 stacks, cards sideways, glare on the lower stacks",
+   "stacks": [
     {
-      "file": "IMG_0133.jpeg",
-      "note": "reference photo (02/12/2026): 5 stacks, cards sideways, glare on the lower stacks",
-      "stacks": [
-        {
-          "id": "LOR14-111",
-          "name": "Goofy - Enthusiastic Tourist",
-          "qty": 5,
-          "region": [
-            0.469,
-            0.043,
-            0.743,
-            0.134
-          ],
-          "qty_source": "preliminary visual label"
-        },
-        {
-          "id": "LOR14-117",
-          "name": "Héctor Rivera - Street Musician",
-          "qty": 4,
-          "region": [
-            0.533,
-            0.229,
-            0.748,
-            0.313
-          ],
-          "qty_source": "preliminary visual label"
-        },
-        {
-          "id": "LOR14-136",
-          "name": "Khan Stadium - State of the Art",
-          "qty": 6,
-          "region": [
-            0.427,
-            0.4,
-            0.751,
-            0.483
-          ],
-          "qty_source": "preliminary visual label"
-        },
-        {
-          "id": "LOR14-109",
-          "name": "Pepita - Sweet Kitty",
-          "qty": 7,
-          "region": [
-            0.383,
-            0.569,
-            0.766,
-            0.675
-          ],
-          "qty_source": "preliminary visual label (labelled 'Perdita' in the brief; the card is Pepita - Sweet Kitty, 109/204 · EN · 14)"
-        },
-        {
-          "id": "LOR14-132",
-          "name": "Rivera Family Photo",
-          "qty": 6,
-          "region": [
-            0.418,
-            0.754,
-            0.766,
-            0.878
-          ],
-          "qty_source": "corrected by the owner to 6"
-        }
-      ],
-      "split": "treino"
+     "id": "LOR14-111",
+     "name": "Goofy - Enthusiastic Tourist",
+     "qty": 5,
+     "region": [
+      0.469,
+      0.043,
+      0.743,
+      0.134
+     ],
+     "qty_source": "preliminary visual label"
     },
     {
-      "file": "20261202_231417.jpeg",
-      "note": "second photo (02/12/2026): the same cards, upright, fanned vertically; used to tune after its first measurement, so no longer unseen",
-      "stacks": [
-        {
-          "id": "LOR14-111",
-          "name": "Goofy - Enthusiastic Tourist",
-          "qty": 5,
-          "region": [
-            0.018,
-            0.217,
-            0.092,
-            0.476
-          ],
-          "qty_source": "preliminary visual label"
-        },
-        {
-          "id": "LOR14-117",
-          "name": "Héctor Rivera - Street Musician",
-          "qty": 4,
-          "region": [
-            0.208,
-            0.212,
-            0.28,
-            0.419
-          ],
-          "qty_source": "preliminary visual label"
-        },
-        {
-          "id": "LOR14-136",
-          "name": "Khan Stadium - State of the Art",
-          "qty": 6,
-          "region": [
-            0.384,
-            0.185,
-            0.465,
-            0.462
-          ],
-          "qty_source": "preliminary visual label"
-        },
-        {
-          "id": "LOR14-109",
-          "name": "Pepita - Sweet Kitty",
-          "qty": 7,
-          "region": [
-            0.54,
-            0.162,
-            0.648,
-            0.522
-          ],
-          "qty_source": "preliminary visual label"
-        },
-        {
-          "id": "LOR14-132",
-          "name": "Rivera Family Photo",
-          "qty": 6,
-          "region": [
-            0.72,
-            0.168,
-            0.828,
-            0.467
-          ],
-          "qty_source": "preliminary visual label"
-        }
-      ],
-      "split": "treino"
+     "id": "LOR14-117",
+     "name": "Héctor Rivera - Street Musician",
+     "qty": 4,
+     "region": [
+      0.533,
+      0.229,
+      0.748,
+      0.313
+     ],
+     "qty_source": "preliminary visual label"
     },
     {
-      "file": "IMG_0134.jpeg",
-      "note": "third photo, unseen until its first (blind) measurement on 02/12/2026: 14 stacks incl. single cards, cost-2 symbols, a set-12 card, the playmat logo; heavy glare on Roxanne",
-      "stacks": [
-        {
-          "id": "LOR14-111",
-          "name": "Goofy - Enthusiastic Tourist",
-          "qty": 5,
-          "region": [
-            0,
-            0.03,
-            0.14,
-            0.42
-          ],
-          "qty_source": "confirmed by the owner (02/12/2026); all Normal"
-        },
-        {
-          "id": "LOR14-117",
-          "name": "Héctor Rivera - Street Musician",
-          "qty": 4,
-          "region": [
-            0.14,
-            0.03,
-            0.27,
-            0.42
-          ],
-          "qty_source": "confirmed by the owner (02/12/2026); all Normal"
-        },
-        {
-          "id": "LOR14-136",
-          "name": "Khan Stadium - State of the Art",
-          "qty": 6,
-          "region": [
-            0.27,
-            0.03,
-            0.41,
-            0.42
-          ],
-          "qty_source": "confirmed by the owner (02/12/2026); all Normal"
-        },
-        {
-          "id": "LOR14-109",
-          "name": "Pepita - Sweet Kitty",
-          "qty": 7,
-          "region": [
-            0.41,
-            0.03,
-            0.55,
-            0.42
-          ],
-          "qty_source": "confirmed by the owner (02/12/2026); all Normal"
-        },
-        {
-          "id": "LOR14-132",
-          "name": "Rivera Family Photo",
-          "qty": 6,
-          "region": [
-            0.55,
-            0.03,
-            0.7,
-            0.42
-          ],
-          "qty_source": "confirmed by the owner (02/12/2026); all Normal"
-        },
-        {
-          "id": "LOR12-131",
-          "name": "Like a Bird in the Sky",
-          "qty": 1,
-          "region": [
-            0.7,
-            0.03,
-            0.84,
-            0.25
-          ],
-          "qty_source": "confirmed by the owner (02/12/2026); all Normal"
-        },
-        {
-          "id": "LOR14-122",
-          "name": "Tramp - Quick on His Feet",
-          "qty": 1,
-          "region": [
-            0.7,
-            0.25,
-            0.84,
-            0.42
-          ],
-          "qty_source": "confirmed by the owner (02/12/2026); all Normal"
-        },
-        {
-          "id": "LOR14-103",
-          "name": "HeiHei - At the Crosswalk",
-          "qty": 5,
-          "region": [
-            0.84,
-            0.03,
-            1,
-            0.42
-          ],
-          "qty_source": "confirmed by the owner (02/12/2026); all Normal"
-        },
-        {
-          "id": "LOR14-134",
-          "name": "Jukebox",
-          "qty": 3,
-          "region": [
-            0,
-            0.42,
-            0.12,
-            0.8
-          ],
-          "qty_source": "confirmed by the owner (02/12/2026); all Normal"
-        },
-        {
-          "id": "LOR14-115",
-          "name": "Peg - Late-Night Vocalist",
-          "qty": 7,
-          "region": [
-            0.12,
-            0.42,
-            0.28,
-            0.8
-          ],
-          "qty_source": "confirmed by the owner (02/12/2026); all Normal"
-        },
-        {
-          "id": "LOR14-129",
-          "name": "Pushing Boundaries",
-          "qty": 4,
-          "region": [
-            0.28,
-            0.42,
-            0.42,
-            0.8
-          ],
-          "qty_source": "confirmed by the owner (02/12/2026); all Normal"
-        },
-        {
-          "id": "LOR14-124",
-          "name": "Roxanne - Concert Lover",
-          "qty": 1,
-          "region": [
-            0.42,
-            0.42,
-            0.55,
-            0.8
-          ],
-          "qty_source": "confirmed by the owner (02/12/2026); all Normal"
-        },
-        {
-          "id": "LOR14-131",
-          "name": "Though I Have to Say Goodbye",
-          "qty": 3,
-          "region": [
-            0.55,
-            0.42,
-            0.7,
-            0.8
-          ],
-          "qty_source": "confirmed by the owner (02/12/2026); all Normal"
-        },
-        {
-          "id": "LOR14-128",
-          "name": "Intimidation Tactics",
-          "qty": 3,
-          "region": [
-            0.7,
-            0.42,
-            0.84,
-            0.8
-          ],
-          "qty_source": "confirmed by the owner (02/12/2026); all Normal"
-        }
-      ],
-      "split": "treino"
+     "id": "LOR14-136",
+     "name": "Khan Stadium - State of the Art",
+     "qty": 6,
+     "region": [
+      0.427,
+      0.4,
+      0.751,
+      0.483
+     ],
+     "qty_source": "preliminary visual label"
     },
     {
-      "file": "IMG_0135.jpeg",
-      "note": "fourth photo, unseen until its first (blind) measurement on 02/12/2026: same 14 stacks under warm light, lower-left out of focus",
-      "stacks": [
-        {
-          "id": "LOR14-111",
-          "name": "Goofy - Enthusiastic Tourist",
-          "qty": 5,
-          "region": [
-            0,
-            0.03,
-            0.14,
-            0.42
-          ],
-          "qty_source": "confirmed by the owner (02/12/2026); all Normal"
-        },
-        {
-          "id": "LOR14-117",
-          "name": "Héctor Rivera - Street Musician",
-          "qty": 4,
-          "region": [
-            0.14,
-            0.03,
-            0.27,
-            0.42
-          ],
-          "qty_source": "confirmed by the owner (02/12/2026); all Normal"
-        },
-        {
-          "id": "LOR14-136",
-          "name": "Khan Stadium - State of the Art",
-          "qty": 6,
-          "region": [
-            0.27,
-            0.03,
-            0.41,
-            0.42
-          ],
-          "qty_source": "confirmed by the owner (02/12/2026); all Normal"
-        },
-        {
-          "id": "LOR14-109",
-          "name": "Pepita - Sweet Kitty",
-          "qty": 7,
-          "region": [
-            0.41,
-            0.03,
-            0.55,
-            0.42
-          ],
-          "qty_source": "confirmed by the owner (02/12/2026); all Normal"
-        },
-        {
-          "id": "LOR14-132",
-          "name": "Rivera Family Photo",
-          "qty": 6,
-          "region": [
-            0.55,
-            0.03,
-            0.7,
-            0.42
-          ],
-          "qty_source": "confirmed by the owner (02/12/2026); all Normal"
-        },
-        {
-          "id": "LOR12-131",
-          "name": "Like a Bird in the Sky",
-          "qty": 1,
-          "region": [
-            0.7,
-            0.03,
-            0.84,
-            0.25
-          ],
-          "qty_source": "confirmed by the owner (02/12/2026); all Normal"
-        },
-        {
-          "id": "LOR14-122",
-          "name": "Tramp - Quick on His Feet",
-          "qty": 1,
-          "region": [
-            0.7,
-            0.25,
-            0.84,
-            0.42
-          ],
-          "qty_source": "confirmed by the owner (02/12/2026); all Normal"
-        },
-        {
-          "id": "LOR14-103",
-          "name": "HeiHei - At the Crosswalk",
-          "qty": 5,
-          "region": [
-            0.84,
-            0.03,
-            1,
-            0.42
-          ],
-          "qty_source": "confirmed by the owner (02/12/2026); all Normal"
-        },
-        {
-          "id": "LOR14-134",
-          "name": "Jukebox",
-          "qty": 3,
-          "region": [
-            0,
-            0.42,
-            0.12,
-            0.8
-          ],
-          "qty_source": "confirmed by the owner (02/12/2026); all Normal"
-        },
-        {
-          "id": "LOR14-115",
-          "name": "Peg - Late-Night Vocalist",
-          "qty": 7,
-          "region": [
-            0.12,
-            0.42,
-            0.28,
-            0.8
-          ],
-          "qty_source": "confirmed by the owner (02/12/2026); all Normal"
-        },
-        {
-          "id": "LOR14-129",
-          "name": "Pushing Boundaries",
-          "qty": 4,
-          "region": [
-            0.28,
-            0.42,
-            0.42,
-            0.8
-          ],
-          "qty_source": "confirmed by the owner (02/12/2026); all Normal"
-        },
-        {
-          "id": "LOR14-124",
-          "name": "Roxanne - Concert Lover",
-          "qty": 1,
-          "region": [
-            0.42,
-            0.42,
-            0.55,
-            0.8
-          ],
-          "qty_source": "confirmed by the owner (02/12/2026); all Normal"
-        },
-        {
-          "id": "LOR14-131",
-          "name": "Though I Have to Say Goodbye",
-          "qty": 3,
-          "region": [
-            0.55,
-            0.42,
-            0.7,
-            0.8
-          ],
-          "qty_source": "confirmed by the owner (02/12/2026); all Normal"
-        },
-        {
-          "id": "LOR14-128",
-          "name": "Intimidation Tactics",
-          "qty": 3,
-          "region": [
-            0.7,
-            0.42,
-            0.84,
-            0.8
-          ],
-          "qty_source": "confirmed by the owner (02/12/2026); all Normal"
-        }
-      ],
-      "split": "treino"
+     "id": "LOR14-109",
+     "name": "Pepita - Sweet Kitty",
+     "qty": 7,
+     "region": [
+      0.383,
+      0.569,
+      0.766,
+      0.675
+     ],
+     "qty_source": "preliminary visual label (labelled 'Perdita' in the brief; the card is Pepita - Sweet Kitty, 109/204 · EN · 14)"
     },
     {
-      "file": "IMG_0136.jpeg",
-      "note": "blind photo (02/12/2026): the same 14 stacks, photo turned 90°, other decks at the right edge, Lorcana logo bottom-left; scanned blind before any tuning",
-      "stacks": [
-        {
-          "id": "LOR14-134",
-          "name": "Jukebox",
-          "qty": 3,
-          "region": [
-            0.33,
-            -0.011,
-            0.49,
-            0.099
-          ],
-          "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
-        },
-        {
-          "id": "LOR14-111",
-          "name": "Goofy - Enthusiastic Tourist",
-          "qty": 5,
-          "region": [
-            0.665,
-            -0.001,
-            0.825,
-            0.109
-          ],
-          "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
-        },
-        {
-          "id": "LOR14-115",
-          "name": "Peg - Late-Night Vocalist",
-          "qty": 7,
-          "region": [
-            0.315,
-            0.116,
-            0.475,
-            0.226
-          ],
-          "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
-        },
-        {
-          "id": "LOR14-117",
-          "name": "Héctor Rivera - Street Musician",
-          "qty": 4,
-          "region": [
-            0.703,
-            0.119,
-            0.863,
-            0.229
-          ],
-          "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
-        },
-        {
-          "id": "LOR14-136",
-          "name": "Khan Stadium - State of the Art",
-          "qty": 6,
-          "region": [
-            0.681,
-            0.245,
-            0.841,
-            0.355
-          ],
-          "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
-        },
-        {
-          "id": "LOR14-109",
-          "name": "Pepita - Sweet Kitty",
-          "qty": 7,
-          "region": [
-            0.657,
-            0.381,
-            0.817,
-            0.491
-          ],
-          "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
-        },
-        {
-          "id": "LOR14-124",
-          "name": "Roxanne - Concert Lover",
-          "qty": 1,
-          "region": [
-            0.349,
-            0.384,
-            0.509,
-            0.494
-          ],
-          "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
-        },
-        {
-          "id": "LOR14-131",
-          "name": "Though I Have to Say Goodbye",
-          "qty": 3,
-          "region": [
-            0.325,
-            0.515,
-            0.485,
-            0.625
-          ],
-          "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
-        },
-        {
-          "id": "LOR14-132",
-          "name": "Rivera Family Photo",
-          "qty": 6,
-          "region": [
-            0.675,
-            0.523,
-            0.835,
-            0.633
-          ],
-          "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
-        },
-        {
-          "id": "LOR14-129",
-          "name": "Pushing Boundaries",
-          "qty": 4,
-          "region": [
-            0.34,
-            0.255,
-            0.5,
-            0.365
-          ],
-          "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
-        },
-        {
-          "id": "LOR14-128",
-          "name": "Intimidation Tactics",
-          "qty": 3,
-          "region": [
-            0.27,
-            0.665,
-            0.43,
-            0.775
-          ],
-          "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
-        },
-        {
-          "id": "LOR14-122",
-          "name": "Tramp - Quick on His Feet",
-          "qty": 1,
-          "region": [
-            0.52,
-            0.665,
-            0.68,
-            0.775
-          ],
-          "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
-        },
-        {
-          "id": "LOR12-131",
-          "name": "Like a Bird in the Sky",
-          "qty": 1,
-          "region": [
-            0.75,
-            0.645,
-            0.91,
-            0.755
-          ],
-          "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
-        },
-        {
-          "id": "LOR14-103",
-          "name": "HeiHei - At the Crosswalk",
-          "qty": 5,
-          "region": [
-            0.69,
-            0.775,
-            0.85,
-            0.885
-          ],
-          "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
-        }
-      ],
-      "split": "treino"
-    },
-    {
-      "file": "IMG_0137.jpeg",
-      "note": "blind photo (02/12/2026): the same 14 stacks, photo turned 90°, a shadow in the lower-left corner; scanned blind before any tuning",
-      "stacks": [
-        {
-          "id": "LOR14-111",
-          "name": "Goofy - Enthusiastic Tourist",
-          "qty": 5,
-          "region": [
-            0.736,
-            -0.01,
-            0.896,
-            0.1
-          ],
-          "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
-        },
-        {
-          "id": "LOR14-117",
-          "name": "Héctor Rivera - Street Musician",
-          "qty": 4,
-          "region": [
-            0.776,
-            0.107,
-            0.936,
-            0.217
-          ],
-          "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
-        },
-        {
-          "id": "LOR14-136",
-          "name": "Khan Stadium - State of the Art",
-          "qty": 6,
-          "region": [
-            0.759,
-            0.232,
-            0.919,
-            0.342
-          ],
-          "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
-        },
-        {
-          "id": "LOR14-109",
-          "name": "Pepita - Sweet Kitty",
-          "qty": 7,
-          "region": [
-            0.712,
-            0.37,
-            0.872,
-            0.48
-          ],
-          "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
-        },
-        {
-          "id": "LOR14-124",
-          "name": "Roxanne - Concert Lover",
-          "qty": 1,
-          "region": [
-            0.42,
-            0.375,
-            0.58,
-            0.485
-          ],
-          "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
-        },
-        {
-          "id": "LOR14-131",
-          "name": "Though I Have to Say Goodbye",
-          "qty": 3,
-          "region": [
-            0.395,
-            0.506,
-            0.555,
-            0.616
-          ],
-          "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
-        },
-        {
-          "id": "LOR14-132",
-          "name": "Rivera Family Photo",
-          "qty": 6,
-          "region": [
-            0.755,
-            0.515,
-            0.915,
-            0.625
-          ],
-          "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
-        },
-        {
-          "id": "LOR14-103",
-          "name": "HeiHei - At the Crosswalk",
-          "qty": 5,
-          "region": [
-            0.778,
-            0.786,
-            0.938,
-            0.896
-          ],
-          "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
-        },
-        {
-          "id": "LOR14-134",
-          "name": "Jukebox",
-          "qty": 3,
-          "region": [
-            0.4,
-            -0.008,
-            0.56,
-            0.102
-          ],
-          "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
-        },
-        {
-          "id": "LOR14-115",
-          "name": "Peg - Late-Night Vocalist",
-          "qty": 7,
-          "region": [
-            0.39,
-            0.11,
-            0.55,
-            0.22
-          ],
-          "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
-        },
-        {
-          "id": "LOR14-129",
-          "name": "Pushing Boundaries",
-          "qty": 4,
-          "region": [
-            0.4,
-            0.245,
-            0.56,
-            0.355
-          ],
-          "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
-        },
-        {
-          "id": "LOR14-128",
-          "name": "Intimidation Tactics",
-          "qty": 3,
-          "region": [
-            0.33,
-            0.645,
-            0.49,
-            0.755
-          ],
-          "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
-        },
-        {
-          "id": "LOR14-122",
-          "name": "Tramp - Quick on His Feet",
-          "qty": 1,
-          "region": [
-            0.58,
-            0.645,
-            0.74,
-            0.755
-          ],
-          "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
-        },
-        {
-          "id": "LOR12-131",
-          "name": "Like a Bird in the Sky",
-          "qty": 1,
-          "region": [
-            0.83,
-            0.635,
-            0.99,
-            0.745
-          ],
-          "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
-        }
-      ],
-      "split": "treino"
-    },
-    {
-      "file": "IMG_0141.jpeg",
-      "split": "validação",
-      "note": "blind photo (03/12/2026): 4 stacks of set 14, cards sideways; predictions frozen at b9ab71e before the labels",
-      "stacks": [
-        {
-          "id": "LOR14-166",
-          "name": "Blinding Chem Ball",
-          "qty": 5,
-          "region": [
-            0.45,
-            0.02,
-            0.75,
-            0.13
-          ],
-          "qty_source": "confirmed by the owner"
-        },
-        {
-          "id": "LOR14-151",
-          "name": "Honey Lemon - Endlessly Curious",
-          "qty": 4,
-          "region": [
-            0.5,
-            0.24,
-            0.75,
-            0.35
-          ],
-          "qty_source": "confirmed by the owner"
-        },
-        {
-          "id": "LOR14-167",
-          "name": "Prototype Chem Ball",
-          "qty": 5,
-          "region": [
-            0.45,
-            0.49,
-            0.75,
-            0.61
-          ],
-          "qty_source": "confirmed by the owner"
-        },
-        {
-          "id": "LOR14-165",
-          "name": "Scram!",
-          "qty": 3,
-          "region": [
-            0.5,
-            0.72,
-            0.75,
-            0.84
-          ],
-          "qty_source": "confirmed by the owner"
-        }
-      ]
-    },
-    {
-      "file": "20261203_215301.jpeg",
-      "split": "validação",
-      "note": "blind photo (03/12/2026): the same 4 stacks, table edge and chair in frame; predictions frozen at b9ab71e before the labels",
-      "stacks": [
-        {
-          "id": "LOR14-166",
-          "name": "Blinding Chem Ball",
-          "qty": 5,
-          "region": [
-            0.6,
-            0.0,
-            0.9,
-            0.11
-          ],
-          "qty_source": "confirmed by the owner"
-        },
-        {
-          "id": "LOR14-151",
-          "name": "Honey Lemon - Endlessly Curious",
-          "qty": 4,
-          "region": [
-            0.6,
-            0.24,
-            0.9,
-            0.36
-          ],
-          "qty_source": "confirmed by the owner"
-        },
-        {
-          "id": "LOR14-167",
-          "name": "Prototype Chem Ball",
-          "qty": 5,
-          "region": [
-            0.6,
-            0.5,
-            0.9,
-            0.62
-          ],
-          "qty_source": "confirmed by the owner"
-        },
-        {
-          "id": "LOR14-165",
-          "name": "Scram!",
-          "qty": 3,
-          "region": [
-            0.6,
-            0.75,
-            0.9,
-            0.87
-          ],
-          "qty_source": "confirmed by the owner"
-        }
-      ]
+     "id": "LOR14-132",
+     "name": "Rivera Family Photo",
+     "qty": 6,
+     "region": [
+      0.418,
+      0.754,
+      0.766,
+      0.878
+     ],
+     "qty_source": "corrected by the owner to 6"
     }
-  ]
+   ],
+   "split": "treino"
+  },
+  {
+   "file": "20261202_231417.jpeg",
+   "note": "second photo (02/12/2026): the same cards, upright, fanned vertically; used to tune after its first measurement, so no longer unseen",
+   "stacks": [
+    {
+     "id": "LOR14-111",
+     "name": "Goofy - Enthusiastic Tourist",
+     "qty": 5,
+     "region": [
+      0.018,
+      0.217,
+      0.092,
+      0.476
+     ],
+     "qty_source": "preliminary visual label"
+    },
+    {
+     "id": "LOR14-117",
+     "name": "Héctor Rivera - Street Musician",
+     "qty": 4,
+     "region": [
+      0.208,
+      0.212,
+      0.28,
+      0.419
+     ],
+     "qty_source": "preliminary visual label"
+    },
+    {
+     "id": "LOR14-136",
+     "name": "Khan Stadium - State of the Art",
+     "qty": 6,
+     "region": [
+      0.384,
+      0.185,
+      0.465,
+      0.462
+     ],
+     "qty_source": "preliminary visual label"
+    },
+    {
+     "id": "LOR14-109",
+     "name": "Pepita - Sweet Kitty",
+     "qty": 7,
+     "region": [
+      0.54,
+      0.162,
+      0.648,
+      0.522
+     ],
+     "qty_source": "preliminary visual label"
+    },
+    {
+     "id": "LOR14-132",
+     "name": "Rivera Family Photo",
+     "qty": 6,
+     "region": [
+      0.72,
+      0.168,
+      0.828,
+      0.467
+     ],
+     "qty_source": "preliminary visual label"
+    }
+   ],
+   "split": "treino"
+  },
+  {
+   "file": "IMG_0134.jpeg",
+   "note": "third photo, unseen until its first (blind) measurement on 02/12/2026: 14 stacks incl. single cards, cost-2 symbols, a set-12 card, the playmat logo; heavy glare on Roxanne",
+   "stacks": [
+    {
+     "id": "LOR14-111",
+     "name": "Goofy - Enthusiastic Tourist",
+     "qty": 5,
+     "region": [
+      0,
+      0.03,
+      0.14,
+      0.42
+     ],
+     "qty_source": "confirmed by the owner (02/12/2026); all Normal"
+    },
+    {
+     "id": "LOR14-117",
+     "name": "Héctor Rivera - Street Musician",
+     "qty": 4,
+     "region": [
+      0.14,
+      0.03,
+      0.27,
+      0.42
+     ],
+     "qty_source": "confirmed by the owner (02/12/2026); all Normal"
+    },
+    {
+     "id": "LOR14-136",
+     "name": "Khan Stadium - State of the Art",
+     "qty": 6,
+     "region": [
+      0.27,
+      0.03,
+      0.41,
+      0.42
+     ],
+     "qty_source": "confirmed by the owner (02/12/2026); all Normal"
+    },
+    {
+     "id": "LOR14-109",
+     "name": "Pepita - Sweet Kitty",
+     "qty": 7,
+     "region": [
+      0.41,
+      0.03,
+      0.55,
+      0.42
+     ],
+     "qty_source": "confirmed by the owner (02/12/2026); all Normal"
+    },
+    {
+     "id": "LOR14-132",
+     "name": "Rivera Family Photo",
+     "qty": 6,
+     "region": [
+      0.55,
+      0.03,
+      0.7,
+      0.42
+     ],
+     "qty_source": "confirmed by the owner (02/12/2026); all Normal"
+    },
+    {
+     "id": "LOR12-131",
+     "name": "Like a Bird in the Sky",
+     "qty": 1,
+     "region": [
+      0.7,
+      0.03,
+      0.84,
+      0.25
+     ],
+     "qty_source": "confirmed by the owner (02/12/2026); all Normal"
+    },
+    {
+     "id": "LOR14-122",
+     "name": "Tramp - Quick on His Feet",
+     "qty": 1,
+     "region": [
+      0.7,
+      0.25,
+      0.84,
+      0.42
+     ],
+     "qty_source": "confirmed by the owner (02/12/2026); all Normal"
+    },
+    {
+     "id": "LOR14-103",
+     "name": "HeiHei - At the Crosswalk",
+     "qty": 5,
+     "region": [
+      0.84,
+      0.03,
+      1,
+      0.42
+     ],
+     "qty_source": "confirmed by the owner (02/12/2026); all Normal"
+    },
+    {
+     "id": "LOR14-134",
+     "name": "Jukebox",
+     "qty": 3,
+     "region": [
+      0,
+      0.42,
+      0.12,
+      0.8
+     ],
+     "qty_source": "confirmed by the owner (02/12/2026); all Normal"
+    },
+    {
+     "id": "LOR14-115",
+     "name": "Peg - Late-Night Vocalist",
+     "qty": 7,
+     "region": [
+      0.12,
+      0.42,
+      0.28,
+      0.8
+     ],
+     "qty_source": "confirmed by the owner (02/12/2026); all Normal"
+    },
+    {
+     "id": "LOR14-129",
+     "name": "Pushing Boundaries",
+     "qty": 4,
+     "region": [
+      0.28,
+      0.42,
+      0.42,
+      0.8
+     ],
+     "qty_source": "confirmed by the owner (02/12/2026); all Normal"
+    },
+    {
+     "id": "LOR14-124",
+     "name": "Roxanne - Concert Lover",
+     "qty": 1,
+     "region": [
+      0.42,
+      0.42,
+      0.55,
+      0.8
+     ],
+     "qty_source": "confirmed by the owner (02/12/2026); all Normal"
+    },
+    {
+     "id": "LOR14-131",
+     "name": "Though I Have to Say Goodbye",
+     "qty": 3,
+     "region": [
+      0.55,
+      0.42,
+      0.7,
+      0.8
+     ],
+     "qty_source": "confirmed by the owner (02/12/2026); all Normal"
+    },
+    {
+     "id": "LOR14-128",
+     "name": "Intimidation Tactics",
+     "qty": 3,
+     "region": [
+      0.7,
+      0.42,
+      0.84,
+      0.8
+     ],
+     "qty_source": "confirmed by the owner (02/12/2026); all Normal"
+    }
+   ],
+   "split": "treino"
+  },
+  {
+   "file": "IMG_0135.jpeg",
+   "note": "fourth photo, unseen until its first (blind) measurement on 02/12/2026: same 14 stacks under warm light, lower-left out of focus",
+   "stacks": [
+    {
+     "id": "LOR14-111",
+     "name": "Goofy - Enthusiastic Tourist",
+     "qty": 5,
+     "region": [
+      0,
+      0.03,
+      0.14,
+      0.42
+     ],
+     "qty_source": "confirmed by the owner (02/12/2026); all Normal"
+    },
+    {
+     "id": "LOR14-117",
+     "name": "Héctor Rivera - Street Musician",
+     "qty": 4,
+     "region": [
+      0.14,
+      0.03,
+      0.27,
+      0.42
+     ],
+     "qty_source": "confirmed by the owner (02/12/2026); all Normal"
+    },
+    {
+     "id": "LOR14-136",
+     "name": "Khan Stadium - State of the Art",
+     "qty": 6,
+     "region": [
+      0.27,
+      0.03,
+      0.41,
+      0.42
+     ],
+     "qty_source": "confirmed by the owner (02/12/2026); all Normal"
+    },
+    {
+     "id": "LOR14-109",
+     "name": "Pepita - Sweet Kitty",
+     "qty": 7,
+     "region": [
+      0.41,
+      0.03,
+      0.55,
+      0.42
+     ],
+     "qty_source": "confirmed by the owner (02/12/2026); all Normal"
+    },
+    {
+     "id": "LOR14-132",
+     "name": "Rivera Family Photo",
+     "qty": 6,
+     "region": [
+      0.55,
+      0.03,
+      0.7,
+      0.42
+     ],
+     "qty_source": "confirmed by the owner (02/12/2026); all Normal"
+    },
+    {
+     "id": "LOR12-131",
+     "name": "Like a Bird in the Sky",
+     "qty": 1,
+     "region": [
+      0.7,
+      0.03,
+      0.84,
+      0.25
+     ],
+     "qty_source": "confirmed by the owner (02/12/2026); all Normal"
+    },
+    {
+     "id": "LOR14-122",
+     "name": "Tramp - Quick on His Feet",
+     "qty": 1,
+     "region": [
+      0.7,
+      0.25,
+      0.84,
+      0.42
+     ],
+     "qty_source": "confirmed by the owner (02/12/2026); all Normal"
+    },
+    {
+     "id": "LOR14-103",
+     "name": "HeiHei - At the Crosswalk",
+     "qty": 5,
+     "region": [
+      0.84,
+      0.03,
+      1,
+      0.42
+     ],
+     "qty_source": "confirmed by the owner (02/12/2026); all Normal"
+    },
+    {
+     "id": "LOR14-134",
+     "name": "Jukebox",
+     "qty": 3,
+     "region": [
+      0,
+      0.42,
+      0.12,
+      0.8
+     ],
+     "qty_source": "confirmed by the owner (02/12/2026); all Normal"
+    },
+    {
+     "id": "LOR14-115",
+     "name": "Peg - Late-Night Vocalist",
+     "qty": 7,
+     "region": [
+      0.12,
+      0.42,
+      0.28,
+      0.8
+     ],
+     "qty_source": "confirmed by the owner (02/12/2026); all Normal"
+    },
+    {
+     "id": "LOR14-129",
+     "name": "Pushing Boundaries",
+     "qty": 4,
+     "region": [
+      0.28,
+      0.42,
+      0.42,
+      0.8
+     ],
+     "qty_source": "confirmed by the owner (02/12/2026); all Normal"
+    },
+    {
+     "id": "LOR14-124",
+     "name": "Roxanne - Concert Lover",
+     "qty": 1,
+     "region": [
+      0.42,
+      0.42,
+      0.55,
+      0.8
+     ],
+     "qty_source": "confirmed by the owner (02/12/2026); all Normal"
+    },
+    {
+     "id": "LOR14-131",
+     "name": "Though I Have to Say Goodbye",
+     "qty": 3,
+     "region": [
+      0.55,
+      0.42,
+      0.7,
+      0.8
+     ],
+     "qty_source": "confirmed by the owner (02/12/2026); all Normal"
+    },
+    {
+     "id": "LOR14-128",
+     "name": "Intimidation Tactics",
+     "qty": 3,
+     "region": [
+      0.7,
+      0.42,
+      0.84,
+      0.8
+     ],
+     "qty_source": "confirmed by the owner (02/12/2026); all Normal"
+    }
+   ],
+   "split": "treino"
+  },
+  {
+   "file": "IMG_0136.jpeg",
+   "note": "blind photo (02/12/2026): the same 14 stacks, photo turned 90°, other decks at the right edge, Lorcana logo bottom-left; scanned blind before any tuning",
+   "stacks": [
+    {
+     "id": "LOR14-134",
+     "name": "Jukebox",
+     "qty": 3,
+     "region": [
+      0.33,
+      -0.011,
+      0.49,
+      0.099
+     ],
+     "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
+    },
+    {
+     "id": "LOR14-111",
+     "name": "Goofy - Enthusiastic Tourist",
+     "qty": 5,
+     "region": [
+      0.665,
+      -0.001,
+      0.825,
+      0.109
+     ],
+     "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
+    },
+    {
+     "id": "LOR14-115",
+     "name": "Peg - Late-Night Vocalist",
+     "qty": 7,
+     "region": [
+      0.315,
+      0.116,
+      0.475,
+      0.226
+     ],
+     "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
+    },
+    {
+     "id": "LOR14-117",
+     "name": "Héctor Rivera - Street Musician",
+     "qty": 4,
+     "region": [
+      0.703,
+      0.119,
+      0.863,
+      0.229
+     ],
+     "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
+    },
+    {
+     "id": "LOR14-136",
+     "name": "Khan Stadium - State of the Art",
+     "qty": 6,
+     "region": [
+      0.681,
+      0.245,
+      0.841,
+      0.355
+     ],
+     "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
+    },
+    {
+     "id": "LOR14-109",
+     "name": "Pepita - Sweet Kitty",
+     "qty": 7,
+     "region": [
+      0.657,
+      0.381,
+      0.817,
+      0.491
+     ],
+     "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
+    },
+    {
+     "id": "LOR14-124",
+     "name": "Roxanne - Concert Lover",
+     "qty": 1,
+     "region": [
+      0.349,
+      0.384,
+      0.509,
+      0.494
+     ],
+     "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
+    },
+    {
+     "id": "LOR14-131",
+     "name": "Though I Have to Say Goodbye",
+     "qty": 3,
+     "region": [
+      0.325,
+      0.515,
+      0.485,
+      0.625
+     ],
+     "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
+    },
+    {
+     "id": "LOR14-132",
+     "name": "Rivera Family Photo",
+     "qty": 6,
+     "region": [
+      0.675,
+      0.523,
+      0.835,
+      0.633
+     ],
+     "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
+    },
+    {
+     "id": "LOR14-129",
+     "name": "Pushing Boundaries",
+     "qty": 4,
+     "region": [
+      0.34,
+      0.255,
+      0.5,
+      0.365
+     ],
+     "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
+    },
+    {
+     "id": "LOR14-128",
+     "name": "Intimidation Tactics",
+     "qty": 3,
+     "region": [
+      0.27,
+      0.665,
+      0.43,
+      0.775
+     ],
+     "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
+    },
+    {
+     "id": "LOR14-122",
+     "name": "Tramp - Quick on His Feet",
+     "qty": 1,
+     "region": [
+      0.52,
+      0.665,
+      0.68,
+      0.775
+     ],
+     "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
+    },
+    {
+     "id": "LOR12-131",
+     "name": "Like a Bird in the Sky",
+     "qty": 1,
+     "region": [
+      0.75,
+      0.645,
+      0.91,
+      0.755
+     ],
+     "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
+    },
+    {
+     "id": "LOR14-103",
+     "name": "HeiHei - At the Crosswalk",
+     "qty": 5,
+     "region": [
+      0.69,
+      0.775,
+      0.85,
+      0.885
+     ],
+     "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
+    }
+   ],
+   "split": "treino"
+  },
+  {
+   "file": "IMG_0137.jpeg",
+   "note": "blind photo (02/12/2026): the same 14 stacks, photo turned 90°, a shadow in the lower-left corner; scanned blind before any tuning",
+   "stacks": [
+    {
+     "id": "LOR14-111",
+     "name": "Goofy - Enthusiastic Tourist",
+     "qty": 5,
+     "region": [
+      0.736,
+      -0.01,
+      0.896,
+      0.1
+     ],
+     "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
+    },
+    {
+     "id": "LOR14-117",
+     "name": "Héctor Rivera - Street Musician",
+     "qty": 4,
+     "region": [
+      0.776,
+      0.107,
+      0.936,
+      0.217
+     ],
+     "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
+    },
+    {
+     "id": "LOR14-136",
+     "name": "Khan Stadium - State of the Art",
+     "qty": 6,
+     "region": [
+      0.759,
+      0.232,
+      0.919,
+      0.342
+     ],
+     "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
+    },
+    {
+     "id": "LOR14-109",
+     "name": "Pepita - Sweet Kitty",
+     "qty": 7,
+     "region": [
+      0.712,
+      0.37,
+      0.872,
+      0.48
+     ],
+     "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
+    },
+    {
+     "id": "LOR14-124",
+     "name": "Roxanne - Concert Lover",
+     "qty": 1,
+     "region": [
+      0.42,
+      0.375,
+      0.58,
+      0.485
+     ],
+     "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
+    },
+    {
+     "id": "LOR14-131",
+     "name": "Though I Have to Say Goodbye",
+     "qty": 3,
+     "region": [
+      0.395,
+      0.506,
+      0.555,
+      0.616
+     ],
+     "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
+    },
+    {
+     "id": "LOR14-132",
+     "name": "Rivera Family Photo",
+     "qty": 6,
+     "region": [
+      0.755,
+      0.515,
+      0.915,
+      0.625
+     ],
+     "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
+    },
+    {
+     "id": "LOR14-103",
+     "name": "HeiHei - At the Crosswalk",
+     "qty": 5,
+     "region": [
+      0.778,
+      0.786,
+      0.938,
+      0.896
+     ],
+     "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
+    },
+    {
+     "id": "LOR14-134",
+     "name": "Jukebox",
+     "qty": 3,
+     "region": [
+      0.4,
+      -0.008,
+      0.56,
+      0.102
+     ],
+     "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
+    },
+    {
+     "id": "LOR14-115",
+     "name": "Peg - Late-Night Vocalist",
+     "qty": 7,
+     "region": [
+      0.39,
+      0.11,
+      0.55,
+      0.22
+     ],
+     "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
+    },
+    {
+     "id": "LOR14-129",
+     "name": "Pushing Boundaries",
+     "qty": 4,
+     "region": [
+      0.4,
+      0.245,
+      0.56,
+      0.355
+     ],
+     "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
+    },
+    {
+     "id": "LOR14-128",
+     "name": "Intimidation Tactics",
+     "qty": 3,
+     "region": [
+      0.33,
+      0.645,
+      0.49,
+      0.755
+     ],
+     "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
+    },
+    {
+     "id": "LOR14-122",
+     "name": "Tramp - Quick on His Feet",
+     "qty": 1,
+     "region": [
+      0.58,
+      0.645,
+      0.74,
+      0.755
+     ],
+     "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
+    },
+    {
+     "id": "LOR12-131",
+     "name": "Like a Bird in the Sky",
+     "qty": 1,
+     "region": [
+      0.83,
+      0.635,
+      0.99,
+      0.745
+     ],
+     "qty_source": "confirmed by the owner (same 14 stacks as IMG_0134); no foils"
+    }
+   ],
+   "split": "treino"
+  },
+  {
+   "file": "IMG_0141.jpeg",
+   "split": "validação",
+   "note": "blind photo (03/12/2026): 4 stacks of set 14, cards sideways; predictions frozen at b9ab71e before the labels",
+   "stacks": [
+    {
+     "id": "LOR14-166",
+     "name": "Blinding Chem Ball",
+     "qty": 5,
+     "region": [
+      0.45,
+      0.02,
+      0.75,
+      0.13
+     ],
+     "qty_source": "confirmed by the owner"
+    },
+    {
+     "id": "LOR14-151",
+     "name": "Honey Lemon - Endlessly Curious",
+     "qty": 4,
+     "region": [
+      0.5,
+      0.24,
+      0.75,
+      0.35
+     ],
+     "qty_source": "confirmed by the owner"
+    },
+    {
+     "id": "LOR14-167",
+     "name": "Prototype Chem Ball",
+     "qty": 5,
+     "region": [
+      0.45,
+      0.49,
+      0.75,
+      0.61
+     ],
+     "qty_source": "confirmed by the owner"
+    },
+    {
+     "id": "LOR14-165",
+     "name": "Scram!",
+     "qty": 3,
+     "region": [
+      0.5,
+      0.72,
+      0.75,
+      0.84
+     ],
+     "qty_source": "confirmed by the owner"
+    }
+   ]
+  },
+  {
+   "file": "20261203_215301.jpeg",
+   "split": "validação",
+   "note": "blind photo (03/12/2026): the same 4 stacks, table edge and chair in frame; predictions frozen at b9ab71e before the labels",
+   "stacks": [
+    {
+     "id": "LOR14-166",
+     "name": "Blinding Chem Ball",
+     "qty": 5,
+     "region": [
+      0.6,
+      0.0,
+      0.9,
+      0.11
+     ],
+     "qty_source": "confirmed by the owner"
+    },
+    {
+     "id": "LOR14-151",
+     "name": "Honey Lemon - Endlessly Curious",
+     "qty": 4,
+     "region": [
+      0.6,
+      0.24,
+      0.9,
+      0.36
+     ],
+     "qty_source": "confirmed by the owner"
+    },
+    {
+     "id": "LOR14-167",
+     "name": "Prototype Chem Ball",
+     "qty": 5,
+     "region": [
+      0.6,
+      0.5,
+      0.9,
+      0.62
+     ],
+     "qty_source": "confirmed by the owner"
+    },
+    {
+     "id": "LOR14-165",
+     "name": "Scram!",
+     "qty": 3,
+     "region": [
+      0.6,
+      0.75,
+      0.9,
+      0.87
+     ],
+     "qty_source": "confirmed by the owner"
+    }
+   ]
+  },
+  {
+   "file": "IMG_0203.jpeg",
+   "split": "treino",
+   "note": "12 single cards side by side on a light table (04/12/2026): glare on the right column; 3 uninkable",
+   "stacks": [
+    {
+     "id": "LOR14-9",
+     "name": "Judy Hopps - Helpful Officer",
+     "qty": 1,
+     "region": [
+      0.07,
+      0.07,
+      0.27,
+      0.29
+     ],
+     "qty_source": "visual label (Luis's photo, 04/12/2026)"
+    },
+    {
+     "id": "LOR14-33",
+     "name": "Mamá Imelda's Blessing",
+     "qty": 1,
+     "region": [
+      0.29,
+      0.07,
+      0.49,
+      0.29
+     ],
+     "qty_source": "visual label (Luis's photo, 04/12/2026)"
+    },
+    {
+     "id": "LOR14-32",
+     "name": "Speaker Stack",
+     "qty": 1,
+     "region": [
+      0.5,
+      0.07,
+      0.71,
+      0.29
+     ],
+     "qty_source": "visual label (Luis's photo, 04/12/2026)"
+    },
+    {
+     "id": "LOR14-2",
+     "name": "Abuelita - Loving Grandmother",
+     "qty": 1,
+     "region": [
+      0.73,
+      0.07,
+      0.95,
+      0.29
+     ],
+     "qty_source": "visual label (Luis's photo, 04/12/2026)"
+    },
+    {
+     "id": "LOR14-22",
+     "name": "Goofy - Knows the Band",
+     "qty": 1,
+     "region": [
+      0.04,
+      0.29,
+      0.26,
+      0.52
+     ],
+     "qty_source": "visual label (Luis's photo, 04/12/2026)"
+    },
+    {
+     "id": "LOR14-34",
+     "name": "Port Authority - Center Hub",
+     "qty": 1,
+     "region": [
+      0.28,
+      0.29,
+      0.49,
+      0.52
+     ],
+     "qty_source": "visual label (Luis's photo, 04/12/2026)"
+    },
+    {
+     "id": "LOR14-37",
+     "name": "David Xanatos - Arcane Industrialist",
+     "qty": 1,
+     "region": [
+      0.51,
+      0.29,
+      0.73,
+      0.52
+     ],
+     "qty_source": "visual label (Luis's photo, 04/12/2026)"
+    },
+    {
+     "id": "LOR14-42",
+     "name": "Tía Victoria - Disapproving Ancestor",
+     "qty": 1,
+     "region": [
+      0.74,
+      0.29,
+      0.97,
+      0.52
+     ],
+     "qty_source": "visual label (Luis's photo, 04/12/2026)"
+    },
+    {
+     "id": "LOR14-52",
+     "name": "Merlin - Ink Drop Tinkerer",
+     "qty": 1,
+     "region": [
+      0.02,
+      0.54,
+      0.24,
+      0.79
+     ],
+     "qty_source": "visual label (Luis's photo, 04/12/2026)"
+    },
+    {
+     "id": "LOR14-48",
+     "name": "Dante - Strange and Endearing",
+     "qty": 1,
+     "region": [
+      0.26,
+      0.54,
+      0.48,
+      0.79
+     ],
+     "qty_source": "visual label (Luis's photo, 04/12/2026)"
+    },
+    {
+     "id": "LOR14-43",
+     "name": "Dante - Enthusiastic Stray",
+     "qty": 1,
+     "region": [
+      0.51,
+      0.54,
+      0.73,
+      0.79
+     ],
+     "qty_source": "visual label (Luis's photo, 04/12/2026)"
+    },
+    {
+     "id": "LOR14-45",
+     "name": "Tinker Bell - Curious Fairy",
+     "qty": 1,
+     "region": [
+      0.76,
+      0.54,
+      0.99,
+      0.79
+     ],
+     "qty_source": "visual label (Luis's photo, 04/12/2026)"
+    }
+   ]
+  },
+  {
+   "file": "IMG_0145.jpeg",
+   "split": "treino",
+   "note": "8 stacks on a playmat (04/12/2026); Mr. Big alone with glare",
+   "stacks": [
+    {
+     "id": "LOR14-185",
+     "name": "Arthur - Novice Blacksmith",
+     "qty": 4,
+     "region": [
+      0.1,
+      0.05,
+      0.28,
+      0.47
+     ],
+     "qty_source": "visual label (Luis's photo, 04/12/2026)"
+    },
+    {
+     "id": "LOR14-171",
+     "name": "Flash - Efficient Clerk",
+     "qty": 3,
+     "region": [
+      0.3,
+      0.05,
+      0.48,
+      0.43
+     ],
+     "qty_source": "visual label (Luis's photo, 04/12/2026)"
+    },
+    {
+     "id": "LOR14-199",
+     "name": "Khan Transport Delivery",
+     "qty": 6,
+     "region": [
+      0.49,
+      0.05,
+      0.67,
+      0.55
+     ],
+     "qty_source": "visual label (Luis's photo, 04/12/2026)"
+    },
+    {
+     "id": "LOR14-194",
+     "name": "Mr. Big - Distribution Magnate",
+     "qty": 1,
+     "region": [
+      0.68,
+      0.04,
+      0.85,
+      0.33
+     ],
+     "qty_source": "visual label (Luis's photo, 04/12/2026)"
+    },
+    {
+     "id": "LOR14-176",
+     "name": "Tiana - Restauranteur",
+     "qty": 4,
+     "region": [
+      0.09,
+      0.51,
+      0.26,
+      0.93
+     ],
+     "qty_source": "visual label (Luis's photo, 04/12/2026)"
+    },
+    {
+     "id": "LOR14-182",
+     "name": "Toulouse - Rough and Tumble",
+     "qty": 3,
+     "region": [
+      0.3,
+      0.49,
+      0.47,
+      0.89
+     ],
+     "qty_source": "visual label (Luis's photo, 04/12/2026)"
+    },
+    {
+     "id": "LOR14-172",
+     "name": "Arthur - Merlin's Assistant",
+     "qty": 3,
+     "region": [
+      0.5,
+      0.57,
+      0.67,
+      0.98
+     ],
+     "qty_source": "visual label (Luis's photo, 04/12/2026)"
+    },
+    {
+     "id": "LOR14-197",
+     "name": "Jousting Match",
+     "qty": 3,
+     "region": [
+      0.7,
+      0.42,
+      0.86,
+      0.8
+     ],
+     "qty_source": "visual label (Luis's photo, 04/12/2026)"
+    }
+   ]
+  },
+  {
+   "file": "IMG_0216.jpeg",
+   "split": "treino",
+   "note": "11 single cards on a white table under strong light (05/12/2026): frames washed grey on the top row, neighbours touching — used while developing the outline finder, so training",
+   "stacks": [
+    {
+     "id": "LOR14-82",
+     "name": "Horace - Clumsy Clod",
+     "qty": 1,
+     "region": [
+      0.03,
+      0.12,
+      0.25,
+      0.35
+     ],
+     "qty_source": "visual label (Luis's photo, 05/12/2026)"
+    },
+    {
+     "id": "LOR14-180",
+     "name": "Wildcat - Unconventional Mechanic",
+     "qty": 1,
+     "region": [
+      0.26,
+      0.12,
+      0.48,
+      0.35
+     ],
+     "qty_source": "visual label (Luis's photo, 05/12/2026)"
+    },
+    {
+     "id": "LOR14-31",
+     "name": "Ancestral Guitar",
+     "qty": 1,
+     "region": [
+      0.49,
+      0.12,
+      0.71,
+      0.35
+     ],
+     "qty_source": "visual label (Luis's photo, 05/12/2026)"
+    },
+    {
+     "id": "LOR14-45",
+     "name": "Tinker Bell - Curious Fairy",
+     "qty": 1,
+     "region": [
+      0.72,
+      0.12,
+      0.94,
+      0.35
+     ],
+     "qty_source": "visual label (Luis's photo, 05/12/2026)"
+    },
+    {
+     "id": "LOR14-103",
+     "name": "HeiHei - At the Crosswalk",
+     "qty": 1,
+     "region": [
+      0.03,
+      0.36,
+      0.25,
+      0.6
+     ],
+     "qty_source": "visual label (Luis's photo, 05/12/2026)"
+    },
+    {
+     "id": "LOR14-146",
+     "name": "Madam Mim - Nosy Neighbor",
+     "qty": 1,
+     "region": [
+      0.26,
+      0.36,
+      0.48,
+      0.6
+     ],
+     "qty_source": "visual label (Luis's photo, 05/12/2026)"
+    },
+    {
+     "id": "LOR14-81",
+     "name": "Shere Khan - Opportunistic Tycoon",
+     "qty": 1,
+     "region": [
+      0.49,
+      0.36,
+      0.71,
+      0.6
+     ],
+     "qty_source": "visual label (Luis's photo, 05/12/2026)"
+    },
+    {
+     "id": "LOR14-182",
+     "name": "Toulouse - Rough and Tumble",
+     "qty": 1,
+     "region": [
+      0.73,
+      0.36,
+      0.96,
+      0.6
+     ],
+     "qty_source": "visual label (Luis's photo, 05/12/2026)"
+    },
+    {
+     "id": "LOR14-112",
+     "name": "Tadashi Hamada - Making Waves",
+     "qty": 1,
+     "region": [
+      0.02,
+      0.6,
+      0.25,
+      0.86
+     ],
+     "qty_source": "visual label (Luis's photo, 05/12/2026)"
+    },
+    {
+     "id": "LOR14-52",
+     "name": "Merlin - Ink Drop Tinkerer",
+     "qty": 1,
+     "region": [
+      0.26,
+      0.6,
+      0.48,
+      0.86
+     ],
+     "qty_source": "visual label (Luis's photo, 05/12/2026)"
+    },
+    {
+     "id": "LOR14-171",
+     "name": "Flash - Efficient Clerk",
+     "qty": 1,
+     "region": [
+      0.49,
+      0.6,
+      0.74,
+      0.86
+     ],
+     "qty_source": "visual label (Luis's photo, 05/12/2026)"
+    }
+   ]
+  }
+ ]
 }
