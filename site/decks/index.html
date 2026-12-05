@@ -1558,7 +1558,7 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","sets":[{"code":"D100"
       : (a, b) => String(when(b)).localeCompare(String(when(a))));
     const ready = all.filter(({ m }) => m.legal && !m.missingN).length;
     const head = `<div class="page-head"><div><h1 id="title">${Tx("Decks")}</h1><p class="sub" id="sub">${esc([Tx(all.length === 1 ? "{n} deck" : "{n} decks", { n: all.length }), all.length ? Tx("{n} ready to play", { n: ready }) : ""].filter(Boolean).join(" · "))}</p></div>
-      <div class="actions"><button type="button" class="btn" id="import"><i class="ic i-import"></i>${Tx("Import")}</button><button type="button" class="btn primary" id="new"><i class="ic i-plus"></i>${Tx("New deck")}</button></div></div>`;
+      <div class="actions"><a class="btn" href="../sampler/" data-testid="decks-song-sampler">♪ Músicas</a><button type="button" class="btn" id="import"><i class="ic i-import"></i>${Tx("Import")}</button><button type="button" class="btn primary" id="new"><i class="ic i-plus"></i>${Tx("New deck")}</button></div></div>`;
     if (!all.length) {
       $("app").innerHTML = head + pendingNotice() + emptyBox("decks", Tx("No decks yet"), Tx("Start one from scratch or paste a list you already have."));
       wireHead(); return;
@@ -1626,7 +1626,7 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","sets":[{"code":"D100"
         <label class="small deckmeta">${Tx("Meta")} <select class="inline" id="metaSel" data-testid="deck-meta">${(() => { const top = Math.max(14, ...CARDS.map((c) => setNo(c.set))), chosen = d.meta || localMeta[d.id] || "", auto = autoMeta(d);
           return `<option value="" ${chosen ? "" : "selected"}>${esc(auto ? Tx("Automatic ({s})", { s: metaLabel(auto) }) : Tx("No meta"))}</option>` + Array.from({ length: top }, (_, i) => `LOR${top - i}`).map((x) => `<option value="${x}" ${chosen === x ? "selected" : ""}>${esc(metaLabel(x))}</option>`).join(""); })()}</select></label></div>
         <div class="actions"><span class="more-wrap"><button type="button" class="btn icon" id="more" aria-haspopup="menu" aria-expanded="false" aria-label="${Tx("More options")}"><i class="ic i-more"></i></button></span>
-        <button type="button" class="btn" id="handBtn" data-testid="hand-open"><i class="ic i-cards"></i>${Tx("Test a hand")}</button>
+        <a class="btn" href="../sampler/?deck=${encodeURIComponent(d.id)}" data-testid="deck-song-sampler">♪ Músicas</a> <button type="button" class="btn" id="handBtn" data-testid="hand-open"><i class="ic i-cards"></i>${Tx("Test a hand")}</button>
         <button type="button" class="btn ${editing ? "" : "primary"}" id="edit" aria-pressed="${editing}"><i class="ic ${editing ? "i-check" : "i-edit"}"></i>${Tx(editing ? "Done" : "Edit list")}</button></div></div>
       ${unsavedNotice(d)}<div class="stats-row four" data-testid="deck-stats"><div class="stat"><b>${m.total}<small>/${MIN}</small></b><span>${Tx("Cards")}</span></div>
         <div class="stat"><b>${m.inColl != null ? m.inColl + "%" : "—"}</b><span>${Tx("In collection")}</span></div>
