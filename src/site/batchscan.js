@@ -713,7 +713,10 @@
     for (const r of readings) if (r.set != null) sets.add(r.set);
     const ev = cands.map((id) => { const m = /^LOR(\d+)-(\d+)$/.exec(id); if (!m) return { id, e: 0 };
       const dn = nums.length ? Math.min(...nums.map((x) => lev(x, m[2]))) : 9;
-      return { id, e: (dn === 0 ? 2 : dn === 1 ? 1 : 0) + (sets.has(+m[1]) ? 1 : 0), dn }; }).filter((x) => x.e >= 2).sort((a, b) => b.e - a.e);
+      return { id, e: (dn === 0 ? 2 : dn === 1 ? 1 : 0) + (sets.has(+m[1]) ? 1 : 0), dn }; })
+      // a number alone (no set read) only settles it when the art is sure: two digits read off a scratch ("50") must not
+      // confirm an unsure art match of another set (Flash 14-171 taken for 2-50)
+      .filter((x) => x.e >= (artSure || (top && top.group && top.group.length > 1 && top.group.includes(x.id)) ? 2 : 3)).sort((a, b) => b.e - a.e);   // same art in several printings: the art is sure of the card, the number picks the printing
     if (ev.length && (ev.length === 1 || ev[0].e > ev[1].e)) {
       const id = ev[0].id, exact = ev[0].dn === 0 && ev[0].e >= 3;
       return { ...base, id, by: id === (top && top.id) ? "arte + código parcial" : "código parcial entre as impressões da arte", confidence: exact && id === (top && top.id) ? "alta" : "média",
