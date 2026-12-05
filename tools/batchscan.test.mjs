@@ -197,7 +197,7 @@ test('uninkable cards (a thin hexagon, no gold disc) are found and counted next 
 test('warm, dim light: the darker, redder gold is still found', () => {
   const img = canvas(800, 500, 6); fan(img, 250, 150, 5);
   for (let i = 0; i < img.data.length; i += 4) { img.data[i] *= 0.78; img.data[i + 1] *= 0.62; img.data[i + 2] *= 0.42; }
-  assert.deepEqual(B.scan(img, { warm: false }).stacks.map((s) => s.count), []);   // the neutral gold alone misses it
+  assert.deepEqual(B.scan(img, { warm: false, outline: false }).stacks.map((s) => s.count), []);   // the neutral gold alone misses it (the front card's outline aside)
   assert.deepEqual(B.scan(img).stacks.map((s) => s.count), [5]);
 });
 test('a lone card next to fans stays one card (its row does not grow into the noise)', () => {

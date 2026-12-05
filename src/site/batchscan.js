@@ -177,50 +177,84 @@
   // be taken for another card. The background is the colour of the photo's edges, or any pale grey-white.
   // Returns [{ quad: [4 points, image px, clockwise], w, h, area }] — not yet oriented.
   function findCards(img, opts = {}) {
-    const work = opts.cardWork || 700, k = Math.min(1, work / Math.max(img.width, img.height)), w = Math.max(1, Math.round(img.width * k)), h = Math.max(1, Math.round(img.height * k)), n = w * h;
-    const R = new Float32Array(n), G = new Float32Array(n), Bc = new Float32Array(n), { data, width: W0, height: H0 } = img, st = 1 / k;
+    // Each card's black frame against the table. Under strong light the frame reads mid-grey, so "dark" is taken
+    // against the brightest thing nearby (a running maximum a few card-borders wide), not a fixed level; the thin strip
+    // of table between neighbours stays bright and keeps them apart. A few sizes and openings, as each separates some
+    // pairs the others join; the same card found twice is kept once, with the most frame.
+    const out = [];
+    for (const [work, rel, rad] of opts.cardPasses || [[750, 0.72, 0], [750, 0.72, 1], [1050, 0.72, 1], [750, 0.8, 1]]) {
+      const k = Math.min(1, work / Math.max(img.width, img.height)), w = Math.max(1, Math.round(img.width * k)), h = Math.max(1, Math.round(img.height * k)), n = w * h;
+      const L = lumaDown(img, k, w, h), win = Math.max(3, Math.round(0.06 * Math.min(w, h))) | 1, mx = maxFilter(L, w, h, win), fg = new Uint8Array(n);
+      for (let i = 0; i < n; i++) fg[i] = L[i] < rel * mx[i] ? 1 : 0;
+      const M = rad ? morph(morph(fg, w, h, true, rad), w, h, false, rad) : fg;
+      for (const c of blobCards(M, fg, w, h, k, opts)) out.push(c);
+    }
+    out.sort((a, b) => b.frame - a.frame);
+    const keep = [], ctr = (c) => c.quad.reduce((a, p) => [a[0] + p[0] / 4, a[1] + p[1] / 4], [0, 0]);
+    for (const c of out) { const m = ctr(c); if (!keep.some((o) => { const p = ctr(o); return Math.hypot(p[0] - m[0], p[1] - m[1]) < 0.4 * Math.min(o.w, c.w); })) keep.push(c); }
+    // cards on one table are one size: a blob of two or three joined cards that happened to look like one goes
+    const mw = median(keep.map((c) => c.w)), mh = median(keep.map((c) => c.h)), cards = [];
+    for (const c of keep) {
+      if (keep.length < 3 || (c.w < 1.25 * mw && c.w > 0.75 * mw)) { cards.push(c); continue; }
+      // two or three cards side by side whose frames touch: one blob a card tall and two or three cards wide; cut it
+      const nSide = Math.round(c.h / mw);
+      if (nSide < 2 || nSide > 3 || Math.abs(c.w / mh - 1) > 0.15 || Math.abs(c.h / (nSide * mw) - 1) > 0.15) continue;
+      const Q = c.quad, s01 = Math.hypot(Q[1][0] - Q[0][0], Q[1][1] - Q[0][1]), s12 = Math.hypot(Q[2][0] - Q[1][0], Q[2][1] - Q[1][1]);
+      const [p0, p1, p2, p3] = s01 >= s12 ? Q : [Q[1], Q[2], Q[3], Q[0]], at = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+      for (let j = 0; j < nSide; j++) cards.push({ quad: [at(p0, p1, j / nSide), at(p0, p1, (j + 1) / nSide), at(p3, p2, (j + 1) / nSide), at(p3, p2, j / nSide)], w: c.h / nSide, h: c.w, aspect: c.h / nSide / c.w, frame: c.frame, split: nSide });
+    }
+    return cards;
+  }
+  function lumaDown(img, k, w, h) {
+    const { data, width: W0, height: H0 } = img, st = 1 / k, L = new Float32Array(w * h);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const x0 = Math.floor(x * st), y0 = Math.floor(y * st), x1 = Math.min(W0, Math.max(x0 + 1, Math.floor((x + 1) * st))), y1 = Math.min(H0, Math.max(y0 + 1, Math.floor((y + 1) * st)));
-      let r = 0, g = 0, b = 0, c = 0; const sx = Math.max(1, (x1 - x0) >> 1), sy = Math.max(1, (y1 - y0) >> 1);
-      for (let yy = y0; yy < y1; yy += sy) for (let xx = x0; xx < x1; xx += sx) { const o = (yy * W0 + xx) * 4; r += data[o]; g += data[o + 1]; b += data[o + 2]; c++; }
-      const i = y * w + x; R[i] = r / c; G[i] = g / c; Bc[i] = b / c;
-    }
-    // the card's frame is black: dark, grey pixels. A card alone on the table is a dark ring around its picture; the
-    // ring (and the dark art joined to it) is one blob whose outline is the card. Neighbours are kept apart by the table.
-    const fg = new Uint8Array(n), darkL = opts.darkL ?? 0.3 * 255;
-    for (let i = 0; i < n; i++) { const mx = Math.max(R[i], G[i], Bc[i]), mn = Math.min(R[i], G[i], Bc[i]), L = 0.299 * R[i] + 0.587 * G[i] + 0.114 * Bc[i];
-      fg[i] = L < darkL && (mx - mn) < 0.45 * Math.max(1, mx) + 12 ? 1 : 0; }
-    // opening (erode then dilate, 2 px) cuts thin bridges between touching cards' shadows and drops specks
-    const morph = (src, erode, rad) => { const out = new Uint8Array(n); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let v = erode ? 1 : 0;
-      for (let dy = -rad; dy <= rad && (erode ? v : !v); dy++) for (let dx = -rad; dx <= rad; dx++) { const xx = x + dx, yy = y + dy; const s = xx < 0 || yy < 0 || xx >= w || yy >= h ? 0 : src[yy * w + xx]; if (erode && !s) { v = 0; break; } if (!erode && s) { v = 1; break; } }
-      out[y * w + x] = v; } return out; };
-    const rad = opts.cardOpen ?? 0, M = rad ? morph(morph(fg, true, rad), false, rad) : fg;
-    // connected components
-    const lab = new Int32Array(n).fill(-1), comps = [], q = new Int32Array(n);
+      let s = 0, c = 0; const sx = Math.max(1, (x1 - x0) >> 1), sy = Math.max(1, (y1 - y0) >> 1);
+      for (let yy = y0; yy < y1; yy += sy) for (let xx = x0; xx < x1; xx += sx) { const o = (yy * W0 + xx) * 4; s += 0.299 * data[o] + 0.587 * data[o + 1] + 0.114 * data[o + 2]; c++; }
+      L[y * w + x] = s / c; }
+    return L;
+  }
+  // running maximum over a win × win square (separable, a monotone deque per line)
+  function maxFilter(src, w, h, win) {
+    const r = win >> 1, tmp = new Float32Array(w * h), out = new Float32Array(w * h), q = new Int32Array(Math.max(w, h));
+    const line = (get, set, len) => { let hd = 0, tl = 0;
+      for (let i = 0; i < len + r; i++) { if (i < len) { const v = get(i); while (tl > hd && get(q[tl - 1]) <= v) tl--; q[tl++] = i; }
+        const c = i - r; if (c >= 0) { while (q[hd] < c - r) hd++; set(c, get(q[hd])); } } };
+    for (let y = 0; y < h; y++) line((i) => src[y * w + i], (i, v) => { tmp[y * w + i] = v; }, w);
+    for (let x = 0; x < w; x++) line((i) => tmp[i * w + x], (i, v) => { out[i * w + x] = v; }, h);
+    return out;
+  }
+  function morph(src, w, h, erode, rad) {
+    // separable square erosion / dilation
+    const n = w * h, tmp = new Uint8Array(n), out = new Uint8Array(n);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let v = erode ? 1 : 0; for (let d = -rad; d <= rad; d++) { const xx = x + d, s = xx < 0 || xx >= w ? 0 : src[y * w + xx]; if (erode ? !s : s) { v = erode ? 0 : 1; break; } } tmp[y * w + x] = v; }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let v = erode ? 1 : 0; for (let d = -rad; d <= rad; d++) { const yy = y + d, s = yy < 0 || yy >= h ? 0 : tmp[yy * w + x]; if (erode ? !s : s) { v = erode ? 0 : 1; break; } } out[y * w + x] = v; }
+    return out;
+  }
+  // blobs that are a card: as long as a card (63 × 88) and dark nearly all the way round just inside their rectangle
+  function blobCards(M, fg, w, h, k, opts) {
+    const n = w * h, lab = new Int32Array(n).fill(-1), q = new Int32Array(n), out = [];
     for (let s0 = 0; s0 < n; s0++) if (M[s0] && lab[s0] < 0) {
-      let head = 0, tail = 0; q[tail++] = s0; lab[s0] = comps.length; const pts = [];
-      while (head < tail) { const i = q[head++], x = i % w, y = (i - x) / w; pts.push(i);
-        for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y > 0 ? i - w : -1, y < h - 1 ? i + w : -1]) if (j >= 0 && M[j] && lab[j] < 0) { lab[j] = comps.length; q[tail++] = j; } }
-      comps.push(pts);
-    }
-    const out = [];
-    for (const pts of comps) {
-      if (pts.length < (opts.cardMinArea ?? 0.004) * n || pts.length > 0.5 * n) continue;
-      // touching the photo's edge: cut off, or not a card (a lap, the table's edge)
-      let edge = 0; for (const i of pts) { const x = i % w, y = (i - x) / w; if (x === 0 || y === 0 || x === w - 1 || y === h - 1) edge++; } if (edge > 2) continue;
-      const rect = minAreaRect(pts.map((i) => [i % w, Math.floor(i / w)]));
-      if (!rect) continue;
-      const short = Math.min(rect.a, rect.b), long = Math.max(rect.a, rect.b), aspect = short / long, fill = pts.length / (rect.a * rect.b);
-      if (aspect < (opts.aspectLo ?? 0.66) || aspect > (opts.aspectHi ?? 0.77)) continue;
-      // a frame: dark nearly all the way round, just inside the rectangle's edges (a dark blob of art or playmat is not)
-      const [a0, a1, a2, a3] = rect.pts, lerp = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t], cx = (a0[0] + a2[0]) / 2, cy = (a0[1] + a2[1]) / 2;
+      let head = 0, tail = 0, edge = 0; q[tail++] = s0; lab[s0] = 1; const pts = [];
+      while (head < tail) { const i = q[head++], x = i % w, y = (i - x) / w; pts.push(i); if (x === 0 || y === 0 || x === w - 1 || y === h - 1) edge++;
+        if (x > 0 && M[i - 1] && lab[i - 1] < 0) { lab[i - 1] = 1; q[tail++] = i - 1; }
+        if (x < w - 1 && M[i + 1] && lab[i + 1] < 0) { lab[i + 1] = 1; q[tail++] = i + 1; }
+        if (y > 0 && M[i - w] && lab[i - w] < 0) { lab[i - w] = 1; q[tail++] = i - w; }
+        if (y < h - 1 && M[i + w] && lab[i + w] < 0) { lab[i + w] = 1; q[tail++] = i + w; } }
+      if (pts.length < (opts.cardMinArea ?? 0.003) * n || pts.length > 0.5 * n || edge > 2) continue;
+      const rect = minAreaRect(pts.map((i) => [i % w, Math.floor(i / w)])); if (!rect) continue;
+      const short = Math.min(rect.a, rect.b), long = Math.max(rect.a, rect.b), aspect = short / long;
+      // a card (63 × 88), or three side by side whose frames touch (88 × 189), cut apart later
+      const three = aspect > 0.42 && aspect < 0.52;
+      if (short * long < (opts.cardMinArea ?? 0.003) * 3 * n || (!three && (aspect < (opts.aspectLo ?? 0.66) || aspect > (opts.aspectHi ?? 0.78)))) continue;
+      const [a0, a1, a2, a3] = rect.pts, cx = (a0[0] + a2[0]) / 2, cy = (a0[1] + a2[1]) / 2;
       let ring = 0, tot = 0;
       for (const [p0, p1] of [[a0, a1], [a1, a2], [a2, a3], [a3, a0]]) for (let t = 0.04; t < 0.97; t += 0.02) {
-        const e = lerp(p0, p1, t); let hit = 0;
-        for (const f of [0.012, 0.022, 0.032]) { const x = Math.round(e[0] + (cx - e[0]) * f * 2), y = Math.round(e[1] + (cy - e[1]) * f * 2); if (x >= 0 && y >= 0 && x < w && y < h && fg[y * w + x]) hit = 1; }
+        const ex = p0[0] + (p1[0] - p0[0]) * t, ey = p0[1] + (p1[1] - p0[1]) * t; let hit = 0;
+        for (const f of [0.012, 0.022, 0.032]) { const x = Math.round(ex + (cx - ex) * f * 2), y = Math.round(ey + (cy - ey) * f * 2); if (x >= 0 && y >= 0 && x < w && y < h && fg[y * w + x]) hit = 1; }
         ring += hit; tot++; }
-      if (ring / tot < (opts.frameCover ?? 0.8)) continue;
-      out.push({ quad: rect.pts.map(([x, y]) => [(x + 0.5) / k, (y + 0.5) / k]), w: short / k, h: long / k, area: pts.length / (k * k), fill, aspect, frame: ring / tot });
+      if (ring / tot < (three ? 0.65 : opts.frameCover ?? 0.8)) continue;
+      out.push({ quad: rect.pts.map(([x, y]) => [(x + 0.5) / k, (y + 0.5) / k]), w: short / k, h: long / k, aspect, frame: ring / tot });
     }
     return out;
   }
@@ -520,7 +554,15 @@
       for (const g of singles) if (singles.some((o) => o !== g && inside(g.symbols[0], o))) { stray.push(g); done.splice(done.indexOf(g), 1); }
     }
     // the cards found by their outline replace whatever the symbols made of them; stacks outside every card stay
-    if (byCard.length) { for (let i = done.length - 1; i >= 0; i--) if (done[i].symbols.some(inCard)) stray.push(...done.splice(i, 1)); done.push(...byCard); }
+    // A fan's front card shows its whole outline too: a stack of two or more keeps its count, and the outline found
+    // over it (or over any of its symbols) is dropped; single symbols inside an outline give way to the outline.
+    if (byCard.length) {
+      const fans = done.filter((g) => g.count >= 2), inQ = (q, C) => pointInQuad([q.x, q.y], C);
+      const cardsKept = byCard.filter((c) => !fans.some((g) => g.symbols.some((q) => inQ(q, c.card)) || pointInQuad(g.center, c.card)));
+      const ok = (g) => g.count >= 2 || !cardsKept.some((c) => g.symbols.some((q) => inQ(q, c.card)));
+      for (let i = done.length - 1; i >= 0; i--) if (!ok(done[i])) stray.push(...done.splice(i, 1));
+      done.push(...cardsKept);
+    }
     done.sort((a, b) => a.center[1] - b.center[1] || a.center[0] - b.center[0]);
     return { cards, symbols: sym.slice(), stacks: done, stray, rRef, work: { w: M.w, h: M.h, k: M.k } };
   }
@@ -563,7 +605,16 @@
     if (S.length > 1) for (const [a, b] of [[S[0], S[1]], [S[S.length - 2], S[S.length - 1]]]) { const d = [b.x - a.x, b.y - a.y], n = Math.hypot(d[0], d[1]) || 1; base.push([d[0] / n, d[1] / n]); }
     base.push([1, 0], [0, 1]);
     const dirs = [];
-    if (stack.ups) { const out = []; for (const up of stack.ups) out.push({ end: "only", symbol: S[0], up, quad: cardQuad(S[0], up) }); return out; }
+    if (stack.ups) {
+      // found by its outline: the card's own corners, named for each way up (TL, TR, BR, BL)
+      const out = [], C = stack.card, ctr = C ? C.reduce((a, p) => [a[0] + p[0] / 4, a[1] + p[1] / 4], [0, 0]) : null;
+      for (const up of stack.ups) {
+        let quad = cardQuad(S[0], up);
+        if (C) { const right = [-up[1], up[0]], down = [-up[0], -up[1]], at = (sa, sb) => C.find((p) => Math.sign((p[0] - ctr[0]) * right[0] + (p[1] - ctr[1]) * right[1]) === sa && Math.sign((p[0] - ctr[0]) * down[0] + (p[1] - ctr[1]) * down[1]) === sb);
+          const q = [at(-1, -1), at(1, -1), at(1, 1), at(-1, 1)]; if (q.every(Boolean)) quad = q; }
+        out.push({ end: "only", symbol: S[0], up, quad }); }
+      return out;
+    }
     for (const a of base) for (const d of [a, [-a[0], -a[1]], [-a[1], a[0]], [a[1], -a[0]]]) if (!dirs.some((q) => q[0] * d[0] + q[1] * d[1] > Math.cos((8 * Math.PI) / 180))) dirs.push(d);
     const ends = S.length > 1 ? [["first", S[0]], ["last", S[S.length - 1]]] : [["only", S[0]]], out = [];
     for (const [end, s] of ends) for (const up of dirs) out.push({ end, symbol: s, up, quad: cardQuad(s, up) });
@@ -701,9 +752,10 @@
       if (cands.includes(id)) return { ...base, id, by: "código + arte", confidence: "alta" };
       // the number agrees with the art's card and the set differs by one digit ("EN · 4" read for "EN · 14", the "1"
       // lost against the frame): the art's card, not another set's card that happens to share the number
-      const mc = /^LOR(\d+)-(\d+)$/.exec(id), mt = top && /^LOR(\d+)-(\d+)$/.exec(top.id || "");
-      if (mc && mt && mc[2] === mt[2] && mc[1] !== mt[1] && lev(mc[1], mt[1]) === 1 && top.score >= (opts.artNumber ?? 0.6))
-        return { ...base, id: top.id, by: "arte + número do código", confidence: "média", note: `código lido como ${id}; o número bate com a arte (${top.id})` };
+      // (the art's card, or the printing of the same art that carries that number: Dante 14-43 behind its Epic)
+      const mc = /^LOR(\d+)-(\d+)$/.exec(id), pool = top && top.score >= (opts.artNumber ?? 0.6) ? [top.id, ...(top.group || [])] : [];
+      const hit = mc && pool.find((g) => { const m = /^LOR(\d+)-(\d+)$/.exec(g || ""); return m && m[2] === mc[2] && m[1] !== mc[1] && lev(mc[1], m[1]) === 1; });
+      if (hit) return { ...base, id: hit, by: "arte + número do código", confidence: "média", note: `código lido como ${id}; o número bate com a arte (${hit})` };
       if (!artSure) return { ...base, id, by: "código", confidence: "média", note: "identificada pelo código; a arte não confirmou" };
       // code and clear art disagree: no card until the person picks one of the two (never a low-confidence guess)
       return { ...base, id: null, by: "arte", confidence: "baixa", alt: id, options: [top.id, id], note: `o código lido (${id}) e a arte apontam cartas diferentes: escolha` };
@@ -746,6 +798,6 @@
   // playmat, the table's edge); a real stack in this state needs the person to name the card anyway
   function unrecognised(dec, art, opts = {}) { const top = (art || [])[0]; return !!dec && !dec.id && dec.confidence !== "alta" && dec.confidence !== "média" && (!top || top.score < (opts.unrecognisedArt ?? 0.65)) && !(top && top.group && top.group.length > 1); }
 
-  const API = { findCards, minAreaRect, cardStack, pointInQuad, unrecognised, needsCode, partialScore, addPartials, likelyNoCard, CARD, maps, symbolScore, hexScore, detectHex, detectSymbols, groupStacks, mergeRows, extendRow, growRow, scan, cardQuad, frontHypotheses, withMargin, artHypotheses, numbersIn, setsIn, lev, codeStrips, readCode, CODE_STRIPS, refineQuad, ocrImages, codeLine, cropRows, decideCard, patch, sampler, ncc };
+  const API = { findCards, maxFilter, minAreaRect, cardStack, pointInQuad, unrecognised, needsCode, partialScore, addPartials, likelyNoCard, CARD, maps, symbolScore, hexScore, detectHex, detectSymbols, groupStacks, mergeRows, extendRow, growRow, scan, cardQuad, frontHypotheses, withMargin, artHypotheses, numbersIn, setsIn, lev, codeStrips, readCode, CODE_STRIPS, refineQuad, ocrImages, codeLine, cropRows, decideCard, patch, sampler, ncc };
   root.INKWELL_BATCH = API;
 })(typeof window !== "undefined" ? window : globalThis);
