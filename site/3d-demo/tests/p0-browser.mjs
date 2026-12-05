@@ -254,8 +254,8 @@ for(const width of [390,1280]){
         const blurred=cards.some(card=>{
           for(let el=card;el;el=el.parentElement){
             const style=getComputedStyle(el);
-            if(/blur\\s*\\(/i.test(style.filter)||/blur\\s*\\(/i.test(style.backdropFilter||'')||
-               /blur\\s*\\(/i.test(style.webkitBackdropFilter||''))return true;
+            if(/blur\s*\(/i.test(style.filter)||/blur\s*\(/i.test(style.backdropFilter||'')||
+               /blur\s*\(/i.test(style.webkitBackdropFilter||''))return true;
           }
           return false;
         });
