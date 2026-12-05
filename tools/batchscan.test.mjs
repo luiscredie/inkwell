@@ -233,3 +233,14 @@ test('a half-covered symbol between two counted ones is offered as "+1", never c
   const st = B.scan(img).stacks;
   assert.equal(st.length, 1); assert.equal(st[0].count, 4);   // never counted by itself
 });
+
+test('cards by their black frame: three cards on a light table, one sideways; a dark blob of the wrong shape is not a card', () => {
+  const W = 600, H = 400, data = new Uint8ClampedArray(W * H * 4).fill(225);
+  const rect = (x0, y0, w, h, inner) => { for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) { const o = (y * W + x) * 4, edge = x < x0 + 6 || x >= x0 + w - 6 || y < y0 + 6 || y >= y0 + h - 6;
+    const c = edge ? [20, 20, 22] : inner; data[o] = c[0]; data[o + 1] = c[1]; data[o + 2] = c[2]; data[o + 3] = 255; } };
+  rect(30, 40, 126, 176, [180, 140, 90]); rect(200, 40, 126, 176, [90, 120, 200]); rect(360, 60, 176, 126, [200, 190, 120]);   // the last one sideways
+  rect(60, 300, 200, 40, [30, 30, 30]);   // a dark bar: wrong shape
+  const found = B.findCards({ width: W, height: H, data }, { cardWork: 600 });
+  assert.equal(found.length, 3);
+  for (const c of found) assert.ok(Math.abs(c.w / c.h - 126 / 176) < 0.04);
+});
