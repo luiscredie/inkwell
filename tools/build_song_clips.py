@@ -167,7 +167,15 @@ def main() -> None:
     manifest = get_json(MANIFEST)
     if args.disable_all:
         manifest["enabled"] = False
-        print("All hosted MP3 playback disabled.")
+        for entry in (manifest.get("clips") or {}).values():
+            file = str(entry.get("file") or "")
+            if file.startswith("audio/"):
+                local = allowed_clip_file(file.removeprefix("audio/"))
+                if local.exists():
+                    local.unlink()
+                    print(f"Deleted local MP3: {local}")
+        manifest["clips"] = {}
+        print("All hosted MP3 playback disabled; local MP3s removed.")
     for name in args.block:
         block_song(manifest, name)
     if args.disable_all or args.block:
