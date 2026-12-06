@@ -54,7 +54,7 @@ test('phone, account with decks and cards: Continuar shows the last deck opened,
   await expect(keep.getByRole('heading', { name: 'Continuar' })).toBeVisible();
   const deck = keep.getByTestId('keep-deck');
   await expect(deck).toContainText('Âmbar Aço');
-  await expect(deck).toContainText('8 cartas · ver o que falta');
+  await expect(deck).toContainText('8 cartas · faltam 1');   // 3 of 4 LOR10-1, 4 of 4 LOR10-10
   await expect(deck).toHaveAttribute('href', '../decks/?deck=deck-a&tab=missing');
   await expect(keep.getByTestId('keep-collection')).toContainText('7 cartas · escanear mais');
   await expect(keep.getByTestId('keep-event')).toContainText('Liga de Sábado');
@@ -78,6 +78,13 @@ test('phone: with no deck opened before, Continuar offers the newest deck; a pas
   await expect(keep.getByTestId('keep-deck')).toContainText('Rubi Safira');
   await expect(keep.getByTestId('keep-collection')).toContainText('1 carta · escanear mais');
   await expect(keep.getByTestId('keep-event')).toHaveCount(0);
+});
+
+test('phone, a complete deck says so and opens the deck, not Faltando', async ({ page }) => {
+  await open(page, { collection: { 'LOR10-1': { n: 3, f: 1 }, 'LOR10-10': { n: 4 } }, decks: [DECK_A], lastDeck: 'deck-a' });
+  const deck = page.getByTestId('home-continue').getByTestId('keep-deck');
+  await expect(deck).toContainText('8 cartas · completo');
+  await expect(deck).toHaveAttribute('href', '../decks/?deck=deck-a');
 });
 
 test('phone, the deck tile opens that deck on Faltando', async ({ page }) => {
