@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Create exactly three-second MP3 clips from locally supplied, authorized audio.
+"""Create MP3 excerpts with the song's mapped duration from supplied authorized audio.
 
 No download/scraping: files must already be present in --source-dir.
 The cues from the YouTube sampler are only starting suggestions. Adjust --cues
@@ -25,7 +25,8 @@ BASE = ROOT / "site" / "sampler"
 MANIFEST = BASE / "audio-manifest.json"
 SOURCES = BASE / "song-sources.json"
 EXTENSIONS = {".wav", ".flac", ".m4a", ".mp3", ".aac", ".aiff", ".ogg"}
-CLIP_SECONDS = 3.0
+MIN_CLIP_SECONDS = 2.0
+MAX_CLIP_SECONDS = 20.0
 
 
 def name_key(value: str) -> str:
@@ -83,24 +84,32 @@ def ffprobe_seconds(path: Path) -> float:
     return float(result.stdout.strip())
 
 
-def render_song(source_file: Path, dest: Path, start: float, title: str) -> None:
+def valid_duration(value: float) -> float:
+    duration = float(value)
+    if not MIN_CLIP_SECONDS <= duration <= MAX_CLIP_SECONDS:
+        raise ValueError(f"Clip duration must be {MIN_CLIP_SECONDS:g} to {MAX_CLIP_SECONDS:g} seconds")
+    return duration
+
+
+def render_song(source_file: Path, dest: Path, start: float, title: str, duration: float) -> None:
+    duration = valid_duration(duration)
     if not (0 <= start <= 7200):
         raise ValueError(f"Invalid cue {start}: {title}")
     length = ffprobe_seconds(source_file)
-    if length + 0.02 < start + CLIP_SECONDS:
-        raise ValueError(f"Source too short: {title} ({length:.2f}s, cue={start:.2f}s)")
+    if length + 0.02 < start + duration:
+        raise ValueError(f"Source too short: {title} ({length:.2f}s, cue={start:.2f}s, duration={duration:.2f}s)")
     dest.parent.mkdir(parents=True, exist_ok=True)
     temp = dest.with_suffix(".pending.mp3")
     cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
            "-ss", f"{start:.3f}", "-i", str(source_file), "-map", "0:a:0", "-vn",
-           "-af", "atrim=duration=3,asetpts=PTS-STARTPTS,afade=t=in:st=0:d=0.04,afade=t=out:st=2.92:d=0.08",
-           "-t", "3.0", "-ac", "2", "-ar", "44100", "-c:a", "libmp3lame",
+           "-af", f"atrim=duration={duration:.3f},asetpts=PTS-STARTPTS,afade=t=in:st=0:d=0.04,afade=t=out:st={duration-0.08:.3f}:d=0.08",
+           "-t", f"{duration:.3f}", "-ac", "2", "-ar", "44100", "-c:a", "libmp3lame",
            "-b:a", "128k", "-metadata", f"title={title}", str(temp)]
     try:
         subprocess.run(cmd, check=True)
         seconds = ffprobe_seconds(temp)
-        if not 2.95 <= seconds <= 3.08:
-            raise RuntimeError(f"Invalid output duration: {seconds:.3f}s for {title}")
+        if not duration - 0.05 <= seconds <= duration + 0.09:
+            raise RuntimeError(f"Invalid output duration: {seconds:.3f}s for {title} (expected {duration:.3f})")
         temp.replace(dest)
     finally:
         temp.unlink(missing_ok=True)
@@ -139,16 +148,17 @@ def build(input_dir: Path, only: list[str], cues_file: Path | None) -> int:
             print(f"SKIP ({'not found' if not files else 'ambiguous'}): {song['card']}, expected '{slug(song['card'])}.wav' etc.")
             continue
         start = float(cues.get(key, song.get("start", 0)))
+        duration = valid_duration(song.get("duration", 7))
         filename = slug(song["card"]) + ".mp3"
         path = allowed_clip_file(filename)
-        render_song(files[0], path, start, song["card"])
+        render_song(files[0], path, start, song["card"], duration)
         manifest.setdefault("clips", {})[key] = {
             "file": "audio/" + filename,
-            "seconds": CLIP_SECONDS,
+            "seconds": duration,
             "title": song["card"],
         }
         count += 1
-        print(f"OK: {song['card']} -> {path.relative_to(ROOT)} (3 seconds)")
+        print(f"OK: {song['card']} -> {path.relative_to(ROOT)} ({duration:g} seconds)")
     save_manifest(manifest)
     print(f"Generated: {count}; without local sources: {len(missed)}")
     return count
