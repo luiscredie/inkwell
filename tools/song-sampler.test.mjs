@@ -49,5 +49,16 @@ test("sampler: JavaScript parses, player follows visible official embed, deck li
   assert.match(html, /id="stop"/);
   assert.match(decks, /data-testid="decks-song-sampler"/);
   assert.match(decks, /data-testid="deck-song-sampler"/);
-  assert.doesNotMatch(js, /\.mp3|\.m4a|youtube-dl|yt-dlp/);
+  assert.doesNotMatch(js, /youtube-dl|yt-dlp|youtube\.com\/watch\?v=.*download/);
+  const audio = json("site/sampler/audio-manifest.json");
+  assert.equal(audio.schema_version, 1);
+  assert.equal(audio.enabled, true);
+  assert.deepEqual(audio.blocked, []);
+  assert.deepEqual(audio.clips, {});
+  assert.match(js, /blocked\.has\(norm\(c\.name\)\)/);
+  assert.match(js, /audio-manifest\.json/);
+  assert.match(js, /cache: "no-store"/);
+  assert.match(js, /audio\//);
+  assert.match(js, /new Audio\(\)/);
+  assert.match(js, /Number\(entry.seconds\) === 3/);
 });
