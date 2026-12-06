@@ -1,54 +1,712 @@
 {
-  "schema_version": 1,
-  "note": "Trechos iniciais: tempo 0-30s apenas como ponto de partida, NÃO os timestamps do duels.ink. O YouTube pode bloquear reprodução incorporada.",
-  "sources": [
-    {
-      "card": "Circle of Life",
-      "youtube_id": "IwH9YvhPN7c",
-      "start": 0,
-      "duration": 30,
-      "video": "Elton John - Circle of Life (Official Video)",
-      "channel": "DisneyMusicVEVO"
-    },
-    {
-      "card": "Strength of a Raging Fire",
-      "youtube_id": "i9tNSU2dCzQ",
-      "start": 0,
-      "duration": 30,
-      "video": "I'll Make A Man Out Of You | Mulan Lyric Video",
-      "channel": "Disney"
-    },
-    {
-      "card": "Mother Knows Best",
-      "youtube_id": "-7jWt3JvJto",
-      "start": 0,
-      "duration": 30,
-      "video": "Donna Murphy - Mother Knows Best (Sing-Along)",
-      "channel": "DisneyMusicVEVO"
-    },
-    {
-      "card": "A Whole New World",
-      "youtube_id": "eitDnP0_83k",
-      "start": 0,
-      "duration": 30,
-      "video": "A Whole New World (Official Video, 2019)",
-      "channel": "DisneyMusicVEVO"
-    },
-    {
-      "card": "Let It Go",
-      "youtube_id": "L0MK7qz13bU",
-      "start": 0,
-      "duration": 30,
-      "video": "Idina Menzel - Let It Go (Sing-Along)",
-      "channel": "DisneyMusicVEVO"
-    },
-    {
-      "card": "Be Prepared",
-      "youtube_id": "kLQ6SRH90s4",
-      "start": 0,
-      "duration": 30,
-      "video": "Chiwetel Ejiofor - Be Prepared (Audio Only, 2019)",
-      "channel": "DisneyMusicVEVO"
-    }
-  ]
+ "schema_version": 2,
+ "note": "Trechos (vídeo do YouTube, início e duração) do duels.ink, citados como fonte. Só o trecho toca; o áudio não é copiado.",
+ "source": {
+  "name": "duels.ink",
+  "url": "https://duels.ink"
+ },
+ "sources": [
+  {
+   "card": "A Pirate's Life",
+   "youtube_id": "4p-pY4ht1SU",
+   "start": 0.5,
+   "duration": 4.5,
+   "video": "A Pirate's Life",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "A Very Merry Unbirthday",
+   "youtube_id": "iL2Wm-PcfPo",
+   "start": 31.6,
+   "duration": 5.1,
+   "video": "A Very Merry Unbirthday",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "A Whole New World",
+   "youtube_id": "EXTLJmYsaUQ",
+   "start": 53.5,
+   "duration": 4.5,
+   "video": "A Whole New World - Aladdin",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "Above the Crowd",
+   "youtube_id": "yXXtH2MxwU4",
+   "start": 55.7,
+   "duration": 6.2,
+   "video": "Above the Crowd",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "Akood Et Emuti",
+   "youtube_id": "EBmgOm1xPUE",
+   "start": 1.7,
+   "duration": 3.2,
+   "video": "Akood et Emuti",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "All Is Found",
+   "youtube_id": "dpza2z4jmDk",
+   "start": 122.6,
+   "duration": 5.4,
+   "video": "All Is Found",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "And Then Along Came Zeus",
+   "youtube_id": "FPpn6Nt3veo",
+   "start": 47,
+   "duration": 2,
+   "video": "And Then Along Came Zeus",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "Be King Undisputed",
+   "youtube_id": "5WsZdDDQ8b0",
+   "start": 172.9,
+   "duration": 3.9,
+   "video": "Be King Undisputed",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "Be Our Guest",
+   "youtube_id": "afzmwAKUppU",
+   "start": 18.7,
+   "duration": 6.8,
+   "video": "Be Our Guest",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "Be Prepared",
+   "youtube_id": "5WsZdDDQ8b0",
+   "start": 89.5,
+   "duration": 4,
+   "video": "Be Prepared - The Lion King",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "Beyond the Horizon",
+   "youtube_id": "kXB-Ibr55LI",
+   "start": 34.7,
+   "duration": 4.7,
+   "video": "Beyond the Horizon",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "Bibbidi Bobbidi Boo",
+   "youtube_id": "VNKuARjkWEg",
+   "start": 4.2,
+   "duration": 5.2,
+   "video": "Bibbidi Bobbidi Boo",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "Blast From Your Past",
+   "youtube_id": "QPq15MseoSA",
+   "start": 50.7,
+   "duration": 4.6,
+   "video": "Blast from Your Past",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "But I'm Much Faster",
+   "youtube_id": "IQDfabokzZg",
+   "start": 158.1,
+   "duration": 2.1,
+   "video": "But I'm Much Faster",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "Can't Hold It Back Anymore",
+   "youtube_id": "YVVTZgwYwVo",
+   "start": 62.7,
+   "duration": 7.2,
+   "video": "Can't Hold It Back Anymore",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "Circle of Life",
+   "youtube_id": "GibiNy4d4gc",
+   "start": 187.2,
+   "duration": 6.1,
+   "video": "Circle of Life",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "Colors of the Wind",
+   "youtube_id": "nn2LTCs8KII",
+   "start": 84,
+   "duration": 12,
+   "video": "Colors of the Wind",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "Della's Moon Lullaby",
+   "youtube_id": "cJW5n8f0Z9o",
+   "start": 11.1,
+   "duration": 6.5,
+   "video": "Della's Moon Lullaby",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "Dig a Little Deeper",
+   "youtube_id": "s5kKqgw5CtU",
+   "start": 31.4,
+   "duration": 7.8,
+   "video": "Dig a Little Deeper",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "Do You Want to Build a Snowman",
+   "youtube_id": "TeQ_TTyLGMs",
+   "start": 8.8,
+   "duration": 6.4,
+   "video": "Do You Want to Build A Snowman?",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "Don't Let the Frostbite Bite",
+   "youtube_id": "BvIRO8TfFHc",
+   "start": 32.6,
+   "duration": 6.9,
+   "video": "Don't Let the Frostbite Bite",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "Down in New Orleans",
+   "youtube_id": "ZleeiuYdpcE",
+   "start": 61.1,
+   "duration": 5.5,
+   "video": "Down in New Orleans",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "Education or Elimination",
+   "youtube_id": "cPUZBJO7Cts",
+   "start": 1.7,
+   "duration": 4.5,
+   "video": "Education or Elimination",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "Ever as Before",
+   "youtube_id": "vcI7XW9EplU",
+   "start": 74.2,
+   "duration": 6.8,
+   "video": "Ever as Before",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "Fantastical and Magical",
+   "youtube_id": "PtrskpOehdQ",
+   "start": 55.7,
+   "duration": 7.6,
+   "video": "Fantastical and Magical",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "Force of a Great Typhoon",
+   "youtube_id": "vGfJeW_CcFY",
+   "start": 136.6,
+   "duration": 4.7,
+   "video": "Force of a Great Typhoon",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "Four Dozen Eggs",
+   "youtube_id": "7yl1SBxe1Ls",
+   "start": 145.5,
+   "duration": 6.7,
+   "video": "Four Dozen Eggs",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "Fragile as a Flower",
+   "youtube_id": "GgQQcjBvH-w",
+   "start": 6.9,
+   "duration": 7.4,
+   "video": "Fragile as a Flower",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "Friend Like Me",
+   "youtube_id": "3mA5zI18ga8",
+   "start": 40.8,
+   "duration": 10,
+   "video": "Friend Like Me",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "Friends on the Other Side",
+   "youtube_id": "1BgfG4qEdxg",
+   "start": 51.1,
+   "duration": 11.5,
+   "video": "Friends on the Other Side",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "Go the Distance",
+   "youtube_id": "wdxQc3Ilg-g",
+   "start": 55,
+   "duration": 13.3,
+   "video": "Go the Distance",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "Grab Your Sword",
+   "youtube_id": "0ypxAKDMfFA",
+   "start": 94.5,
+   "duration": 5,
+   "video": "Grab Your Sword",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "Hakuna Matata",
+   "youtube_id": "kaOIxll4LCA",
+   "start": 80,
+   "duration": 11,
+   "video": "Hakuna Matata",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "He Hurled His Thunderbolt",
+   "youtube_id": "FPpn6Nt3veo",
+   "start": 49,
+   "duration": 3,
+   "video": "The Gospel Truth - Hercules",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "Higitus Figitus",
+   "youtube_id": "zcy_pkGo7w0",
+   "start": 28.7,
+   "duration": 4.5,
+   "video": "Higitus Figitus",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "How Far I'll Go",
+   "youtube_id": "cPAbx5kgCJo",
+   "start": 137.8,
+   "duration": 11,
+   "video": "How Far I'll Go",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "If I Didn't Have You",
+   "youtube_id": "MRhnWA84qwc",
+   "start": 67,
+   "duration": 8,
+   "video": "If I Didn't Have You",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "I'm Never Not by Your Side",
+   "youtube_id": "DQQRjFzB8gY",
+   "start": 50.6,
+   "duration": 9.8,
+   "video": "I'm Never Not by Your Side",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "Into the Unknown",
+   "youtube_id": "gIOyB9ZXn8s",
+   "start": 85.7,
+   "duration": 8.3,
+   "video": "Into the Unknown",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "It's Gonna Be Great!",
+   "youtube_id": "aHM5DHdVoEY",
+   "start": 83.2,
+   "duration": 10.8,
+   "video": "It's Gonna Be Great!",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "Keep the Ancient Ways",
+   "youtube_id": "7v7m1XSrj6Q",
+   "start": 67.1,
+   "duration": 10.5,
+   "video": "Keep the Ancient Ways",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "Let It Go",
+   "youtube_id": "L0MK7qz13bU",
+   "start": 64.9,
+   "duration": 10.3,
+   "video": "Let It Go",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "Let the Storm Rage On",
+   "youtube_id": "L0MK7qz13bU",
+   "start": 85.7,
+   "duration": 7.8,
+   "video": "Let the Storm Rage On",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "Like a Bird in the Sky",
+   "youtube_id": "Bagqj8L-cNM",
+   "start": 56.1,
+   "duration": 6.2,
+   "video": "Like A Bird In the Sky",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "Look at this Family",
+   "youtube_id": "hrMxx8EV4JU",
+   "start": 12.7,
+   "duration": 9.8,
+   "video": "Look at This Family",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "Malicious, Mean, and Scary",
+   "youtube_id": "zi5Z6rNU9Hw",
+   "start": 6.5,
+   "duration": 8.8,
+   "video": "Malicious, Mean, and Scary",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "Marching Off to Battle",
+   "youtube_id": "0RCMM4qwz3U",
+   "start": 11,
+   "duration": 6.2,
+   "video": "Marching Off to Battle",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "Mother Knows Best",
+   "youtube_id": "-7jWt3JvJto",
+   "start": 32.7,
+   "duration": 4.9,
+   "video": "Mother Knows Best",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "Nobody Like U",
+   "youtube_id": "DQQRjFzB8gY",
+   "start": 15,
+   "duration": 13.2,
+   "video": "Nobody Like U",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "One Last Hope",
+   "youtube_id": "L-Y-X0QfJYY",
+   "start": 77.9,
+   "duration": 10,
+   "video": "One Last Hope",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "Put That Thing Back",
+   "youtube_id": "EuPPr_rKY8E",
+   "start": 48.8,
+   "duration": 4.2,
+   "video": "Put That Thing Back",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "Red Moon Ritual",
+   "youtube_id": "tnmopdJGNLc",
+   "start": 38,
+   "duration": 8.1,
+   "video": "Red Moon Ritual",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "Remember Me",
+   "youtube_id": "A0azOIk0Kvg",
+   "start": 54.1,
+   "duration": 13.5,
+   "video": "Remember Me",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "Strength of a Raging Fire",
+   "youtube_id": "j9MfuWSQoWc",
+   "start": 117,
+   "duration": 4.5,
+   "video": "I'll make a man out of you - Mulan",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "Strike a Good Match",
+   "youtube_id": "O2QJ5n1uQWU",
+   "start": 72.5,
+   "duration": 6.5,
+   "video": "Strike A Good Match",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "Sudden Chill",
+   "youtube_id": "9PRKHiH5vJM",
+   "start": 4.5,
+   "duration": 12.8,
+   "video": "Sudden Chill",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "The Bare Necessities",
+   "youtube_id": "6BH-Rxd-NBo",
+   "start": 49.3,
+   "duration": 9.5,
+   "video": "The Bare Necessities",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "The Family Madrigal",
+   "youtube_id": "Yp5nPGWWMh4",
+   "start": 64.6,
+   "duration": 7.6,
+   "video": "The Family Madrigal",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "This Growing Pressure",
+   "youtube_id": "tQwVKr8rCYw",
+   "start": 138.4,
+   "duration": 11,
+   "video": "This Growing Pressure",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "This Is My Family",
+   "youtube_id": "Yp5nPGWWMh4",
+   "start": 44.8,
+   "duration": 7,
+   "video": "This Is My Family",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "Though I Have to Say Goodbye",
+   "youtube_id": "A0azOIk0Kvg",
+   "start": 8.5,
+   "duration": 7,
+   "video": "Though I Have to Say Goodbye",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "To Wither a Flower",
+   "youtube_id": "UNjkuHQGa2w",
+   "start": 0.3,
+   "duration": 8.5,
+   "video": "To Wither a Flower",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "Touch the Sky",
+   "youtube_id": "-8Q_OpCE-4k",
+   "start": 44.5,
+   "duration": 9,
+   "video": "Touch the Sky",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "Trust In Me",
+   "youtube_id": "bJHPfpOnDzg",
+   "start": 0.9,
+   "duration": 10.4,
+   "video": "Trust In Me",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "Try Everything",
+   "youtube_id": "c6rP-YP4c5I",
+   "start": 83.5,
+   "duration": 8.9,
+   "video": "Try Everything",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "Un Poco Loco",
+   "youtube_id": "yg8116aeD7E",
+   "start": 73.3,
+   "duration": 7.6,
+   "video": "Un Poco Loco",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "Under the Sea",
+   "youtube_id": "GC_mV1IpjWA",
+   "start": 35.6,
+   "duration": 9.3,
+   "video": "Under the Sea",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "We Don't Talk About Bruno",
+   "youtube_id": "bvWRMAU6V-c",
+   "start": 5.9,
+   "duration": 8.7,
+   "video": "We Don't Talk About Bruno",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "We Know the Way",
+   "youtube_id": "LOwVQvAIK-k",
+   "start": 100.5,
+   "duration": 5.7,
+   "video": "We Know the Way",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "We'll Save Our Village",
+   "youtube_id": "jsHgCKPtdsc",
+   "start": 143.5,
+   "duration": 7.8,
+   "video": "We'll Save Our Village",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "We've Got a Lot to Do!",
+   "youtube_id": "afzmwAKUppU",
+   "start": 150.4,
+   "duration": 10.3,
+   "video": "We've Got a Lot to Do!",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "What Else Can I Do?",
+   "youtube_id": "bBeZSuHI4Qc",
+   "start": 75.6,
+   "duration": 3.5,
+   "video": "What Else Can I Do?",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "With a Few Good Friends",
+   "youtube_id": "YbfJE0QbHg8",
+   "start": 103.5,
+   "duration": 7.3,
+   "video": "With a Few Good Friends",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "World's Greatest Criminal Mind",
+   "youtube_id": "73Pfon0UXIA",
+   "start": 256.4,
+   "duration": 11.5,
+   "video": "World's Greatest Criminal Mind",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "You're Welcome",
+   "youtube_id": "79DijItQXMM",
+   "start": 45.9,
+   "duration": 6.8,
+   "video": "You're Welcome",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "You’ve got a Friend in Me",
+   "youtube_id": "1MPZRcyTrcU",
+   "start": 30.4,
+   "duration": 10,
+   "video": "You've Got a Friend in Me",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "You've Got Some Punch",
+   "youtube_id": "pF4OH-6NgFY",
+   "start": 24.2,
+   "duration": 5.2,
+   "video": "You've Got Some Punch",
+   "channel": "",
+   "source": "duels.ink"
+  },
+  {
+   "card": "Zero To Hero",
+   "youtube_id": "zvvrluxpFVI",
+   "start": 81.6,
+   "duration": 5.8,
+   "video": "Zero to Hero",
+   "channel": "",
+   "source": "duels.ink"
+  }
+ ]
 }
