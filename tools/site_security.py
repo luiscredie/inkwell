@@ -31,7 +31,7 @@ HEAD_SECURITY = (f'<meta http-equiv="Content-Security-Policy" content="{CSP}">\n
 # Músicas (sampler) plays the official YouTube player: only that page may load its script and frames.
 YOUTUBE = {"script-src": " https://www.youtube.com https://s.ytimg.com",
            "frame-src": " https://www.youtube.com https://www.youtube-nocookie.com"}
-PAGE_CSP = {"sampler": "; ".join(p + YOUTUBE.get(p.split(" ", 1)[0], "") for p in CSP.split("; "))}
+PAGE_CSP = {page: "; ".join(p + YOUTUBE.get(p.split(" ", 1)[0], "") for p in CSP.split("; ")) for page in ("sampler", "counter")}   # Músicas and the Lore Counter's song pads
 
 
 def add_head(html: str, name: str) -> str:

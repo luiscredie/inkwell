@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net; worker-src 'self' blob: https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob: mediastream:; connect-src 'self' https://sorefaetiaebmjploanp.supabase.co wss://sorefaetiaebmjploanp.supabase.co https://nominatim.openstreetmap.org https://viacep.com.br https://cdn.jsdelivr.net https://tessdata.projectnaptha.com; frame-src 'self' https://duels.ink; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net https://www.youtube.com https://s.ytimg.com; worker-src 'self' blob: https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob: mediastream:; connect-src 'self' https://sorefaetiaebmjploanp.supabase.co wss://sorefaetiaebmjploanp.supabase.co https://nominatim.openstreetmap.org https://viacep.com.br https://cdn.jsdelivr.net https://tessdata.projectnaptha.com; frame-src 'self' https://duels.ink https://www.youtube.com https://www.youtube-nocookie.com; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script>(function(){if(window.top===window.self)return;var s=false;try{s=window.top.location.origin===location.origin}catch(e){}if(!s){document.documentElement.style.display='none';try{window.top.location=location.href}catch(e){}}})();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -453,6 +453,44 @@ table.stats { width: 100%; border-collapse: collapse; font-size: .92rem; font-va
 table.stats th, table.stats td { text-align: left; padding: 7px 4px; border-bottom: 1px solid var(--line); }
 table.stats th { color: var(--muted); font-weight: 500; }
 table.stats td.n { text-align: right; }
+/* the music button (right edge, middle of each pane) and the DJ-style song pads */
+.half .notebtn { position: absolute; z-index: 2; right: 12px; top: 50%; transform: translateY(-50%); width: 46px; height: 46px; border-radius: 50%; border: 0;
+  background: rgba(12,14,22,.62); box-shadow: inset 0 0 0 1px var(--hair), 0 6px 16px rgba(0,0,0,.35); color: var(--gold-soft); font-size: 1.35rem; line-height: 1; display: grid; place-items: center; }
+.half .zone.plus { padding-right: calc(11% + 46px); }   /* the + stays clear of the music button */
+.half .notebtn:active { transform: translateY(-50%) scale(.94); }
+.table.n3 .half .notebtn, .table.n4 .half .notebtn { width: 38px; height: 38px; font-size: 1.1rem; right: 8px; }
+.pads { position: fixed; inset: 0; z-index: 12; background: rgba(5,6,9,.94); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); overflow: hidden; overscroll-behavior: none; touch-action: none; }
+.pads.far .deck { transform: rotate(180deg); }
+/* fits the screen, never scrolls: title, a bank of pads, the bank buttons, the player at the bottom */
+.pads .deck { position: absolute; inset: 0; box-sizing: border-box; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 0 auto; max-width: 720px;
+  padding: max(12px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px)); }
+.pads .top { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.pads .top h2 { margin: 0; flex: 1; min-width: 0; font-family: var(--serif); font-size: 1.2rem; color: var(--ivory); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pads .top small { display: block; font-family: var(--font); font-size: .78rem; color: var(--muted); font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
+.pads .x { flex: none; width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--sheet-2); color: var(--ivory); font-size: 1.3rem; }
+.pads .grid { display: grid; gap: 8px; min-height: 0; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); grid-template-rows: repeat(var(--rows, 4), minmax(0, 1fr)); }
+.pads .pad { position: relative; min-width: 0; min-height: 0; border-radius: 14px; border: 0; padding: 7px 8px; text-align: left; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; color: #fff;
+  background-color: var(--c); background-image: linear-gradient(180deg, transparent 30%, color-mix(in srgb, var(--c) 55%, #000) 100%), var(--art, none), radial-gradient(120% 90% at 30% 20%, color-mix(in srgb, var(--c) 92%, #fff 8%), var(--c) 55%, color-mix(in srgb, var(--c) 55%, #000));
+  background-size: 100% 100%, 190% auto, 100% 100%; background-position: center, 50% 17%, center; background-repeat: no-repeat;
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--c) 80%, #fff 20%), inset 0 -12px 18px rgba(0,0,0,.3), 0 0 16px color-mix(in srgb, var(--c) 40%, transparent); text-shadow: 0 1px 3px rgba(0,0,0,.8); }
+.pads .pad .nm { font-weight: 700; font-size: .78rem; line-height: 1.12; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.pads .pad .q { position: absolute; top: 6px; right: 7px; font-size: .74rem; font-weight: 800; padding: 1px 6px; border-radius: 999px; background: rgba(0,0,0,.45); }
+.pads .pad .cst { position: absolute; top: 6px; left: 6px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: .78rem; font-weight: 800; background: rgba(0,0,0,.5); box-shadow: 0 0 0 1.5px rgba(255,255,255,.5); }
+.pads .pad:active { transform: scale(.96); filter: brightness(1.15); }
+.pads .pad.on { animation: padbeat .5s ease-in-out infinite alternate; box-shadow: inset 0 0 0 3px #fff, 0 0 26px var(--c); }
+.pads .pad:disabled { filter: grayscale(.85) brightness(.5); }
+.pads .banks { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; min-width: 0; }
+.pads .banks[hidden] { display: none; }
+.pads .banks button { min-width: 40px; height: 34px; border-radius: 10px; border: 0; background: var(--sheet-2); color: var(--muted); font-weight: 800; letter-spacing: .04em; }
+.pads .banks button[aria-pressed=true] { background: var(--gold); color: #14121f; }
+.pads .screen { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 10px; align-items: center; background: #0b0d12; border-radius: 14px; padding: 6px; box-shadow: inset 0 0 0 1px var(--line); }
+.pads .yt { width: 200px; height: 200px; border-radius: 10px; overflow: hidden; background: #000; }
+.pads .yt iframe, .pads .yt > div { width: 100%; height: 100%; border: 0; display: block; }
+.pads .now { font-size: .8rem; color: var(--muted); line-height: 1.35; min-width: 0; max-height: 200px; overflow: hidden; }
+.pads .now b { display: block; color: var(--gold-soft); font-family: var(--serif); font-size: 1rem; margin-bottom: 4px; overflow-wrap: anywhere; }
+.pads .hint { color: var(--ivory); background: rgba(212,175,55,.16); border-radius: 10px; padding: 6px 8px; margin-top: 6px; display: block; }
+.pads .foot { display: block; margin-top: 6px; font-size: .68rem; color: #6f7180; }
+@keyframes padbeat { from { filter: brightness(1); } to { filter: brightness(1.35); } }
 @media (prefers-reduced-motion: no-preference) {
   .half .delta { transition: opacity .25s; }
   .half .num output { transition: transform .12s; }
@@ -462,6 +500,7 @@ table.stats td.n { text-align: right; }
 
 <div class="table n2" id="table"></div>
 <div class="sheet" id="sheet" hidden><div class="card" id="card" role="dialog" aria-modal="true"></div></div>
+<div class="pads" id="pads" hidden role="dialog" aria-modal="true" aria-labelledby="padsT"><div class="deck" id="padsDeck"></div></div>
 
 <script>
 (() => {
@@ -569,11 +608,13 @@ table.stats td.n { text-align: right; }
         <span class="inkmarks" id="k${i}" aria-hidden="true"></span><span class="left" id="r${i}"></span>
         <span class="track" id="t${i}" role="img"></span>
         <button type="button" class="turnbtn" id="tb${i}" data-turn="${seat}" hidden></button>
+        <button type="button" class="notebtn" data-songs="${seat}" aria-label="${esc((s.lang === "en" ? "Songs: " : "Músicas: ") + nm(seat))}">♪</button>
       </section>`;
     }).join("") + `<button type="button" class="pill l tap" id="pillL"></button><button type="button" class="pill r tap" id="pillR"></button><button type="button" class="clockpill" id="clockC" hidden></button>
       <div class="hub"><button type="button" class="menu-btn" id="menuBtn" aria-label="Menu">${SPARK}</button></div>`;
     table.querySelectorAll(".zone").forEach((z) => z.addEventListener("click", () => tap(z.dataset.seat, +z.dataset.d)));
     table.querySelectorAll("[data-turn]").forEach((b) => b.addEventListener("click", () => passTurn(b.dataset.turn)));
+    table.querySelectorAll("[data-songs]").forEach((b) => b.addEventListener("click", () => songPads.open(b.dataset.songs, b.closest(".half")?.classList.contains("far"))));
     for (const id of ["pillL", "pillR", "clockC"]) $(id).addEventListener("click", toggleClock);
     $("menuBtn").addEventListener("click", menu);
     awakePaint();
@@ -727,6 +768,109 @@ table.stats td.n { text-align: right; }
   }
 
   // ---------- sheets ----------
+  // ---------- Songs: a DJ-style pad of the Song cards (../sampler data). The deck's songs when the player picked an
+  // Inkwell deck with its list, else the songs of the player's inks, else every Song. Short hosted clips play at once
+  // (../sampler/audio-manifest.json); the rest plays its mapped excerpt in the official YouTube player, which stays
+  // visible (YouTube asks for 200×200). On iPhone the first play may need one tap on the video itself.
+  const songPads = (() => {
+    const L = { pt: { title: "Músicas", deck: "do deck", inks: "das tintas", all: "todas", off: "Sem internet: as músicas precisam de conexão.", load: "Carregando músicas…", none: "Nenhuma música neste deck.", tapVideo: "No iPhone, toque uma vez no ▶ do vídeo para liberar o som; depois os pads tocam direto.", idle: "Toque num pad.", fail: "Não deu para carregar as músicas agora.", credit: "Trechos: duels.ink e Inkwell · © Disney e titulares, pelo player do YouTube", close: "Fechar" },
+                en: { title: "Songs", deck: "in the deck", inks: "of the inks", all: "all", off: "Offline: songs need a connection.", load: "Loading songs…", none: "No song in this deck.", tapVideo: "On iPhone, tap the video's ▶ once to unlock sound; then the pads play directly.", idle: "Tap a pad.", fail: "Couldn't load the songs right now.", credit: "Excerpts: duels.ink and Inkwell · © Disney and rights holders, via the YouTube player", close: "Close" } };
+    const tt = () => L[s.lang] || L.pt;
+    const norm = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s*\([^)]*\)\s*$/, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    let onResize = null;
+    addEventListener("resize", () => onResize?.());
+    let data = null, yt = null, ytReady = null, au = null, playing = "", stopT = 0, hintT = 0;
+    const loadData = () => data || (data = Promise.all(["song-cards", "song-sources", "audio-manifest"].map((f) => fetch(`../sampler/${f}.json`).then((r) => r.ok ? r.json() : null).catch(() => null)))
+      .then(([cards, src, man]) => {
+        if (!cards || !src) throw new Error("songs");
+        const v = new Map(), clips = new Map();
+        for (const x of src.sources || []) if (/^[\w-]{11}$/.test(x.youtube_id)) v.set(norm(x.card), x);
+        const blocked = new Set((man?.blocked || []).map(norm));
+        if (man?.enabled) for (const [k, e] of Object.entries(man.clips || {})) if (/^audio\/[a-z0-9-]+\.mp3$/.test(e?.file || "") && +e.seconds >= 2 && +e.seconds <= 6) clips.set(norm(k), e);
+        return { cards: cards.cards || [], v, clips, blocked };
+      }).catch((e) => { data = null; throw e; }));
+    const loadYT = () => ytReady || (ytReady = new Promise((res) => {
+      if (window.YT?.Player) return res();
+      const prev = window.onYouTubeIframeAPIReady; window.onYouTubeIframeAPIReady = () => { prev?.(); res(); };
+      const sc = document.createElement("script"); sc.src = "https://www.youtube.com/iframe_api"; sc.onerror = () => { ytReady = null; }; document.head.append(sc);
+    }));
+    // which songs: a deck list (card ids, any printing), the inks, or everything
+    function pick(seat, d) {
+      const deck = seat === "p1" ? s.match?.me : seat === "p2" && s.players === 2 && !(s.tour && !s.matchDone) ? s.match?.opp : null;
+      const inks = (s.color[seat] || []).filter((x) => HEX[x]);
+      const byName = new Map();
+      if (deck?.list?.length) {
+        const ids = new Map(deck.list.map((e) => [e.card_id, e.qty]));
+        for (const c of d.cards) if (ids.has(c.id)) { const k = norm(c.name); const o = byName.get(k) || { ...c, qty: 0 }; o.qty += ids.get(c.id); byName.set(k, o); }
+        return { mode: "deck", label: deck.name || "", songs: [...byName.values()] };
+      }
+      for (const c of d.cards) { if (inks.length && !inks.some((i) => String(c.ink || "").includes(i))) continue; const k = norm(c.name); if (!byName.has(k)) byName.set(k, { ...c, qty: 0 }); }
+      return { mode: inks.length ? "inks" : "all", label: inks.join(" / "), songs: [...byName.values()] };
+    }
+    function stop() {
+      clearTimeout(stopT); clearTimeout(hintT); playing = "";
+      try { au?.pause(); } catch {} try { yt?.pauseVideo?.(); } catch {}
+      document.querySelectorAll("#pads .pad.on").forEach((b) => b.classList.remove("on"));
+      $("padsNow")?.querySelector(".hint")?.remove();
+    }
+    function play(c, btn, d) {
+      const k = norm(c.name), clip = d.blocked.has(k) ? null : d.clips.get(k), v = d.blocked.has(k) ? null : d.v.get(k);
+      if (playing === k) { stop(); return; }
+      stop(); playing = k; btn.classList.add("on");
+      $("padsNow").innerHTML = `<b>${esc(c.name)}</b>${esc(v ? [v.video, v.source ? "trecho: " + v.source : ""].filter(Boolean).join(" · ") : "")}<span class="foot">${tt().credit}</span>`;
+      const done = (sec) => { stopT = setTimeout(() => { if (playing === k) stop(); }, (sec + 1.2) * 1000); };
+      if (clip) { au = au || new Audio(); au.src = new URL(`../sampler/${clip.file}`, location.href).href; au.currentTime = 0; au.play().catch(() => {}); done(+clip.seconds); return; }
+      if (!v || !yt?.loadVideoById) { stop(); return; }
+      yt.loadVideoById({ videoId: v.youtube_id, startSeconds: v.start, endSeconds: v.start + v.duration });
+      done(v.duration + 2);
+      hintT = setTimeout(() => { const st = yt.getPlayerState?.(); if (playing === k && st !== 1 && st !== 3) $("padsNow").insertAdjacentHTML("beforeend", `<span class="hint">${tt().tapVideo}</span>`); }, 1600);
+    }
+    async function open(seat, far) {
+      const box = $("pads"); box.classList.toggle("far", !!far); box.hidden = false;
+      const head = (sub) => `<div class="top"><h2 id="padsT">♪ ${tt().title} · ${esc(nm(seat))}<small>${sub}</small></h2><button type="button" class="x" id="padsX" aria-label="${tt().close}">✕</button></div>`;
+      const wireX = () => { $("padsX").onclick = closePads; };
+      if (navigator.onLine === false) { $("padsDeck").innerHTML = head("") + `<p class="now">${tt().off}</p>`; wireX(); return; }
+      $("padsDeck").innerHTML = head("") + `<p class="now">${tt().load}</p>`; wireX();
+      let d; try { d = await loadData(); } catch { $("padsDeck").innerHTML = head("") + `<p class="now">${tt().fail}</p>`; wireX(); return; }
+      const p = pick(seat, d);
+      const list = p.songs.filter((c) => !d.blocked.has(norm(c.name))).map((c) => ({ ...c, ok: d.clips.has(norm(c.name)) || d.v.has(norm(c.name)) }))
+        .sort((a, b) => (b.ok - a.ok) || (b.qty - a.qty) || (a.cost ?? 9) - (b.cost ?? 9) || a.name.localeCompare(b.name));
+      const sub = p.mode === "deck" ? `${tt().deck}: ${esc(p.label)}` : p.mode === "inks" ? `${tt().inks}: ${esc(p.label)}` : tt().all;
+      const img = (c) => c.image ? `url('../lorcana-card-images/${String(c.image).split("/").map(encodeURIComponent).join("/").replace(/'/g, "%27")}')` : "none";
+      $("padsDeck").innerHTML = head(`${sub} · ${list.length}`) +
+        `<div class="grid" id="padsGrid"></div><div class="banks" id="padsBanks" hidden></div>
+         <div class="screen"><div class="yt"><div id="padsYT"></div></div><div class="now" id="padsNow">${tt().idle}<span class="foot">${tt().credit}</span></div></div>`;
+      wireX();
+      // banks of pads that fit the screen (like a DJ sampler's pad banks A, B, C…): no scrolling
+      let bank = 0, per = 12;
+      const layout = () => {
+        const g = $("padsGrid"); if (!g) return;
+        const w = g.clientWidth, h = g.clientHeight, cell = w < 420 ? 96 : 112;
+        const cols = Math.max(3, Math.min(6, Math.floor((w + 8) / (cell + 8)))), rows = Math.max(2, Math.floor((h + 8) / (Math.min(cell, (w - 8 * (cols - 1)) / cols) * .82 + 8)));
+        g.style.setProperty("--cols", cols); g.style.setProperty("--rows", rows); per = cols * rows;
+        bank = Math.min(bank, Math.max(0, Math.ceil(list.length / per) - 1));
+        paintBank();
+      };
+      const paintBank = () => {
+        const g = $("padsGrid"), banks = Math.ceil(list.length / per);
+        g.innerHTML = list.length ? list.slice(bank * per, bank * per + per).map((c, j) => { const i = bank * per + j;
+          return `<button type="button" class="pad${playing === norm(c.name) ? " on" : ""}" data-i="${i}" style="--c:${HEX[String(c.ink || "").split(/[,/-]/)[0].trim()] || "#4b5563"};--art:${img(c)}" ${c.ok ? "" : "disabled"} aria-label="${esc(c.name)}">${c.cost != null ? `<span class="cst">${c.cost}</span>` : ""}${c.qty ? `<span class="q">${c.qty}×</span>` : ""}<span class="nm">${esc(c.name.replace(/\s*\([^)]*\)\s*$/, ""))}</span></button>`; }).join("")
+          : `<p class="now">${tt().none}</p>`;
+        g.querySelectorAll(".pad").forEach((b) => b.onclick = () => play(list[+b.dataset.i], b, d));
+        const bb = $("padsBanks"); bb.hidden = banks < 2;
+        bb.innerHTML = Array.from({ length: banks }, (_, k) => `<button type="button" data-bank="${k}" aria-pressed="${k === bank}">${String.fromCharCode(65 + k)}</button>`).join("");
+        bb.querySelectorAll("[data-bank]").forEach((b) => b.onclick = () => { bank = +b.dataset.bank; paintBank(); });
+      };
+      layout(); onResize = layout;
+      try { await loadYT(); } catch { return; }
+      if ($("pads").hidden || !$("padsYT")) return;
+      yt = new YT.Player("padsYT", { width: 200, height: 200, playerVars: { playsinline: 1, controls: 1, rel: 0, origin: location.origin },
+        events: { onStateChange: (e) => { if (e.data === 0 && playing) stop(); if (e.data === 1) $("padsNow")?.querySelector(".hint")?.remove(); } } });
+    }
+    function closePads() { onResize = null; stop(); try { yt?.destroy?.(); } catch {} yt = null; $("pads").hidden = true; $("padsDeck").innerHTML = ""; }
+    return { open, close: closePads };
+  })();
+
   function open(html, wire) { $("card").innerHTML = html; $("sheet").hidden = false; wire?.(); }
   function close() { $("sheet").hidden = true; $("card").innerHTML = ""; }
   $("sheet").addEventListener("click", (e) => { if (e.target === $("sheet")) close(); });
