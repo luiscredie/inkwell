@@ -1,19 +1,22 @@
-/* Inkwell Song Sampler: MP3s de 3 segundos de fontes licenciadas quando disponíveis;
-   fallback por vídeo oficial do YouTube; bloqueio centralizado por nome de música. */
+/* Inkwell Song Sampler — trechos com duração por carta (duels.ink);
+   MP3 local autorizado quando presente, YouTube visível como fallback.
+   Bloqueio centralizado por nome de música. */
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
   const AUTH = "https://sorefaetiaebmjploanp.supabase.co";
   const KEY = "sb_publishable_RkAWW-ENz70CXA6_QV7aHw_MpfD7Gn2";
   const SESSION_KEY = "inkwell-counter-auth";
-  const CUES_KEY = "inkwell-song-sampler-cues-v1";
+  const CUES_KEY = "inkwell-song-sampler-cues-v2";
+  const LEGACY_CUES_KEY = "inkwell-song-sampler-cues-v1";
   const byId = new Map(), byName = new Map(), videos = new Map(), clips = new Map(), blocked = new Set();
   let mp3Enabled = true;
-  let profiles = [], current = null, songs = [], signedIn = false, loadError = "", cues = {};
+  let profiles = [], current = null, songs = [], signedIn = false, loadError = "", cues = {}, oldCues = {};
   const norm = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s*\([^)]*\)\s*$/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   const sec = (n, min, max, fallback) => { n = Number(n); return Number.isFinite(n) && n >= min && n <= max ? Math.floor(n) : fallback; };
   const session = () => { try { return JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); } catch { return null; } };
   try { cues = JSON.parse(localStorage.getItem(CUES_KEY) || "{}") || {}; } catch { cues = {}; }
+  try { oldCues = JSON.parse(localStorage.getItem(LEGACY_CUES_KEY) || "{}") || {}; } catch { oldCues = {}; }
   async function token() {
     let s = session();
     if (!s?.access_token) return null;
@@ -55,8 +58,12 @@
   const source = (c) => blocked.has(norm(c.name)) ? null : videos.get(norm(c.name));
   const audioSource = (c) => !mp3Enabled || blocked.has(norm(c.name)) ? null : clips.get(norm(c.name));
   const playable = (c) => !!(audioSource(c) || source(c));
-  const cue = (c) => { const v = source(c); const k = norm(c.name); const saved = cues[k] || {}; const num = (n, min, max, fb) => { n = Number(n); return Number.isFinite(n) && n >= min && n <= max ? n : fb; };
-    return { start: num(saved.start, 0, 7200, v?.start || 0), duration: 3 }; };   // all Song previews are exactly three seconds
+  // Preserve legacy start offsets but ignore the globally imposed 3-second length from v1.
+  const cue = (c) => { const v = source(c); const k = norm(c.name); const saved = cues[k] || {}; const legacy = oldCues[k] || {};
+    const num = (n, min, max, fb) => { n = Number(n); return Number.isFinite(n) && n >= min && n <= max ? n : fb; };
+    const start = saved.start ?? legacy.start ?? v?.start ?? 0;
+    return { start: num(start, 0, 7200, v?.start ?? 0), duration: num(saved.duration ?? v?.duration, 2, 20, v?.duration ?? 7) };
+  };
   function deckCards(deck) {
     const raw = deck?.cards;
     const out = [];
@@ -102,7 +109,10 @@
     const has = playable(c);
     const article = el("article", "song-tile"); article.dataset.ink = c.ink || "";
     const ink = el("div", "ink-line"); article.append(ink);
-    const art = el("div", "art"), img = el("img");
+    const art = el("button", "art song-cover"), img = el("img");
+    art.type = "button"; art.setAttribute("aria-label", "Tocar " + c.name);
+    art.disabled = !has;
+    if (has) { art.dataset.song = norm(c.name); art.addEventListener("click", () => play(c)); }
     img.loading = "lazy"; img.alt = "Carta " + c.name;
     img.src = "../lorcana-card-images/" + String(c.image || "").split("/").map(encodeURIComponent).join("/");
     img.onerror = () => { img.hidden = true; };
@@ -114,7 +124,9 @@
     meta.append(title, tags); article.append(meta);
     const btn = el("button", "song-button", has ? "▶ Ouvir trecho" : "♪ Sem áudio cadastrado");
     btn.type = "button"; btn.disabled = !has; btn.setAttribute("aria-label", "Tocar " + c.name); if (has) btn.dataset.song = norm(c.name);
-    if (has) { btn.addEventListener("click", () => play(c)); btn.addEventListener("pointerenter", () => prime(c)); btn.addEventListener("pointerdown", () => prime(c)); btn.addEventListener("focus", () => prime(c)); }
+    if (has) btn.addEventListener("click", () => play(c));
+    // No pointerdown pre-cue on touch: cueVideoById has to fetch first and races the tap.
+    // The click itself starts loadVideoById, rather than relying on a second gesture.
     article.append(btn);
     if (!has) article.append(el("span", "missing", "Fonte oficial ainda não vinculada"));
     return article;
@@ -175,10 +187,10 @@
     }
     return mp3;
   }
-  // One YouTube player for the page, made as soon as the page opens (the official IFrame API, no download or copy of
-  // the audio). A tap on a song loads its video at the excerpt's start and stops at its end, inside the tap itself, so
-  // the browser lets it play with sound (a player made after the tap, as before, was blocked on phones). No new window.
-  let yt = null, ytReady = false, pending = null, stopTimer = 0, loadedKey = "", cuedKey = "";
+  // Keep one visible official player loaded ahead of time. Cross-origin iOS autoplay
+  // can still require touching YouTube's own play control; report this rather than
+  // claiming playback started. No download, audio extraction or hidden video.
+  let yt = null, ytReady = false, stopTimer = 0, hintTimer = 0, loadedKey = "", ytPlaying = false, ytBlocked = false;
   function loadApi() {
     if (window.YT?.Player) return makePlayer();
     window.onYouTubeIframeAPIReady = makePlayer;
@@ -188,40 +200,92 @@
     const host = el("div"); host.id = "ytHost"; $("yt").replaceChildren(host);
     yt = new YT.Player("ytHost", { host: "https://www.youtube-nocookie.com", width: "100%", height: "100%",
       playerVars: { playsinline: 1, controls: 1, rel: 0, iv_load_policy: 3, fs: 0, origin: location.origin },
-      events: { onReady: () => { ytReady = true; if (pending) { const p = pending; pending = null; start(p); } },
-        onStateChange: (e) => { if (e.data === YT.PlayerState.ENDED) ended(); },
-        onError: () => { $("nowVideo").textContent = "Este vídeo não pode tocar aqui. Tente outra música."; ended(); } } });
+      events: {
+        onReady: () => {
+          ytReady = true;
+          try { yt.getIframe()?.setAttribute("allow", "autoplay; encrypted-media; picture-in-picture"); } catch {}
+          paintButtons();
+        },
+        onStateChange: (e) => {
+          if (e.data === YT.PlayerState.PLAYING) {
+            ytPlaying = true; ytBlocked = false; clearTimeout(hintTimer); $("playerAlert").hidden = true;
+            monitorExcerpt();
+          } else if (e.data === YT.PlayerState.ENDED) {
+            ended();
+          } else {
+            clearTimeout(stopTimer);
+            if (e.data === YT.PlayerState.PAUSED) ytPlaying = false;
+          }
+        },
+        onAutoplayBlocked: () => {
+          if (!current || audioSource(current)) return;
+          ytBlocked = true; ytPlaying = false; clearTimeout(hintTimer);
+          showYoutubeHint();
+        },
+        onError: () => { $("nowVideo").textContent = "Este vídeo não pode tocar aqui. Tente outra música."; ended(); }
+      }
+    });
   }
-  // Ready before the tap: when the pointer comes onto a song (hover, or the finger touching down), its video is
-  // cued at the excerpt, so the tap only has to press play. The same excerpt again just jumps back to its start.
   const keyOf = (c) => { const v = source(c), t = cue(c); return v ? v.youtube_id + "@" + t.start + "+" + t.duration : ""; };
-  function prime(c) {
-    if (audioSource(c)) { ensureAudio(c); return; }
-    const v = source(c), t = cue(c), k = keyOf(c);
-    if (!v || !ytReady || current || k === cuedKey || k === loadedKey) return;
-    try { yt.cueVideoById({ videoId: v.youtube_id, startSeconds: t.start, endSeconds: t.start + t.duration }); cuedKey = k; } catch {}
+  function showYoutubeHint() {
+    $("playerAlert").hidden = false;
+    $("playerAlert").textContent = "O YouTube bloqueou a reprodução pelo botão da carta neste navegador. Toque em ▶ diretamente no vídeo abaixo.";
+    $("playerSection").scrollIntoView?.({ block: "center", behavior: "smooth" });
+  }
+  function monitorExcerpt() {
+    clearTimeout(stopTimer);
+    if (!current || !ytPlaying) return;
+    const end = cue(current).start + cue(current).duration;
+    let position = 0;
+    try { position = Number(yt.getCurrentTime()) || 0; } catch {}
+    if (position >= end - 0.12) {
+      try { yt.pauseVideo(); } catch {}
+      ended();
+      return;
+    }
+    // Start the clock only after PLAYING. Buffering does not consume the song.
+    stopTimer = setTimeout(monitorExcerpt, Math.min(350, Math.max(80, (end - position) * 1000)));
   }
   function start(c) {
     const v = source(c), t = cue(c), k = keyOf(c);
-    if (!v || !/^[a-zA-Z0-9_-]{11}$/.test(v.youtube_id)) return;
+    if (!v || !/^[a-zA-Z0-9_-]{11}$/.test(v.youtube_id) || !ytReady) return;
     $("start").value = t.start; $("duration").value = t.duration;
-    if (!ytReady) { pending = c; return; }
-    yt.unMute(); yt.setVolume(100);
-    if (k === loadedKey) { yt.seekTo(t.start, true); yt.playVideo(); }
-    else if (k === cuedKey) { yt.playVideo(); loadedKey = k; cuedKey = ""; }
-    else { yt.loadVideoById({ videoId: v.youtube_id, startSeconds: t.start, endSeconds: t.start + t.duration }); loadedKey = k; cuedKey = ""; }
-    clearTimeout(stopTimer); stopTimer = setTimeout(() => { try { yt.pauseVideo(); } catch {} ended(); }, (t.duration + 1.5) * 1000);
+    $("playerAlert").hidden = true; ytPlaying = false; ytBlocked = false;
+    clearTimeout(stopTimer); clearTimeout(hintTimer);
+    try {
+      yt.unMute(); yt.setVolume(100);
+      if (k === loadedKey) { yt.seekTo(t.start, true); yt.playVideo(); }
+      else {
+        // One tap -> direct load, without an asynchronous cue on pointerdown.
+        yt.loadVideoById({ videoId: v.youtube_id, startSeconds: t.start, endSeconds: t.start + t.duration });
+        loadedKey = k;
+      }
+    } catch { showYoutubeHint(); return; }
+    hintTimer = setTimeout(() => {
+      if (current && norm(current.name) === norm(c.name) && !ytPlaying) showYoutubeHint();
+    }, 7500);
   }
-  function ended() { clearTimeout(stopTimer); current = null; paintButtons(); }
+  function ended() {
+    clearTimeout(stopTimer); clearTimeout(hintTimer);
+    ytPlaying = false; current = null; paintButtons();
+  }
   function paintButtons() {
-    for (const b of document.querySelectorAll(".song-button[data-song]")) {
-      const on = current && b.dataset.song === norm(current.name);
-      b.textContent = on ? "■ Parar" : "▶ Ouvir trecho"; b.setAttribute("aria-pressed", on ? "true" : "false");
+    for (const b of document.querySelectorAll(".song-button[data-song], .song-cover[data-song]")) {
+      const k = b.dataset.song;
+      const on = current && k === norm(current.name);
+      const ready = !blocked.has(k) && ((mp3Enabled && clips.has(k)) || (ytReady && videos.has(k)));
+      b.disabled = !ready;
+      if (!b.classList.contains("song-cover")) b.textContent = on ? "■ Parar" : ready ? "▶ Ouvir trecho" : "Preparando player…";
+      b.setAttribute("aria-pressed", on ? "true" : "false");
     }
   }
   function play(c) {
-    if (!playable(c)) return;
-    if (current && norm(current.name) === norm(c.name)) { stop(); return; }
+    if (!playable(c) || (!audioSource(c) && !ytReady)) return;
+    if (current && norm(current.name) === norm(c.name)) {
+      // A blocked first attempt must not turn the next tap into "Stop".
+      if (ytBlocked) { start(c); return; }
+      stop(); return;
+    }
     stop();
     current = c;
     const audio = audioSource(c), v = source(c);
@@ -239,14 +303,17 @@
       $("yt").hidden = false;
       $("playerSection").querySelector("details").hidden = false;
       $("nowVideo").textContent = [v.video, v.channel].filter(Boolean).join(" · ") + (v.source ? " · trecho: " + v.source : "") + " · © Disney / titulares da música e da gravação";
+      $("playerSection").scrollIntoView?.({ block: "start", behavior: "smooth" });
       start(c);
     }
     paintButtons();
   }
   function stop() {
-    clearTimeout(stopTimer);
+    clearTimeout(stopTimer); clearTimeout(hintTimer);
     try { yt?.pauseVideo(); } catch {}
     if (mp3) { mp3.pause(); try { mp3.currentTime = 0; } catch {} }
+    ytPlaying = false; ytBlocked = false;
+    $("playerAlert").hidden = true;
     current = null; paintButtons();
   }
   async function init() {
@@ -262,13 +329,13 @@
       }
       // Uses edited controls immediately, without persisting.
       const k = norm(current.name);
-      cues[k] = { start: Math.max(0, +$("start").value || 0), duration: 3 };
+      cues[k] = { start: Math.max(0, +$("start").value || 0), duration: Math.min(20, Math.max(2, +$("duration").value || cue(current).duration)) };
       start(current);
     });
     $("save").addEventListener("click", () => {
       if (!current) return;
       const k = norm(current.name);
-      cues[k] = { start: Math.max(0, +$("start").value || 0), duration: 3 };
+      cues[k] = { start: Math.max(0, +$("start").value || 0), duration: Math.min(20, Math.max(2, +$("duration").value || cue(current).duration)) };
       try { localStorage.setItem(CUES_KEY, JSON.stringify(cues)); $("save").textContent = "✓ Salvo"; }
       catch { $("save").textContent = "Não foi possível salvar"; }
       setTimeout(() => { $("save").textContent = "Salvar meu trecho"; }, 1700);
