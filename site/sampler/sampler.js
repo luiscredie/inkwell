@@ -120,7 +120,9 @@
     art.append(el("span", "chip", c.ink || "Song"));
     article.append(art);
     const meta = el("div", "song-meta"), title = el("h3", "", c.name);
-    const tags = el("p", "", c.qty ? c.qty + (c.qty === 1 ? " cópia" : " cópias") + " · " + [...c.decks].join(", ") : "Exemplo para experimentar");
+    const excerptSeconds = audioSource(c)?.seconds ?? source(c)?.duration;
+    const excerptText = excerptSeconds ? " · " + Number(excerptSeconds).toLocaleString("pt-BR") + "s" : "";
+    const tags = el("p", "", (c.qty ? c.qty + (c.qty === 1 ? " cópia" : " cópias") + " · " + [...c.decks].join(", ") : "Exemplo para experimentar") + excerptText);
     meta.append(title, tags); article.append(meta);
     const btn = el("button", "song-button", has ? "▶ Ouvir trecho" : "♪ Sem áudio cadastrado");
     btn.type = "button"; btn.disabled = !has; btn.setAttribute("aria-label", "Tocar " + c.name); if (has) btn.dataset.song = norm(c.name);
