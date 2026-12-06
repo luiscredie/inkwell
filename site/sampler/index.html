@@ -14,9 +14,9 @@
 <link rel="preconnect" href="https://s.ytimg.com">
 <link rel="preconnect" href="https://i.ytimg.com">
 <link rel="stylesheet" href="../ui/tokens.css">
-<link rel="stylesheet" href="./sampler.css?v=20261205-duels">
+<link rel="stylesheet" href="./sampler.css?v=20261206-native">
 <script>try{document.documentElement.dataset.theme=localStorage.getItem("inkwell-theme")==="noite"?"noite":"dia"}catch(e){document.documentElement.dataset.theme="dia"}</script>
-<script src="./sampler.js?v=20261205-duels" defer></script>
+<script src="./sampler.js?v=20261206-native" defer></script>
 </head>
 <body>
 <header class="sampler-header">
@@ -28,7 +28,7 @@
 <section class="hero" aria-labelledby="title">
   <p class="eyebrow">INKWELL • SONG SAMPLER</p>
   <h1 id="title">Se a carta é uma música, <em>toque para cantar.</em></h1>
-  <p>Escolha um deck e toque na carta ou no botão para iniciar o trecho. As músicas seguem os tempos mapeados; no iPhone, o YouTube pode exigir tocar no próprio vídeo.</p>
+  <p>Dentro do deck, os primeiros vídeos são preparados antecipadamente. No celular, toque diretamente no ▶ do vídeo para começar com um único gesto, sem saltar a página.</p>
   <div class="filters">
     <label for="deck">Músicas de</label>
     <select id="deck" aria-label="Filtrar músicas por deck"><option value="all">Todos os meus decks</option></select>
@@ -48,9 +48,9 @@
     <button type="button" id="replay">▶ Repetir trecho</button>
     <button type="button" id="save">Salvar meu trecho</button>
   </div></details>
-  <p class="small muted">O tempo padrão de cada música vem dos trechos já mapeados, normalmente entre 4 e 14 segundos. O cronômetro só começa quando o áudio realmente inicia. O YouTube pode exigir interação direta com o player no Safari; para reprodução imediata em qualquer navegador ainda precisamos de MP3s autorizados.</p>
+  <p class="small muted">O tempo padrão de cada música vem dos trechos já mapeados, normalmente entre 4 e 14 segundos. O cronômetro só começa quando o áudio realmente inicia. No celular, o player oficial fica diretamente nas músicas. No desktop, permanece o player compartilhado. A reprodução imediata por MP3 exige arquivos autorizados.</p>
 </section>
-<section class="results" aria-labelledby="resultsTitle"><div class="results-head"><h2 id="resultsTitle">Cartas Song</h2><span id="count" class="muted"></span></div><div id="cards" class="song-grid"></div></section>
+<section class="results" aria-labelledby="resultsTitle"><div class="results-head"><h2 id="resultsTitle">Cartas Song</h2><span id="count" class="muted"></span></div><div id="cards" class="song-grid"></div><button id="moreSongs" class="more-songs" type="button" hidden>Mostrar mais músicas</button></section>
 <footer><span>Inkwell · Lorcana</span><span>Músicas e gravações © seus respectivos titulares. Trechos MP3 são utilizados apenas a partir de fontes autorizadas; outras músicas são tocadas pelo player oficial do YouTube. Pontos de início: <a href="https://duels.ink" rel="noopener">duels.ink</a> e Inkwell (letras sincronizadas do <a href="https://lrclib.net" rel="noopener">LRCLIB</a>). Notificações de direitos: <a href="mailto:inkwell.lorcana@gmail.com?subject=Direitos%20autorais%20-%20Sampler">inkwell.lorcana@gmail.com</a>. O conteúdo pode ser desativado após análise.</span></footer>
 </main>
 </body>
