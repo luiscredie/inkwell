@@ -57,7 +57,7 @@ test("sampler: JavaScript parses, player follows visible official embed, deck li
   const clips = audio.clips || {};
   for (const [key, clip] of Object.entries(clips)) {
     assert.equal(clip.seconds, 3);
-    assert.match(clip.file, /^audio\\/[a-z0-9-]+\\.mp3$/);
+    assert.match(clip.file, /^audio\/[a-z0-9-]+\.mp3$/);
     assert.ok(readFileSync(new URL("../site/sampler/" + clip.file, import.meta.url)).length > 1000, "Missing/empty MP3: " + key);
   }
   assert.match(js, /blocked\.has\(norm\(c\.name\)\)/);
