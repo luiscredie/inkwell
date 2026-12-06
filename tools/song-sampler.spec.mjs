@@ -55,10 +55,12 @@ test("one click on card starts the full mapped excerpt, not 3 seconds", async ({
   await cover.click();
   const result = await page.evaluate(() => ({
     calls: window.__samplerYT.calls.filter(c => c.op === "load"),
+    allCalls: window.__samplerYT.calls.map(c => c.op),
     duration: Number(document.querySelector("#duration").value),
     alertHidden: document.querySelector("#playerAlert").hidden
   }));
   expect(result.calls).toHaveLength(1);
+  expect(result.allCalls).toEqual(["load"]); // no preliminary pause/unmute/setVolume command
   expect(result.calls[0].videoId).toBe("GibiNy4d4gc");
   expect(result.calls[0].startSeconds).toBe(187.2);
   expect(result.calls[0].endSeconds).toBeCloseTo(193.3, 2);
