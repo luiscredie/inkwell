@@ -734,7 +734,7 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","sets":[{"code":"D100"
     "Couldn't load the timeline.": "Não foi possível carregar a linha do tempo.", "Check your connection and try again.": "Confira a internet e tente de novo.", "Try again": "Tentar de novo",
     "Won": "Venceu", "Lost": "Perdeu", "against": "contra", "went first": "começou jogando", "went second": "começou comprando", "Confirm removal": "Confirmar remoção", "Confirm delete": "Confirmar exclusão",
     "My Inkwell": "Meu Inkwell", "Private profile": "Perfil privado", "Cards": "Cartas", "Decks": "Decks", "Friends  ": "Amigos",
-    "Continue": "Continuar", "Get started": "Comece por aqui", "Continue my deck": "Continuar meu deck", "Add my cards": "Cadastrar minhas cartas", "Then {d} shows only what you really lack.": "Assim {d} mostra só o que falta de verdade.", "your deck": "seu deck", "Import or build a deck": "Importar ou montar um deck", "See which of your cards it already uses.": "Veja quais das suas cartas ele já usa.", "{n} cards · see what's missing": "{n} cartas · ver o que falta",
+    "Continue": "Continuar", "Get started": "Comece por aqui", "Continue my deck": "Continuar meu deck", "Add my cards": "Cadastrar minhas cartas", "Then {d} shows only what you really lack.": "Assim {d} mostra só o que falta de verdade.", "your deck": "seu deck", "Import or build a deck": "Importar ou montar um deck", "See which of your cards it already uses.": "Veja quais das suas cartas ele já usa.", "{n} cards · see what's missing": "{n} cartas · ver o que falta", "{n} cards · {m} missing": "{n} cartas · faltam {m}", "{n} cards · complete": "{n} cartas · completo",
     "My collection": "Minha coleção", "{n} cards · scan more": "{n} cartas · escanear mais", "1 card · scan more": "1 carta · escanear mais", "Next event": "Próximo evento",
     "Add my collection": "Cadastrar minha coleção", "Scan your cards or import a list.": "Escaneie suas cartas ou importe uma lista.",
     "Import a deck": "Importar um deck", "Paste a list and see what you're missing.": "Cole uma lista e veja o que falta.",
@@ -1376,7 +1376,19 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","sets":[{"code":"D100"
     const ev = (Array.isArray(marks) ? marks : []).find((m) => m?.snap?.start && Date.parse(m.snap.start) > Date.now() - 6 * 3600e3);
     const tile = (href, ic, title, sub, id, next = false) => `<a class="fy-tile" href="${href}" data-testid="${id}"${next ? " data-next" : ""}><i class="ic i-${ic}"></i><span><b>${esc(title)}</b><span class="small muted" style="display:block">${esc(sub)}</span></span><i class="ic i-chevron-right"></i></a>`;
     const tiles = [];
-    if (deck) tiles.push(tile(`../decks/?deck=${enc(deck.id)}&tab=missing`, "decks", deck.name || Tx("Continue my deck"), Tx("{n} cards · see what's missing", { n: size(deck) }), "keep-deck"));
+    // copies still missing, the Decks rule: by card name across printings, counting every collection of mine
+    const lack = (d) => {
+      const key = (id) => String(IDXC.get(id)?.[1] || id).toLowerCase();
+      const own = new Map(); for (const c of cols || []) for (const [id, v] of Object.entries(c.collection || {})) own.set(key(id), (own.get(key(id)) || 0) + (+v?.n || 0) + (+v?.f || 0));
+      const need = new Map(); for (const [id, q] of Object.entries(d.cards)) need.set(key(id), (need.get(key(id)) || 0) + (+q || 0));
+      let n = 0; for (const [k, q] of need) n += Math.max(0, q - (own.get(k) || 0)); return n;
+    };
+    if (deck) {
+      const m = cards ? lack(deck) : null;
+      const sub = m === null ? Tx("{n} cards · see what's missing", { n: size(deck) })
+        : m ? Tx("{n} cards · {m} missing", { n: size(deck), m }) : Tx("{n} cards · complete", { n: size(deck) });
+      tiles.push(tile(`../decks/?deck=${enc(deck.id)}${m === 0 ? "" : "&tab=missing"}`, "decks", deck.name || Tx("Continue my deck"), sub, "keep-deck"));
+    }
     // the missing half: with a deck and no cards, "what's missing" counts every card; with cards and no deck, nothing uses them yet
     if (deck && !cards) tiles.push(tile("../colecao/", "camera", Tx("Add my cards"), Tx("Then {d} shows only what you really lack.", { d: deck.name || Tx("your deck") }), "keep-add-collection", true));
     if (cards && !deck) tiles.push(tile("../decks/?importar=1", "import", Tx("Import or build a deck"), Tx("See which of your cards it already uses."), "keep-add-deck", true));
