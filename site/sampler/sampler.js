@@ -254,6 +254,9 @@
     $("start").value = t.start; $("duration").value = t.duration;
     $("playerAlert").hidden = true; ytPlaying = false; ytBlocked = false;
     clearTimeout(stopTimer); clearTimeout(hintTimer);
+    hintTimer = setTimeout(() => {
+      if (current && norm(current.name) === norm(c.name) && !ytPlaying) showYoutubeHint();
+    }, 7500);
     try {
       // Avoid a separate unMute/setVolume postMessage before the first play:
       // the click should send the video's play request as directly as possible.
@@ -263,10 +266,7 @@
         yt.loadVideoById({ videoId: v.youtube_id, startSeconds: t.start, endSeconds: t.start + t.duration });
         loadedKey = k;
       }
-    } catch { showYoutubeHint(); return; }
-    hintTimer = setTimeout(() => {
-      if (current && norm(current.name) === norm(c.name) && !ytPlaying) showYoutubeHint();
-    }, 7500);
+    } catch { clearTimeout(hintTimer); showYoutubeHint(); return; }
   }
   function ended() {
     clearTimeout(stopTimer); clearTimeout(hintTimer);
