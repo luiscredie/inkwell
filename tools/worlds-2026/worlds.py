@@ -384,7 +384,8 @@ def collect(fetch=get, prev=None, refresh_all=True) -> dict:
     sources = dict(recon["sources"])
     sources["rph_api"] = dict(name="Play Hub: API do evento (ao vivo)", url=EVENT_URL, api=f"{API}/events/{EVENT_ID}/", type="oficial", fetched_at=t,
                               terms="robots.txt: use=reference, ai-train=no")
-    tour.update(prizes=recon.get("prizes"), watch=recon.get("watch"), brazil_slots=recon.get("brazil_slots"))
+    tour.update(prizes=recon.get("prizes"), watch=recon.get("watch"), brazil_slots=recon.get("brazil_slots"),
+                champion_photo=recon.get("champion_photo"))
     return dict(tournament=tour, players=players, not_in_roster=recon.get("not_in_roster", []), sources=sources,
                 matches=matches, standings_snapshots=snaps)
 
