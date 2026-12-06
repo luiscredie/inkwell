@@ -1,4 +1,4 @@
-# Inkwell Song Sampler — MP3 de três segundos e remoção
+# Inkwell Song Sampler — MP3 com duração por música e remoção
 
 ## Situação
 
@@ -15,7 +15,7 @@ python tools/build_song_clips.py --source-dir /caminho/arquivos-autorizados --on
 python tools/build_song_clips.py --source-dir /caminho/arquivos-autorizados --only "Strength of a Raging Fire"
 ```
 
-O gerador só processa arquivos presentes no diretório indicado. Não faz downloads. Padrão: início do trecho mapeado em `song-sources.json`, que pode diferir de uma gravação alternativa. Para ajustar o ponto inicial do arquivo local, crie `local-cues.json`, por exemplo `{"Circle of Life": 38.5}`, e passe `--cues local-cues.json`. A duração de saída é três segundos; os arquivos vão para `site/sampler/audio/` e são cadastrados em `audio-manifest.json`. Antes de publicar, validar de ouvido início/fim e direitos de uso, em especial da gravação específica.
+O gerador só processa arquivos presentes no diretório indicado. Não faz downloads. Padrão: início do trecho mapeado em `song-sources.json`, que pode diferir de uma gravação alternativa. Para ajustar o ponto inicial do arquivo local, crie `local-cues.json`, por exemplo `{"Circle of Life": 38.5}`, e passe `--cues local-cues.json`. A duração de saída segue cada carta em `song-sources.json` (de 2 a 20 segundos); os arquivos vão para `site/sampler/audio/` e são cadastrados em `audio-manifest.json`. Antes de publicar, validar de ouvido início/fim e direitos de uso, em especial da gravação específica.
 
 `tools/test_build_song_clips.py` cobre normalização, limpeza e segurança dos caminhos, sem baixar material protegido.
 
