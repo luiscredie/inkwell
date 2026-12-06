@@ -56,7 +56,7 @@
   const audioSource = (c) => !mp3Enabled || blocked.has(norm(c.name)) ? null : clips.get(norm(c.name));
   const playable = (c) => !!(audioSource(c) || source(c));
   const cue = (c) => { const v = source(c); const k = norm(c.name); const saved = cues[k] || {}; const num = (n, min, max, fb) => { n = Number(n); return Number.isFinite(n) && n >= min && n <= max ? n : fb; };
-    return { start: num(saved.start, 0, 7200, v?.start || 0), duration: num(saved.duration, 1, 120, v?.duration || 10) }; };   // tenths of a second kept: the excerpts are a few seconds
+    return { start: num(saved.start, 0, 7200, v?.start || 0), duration: 3 }; };   // all Song previews are exactly three seconds
   function deckCards(deck) {
     const raw = deck?.cards;
     const out = [];
@@ -262,13 +262,13 @@
       }
       // Uses edited controls immediately, without persisting.
       const k = norm(current.name);
-      cues[k] = { start: Math.max(0, +$("start").value || 0), duration: Math.min(120, Math.max(1, +$("duration").value || 10)) };
+      cues[k] = { start: Math.max(0, +$("start").value || 0), duration: 3 };
       start(current);
     });
     $("save").addEventListener("click", () => {
       if (!current) return;
       const k = norm(current.name);
-      cues[k] = { start: Math.max(0, +$("start").value || 0), duration: Math.min(120, Math.max(1, +$("duration").value || 10)) };
+      cues[k] = { start: Math.max(0, +$("start").value || 0), duration: 3 };
       try { localStorage.setItem(CUES_KEY, JSON.stringify(cues)); $("save").textContent = "✓ Salvo"; }
       catch { $("save").textContent = "Não foi possível salvar"; }
       setTimeout(() => { $("save").textContent = "Salvar meu trecho"; }, 1700);
