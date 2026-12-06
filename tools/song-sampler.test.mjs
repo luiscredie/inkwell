@@ -69,4 +69,10 @@ test("sampler: JavaScript parses, player follows visible official embed, deck li
   assert.match(js, /v\?\.duration/);
   assert.match(js, /onAutoplayBlocked/);
   assert.match(js, /monitorExcerpt/);
+  assert.match(js, /const nativeMode =/);
+  assert.match(js, /frame\.loading = requestedDeck/);
+  assert.match(js, /youtube-nocookie\.com\/embed\//);
+  assert.match(js, /if \(!nativeMode\) loadApi\(\)/);
+  assert.match(html, /id="moreSongs"/);
+  assert.doesNotMatch(js, /\.scrollIntoView\?\.\(/);
 });
