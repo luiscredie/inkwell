@@ -108,7 +108,7 @@
     const tags = el("p", "", c.qty ? c.qty + (c.qty === 1 ? " cópia" : " cópias") + " · " + [...c.decks].join(", ") : "Exemplo para experimentar");
     meta.append(title, tags); article.append(meta);
     const btn = el("button", "song-button", has ? "▶ Ouvir trecho" : "♪ Sem áudio cadastrado");
-    btn.type = "button"; btn.disabled = !has; btn.setAttribute("aria-label", "Tocar " + c.name);
+    btn.type = "button"; btn.disabled = !has; btn.setAttribute("aria-label", "Tocar " + c.name); if (has) btn.dataset.song = norm(c.name);
     if (has) btn.addEventListener("click", () => play(c));
     article.append(btn);
     if (!has) article.append(el("span", "missing", "Fonte oficial ainda não vinculada"));
@@ -129,6 +129,7 @@
       for (const c of visible) fragment.append(tile(c));
       grid.append(fragment);
     }
+    paintButtons();
     const playable = songs.filter(c => source(c)).length;
     $("count").textContent = visible.length + " músicas · " + playable + " com áudio";
     $("status").textContent = loadError || (!signedIn
@@ -136,36 +137,52 @@
       : !profiles.length ? "Nenhum deck salvo. Experimente as músicas de exemplo ou crie um deck."
       : "Seus decks: " + profiles.length + " · músicas tocáveis: " + playable + "/" + songs.length + ".");
   }
-  function putVideo(c) {
-    const v = source(c);
+  // One YouTube player for the page, made as soon as the page opens (the official IFrame API, no download or copy of
+  // the audio). A tap on a song loads its video at the excerpt's start and stops at its end, inside the tap itself, so
+  // the browser lets it play with sound (a player made after the tap, as before, was blocked on phones). No new window.
+  let yt = null, ytReady = false, pending = null, stopTimer = 0;
+  function loadApi() {
+    if (window.YT?.Player) return makePlayer();
+    window.onYouTubeIframeAPIReady = makePlayer;
+    const s = document.createElement("script"); s.src = "https://www.youtube.com/iframe_api"; s.async = true; document.head.append(s);
+  }
+  function makePlayer() {
+    const host = el("div"); host.id = "ytHost"; $("yt").replaceChildren(host);
+    yt = new YT.Player("ytHost", { host: "https://www.youtube-nocookie.com", width: "100%", height: "100%",
+      playerVars: { playsinline: 1, controls: 1, rel: 0, iv_load_policy: 3, fs: 0, origin: location.origin },
+      events: { onReady: () => { ytReady = true; if (pending) { const p = pending; pending = null; start(p); } },
+        onStateChange: (e) => { if (e.data === YT.PlayerState.ENDED) ended(); },
+        onError: () => { $("nowVideo").textContent = "Este vídeo não pode tocar aqui. Tente outra música."; ended(); } } });
+  }
+  function start(c) {
+    const v = source(c), t = cue(c);
     if (!v || !/^[a-zA-Z0-9_-]{11}$/.test(v.youtube_id)) return;
-    const t = cue(c);
     $("start").value = t.start; $("duration").value = t.duration;
-    const frame = document.createElement("iframe");
-    frame.title = c.name + " — vídeo do YouTube";
-    frame.allow = "autoplay; encrypted-media; picture-in-picture";
-    frame.allowFullscreen = true;
-    frame.referrerPolicy = "strict-origin-when-cross-origin";
-    const params = new URLSearchParams({ autoplay: "1", controls: "1", playsinline: "1", rel: "0",
-      start: String(t.start), end: String(t.start + t.duration), origin: location.origin });
-    frame.src = "https://www.youtube.com/embed/" + v.youtube_id + "?" + params;
-    $("yt").replaceChildren(frame); // Ao trocar a música, o iframe anterior é removido e para de tocar.
-    $("youtubeLink").href = "https://www.youtube.com/watch?v=" + v.youtube_id + "&t=" + t.start + "s";
+    if (!ytReady) { pending = c; return; }
+    yt.unMute(); yt.setVolume(100);
+    yt.loadVideoById({ videoId: v.youtube_id, startSeconds: t.start, endSeconds: t.start + t.duration });
+    clearTimeout(stopTimer); stopTimer = setTimeout(() => { try { yt.pauseVideo(); } catch {} ended(); }, (t.duration + 1.5) * 1000);
+  }
+  function ended() { clearTimeout(stopTimer); current = null; paintButtons(); }
+  function paintButtons() {
+    for (const b of document.querySelectorAll(".song-button[data-song]")) {
+      const on = current && b.dataset.song === norm(current.name);
+      b.textContent = on ? "■ Parar" : "▶ Ouvir trecho"; b.setAttribute("aria-pressed", on ? "true" : "false");
+    }
   }
   function play(c) {
     if (!source(c)) return;
+    if (current && norm(current.name) === norm(c.name)) { stop(); return; }   // the same button again: stop
     current = c;
     const v = source(c);
     $("nowTitle").textContent = c.name;
     $("nowVideo").textContent = v.video + " · " + v.channel;
-    $("playerSection").hidden = false;
-    putVideo(c);
-    $("playerSection").scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "instant" : "smooth" });
+    start(c); paintButtons();
   }
   function stop() {
-    current = null;
-    $("yt").replaceChildren();
-    $("playerSection").hidden = true;
+    clearTimeout(stopTimer);
+    try { yt?.pauseVideo(); } catch {}
+    current = null; paintButtons();
   }
   async function init() {
     $("stop").addEventListener("click", stop);
@@ -176,7 +193,7 @@
       // Uses edited controls immediately, without persisting.
       const k = norm(current.name);
       cues[k] = { start: sec($("start").value, 0, 7200, 0), duration: sec($("duration").value, 5, 120, 30) };
-      putVideo(current);
+      start(current);
     });
     $("save").addEventListener("click", () => {
       if (!current) return;
@@ -186,7 +203,8 @@
       catch { $("save").textContent = "Não foi possível salvar"; }
       setTimeout(() => { $("save").textContent = "Salvar meu trecho"; }, 1700);
     });
-    addEventListener("pagehide", () => $("yt").replaceChildren());
+    addEventListener("pagehide", () => { try { yt?.stopVideo(); } catch {} });
+    loadApi();
     try {
       const [cardsResp, sourcesResp, deckResult] = await Promise.all([
         fetch("./song-cards.json").then(r => { if (!r.ok) throw Error("cartas indisponíveis"); return r.json(); }),

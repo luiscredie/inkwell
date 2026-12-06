@@ -40,8 +40,11 @@ test("sampler: JavaScript parses, player follows visible official embed, deck li
   assert.doesNotThrow(() => new vm.Script(js));
   assert.match(js, /inkwell_profiles\?select=profile,updated_at,decks:data->decks/);
   assert.match(js, /card\.name/);
-  assert.match(js, /youtube\.com\/embed/);
+  assert.match(js, /youtube\.com\/iframe_api/);
+  assert.match(js, /loadVideoById\(\{ videoId: v\.youtube_id, startSeconds: t\.start, endSeconds: t\.start \+ t\.duration \}\)/);
+  assert.doesNotMatch(html, /target="_blank"/);
   assert.match(html, /frame-src https:\/\/www\.youtube\.com/);
+  assert.match(html, /script-src [^;]*https:\/\/www\.youtube\.com/);
   assert.match(html, /id="yt"/);
   assert.match(html, /id="stop"/);
   assert.match(decks, /data-testid="decks-song-sampler"/);
