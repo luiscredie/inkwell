@@ -1640,6 +1640,12 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","sets":[{"code":"D100"
       <div id="tabBody" role="tabpanel">${tab === "analysis" ? analysis(d, m) : tab === "fit" ? fitTab() : tab === "missing" ? missingTab(d, m) : tab === "games" ? gamesTab(d, m) : tab === "plan" ? planTab(d) : tab === "gala" ? galaTab(d, m) : listTab(d, m)}</div>
       ${overview(d, m)}`;
     $("back").onclick = (e) => { e.preventDefault(); go(null); };
+    // Handoff is same-tab, short-lived and contains only the deck's card counts.
+    // It lets the Song page paint and pre-load a few embeds without another account round-trip.
+    $("app").querySelector('[data-testid="deck-song-sampler"]')?.addEventListener("click", () => {
+      try { sessionStorage.setItem("inkwell-sampler-deck-handoff-v1",
+        JSON.stringify({ id: d.id, name: d.name, cards: d.cards, at: Date.now() })); } catch {}
+    });
     $("toColl")?.addEventListener("click", (e) => openDeckToColl(d, e.currentTarget));
     $("app").querySelectorAll("[data-prep-tab]").forEach((b) => b.onclick = () => go(d.id, b.dataset.prepTab));
     $("app").querySelector("[data-prep-clear]")?.addEventListener("click", (e) => { setEvDeck(e.currentTarget.dataset.prepClear, null); render(); });

@@ -12,6 +12,25 @@
   const byId = new Map(), byName = new Map(), videos = new Map(), clips = new Map(), blocked = new Set();
   let mp3Enabled = true;
   let profiles = [], current = null, songs = [], signedIn = false, loadError = "", cues = {}, oldCues = {};
+  // Touch: only an actual tap inside the official YouTube iframe is reliable.
+  // A cross-origin iframe may reject an external playVideo command on Safari.
+  const nativeMode = ("ontouchstart" in window || navigator.maxTouchPoints > 0) &&
+    (window.matchMedia("(pointer: coarse)").matches || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent));
+  const requestedDeck = new URLSearchParams(location.search).get("deck");
+  const HANDOFF_KEY = "inkwell-sampler-deck-handoff-v1";
+  const handoff = (() => {
+    if (!requestedDeck) return null;
+    try {
+      const x = JSON.parse(sessionStorage.getItem(HANDOFF_KEY) || "null");
+      if (!x || x.id !== requestedDeck || !x.cards || typeof x.cards !== "object" ||
+          !Number.isFinite(x.at) || Math.abs(Date.now() - x.at) > 90000) return null;
+      return { id: String(x.id), name: String(x.name || "Deck"), cards: x.cards,
+        profile: "principal", key: "handoff:" + x.id };
+    } catch { return null; }
+  })();
+  const PAGE_SIZE = nativeMode ? 8 : Number.POSITIVE_INFINITY;
+  let shown = PAGE_SIZE;
+  if (nativeMode) document.documentElement.classList.add("sampler-native");
   const norm = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s*\([^)]*\)\s*$/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   const sec = (n, min, max, fallback) => { n = Number(n); return Number.isFinite(n) && n >= min && n <= max ? Math.floor(n) : fallback; };
   const session = () => { try { return JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); } catch { return null; } };
@@ -90,7 +109,7 @@
       }
     }
     // Sem conta ou sem decks: demonstração das fontes existentes, não se faz passar por deck salvo.
-    if (!profiles.length) {
+    if (!profiles.length && !requestedDeck) {
       for (const key of new Set([...videos.keys(), ...clips.keys()])) {
         if (blocked.has(key)) continue;
         const card = byName.get(key);
@@ -105,14 +124,17 @@
     if (text != null) n.textContent = String(text);
     return n;
   }
-  function tile(c) {
+  function tile(c, position = 0) {
     const has = playable(c);
     const article = el("article", "song-tile"); article.dataset.ink = c.ink || "";
     const ink = el("div", "ink-line"); article.append(ink);
-    const art = el("button", "art song-cover"), img = el("img");
-    art.type = "button"; art.setAttribute("aria-label", "Tocar " + c.name);
-    art.disabled = !has;
-    if (has) { art.dataset.song = norm(c.name); art.addEventListener("click", () => play(c)); }
+    const native = nativeMode && !!source(c) && !audioSource(c);
+    const art = el(native ? "div" : "button", "art song-cover"), img = el("img");
+    if (!native) {
+      art.type = "button"; art.setAttribute("aria-label", "Tocar " + c.name);
+      art.disabled = !has;
+      if (has) { art.dataset.song = norm(c.name); art.addEventListener("click", () => play(c)); }
+    } else article.classList.add("native-song");
     img.loading = "lazy"; img.alt = "Carta " + c.name;
     img.src = "../lorcana-card-images/" + String(c.image || "").split("/").map(encodeURIComponent).join("/");
     img.onerror = () => { img.hidden = true; };
@@ -124,12 +146,28 @@
     const excerptText = excerptSeconds ? " · " + Number(excerptSeconds).toLocaleString("pt-BR") + "s" : "";
     const tags = el("p", "", (c.qty ? c.qty + (c.qty === 1 ? " cópia" : " cópias") + " · " + [...c.decks].join(", ") : "Exemplo para experimentar") + excerptText);
     meta.append(title, tags); article.append(meta);
-    const btn = el("button", "song-button", has ? "▶ Ouvir trecho" : "♪ Sem áudio cadastrado");
-    btn.type = "button"; btn.disabled = !has; btn.setAttribute("aria-label", "Tocar " + c.name); if (has) btn.dataset.song = norm(c.name);
-    if (has) btn.addEventListener("click", () => play(c));
-    // No pointerdown pre-cue on touch: cueVideoById has to fetch first and races the tap.
-    // The click itself starts loadVideoById, rather than relying on a second gesture.
-    article.append(btn);
+    if (native) {
+      const v = source(c), t = cue(c);
+      const start = Math.max(0, Math.floor(t.start));
+      const end = Math.max(start + 2, Math.ceil(t.start + t.duration));
+      const frame = el("iframe");
+      // Preload the first 3 videos on a deck's Song page (usually a short playlist).
+      // Other videos lazy-load to avoid flooding iPhone with many large YouTube embeds.
+      frame.loading = requestedDeck && position < 3 ? "eager" : "lazy";
+      frame.title = "Tocar " + c.name + " no player oficial do YouTube";
+      frame.referrerPolicy = "strict-origin-when-cross-origin";
+      frame.allow = "autoplay; encrypted-media; picture-in-picture";
+      frame.allowFullscreen = true;
+      frame.src = "https://www.youtube-nocookie.com/embed/" + v.youtube_id +
+        "?controls=1&playsinline=1&rel=0&start=" + start + "&end=" + end;
+      const panel = el("div", "native-video"); panel.append(frame); article.append(panel);
+      article.append(el("span", "native-hint", "▶ Toque uma vez no vídeo para ouvir"));
+    } else {
+      const btn = el("button", "song-button", has ? "▶ Ouvir trecho" : "♪ Sem áudio cadastrado");
+      btn.type = "button"; btn.disabled = !has; btn.setAttribute("aria-label", "Tocar " + c.name); if (has) btn.dataset.song = norm(c.name);
+      if (has) btn.addEventListener("click", () => play(c));
+      article.append(btn);
+    }
     if (!has) article.append(el("span", "missing", "Fonte oficial ainda não vinculada"));
     return article;
   }
@@ -145,9 +183,14 @@
       grid.append(empty);
     } else {
       const fragment = document.createDocumentFragment();
-      for (const c of visible) fragment.append(tile(c));
+      for (const [i, c] of visible.slice(0, shown).entries()) {
+        fragment.append(tile(c, i));
+      }
       grid.append(fragment);
     }
+    const more = $("moreSongs");
+    more.hidden = !nativeMode || visible.length <= shown;
+    if (!more.hidden) more.textContent = "Mostrar mais músicas (" + (visible.length - shown) + ")";
     paintButtons();
     const count = songs.filter(c => playable(c)).length;
     $("count").textContent = visible.length + " músicas · " + count + " com áudio";
@@ -234,7 +277,7 @@
     $("playerAlert").hidden = false;
     $("playerAlert").textContent = "O YouTube bloqueou a reprodução pelo botão da carta neste navegador. Toque em ▶ diretamente no vídeo abaixo.";
     paintButtons();
-    $("playerSection").scrollIntoView?.({ block: "center", behavior: "smooth" });
+    // Do not scroll the page when the player rejects autoplay.
   }
   function monitorExcerpt() {
     clearTimeout(stopTimer);
@@ -310,7 +353,7 @@
       $("nowVideo").textContent = [v.video, v.channel].filter(Boolean).join(" · ") + (v.source ? " · trecho: " + v.source : "") + " · © Disney / titulares da música e da gravação";
       // Keep the IFrame API call inside the original click before any scrolling.
       start(c);
-      $("playerSection").scrollIntoView?.({ block: "start", behavior: "smooth" });
+      // Keep scroll position stable after the user taps a Song.
     }
     paintButtons();
   }
@@ -326,7 +369,21 @@
   async function init() {
     $("stop").addEventListener("click", stop);
     $("deck").addEventListener("change", render);
-    $("search").addEventListener("input", render);
+    $("search").addEventListener("input", () => { shown = PAGE_SIZE; render(); });
+    $("moreSongs").addEventListener("click", () => {
+      // Append only new players. Re-rendering would destroy the already preloaded iframes
+      // and could stop a song that is currently playing.
+      const q = norm($("search").value);
+      const visible = songs.filter(c => !q || norm(c.name).includes(q));
+      const next = Math.min(visible.length, shown + PAGE_SIZE);
+      const fragment = document.createDocumentFragment();
+      for (let i = shown; i < next; i++) fragment.append(tile(visible[i], i));
+      $("cards").append(fragment);
+      shown = next;
+      const more = $("moreSongs");
+      more.hidden = shown >= visible.length;
+      if (!more.hidden) more.textContent = "Mostrar mais músicas (" + (visible.length - shown) + ")";
+    });
     $("replay").addEventListener("click", () => {
       if (!current) return;
       if (audioSource(current)) {
@@ -348,13 +405,13 @@
       setTimeout(() => { $("save").textContent = "Salvar meu trecho"; }, 1700);
     });
     addEventListener("pagehide", () => { try { yt?.stopVideo(); } catch {} mp3?.pause(); });
-    loadApi();
+    if (!nativeMode) loadApi();
     try {
-      const [cardsResp, sourcesResp, audioManifest, deckResult] = await Promise.all([
+      const deckTask = getDecks().catch(err => { loadError = err.message; return { signedIn:false, decks:[] }; });
+      const [cardsResp, sourcesResp, audioManifest] = await Promise.all([
         fetch("./song-cards.json").then(r => { if (!r.ok) throw Error("cartas indisponíveis"); return r.json(); }),
         fetch("./song-sources.json").then(r => { if (!r.ok) throw Error("vídeos indisponíveis"); return r.json(); }),
-        fetch("./audio-manifest.json", { cache: "no-store" }).then(r => { if (!r.ok) throw Error("configuração de áudio indisponível"); return r.json(); }),
-        getDecks().catch(err => { loadError = err.message; return { signedIn:false, decks:[] }; })
+        fetch("./audio-manifest.json", { cache: "no-store" }).then(r => { if (!r.ok) throw Error("configuração de áudio indisponível"); return r.json(); })
       ]);
       for (const c of cardsResp.cards || []) { byId.set(String(c.id), c); const k = norm(c.name); if (!byName.has(k) || /^LOR\d+/.test(c.set)) byName.set(k,c); }
       for (const v of sourcesResp.sources || []) if (/^[a-zA-Z0-9_-]{11}$/.test(v.youtube_id)) videos.set(norm(v.card), v);
@@ -365,18 +422,38 @@
       for (const [key, entry] of Object.entries(audioManifest.clips || {})) {
         if (entry && /^audio\/[a-z0-9-]+\.mp3$/.test(entry.file || "") && Number.isFinite(Number(entry.seconds)) && Number(entry.seconds) >= 2 && Number(entry.seconds) <= 20) clips.set(norm(key), entry);
       }
-      profiles = deckResult.decks || []; signedIn = deckResult.signedIn;
+      // General catalogue should be interactive without waiting for Supabase.
+      // Deck navigation can use a same-tab handoff from Decks so its first videos
+      // are preloaded before the account query finishes.
       const select = $("deck");
+      if (handoff) {
+        profiles = [handoff]; signedIn = true;
+        const quickOption = el("option", "", handoff.name + " · deck");
+        quickOption.value = handoff.key; select.append(quickOption); select.value = handoff.key;
+        render();
+      } else if (!requestedDeck) render();
+      const deckResult = await deckTask;
+      const fresh = deckResult.decks || [];
+      const sameDeck = !!handoff && !!deckResult.signedIn &&
+        fresh.some(d => d.id === handoff.id && d.name === handoff.name &&
+          JSON.stringify(d.cards) === JSON.stringify(handoff.cards));
+      const unchangedCatalogue = !requestedDeck && !fresh.length;
+      profiles = fresh; signedIn = deckResult.signedIn;
+      select.replaceChildren();
+      const all = el("option", "", "Todos os meus decks"); all.value = "all"; select.append(all);
       for (const d of profiles) {
         const option = el("option", "", (d.name || "Deck sem nome") + " · " + d.profile);
         option.value = d.key; select.append(option);
       }
-      const requested = new URLSearchParams(location.search).get("deck");
-      if (requested) {
-        const wanted = profiles.find(d => d.id === requested || d.key === requested);
+      if (requestedDeck) {
+        const wanted = profiles.find(d => d.id === requestedDeck || d.key === requestedDeck);
         if (wanted) select.value = wanted.key;
       }
-      render();
+      // Do not destroy iframes which are already buffering or playing.
+      if (!sameDeck && !unchangedCatalogue) render();
+      else $("status").textContent = requestedDeck
+        ? "Músicas do deck pré-carregadas · " + songs.filter(c => playable(c)).length + " disponíveis"
+        : "Prévia: " + songs.length + " músicas. Para filtrar pelos decks, entre em Decks.";
     } catch(e) { $("status").textContent = "Falha ao abrir sampler: " + (e?.message || e); }
   }
   init();

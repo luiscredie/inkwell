@@ -7,3 +7,17 @@
 .song-cover:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
 .player-alert[hidden]{display:none}
 .player-alert{padding:11px 14px;background:var(--surface-2);border:1px solid var(--line-strong);border-radius:10px;margin:12px 0;font-weight:650;font-size:.89rem}
+
+/* Mobile: native YouTube play control is the only interaction. No jumping to the top player. */
+.sampler-native #playerSection{display:none}
+.sampler-native .song-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px}
+.sampler-native .native-song{display:grid;grid-template-columns:78px minmax(0,1fr);grid-template-rows:auto auto auto;align-items:start}
+.sampler-native .native-song .ink-line{grid-column:1/-1}
+.sampler-native .native-song .art{grid-column:1;grid-row:2;height:108px;aspect-ratio:auto;margin:8px 0 4px 8px;border-radius:6px}
+.sampler-native .native-song .song-meta{grid-column:2;grid-row:2;padding:14px 10px 4px;min-width:0}
+.sampler-native .native-video{grid-column:1/-1;grid-row:3;aspect-ratio:16/9;background:#070707;margin:7px 8px 0;border-radius:10px;overflow:hidden;min-height:200px}
+.sampler-native .native-video iframe{display:block;width:100%;height:100%;min-height:200px;border:0}
+.sampler-native .native-hint{grid-column:1/-1;display:block;font-size:.79rem;font-weight:700;color:var(--text-2);padding:9px 12px 12px}
+.more-songs{display:block;width:100%;max-width:370px;margin:18px auto;padding:12px 18px;background:var(--surface-2);border:1px solid var(--line-strong);border-radius:12px;color:var(--text);font-weight:700}
+.more-songs[hidden]{display:none}
+@media(max-width:600px){.sampler-native .song-grid{grid-template-columns:1fr;gap:12px}}
