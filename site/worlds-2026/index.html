@@ -49,6 +49,23 @@ html[data-theme="dia"] .w-step.done b{color:#1c7a4f}
 .w-tabs::-webkit-scrollbar{display:none}
 .w-tabs button{flex:none;border:1px solid var(--line);background:var(--surface-1);color:var(--text);border-radius:var(--r-pill);padding:0 16px;font:700 var(--fs-small) var(--font);min-height:40px;cursor:pointer}
 .w-tabs button[aria-selected=true]{background:var(--accent);color:var(--on-accent);border-color:var(--accent);box-shadow:var(--glow)}
+.w-champ{position:relative;overflow:hidden;border-radius:var(--r-xl);padding:var(--sp-5);color:#fff;margin-bottom:var(--sp-4);isolation:isolate;box-shadow:var(--e2);
+  background:radial-gradient(520px 300px at 85% -10%,rgba(246,219,149,.55),transparent 62%),radial-gradient(600px 320px at -10% 110%,rgba(167,126,224,.45),transparent 60%),linear-gradient(160deg,#2a1f08 0%,#1b1840 55%,#13102a 100%)}
+.w-champ[hidden]{display:none}
+.w-champ .w-eyebrow{color:#f6db95}
+.w-champ h2{font:800 clamp(1.9rem,7vw,3.4rem)/1.02 var(--display);letter-spacing:-.03em;margin:var(--sp-2) 0 var(--sp-1);text-wrap:balance}
+.w-champ h2 em{font-style:normal;background:linear-gradient(90deg,#fff3cf,#ecc061 50%,#f6db95);-webkit-background-clip:text;background-clip:text;color:transparent}
+.w-champ .who{color:#e8e2ff;margin:0 0 var(--sp-3)}
+.w-champ-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--sp-4)}
+.w-champ-photo{margin:0}.w-champ-photo img{display:block;width:100%;max-height:420px;object-fit:cover;border-radius:var(--r-lg);border:2px solid rgba(246,219,149,.6)}
+.w-champ-photo figcaption{font-size:var(--fs-micro);color:#cfc8ee;margin-top:4px}
+.w-champ-deck{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);border-radius:var(--r-lg);padding:var(--sp-3) var(--sp-4);color:#fff}
+.w-champ-deck .w-h3,.w-champ-deck .muted,.w-champ-deck .small{color:#e3ddfb}
+.w-champ-deck table.w-deck td{color:#fff;border-color:rgba(255,255,255,.12)}
+.w-champ .btn:not(.primary){background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.22);color:#fff}
+.w-champ .w-curve span,.w-champ .w-curve b{color:#f3efff}
+.w-champ-trophy{position:absolute;right:-30px;top:-30px;font-size:180px;opacity:.12;transform:rotate(12deg);z-index:-1;line-height:1}
+@media (min-width:860px){.w-champ-grid.has-photo{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}}
 .w-card{background:var(--surface-1);border-radius:var(--r-lg);box-shadow:var(--e1);padding:var(--sp-4);min-width:0}
 .w-h2{font:800 var(--fs-h2)/1.25 var(--display);letter-spacing:-.01em;margin:0 0 var(--sp-3);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .w-h2 .w-badge{font-family:var(--font)}
@@ -156,6 +173,7 @@ footer.w-foot b{font:800 var(--fs-small) var(--display);color:var(--text)}
   </div>
 </div></header>
 <div class="w-page">
+<section class="w-champ" id="champ" aria-labelledby="champT" hidden></section>
 <section class="w-hero" aria-labelledby="wT">
   <div class="w-eyebrow"><img src="../ink/logo-coin.png" alt="">Inkwell Worlds 2026</div>
   <h1 id="wT">O <em>Mundial</em> de Disney Lorcana, em português</h1>
@@ -919,11 +937,46 @@ function vFontes(){
    ${(D.not_in_roster || []).length ? `<section class="w-card"><h2 class="w-h2">Na lista histórica, fora do roster</h2>${D.not_in_roster.map(x => `<p class="small">${esc(x.historical_name)} — ${esc(x.qualification.events.join(", "))}. ${esc(x.note)}</p>`).join("")}</section>` : ""}`;
 }
 
+// ------------------------------------------------------------------ Campeão
+// The champion comes only from the Play Hub: the last round of the last phase, complete, with a single decided match.
+// Photo only when the tournament data carries one with its credit (champion_photo: {src, credit, credit_url}).
+function championInfo(){
+  const ph = phases().slice().sort((a, b) => b.order - a.order)[0]; if (!ph) return null;
+  const last = (ph.rounds || []).slice().sort((a, b) => b.number - a.number)[0]; if (!last) return null;
+  if (last.status !== "COMPLETE" && ph.status !== "COMPLETE") return null;
+  const ms = (D.matches || []).filter(m => m.phase === ph.order && m.round === last.number && !m.bye);
+  if (!ms.length || ms.some(m => m.status !== "COMPLETE")) return null;
+  // the final may come as one match or as one match per format between the same two players
+  const ids = [...new Set(ms.flatMap(m => m.players.map(x => x.id)))]; if (ids.length !== 2) return null;
+  const wins = Object.fromEntries(ids.map(i => [i, ms.filter(m => !m.draw && m.winner === i).length]));
+  if (wins[ids[0]] === wins[ids[1]]) return null;
+  const id = wins[ids[0]] > wins[ids[1]] ? ids[0] : ids[1], loser = ids.find(i => i !== id);
+  const score = ms.length === 1 ? (ms[0].players[0].id === id ? ms[0].score : (ms[0].score || []).slice().reverse()) : [wins[id], wins[loser]];
+  return { id, loser, score };
+}
+function vChamp(){
+  const c = championInfo(); if (!c) return "";
+  const p = pById(c.id) || { nickname: pname(c.id) }, name = pname(c.id), dk = deckOf(c.id);
+  const ph = (D.tournament || {}).champion_photo || (EMBED.tournament || {}).champion_photo;
+  const photo = ph?.src ? `<figure class="w-champ-photo"><img src="${esc(ph.src)}" alt="${esc(name)}, campeão mundial de Disney Lorcana 2026" loading="eager">${ph.credit ? `<figcaption>Foto: ${ph.credit_url ? `<a href="${esc(ph.credit_url)}" target="_blank" rel="noopener" style="color:inherit">${esc(ph.credit)}</a>` : esc(ph.credit)}</figcaption>` : ""}</figure>` : "";
+  const deck = dk ? `<div class="w-champ-deck"><h3 class="w-h3" style="margin-top:0">O deck campeão (Core) · ${esc(dk.archetype)}</h3>
+     <div class="small">${inks(dk.inks)} ${esc(dk.inks.map(i => INK[i] || i).join(" / "))} · ${dk.cards.reduce((a, x) => a + x.q, 0)} cartas · lista publicada antes do evento</div>
+     ${deckBody(dk)}
+     <div class="w-ctas" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px"><button class="btn primary" data-deck="${dk.hash}" data-pid="${c.id}">Ver e copiar a lista</button><a class="btn" href="../decks/">Montar no Inkwell</a></div></div>` : "";
+  return `<span class="w-champ-trophy" aria-hidden="true">🏆</span>
+   <div class="w-eyebrow"><img src="../ink/logo-coin.png" alt="">Campeão Mundial de Disney Lorcana 2026</div>
+   <h2 id="champT">Parabéns, <em>${esc(name)}</em>!</h2>
+   <p class="who">${esc(p.nickname || "")}${p.country ? " · " + esc(countryTxt(p)) : ""} · venceu a final contra <button class="w-link" data-p="${c.loser}" style="all:unset;cursor:pointer;text-decoration:underline">${esc(pname(c.loser))}</button>${c.score ? ` por ${c.score.join(" a ")}` : ""}.</p>
+   <div class="w-champ-grid ${photo ? "has-photo" : ""}">${photo}${deck}</div>`;
+}
+
 // ------------------------------------------------------------------ montagem
 const VIEWS = {agora: vAgora, class: vClass, conf: vConf, jog: vJog, decks: vDecks, br: vBr, fan: vFan, fontes: vFontes};
 function render(){
   if (!VIEWS[TAB]) TAB = "agora";
   header();
+  const ch = document.getElementById("champ");
+  if (ch) { let h = ""; try { h = vChamp(); } catch (e) { console.error(e); } if (h) { if (ch.dataset.k !== h.length + "") { ch.innerHTML = h; ch.dataset.k = h.length + ""; } ch.hidden = false; } else ch.hidden = true; }
   document.querySelectorAll("nav.w-tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.t === TAB));
   const v = document.getElementById("view");
   try { v.innerHTML = VIEWS[TAB](); } catch (e) { v.innerHTML = `<div class="w-empty">Não foi possível montar esta seção.</div>`; console.error(e); }
@@ -955,12 +1008,16 @@ document.getElementById("view").addEventListener("input", e => {
 document.getElementById("dlg").addEventListener("click", e => { const d = e.currentTarget; if (e.target === d) d.close();
   const cp = e.target.closest("#dkCopy"); if (cp) { copyText(cp.dataset.copy).then(ok => { const m = document.getElementById("dkCopied"); if (m) m.textContent = ok ? "Lista copiada. Cole no seu construtor de decks." : "Não deu para copiar; selecione a lista abaixo."; }); return; }
   const dk = e.target.closest("[data-deck]"); if (dk) { openDeck(dk.dataset.deck, dk.dataset.pid ? +dk.dataset.pid : null); return; } const p = e.target.closest("[data-p]"); if (p) openPlayer(+p.dataset.p); });
+document.getElementById("champ").addEventListener("click", e => {
+  const dk = e.target.closest("[data-deck]"); if (dk) { openDeck(dk.dataset.deck, dk.dataset.pid ? +dk.dataset.pid : null); return; }
+  const p = e.target.closest("[data-p]"); if (p) openPlayer(+p.dataset.p);
+});
 document.getElementById("dlgX").addEventListener("click", () => document.getElementById("dlg").close());
 window.addEventListener("hashchange", () => { TAB = location.hash.slice(1) || "agora"; render(); });
 
 function keepStatic(j){
   const et = EMBED.tournament || {}, jt = j.tournament || (j.tournament = {});
-  for (const k of ["prizes", "watch", "brazil_slots"]) if (jt[k] == null && et[k] != null) jt[k] = et[k];
+  for (const k of ["prizes", "watch", "brazil_slots", "champion_photo"]) if (jt[k] == null && et[k] != null) jt[k] = et[k];
   const cn = Object.fromEntries((EMBED.players || []).map(p => [p.id, p.community_name]));
   const ep = Object.fromEntries((EMBED.players || []).map(p => [p.id, p]));
   (j.players || []).forEach(p => {
