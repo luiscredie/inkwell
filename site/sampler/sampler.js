@@ -255,7 +255,8 @@
     $("playerAlert").hidden = true; ytPlaying = false; ytBlocked = false;
     clearTimeout(stopTimer); clearTimeout(hintTimer);
     try {
-      yt.unMute(); yt.setVolume(100);
+      // Avoid a separate unMute/setVolume postMessage before the first play:
+      // the click should send the video's play request as directly as possible.
       if (k === loadedKey) { yt.seekTo(t.start, true); yt.playVideo(); }
       else {
         // One tap -> direct load, without an asynchronous cue on pointerdown.
@@ -312,7 +313,8 @@
   }
   function stop() {
     clearTimeout(stopTimer); clearTimeout(hintTimer);
-    try { yt?.pauseVideo(); } catch {}
+    // Never send pauseVideo on the very first tap, before any video has played.
+    if (current && !audioSource(current)) { try { yt?.pauseVideo(); } catch {} }
     if (mp3) { mp3.pause(); try { mp3.currentTime = 0; } catch {} }
     ytPlaying = false; ytBlocked = false;
     $("playerAlert").hidden = true;
