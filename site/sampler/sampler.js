@@ -306,8 +306,9 @@
       $("yt").hidden = false;
       $("playerSection").querySelector("details").hidden = false;
       $("nowVideo").textContent = [v.video, v.channel].filter(Boolean).join(" · ") + (v.source ? " · trecho: " + v.source : "") + " · © Disney / titulares da música e da gravação";
-      $("playerSection").scrollIntoView?.({ block: "start", behavior: "smooth" });
+      // Keep the IFrame API call inside the original click before any scrolling.
       start(c);
+      $("playerSection").scrollIntoView?.({ block: "start", behavior: "smooth" });
     }
     paintButtons();
   }
