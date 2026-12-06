@@ -113,7 +113,7 @@
     if (text != null) n.textContent = String(text);
     return n;
   }
-  function tile(c) {
+  function tile(c, position = 0) {
     const has = playable(c);
     const article = el("article", "song-tile"); article.dataset.ink = c.ink || "";
     const ink = el("div", "ink-line"); article.append(ink);
@@ -142,7 +142,7 @@
       const frame = el("iframe");
       // Preload the first 3 videos on a deck's Song page (usually a short playlist).
       // Other videos lazy-load to avoid flooding iPhone with many large YouTube embeds.
-      frame.loading = requestedDeck && article.dataset.eager === "true" ? "eager" : "lazy";
+      frame.loading = requestedDeck && position < 3 ? "eager" : "lazy";
       frame.title = "Tocar " + c.name + " no player oficial do YouTube";
       frame.referrerPolicy = "strict-origin-when-cross-origin";
       frame.allow = "autoplay; encrypted-media; picture-in-picture";
@@ -173,12 +173,7 @@
     } else {
       const fragment = document.createDocumentFragment();
       for (const [i, c] of visible.slice(0, shown).entries()) {
-        const card = tile(c);
-        if (nativeMode && requestedDeck && i < 3) {
-          const frame = card.querySelector(".native-video iframe");
-          if (frame) frame.loading = "eager";
-        }
-        fragment.append(card);
+        fragment.append(tile(c, i));
       }
       grid.append(fragment);
     }
