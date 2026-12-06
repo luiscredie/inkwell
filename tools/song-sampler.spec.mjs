@@ -205,3 +205,44 @@ test("iPhone: songs appear while Supabase account data is pending", async ({ pag
     release();
   }
 });
+
+
+test("iPhone: deck handoff displays preloaded Song videos before the account query responds", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "Fluxo mobile do deck");
+  await page.addInitScript(() => {
+    localStorage.setItem("inkwell-counter-auth", JSON.stringify({
+      access_token: "fixture", expires_at: Math.floor(Date.now() / 1000) + 3600
+    }));
+    sessionStorage.setItem("inkwell-sampler-deck-handoff-v1", JSON.stringify({
+      id: "deck-handoff", name: "Deck rápido", at: Date.now(),
+      cards: { "LOR9-26": 4, "LOR1-163": 4, "LOR1-128": 4 }
+    }));
+  });
+  await page.route("https://www.youtube-nocookie.com/embed/**", route => route.fulfill({
+    status: 200, contentType: "text/html", body: "<html><body>Player</body></html>"
+  }));
+  let release;
+  const hold = new Promise(resolve => { release = resolve; });
+  await page.route("**/*.supabase.co/**", async route => {
+    await hold;
+    await route.fulfill({
+      status: 200, contentType: "application/json",
+      body: JSON.stringify([{ profile: "principal", decks: [{
+        id: "deck-handoff", name: "Deck rápido",
+        cards: { "LOR9-26": 4, "LOR1-163": 4, "LOR1-128": 4 }
+      }] }])
+    }).catch(() => {});
+  });
+  try {
+    await page.goto(ROOT + "sampler/?deck=deck-handoff");
+    const frames = page.locator(".native-song .native-video iframe");
+    await expect(frames).toHaveCount(3);
+    expect(await frames.evaluateAll(nodes => nodes.map(x => x.loading))).toEqual(["eager", "eager", "eager"]);
+    await page.evaluate(() => { window.__firstHandoff = document.querySelector(".native-video iframe"); });
+    release();
+    await expect(page.locator("#status")).toContainText("pré-carregadas");
+    expect(await page.evaluate(() => window.__firstHandoff === document.querySelector(".native-video iframe"))).toBe(true);
+  } finally {
+    release();
+  }
+});
