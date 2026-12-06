@@ -1,5 +1,5 @@
-/* Inkwell Song Sampler v1 — URLs de vídeos oficiais; sem download, extração ou cache de áudio.
-   Cues são locais e editáveis. Não são timestamps do duels.ink. */
+/* Inkwell Song Sampler: MP3s de 3 segundos de fontes licenciadas quando disponíveis;
+   fallback por vídeo oficial do YouTube; bloqueio centralizado por nome de música. */
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
@@ -7,7 +7,8 @@
   const KEY = "sb_publishable_RkAWW-ENz70CXA6_QV7aHw_MpfD7Gn2";
   const SESSION_KEY = "inkwell-counter-auth";
   const CUES_KEY = "inkwell-song-sampler-cues-v1";
-  const byId = new Map(), byName = new Map(), videos = new Map();
+  const byId = new Map(), byName = new Map(), videos = new Map(), clips = new Map(), blocked = new Set();
+  let mp3Enabled = true;
   let profiles = [], current = null, songs = [], signedIn = false, loadError = "", cues = {};
   const norm = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s*\([^)]*\)\s*$/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   const sec = (n, min, max, fallback) => { n = Number(n); return Number.isFinite(n) && n >= min && n <= max ? Math.floor(n) : fallback; };
@@ -51,7 +52,9 @@
     }
     return { signedIn: true, decks };
   }
-  const source = (c) => videos.get(norm(c.name));
+  const source = (c) => blocked.has(norm(c.name)) ? null : videos.get(norm(c.name));
+  const audioSource = (c) => !mp3Enabled || blocked.has(norm(c.name)) ? null : clips.get(norm(c.name));
+  const playable = (c) => !!(audioSource(c) || source(c));
   const cue = (c) => { const v = source(c); const k = norm(c.name); const saved = cues[k] || {}; const num = (n, min, max, fb) => { n = Number(n); return Number.isFinite(n) && n >= min && n <= max ? n : fb; };
     return { start: num(saved.start, 0, 7200, v?.start || 0), duration: num(saved.duration, 1, 120, v?.duration || 10) }; };   // tenths of a second kept: the excerpts are a few seconds
   function deckCards(deck) {
@@ -81,12 +84,13 @@
     }
     // Sem conta ou sem decks: demonstração das fontes existentes, não se faz passar por deck salvo.
     if (!profiles.length) {
-      for (const key of videos.keys()) {
+      for (const key of new Set([...videos.keys(), ...clips.keys()])) {
+        if (blocked.has(key)) continue;
         const card = byName.get(key);
         if (card) groups.set(key, { ...card, qty: 0, decks: new Set() });
       }
     }
-    return [...groups.values()].sort((a,b) => Number(!!source(b)) - Number(!!source(a)) || a.name.localeCompare(b.name, "pt"));
+    return [...groups.values()].sort((a,b) => Number(playable(b)) - Number(playable(a)) || a.name.localeCompare(b.name, "pt"));
   }
   function el(tag, className, text) {
     const n = document.createElement(tag);
@@ -95,7 +99,7 @@
     return n;
   }
   function tile(c) {
-    const has = !!source(c);
+    const has = playable(c);
     const article = el("article", "song-tile"); article.dataset.ink = c.ink || "";
     const ink = el("div", "ink-line"); article.append(ink);
     const art = el("div", "art"), img = el("img");
@@ -131,12 +135,45 @@
       grid.append(fragment);
     }
     paintButtons();
-    const playable = songs.filter(c => source(c)).length;
-    $("count").textContent = visible.length + " músicas · " + playable + " com áudio";
+    const count = songs.filter(c => playable(c)).length;
+    $("count").textContent = visible.length + " músicas · " + count + " com áudio";
     $("status").textContent = loadError || (!signedIn
       ? "Prévia: " + songs.length + " músicas com trecho. Para ver as dos seus decks, entre em Decks."
       : !profiles.length ? "Nenhum deck salvo. Experimente as músicas de exemplo ou crie um deck."
-      : "Seus decks: " + profiles.length + " · músicas tocáveis: " + playable + "/" + songs.length + ".");
+      : "Seus decks: " + profiles.length + " · músicas tocáveis: " + count + "/" + songs.length + ".");
+  }
+  // MP3 clips: one HTMLAudioElement reused for all songs, started only by user interaction.
+  // Filenames are validated against the same-origin audio/ folder: no remote MP3 URLs.
+  let mp3 = null, mp3Key = "";
+  function ensureAudio(c) {
+    const entry = audioSource(c), key = norm(c.name);
+    if (!entry) return null;
+    if (!mp3) {
+      mp3 = new Audio();
+      mp3.preload = "auto";
+      mp3.addEventListener("ended", ended);
+      mp3.addEventListener("error", () => {
+        if (!current || mp3Key !== norm(current.name)) return;
+        const song = current, video = source(song);
+        clips.delete(mp3Key);  // bad MP3: do not loop endlessly
+        if (video) {
+          $("yt").hidden = false;
+          $("playerSection").querySelector("details").hidden = false;
+          $("nowVideo").textContent = "MP3 indisponível · reproduzindo vídeo oficial";
+          start(song);
+        } else {
+          $("nowVideo").textContent = "Trecho MP3 indisponível.";
+          ended();
+        }
+      });
+    }
+    if (mp3Key !== key) {
+      mp3.pause();
+      mp3.src = new URL(entry.file, location.href).href;
+      mp3Key = key;
+      mp3.load();
+    }
+    return mp3;
   }
   // One YouTube player for the page, made as soon as the page opens (the official IFrame API, no download or copy of
   // the audio). A tap on a song loads its video at the excerpt's start and stops at its end, inside the tap itself, so
@@ -159,6 +196,7 @@
   // cued at the excerpt, so the tap only has to press play. The same excerpt again just jumps back to its start.
   const keyOf = (c) => { const v = source(c), t = cue(c); return v ? v.youtube_id + "@" + t.start + "+" + t.duration : ""; };
   function prime(c) {
+    if (audioSource(c)) { ensureAudio(c); return; }
     const v = source(c), t = cue(c), k = keyOf(c);
     if (!v || !ytReady || current || k === cuedKey || k === loadedKey) return;
     try { yt.cueVideoById({ videoId: v.youtube_id, startSeconds: t.start, endSeconds: t.start + t.duration }); cuedKey = k; } catch {}
@@ -182,17 +220,33 @@
     }
   }
   function play(c) {
-    if (!source(c)) return;
-    if (current && norm(current.name) === norm(c.name)) { stop(); return; }   // the same button again: stop
+    if (!playable(c)) return;
+    if (current && norm(current.name) === norm(c.name)) { stop(); return; }
+    stop();
     current = c;
-    const v = source(c);
+    const audio = audioSource(c), v = source(c);
     $("nowTitle").textContent = c.name;
-    $("nowVideo").textContent = [v.video, v.channel].filter(Boolean).join(" · ") + (v.source ? " · trecho: " + v.source : "") + " · © Disney / titulares da música e da gravação";
-    start(c); paintButtons();
+    if (audio) {
+      $("yt").hidden = true;
+      $("playerSection").querySelector("details").hidden = true;
+      $("nowVideo").textContent = "Trecho MP3 · 3 segundos · © respectivos titulares";
+      const player = ensureAudio(c);
+      if (player) {
+        try { player.currentTime = 0; } catch {}
+        player.play().catch(() => { $("nowVideo").textContent = "Não foi possível tocar. Toque novamente na carta."; ended(); });
+      }
+    } else if (v) {
+      $("yt").hidden = false;
+      $("playerSection").querySelector("details").hidden = false;
+      $("nowVideo").textContent = [v.video, v.channel].filter(Boolean).join(" · ") + (v.source ? " · trecho: " + v.source : "") + " · © Disney / titulares da música e da gravação";
+      start(c);
+    }
+    paintButtons();
   }
   function stop() {
     clearTimeout(stopTimer);
     try { yt?.pauseVideo(); } catch {}
+    if (mp3) { mp3.pause(); try { mp3.currentTime = 0; } catch {} }
     current = null; paintButtons();
   }
   async function init() {
@@ -201,6 +255,11 @@
     $("search").addEventListener("input", render);
     $("replay").addEventListener("click", () => {
       if (!current) return;
+      if (audioSource(current)) {
+        const a = ensureAudio(current);
+        if (a) { a.currentTime = 0; a.play().catch(() => ended()); }
+        return;
+      }
       // Uses edited controls immediately, without persisting.
       const k = norm(current.name);
       cues[k] = { start: Math.max(0, +$("start").value || 0), duration: Math.min(120, Math.max(1, +$("duration").value || 10)) };
@@ -214,16 +273,24 @@
       catch { $("save").textContent = "Não foi possível salvar"; }
       setTimeout(() => { $("save").textContent = "Salvar meu trecho"; }, 1700);
     });
-    addEventListener("pagehide", () => { try { yt?.stopVideo(); } catch {} });
+    addEventListener("pagehide", () => { try { yt?.stopVideo(); } catch {} mp3?.pause(); });
     loadApi();
     try {
-      const [cardsResp, sourcesResp, deckResult] = await Promise.all([
+      const [cardsResp, sourcesResp, audioManifest, deckResult] = await Promise.all([
         fetch("./song-cards.json").then(r => { if (!r.ok) throw Error("cartas indisponíveis"); return r.json(); }),
         fetch("./song-sources.json").then(r => { if (!r.ok) throw Error("vídeos indisponíveis"); return r.json(); }),
+        fetch("./audio-manifest.json", { cache: "no-store" }).then(r => { if (!r.ok) throw Error("configuração de áudio indisponível"); return r.json(); }),
         getDecks().catch(err => { loadError = err.message; return { signedIn:false, decks:[] }; })
       ]);
       for (const c of cardsResp.cards || []) { byId.set(String(c.id), c); const k = norm(c.name); if (!byName.has(k) || /^LOR\d+/.test(c.set)) byName.set(k,c); }
       for (const v of sourcesResp.sources || []) if (/^[a-zA-Z0-9_-]{11}$/.test(v.youtube_id)) videos.set(norm(v.card), v);
+      // A takedown suppresses both MP3 playback and the YouTube fallback.
+      if (audioManifest.schema_version !== 1) throw Error("Manifesto de áudio inválido");
+      mp3Enabled = audioManifest.enabled !== false;
+      for (const key of audioManifest.blocked || []) blocked.add(norm(key));
+      for (const [key, entry] of Object.entries(audioManifest.clips || {})) {
+        if (entry && /^audio\/[a-z0-9-]+\.mp3$/.test(entry.file || "") && Number(entry.seconds) === 3) clips.set(norm(key), entry);
+      }
       profiles = deckResult.decks || []; signedIn = deckResult.signedIn;
       const select = $("deck");
       for (const d of profiles) {
