@@ -17,6 +17,17 @@
   const nativeMode = ("ontouchstart" in window || navigator.maxTouchPoints > 0) &&
     (window.matchMedia("(pointer: coarse)").matches || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent));
   const requestedDeck = new URLSearchParams(location.search).get("deck");
+  const HANDOFF_KEY = "inkwell-sampler-deck-handoff-v1";
+  const handoff = (() => {
+    if (!requestedDeck) return null;
+    try {
+      const x = JSON.parse(sessionStorage.getItem(HANDOFF_KEY) || "null");
+      if (!x || x.id !== requestedDeck || !x.cards || typeof x.cards !== "object" ||
+          !Number.isFinite(x.at) || Math.abs(Date.now() - x.at) > 90000) return null;
+      return { id: String(x.id), name: String(x.name || "Deck"), cards: x.cards,
+        profile: "principal", key: "handoff:" + x.id };
+    } catch { return null; }
+  })();
   const PAGE_SIZE = nativeMode ? 8 : Number.POSITIVE_INFINITY;
   let shown = PAGE_SIZE;
   if (nativeMode) document.documentElement.classList.add("sampler-native");
@@ -411,12 +422,25 @@
       for (const [key, entry] of Object.entries(audioManifest.clips || {})) {
         if (entry && /^audio\/[a-z0-9-]+\.mp3$/.test(entry.file || "") && Number.isFinite(Number(entry.seconds)) && Number(entry.seconds) >= 2 && Number(entry.seconds) <= 20) clips.set(norm(key), entry);
       }
-      // General catalogue should be usable before the account query finishes.
-      // A requested deck waits for its own data to avoid briefly rendering 100 unrelated embeds.
-      if (!requestedDeck) render();
-      const deckResult = await deckTask;
-      profiles = deckResult.decks || []; signedIn = deckResult.signedIn;
+      // General catalogue should be interactive without waiting for Supabase.
+      // Deck navigation can use a same-tab handoff from Decks so its first videos
+      // are preloaded before the account query finishes.
       const select = $("deck");
+      if (handoff) {
+        profiles = [handoff]; signedIn = true;
+        const quickOption = el("option", "", handoff.name + " · deck");
+        quickOption.value = handoff.key; select.append(quickOption); select.value = handoff.key;
+        render();
+      } else if (!requestedDeck) render();
+      const deckResult = await deckTask;
+      const fresh = deckResult.decks || [];
+      const sameDeck = !!handoff && !!deckResult.signedIn &&
+        fresh.some(d => d.id === handoff.id && d.name === handoff.name &&
+          JSON.stringify(d.cards) === JSON.stringify(handoff.cards));
+      const unchangedCatalogue = !requestedDeck && !fresh.length;
+      profiles = fresh; signedIn = deckResult.signedIn;
+      select.replaceChildren();
+      const all = el("option", "", "Todos os meus decks"); all.value = "all"; select.append(all);
       for (const d of profiles) {
         const option = el("option", "", (d.name || "Deck sem nome") + " · " + d.profile);
         option.value = d.key; select.append(option);
@@ -425,7 +449,11 @@
         const wanted = profiles.find(d => d.id === requestedDeck || d.key === requestedDeck);
         if (wanted) select.value = wanted.key;
       }
-      render();
+      // Do not destroy iframes which are already buffering or playing.
+      if (!sameDeck && !unchangedCatalogue) render();
+      else $("status").textContent = requestedDeck
+        ? "Músicas do deck pré-carregadas · " + songs.filter(c => playable(c)).length + " disponíveis"
+        : "Prévia: " + songs.length + " músicas. Para filtrar pelos decks, entre em Decks.";
     } catch(e) { $("status").textContent = "Falha ao abrir sampler: " + (e?.message || e); }
   }
   init();
