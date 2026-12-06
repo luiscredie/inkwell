@@ -43,11 +43,11 @@
   <details><summary>Ajustar o trecho</summary>
   <div class="controls">
     <label>Início (segundos) <input id="start" type="number" min="0" max="7200" step="0.1" value="0"></label>
-    <label>Duração (segundos) <input id="duration" type="number" min="1" max="120" step="0.1" value="10"></label>
+    <label>Duração fixa (segundos) <input id="duration" type="number" min="3" max="3" step="1" value="3" readonly aria-readonly="true"></label>
     <button type="button" id="replay">▶ Repetir trecho</button>
     <button type="button" id="save">Salvar meu trecho</button>
   </div></details>
-  <p class="small muted">As músicas com MP3 usam arquivos de 3 segundos. As demais continuam pelo YouTube. O trecho para sozinho no fim.</p>
+  <p class="small muted">Trechos de 3 segundos. Quando há MP3 autorizado, ele toca diretamente; nos demais casos, usamos o player oficial do YouTube. Ajuste o início se quiser outro pedaço.</p>
 </section>
 <section class="results" aria-labelledby="resultsTitle"><div class="results-head"><h2 id="resultsTitle">Cartas Song</h2><span id="count" class="muted"></span></div><div id="cards" class="song-grid"></div></section>
 <footer><span>Inkwell · Lorcana</span><span>Músicas e gravações © seus respectivos titulares. Trechos MP3 são utilizados apenas a partir de fontes autorizadas; outras músicas são tocadas pelo player oficial do YouTube. Pontos de início: <a href="https://duels.ink" rel="noopener">duels.ink</a> e Inkwell (letras sincronizadas do <a href="https://lrclib.net" rel="noopener">LRCLIB</a>). Notificações de direitos: <a href="mailto:inkwell.lorcana@gmail.com?subject=Direitos%20autorais%20-%20Sampler">inkwell.lorcana@gmail.com</a>. O conteúdo pode ser desativado após análise.</span></footer>
