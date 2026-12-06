@@ -293,7 +293,7 @@
     if (audio) {
       $("yt").hidden = true;
       $("playerSection").querySelector("details").hidden = true;
-      $("nowVideo").textContent = "Trecho MP3 · 3 segundos · © respectivos titulares";
+      $("nowVideo").textContent = "Trecho MP3 · " + Number(audio.seconds).toLocaleString("pt-BR") + " segundos · © respectivos titulares";
       const player = ensureAudio(c);
       if (player) {
         try { player.currentTime = 0; } catch {}
@@ -356,7 +356,7 @@
       mp3Enabled = audioManifest.enabled !== false;
       for (const key of audioManifest.blocked || []) blocked.add(norm(key));
       for (const [key, entry] of Object.entries(audioManifest.clips || {})) {
-        if (entry && /^audio\/[a-z0-9-]+\.mp3$/.test(entry.file || "") && Number(entry.seconds) === 3) clips.set(norm(key), entry);
+        if (entry && /^audio\/[a-z0-9-]+\.mp3$/.test(entry.file || "") && Number.isFinite(Number(entry.seconds)) && Number(entry.seconds) >= 2 && Number(entry.seconds) <= 20) clips.set(norm(key), entry);
       }
       profiles = deckResult.decks || []; signedIn = deckResult.signedIn;
       const select = $("deck");
