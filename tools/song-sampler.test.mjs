@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import vm from "node:vm";
 
 const read = (p) => readFileSync(new URL("../" + p, import.meta.url), "utf8");
@@ -49,5 +49,27 @@ test("sampler: JavaScript parses, player follows visible official embed, deck li
   assert.match(html, /id="stop"/);
   assert.match(decks, /data-testid="decks-song-sampler"/);
   assert.match(decks, /data-testid="deck-song-sampler"/);
-  assert.doesNotMatch(js, /\.mp3|\.m4a|youtube-dl|yt-dlp/);
+  assert.doesNotMatch(js, /youtube-dl|yt-dlp|googlevideo/);
+  assert.match(html, /art\. 46, VIII/);
+  assert.match(html, /mailto:inkwell\.lorcana@gmail\.com/);
+});
+test("sampler: own clips are short, local, credited and can be switched off", async () => {
+  const m = json("site/sampler/song-clips.json");
+  const sources = new Set(json("site/sampler/song-sources.json").sources.map(s => name(s.card)));
+  assert.equal(typeof m.enabled, "boolean");
+  assert.match(m.note, /Disney/);
+  for (const [k, c] of Object.entries(m.clips)) {
+    assert.ok(sources.has(k), "clip without a song source: " + k);
+    assert.match(c.file, /^clips\/[a-z0-9-]+\.m4a$/);
+    assert.ok(c.duration > 0 && c.duration <= 6, k + " longer than 6 s");
+    assert.ok(statSync(new URL("../site/sampler/" + c.file, import.meta.url)).size < 80000, k + " too big");
+  }
+  const { fileKey, matchFiles, MAX_SECONDS } = await import("./song-clips.mjs");
+  assert.equal(MAX_SECONDS, 6);
+  assert.equal(fileKey("07 - How Far I'll Go (From \"Moana\").m4a"), "how far i ll go");
+  const found = matchFiles([{ card: "A Pirate's Life", video: "x" }], ["/m/03 A Pirate's Life.mp3", "/m/other.mp3"]);
+  assert.equal(found.get("a pirate s life"), "/m/03 A Pirate's Life.mp3");
+  const js = read("site/sampler/sampler.js");
+  assert.match(js, /if \(clipsResp\?\.enabled\)/);
+  assert.match(js, /c\.duration <= 6/);
 });

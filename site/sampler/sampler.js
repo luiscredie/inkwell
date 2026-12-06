@@ -1,5 +1,5 @@
-/* Inkwell Song Sampler v1 — URLs de vídeos oficiais; sem download, extração ou cache de áudio.
-   Cues são locais e editáveis. Não são timestamps do duels.ink. */
+/* Inkwell Song Sampler — trechos curtos próprios (song-clips.json, cortados de faixas adquiridas, art. 46 VIII
+   da Lei 9.610/98) e, sem trecho próprio, o player oficial do YouTube. Cues editados pelo usuário usam o YouTube. */
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
@@ -7,7 +7,7 @@
   const KEY = "sb_publishable_RkAWW-ENz70CXA6_QV7aHw_MpfD7Gn2";
   const SESSION_KEY = "inkwell-counter-auth";
   const CUES_KEY = "inkwell-song-sampler-cues-v1";
-  const byId = new Map(), byName = new Map(), videos = new Map();
+  const byId = new Map(), byName = new Map(), videos = new Map(), clips = new Map();
   let profiles = [], current = null, songs = [], signedIn = false, loadError = "", cues = {};
   const norm = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s*\([^)]*\)\s*$/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   const sec = (n, min, max, fallback) => { n = Number(n); return Number.isFinite(n) && n >= min && n <= max ? Math.floor(n) : fallback; };
@@ -52,6 +52,8 @@
     return { signedIn: true, decks };
   }
   const source = (c) => videos.get(norm(c.name));
+  // Own short clip, unless the visitor edited this song's excerpt (then the YouTube player plays their cue).
+  const clipOf = (c) => { const k = norm(c.name); return cues[k] ? null : clips.get(k) || null; };
   const cue = (c) => { const v = source(c); const k = norm(c.name); const saved = cues[k] || {}; const num = (n, min, max, fb) => { n = Number(n); return Number.isFinite(n) && n >= min && n <= max ? n : fb; };
     return { start: num(saved.start, 0, 7200, v?.start || 0), duration: num(saved.duration, 1, 120, v?.duration || 10) }; };   // tenths of a second kept: the excerpts are a few seconds
   function deckCards(deck) {
@@ -158,15 +160,29 @@
   // Ready before the tap: when the pointer comes onto a song (hover, or the finger touching down), its video is
   // cued at the excerpt, so the tap only has to press play. The same excerpt again just jumps back to its start.
   const keyOf = (c) => { const v = source(c), t = cue(c); return v ? v.youtube_id + "@" + t.start + "+" + t.duration : ""; };
+  const au = new Audio(); au.preload = "auto";
+  au.addEventListener("ended", () => { if (current && clipOf(current)) ended(); });
+  au.addEventListener("error", () => { if (current && clipOf(current)) { clips.delete(norm(current.name)); start(current); } });
   function prime(c) {
+    const clip = clipOf(c);
+    if (clip) { if (!current && !au.src.endsWith(clip.file)) { au.src = clip.file; au.load(); } return; }
     const v = source(c), t = cue(c), k = keyOf(c);
     if (!v || !ytReady || current || k === cuedKey || k === loadedKey) return;
     try { yt.cueVideoById({ videoId: v.youtube_id, startSeconds: t.start, endSeconds: t.start + t.duration }); cuedKey = k; } catch {}
   }
   function start(c) {
     const v = source(c), t = cue(c), k = keyOf(c);
-    if (!v || !/^[a-zA-Z0-9_-]{11}$/.test(v.youtube_id)) return;
     $("start").value = t.start; $("duration").value = t.duration;
+    const clip = clipOf(c);
+    if (clip) {
+      try { yt?.pauseVideo(); } catch {}
+      if (!au.src.endsWith(clip.file)) au.src = clip.file;
+      au.currentTime = 0; au.play().catch(() => { clips.delete(norm(c.name)); start(c); });
+      clearTimeout(stopTimer); stopTimer = setTimeout(ended, (clip.duration + 1.5) * 1000);
+      return;
+    }
+    au.pause();
+    if (!v || !/^[a-zA-Z0-9_-]{11}$/.test(v.youtube_id)) return;
     if (!ytReady) { pending = c; return; }
     yt.unMute(); yt.setVolume(100);
     if (k === loadedKey) { yt.seekTo(t.start, true); yt.playVideo(); }
@@ -187,12 +203,13 @@
     current = c;
     const v = source(c);
     $("nowTitle").textContent = c.name;
-    $("nowVideo").textContent = [v.video, v.channel].filter(Boolean).join(" · ") + (v.source ? " · trecho: " + v.source : "") + " · © Disney / titulares da música e da gravação";
+    $("nowVideo").textContent = (clipOf(c) ? "Trecho curto para identificar a carta" : [v.video, v.channel].filter(Boolean).join(" · ") + (v.source ? " · trecho: " + v.source : "")) + " · © Disney / titulares da música e da gravação";
     start(c); paintButtons();
   }
   function stop() {
     clearTimeout(stopTimer);
     try { yt?.pauseVideo(); } catch {}
+    au.pause();
     current = null; paintButtons();
   }
   async function init() {
@@ -217,13 +234,16 @@
     addEventListener("pagehide", () => { try { yt?.stopVideo(); } catch {} });
     loadApi();
     try {
-      const [cardsResp, sourcesResp, deckResult] = await Promise.all([
+      const [cardsResp, sourcesResp, deckResult, clipsResp] = await Promise.all([
         fetch("./song-cards.json").then(r => { if (!r.ok) throw Error("cartas indisponíveis"); return r.json(); }),
         fetch("./song-sources.json").then(r => { if (!r.ok) throw Error("vídeos indisponíveis"); return r.json(); }),
-        getDecks().catch(err => { loadError = err.message; return { signedIn:false, decks:[] }; })
+        getDecks().catch(err => { loadError = err.message; return { signedIn:false, decks:[] }; }),
+        fetch("./song-clips.json").then(r => r.ok ? r.json() : null).catch(() => null)
       ]);
       for (const c of cardsResp.cards || []) { byId.set(String(c.id), c); const k = norm(c.name); if (!byName.has(k) || /^LOR\d+/.test(c.set)) byName.set(k,c); }
       for (const v of sourcesResp.sources || []) if (/^[a-zA-Z0-9_-]{11}$/.test(v.youtube_id)) videos.set(norm(v.card), v);
+      if (clipsResp?.enabled) for (const [k, c] of Object.entries(clipsResp.clips || {}))
+        if (videos.has(k) && /^clips\/[a-z0-9-]+\.m4a$/.test(c.file) && c.duration > 0 && c.duration <= 6) clips.set(k, c);
       profiles = deckResult.decks || []; signedIn = deckResult.signedIn;
       const select = $("deck");
       for (const d of profiles) {
