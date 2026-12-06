@@ -211,6 +211,7 @@
         onStateChange: (e) => {
           if (e.data === YT.PlayerState.PLAYING) {
             ytPlaying = true; ytBlocked = false; clearTimeout(hintTimer); $("playerAlert").hidden = true;
+            paintButtons();
             monitorExcerpt();
           } else if (e.data === YT.PlayerState.ENDED) {
             ended();
@@ -232,6 +233,7 @@
   function showYoutubeHint() {
     $("playerAlert").hidden = false;
     $("playerAlert").textContent = "O YouTube bloqueou a reprodução pelo botão da carta neste navegador. Toque em ▶ diretamente no vídeo abaixo.";
+    paintButtons();
     $("playerSection").scrollIntoView?.({ block: "center", behavior: "smooth" });
   }
   function monitorExcerpt() {
@@ -278,7 +280,7 @@
       const on = current && k === norm(current.name);
       const ready = !blocked.has(k) && ((mp3Enabled && clips.has(k)) || (ytReady && videos.has(k)));
       b.disabled = !ready;
-      if (!b.classList.contains("song-cover")) b.textContent = on ? "■ Parar" : ready ? "▶ Ouvir trecho" : "Preparando player…";
+      if (!b.classList.contains("song-cover")) b.textContent = on ? (ytBlocked ? "▶ Tentar novamente" : "■ Parar") : ready ? "▶ Ouvir trecho" : "Preparando player…";
       b.setAttribute("aria-pressed", on ? "true" : "false");
     }
   }
@@ -286,7 +288,7 @@
     if (!playable(c) || (!audioSource(c) && !ytReady)) return;
     if (current && norm(current.name) === norm(c.name)) {
       // A blocked first attempt must not turn the next tap into "Stop".
-      if (ytBlocked) { start(c); return; }
+      if (ytBlocked) { start(c); paintButtons(); return; }
       stop(); return;
     }
     stop();
