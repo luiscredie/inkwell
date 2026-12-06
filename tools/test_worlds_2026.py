@@ -382,3 +382,27 @@ class Community(unittest.TestCase):
         tpl = (HERE / "worlds-2026" / "template.html").read_text(encoding="utf-8")
         self.assertIn("function keepStatic", tpl)
         self.assertIn("keepStatic(j)", tpl)
+
+
+class Champion(unittest.TestCase):
+    """The congratulations block is the first thing on the page and appears only from a finished final."""
+    def setUp(self):
+        self.tpl = (HERE / "worlds-2026" / "template.html").read_text(encoding="utf-8")
+
+    def test_first_on_the_page_and_hidden_until_there_is_a_champion(self):
+        champ, hero = self.tpl.index('id="champ"'), self.tpl.index('class="w-hero"')
+        self.assertLess(champ, hero)
+        self.assertIn('id="champ" aria-labelledby="champT" hidden', self.tpl)
+
+    def test_only_a_complete_final_between_two_players_names_the_champion(self):
+        fn = self.tpl[self.tpl.index("function championInfo()"):self.tpl.index("function vChamp()")]
+        for rule in ('last.status !== "COMPLETE" && ph.status !== "COMPLETE"', 'ms.some(m => m.status !== "COMPLETE")',
+                     "ids.length !== 2", "wins[ids[0]] === wins[ids[1]]"):
+            self.assertIn(rule, fn)
+
+    def test_photo_only_with_credit_from_the_data_and_decklist_from_the_published_lists(self):
+        fn = self.tpl[self.tpl.index("function vChamp()"):]
+        self.assertIn("champion_photo", fn)
+        self.assertIn("Foto: ", fn)
+        self.assertIn("deckOf(c.id)", fn)
+        self.assertIn('"champion_photo"]', self.tpl)   # kept by keepStatic when the live JSON lacks it
