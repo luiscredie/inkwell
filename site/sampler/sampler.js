@@ -110,7 +110,7 @@
     meta.append(title, tags); article.append(meta);
     const btn = el("button", "song-button", has ? "▶ Ouvir trecho" : "♪ Sem áudio cadastrado");
     btn.type = "button"; btn.disabled = !has; btn.setAttribute("aria-label", "Tocar " + c.name); if (has) btn.dataset.song = norm(c.name);
-    if (has) btn.addEventListener("click", () => play(c));
+    if (has) { btn.addEventListener("click", () => play(c)); btn.addEventListener("pointerenter", () => prime(c)); btn.addEventListener("pointerdown", () => prime(c)); btn.addEventListener("focus", () => prime(c)); }
     article.append(btn);
     if (!has) article.append(el("span", "missing", "Fonte oficial ainda não vinculada"));
     return article;
@@ -141,7 +141,7 @@
   // One YouTube player for the page, made as soon as the page opens (the official IFrame API, no download or copy of
   // the audio). A tap on a song loads its video at the excerpt's start and stops at its end, inside the tap itself, so
   // the browser lets it play with sound (a player made after the tap, as before, was blocked on phones). No new window.
-  let yt = null, ytReady = false, pending = null, stopTimer = 0;
+  let yt = null, ytReady = false, pending = null, stopTimer = 0, loadedKey = "", cuedKey = "";
   function loadApi() {
     if (window.YT?.Player) return makePlayer();
     window.onYouTubeIframeAPIReady = makePlayer;
@@ -155,13 +155,23 @@
         onStateChange: (e) => { if (e.data === YT.PlayerState.ENDED) ended(); },
         onError: () => { $("nowVideo").textContent = "Este vídeo não pode tocar aqui. Tente outra música."; ended(); } } });
   }
+  // Ready before the tap: when the pointer comes onto a song (hover, or the finger touching down), its video is
+  // cued at the excerpt, so the tap only has to press play. The same excerpt again just jumps back to its start.
+  const keyOf = (c) => { const v = source(c), t = cue(c); return v ? v.youtube_id + "@" + t.start + "+" + t.duration : ""; };
+  function prime(c) {
+    const v = source(c), t = cue(c), k = keyOf(c);
+    if (!v || !ytReady || current || k === cuedKey || k === loadedKey) return;
+    try { yt.cueVideoById({ videoId: v.youtube_id, startSeconds: t.start, endSeconds: t.start + t.duration }); cuedKey = k; } catch {}
+  }
   function start(c) {
-    const v = source(c), t = cue(c);
+    const v = source(c), t = cue(c), k = keyOf(c);
     if (!v || !/^[a-zA-Z0-9_-]{11}$/.test(v.youtube_id)) return;
     $("start").value = t.start; $("duration").value = t.duration;
     if (!ytReady) { pending = c; return; }
     yt.unMute(); yt.setVolume(100);
-    yt.loadVideoById({ videoId: v.youtube_id, startSeconds: t.start, endSeconds: t.start + t.duration });
+    if (k === loadedKey) { yt.seekTo(t.start, true); yt.playVideo(); }
+    else if (k === cuedKey) { yt.playVideo(); loadedKey = k; cuedKey = ""; }
+    else { yt.loadVideoById({ videoId: v.youtube_id, startSeconds: t.start, endSeconds: t.start + t.duration }); loadedKey = k; cuedKey = ""; }
     clearTimeout(stopTimer); stopTimer = setTimeout(() => { try { yt.pauseVideo(); } catch {} ended(); }, (t.duration + 1.5) * 1000);
   }
   function ended() { clearTimeout(stopTimer); current = null; paintButtons(); }
@@ -177,7 +187,7 @@
     current = c;
     const v = source(c);
     $("nowTitle").textContent = c.name;
-    $("nowVideo").textContent = [v.video, v.channel].filter(Boolean).join(" · ") + (v.source ? " · trecho: " + v.source : "");
+    $("nowVideo").textContent = [v.video, v.channel].filter(Boolean).join(" · ") + (v.source ? " · trecho: " + v.source : "") + " · © Disney / titulares da música e da gravação";
     start(c); paintButtons();
   }
   function stop() {
