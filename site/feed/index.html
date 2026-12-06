@@ -332,6 +332,16 @@ button.fy-tile { border: 0; font: inherit; text-align: left; width: 100%; cursor
 .page.split.home3 { max-width: 1240px; grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: auto auto minmax(0, 1fr); grid-template-areas: "head head" "main left" "main side"; }
 .page.split.home3 > .page-head { grid-area: head; } .page.split.home3 > .home-main { grid-area: main; } .page.split.home3 > #left { grid-area: left; } .page.split.home3 > #aside { grid-area: side; }
 .home3 > #aside { display: grid; gap: var(--sp-3); }
+/* Worlds 2026 champion: first thing on Início until 20/12/2026 */
+.champ-banner { display: flex; gap: var(--sp-3); align-items: center; margin-bottom: var(--sp-4); padding: var(--sp-4); border-radius: var(--r-lg); text-decoration: none; color: #fff; box-shadow: var(--e2); position: relative; overflow: hidden;
+  background: radial-gradient(420px 220px at 90% -20%, rgba(246,219,149,.55), transparent 62%), radial-gradient(420px 240px at -10% 120%, rgba(167,126,224,.45), transparent 60%), linear-gradient(160deg, #2a1f08, #1b1840 55%, #13102a); }
+.champ-banner[hidden] { display: none; }
+.champ-banner .cb-trophy { font-size: 2.4rem; line-height: 1; flex: none; }
+.champ-banner .cb-txt { display: grid; gap: 2px; min-width: 0; }
+.champ-banner small { font-size: var(--fs-micro); font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #f6db95; }
+.champ-banner b { font: 800 clamp(1.25rem, 4.5vw, 1.6rem)/1.1 var(--display); }
+.champ-banner .cb-txt > span { font-size: var(--fs-small); color: #e3ddfb; }
+.champ-banner:hover { filter: brightness(1.06); }
 .page.split.home3 > aside { position: static; }
 #aside > .stack:empty { display: none; }
 .page.split.home3 > #aside, #aside .stack, #aside .panel, #aside .field { min-width: 0; }
@@ -490,6 +500,10 @@ body.out .page.split { display: block; }
   <aside id="left" class="home-left" aria-label="Meu Inkwell" hidden></aside>
   <div class="page-head"><div><h1 id="title">Início</h1><p class="sub" id="sub"></p></div></div>
   <div class="home-main">
+    <a class="champ-banner" id="champBanner" data-testid="worlds-champion" href="../worlds-2026/#agora" hidden>
+      <span class="cb-trophy" aria-hidden="true">🏆</span>
+      <span class="cb-txt"><small>Mundial de Disney Lorcana 2026</small><b>Parabéns, Jacob Frank! 🇦🇹</b><span>Campeão mundial com Circle of Life (Âmbar/Esmeralda). Veja o deck campeão →</span></span>
+    </a>
     <div id="keep" data-testid="home-continue"></div>
     <div id="forYou" data-testid="for-you"></div>
     <div id="composer" data-testid="composer"></div>
@@ -1135,6 +1149,9 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","sets":[{"code":"D100"
   }
   // ---------- Mesas & Ligas: next tables in my communities ----------
   const evWhen = (iso) => new Date(iso).toLocaleString(LOC, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  // Worlds 2026 champion banner: shown for two weeks after the final
+  try { if (Date.now() < Date.parse("2026-12-20T03:00:00Z")) document.getElementById("champBanner").hidden = false; } catch (e) { /* stays hidden */ }
+
   // ---------- Eventos (Play Hub) on Início: a place to type where you play, and the next events if we know it ----------
   const savedWhere = () => { try { const w = JSON.parse(localStorage.getItem("inkwell-events-where") || "null"); return w && Number.isFinite(+w.lat) ? w : null; } catch { return null; } };
   const evDay = (iso) => new Date(iso).toLocaleString(LOC, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });

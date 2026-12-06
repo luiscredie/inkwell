@@ -385,7 +385,8 @@ def collect(fetch=get, prev=None, refresh_all=True) -> dict:
     sources["rph_api"] = dict(name="Play Hub: API do evento (ao vivo)", url=EVENT_URL, api=f"{API}/events/{EVENT_ID}/", type="oficial", fetched_at=t,
                               terms="robots.txt: use=reference, ai-train=no")
     tour.update(prizes=recon.get("prizes"), watch=recon.get("watch"), brazil_slots=recon.get("brazil_slots"),
-                champion_photo=recon.get("champion_photo"))
+                champion_photo=recon.get("champion_photo"),
+                champion=recon.get("champion"))
     return dict(tournament=tour, players=players, not_in_roster=recon.get("not_in_roster", []), sources=sources,
                 matches=matches, standings_snapshots=snaps)
 
@@ -484,6 +485,11 @@ def build(data_path: str | None = None):
     dl = compact_decklists()
     if dl:
         data["decklists"] = dl
+    # editorial fields that must reach the page now, not only at the collector's next cycle
+    recon = json.loads((HERE / "reconciliation.json").read_text(encoding="utf-8"))
+    for k in ("champion", "champion_photo"):
+        if recon.get(k):
+            data.setdefault("tournament", {})[k] = recon[k]
     tpl = (HERE / "template.html").read_text(encoding="utf-8")
     fan = HERE / "fantasy.json"
     if fan.exists():
