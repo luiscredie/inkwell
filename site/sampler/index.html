@@ -36,12 +36,13 @@
 <section class="player" id="playerSection" aria-labelledby="nowTitle">
   <div class="player-head"><div><p class="eyebrow">PLAYER</p><h2 id="nowTitle">Toque numa música</h2><p id="nowVideo" class="muted">O trecho toca aqui mesmo, sem abrir outra janela.</p></div><button id="stop" type="button" class="stop">■ Parar</button></div>
   <div class="yt" id="yt" aria-label="Player oficial do YouTube"></div>
+  <details><summary>Ajustar o trecho</summary>
   <div class="controls">
     <label>Início (segundos) <input id="start" type="number" min="0" max="7200" step="1" value="0"></label>
     <label>Duração (segundos) <input id="duration" type="number" min="5" max="120" step="1" value="30"></label>
     <button type="button" id="replay">▶ Repetir trecho</button>
     <button type="button" id="save">Salvar meu trecho</button>
-  </div>
+  </div></details>
   <p class="small muted">Vídeo oficial pelo player do YouTube. O trecho para sozinho no fim; ajuste início e duração se quiser outro pedaço.</p>
 </section>
 <section class="results" aria-labelledby="resultsTitle"><div class="results-head"><h2 id="resultsTitle">Cartas Song</h2><span id="count" class="muted"></span></div><div id="cards" class="song-grid"></div></section>
