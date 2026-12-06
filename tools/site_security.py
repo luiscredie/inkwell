@@ -28,7 +28,14 @@ HEAD_SECURITY = (f'<meta http-equiv="Content-Security-Policy" content="{CSP}">\n
 
 
 
+# Músicas (sampler) plays the official YouTube player: only that page may load its script and frames.
+YOUTUBE = {"script-src": " https://www.youtube.com https://s.ytimg.com",
+           "frame-src": " https://www.youtube.com https://www.youtube-nocookie.com"}
+PAGE_CSP = {"sampler": "; ".join(p + YOUTUBE.get(p.split(" ", 1)[0], "") for p in CSP.split("; "))}
+
+
 def add_head(html: str, name: str) -> str:
     if '<meta charset="utf-8">' not in html:
         raise SystemExit(f"{name}: no <meta charset> to put the security tags after")
-    return html.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n' + HEAD_SECURITY, 1)
+    head = HEAD_SECURITY.replace(CSP, PAGE_CSP[name], 1) if name in PAGE_CSP else HEAD_SECURITY
+    return html.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n' + head, 1)

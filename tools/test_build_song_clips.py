@@ -52,9 +52,9 @@ class BuildSongClipsTests(unittest.TestCase):
                 builder.BASE = old_base
 
     def test_validate_variable_durations(self):
-        self.assertEqual(builder.valid_duration(6.1), 6.1)
-        self.assertEqual(builder.valid_duration(10.3), 10.3)
-        for invalid in (0, 1.9, 20.1, float("nan")):
+        self.assertEqual(builder.valid_duration(3.2), 3.2)
+        self.assertEqual(builder.valid_duration(6), 6)
+        for invalid in (0, 1.9, 6.1, 10.3, float("nan")):
             with self.assertRaises(ValueError):
                 builder.valid_duration(invalid)
 
@@ -64,7 +64,7 @@ class BuildSongClipsTests(unittest.TestCase):
         for key, clip in live.get("clips", {}).items():
             self.assertNotIn(key, live.get("blocked", []))
             self.assertGreaterEqual(clip["seconds"], 2)
-            self.assertLessEqual(clip["seconds"], 20)
+            self.assertLessEqual(clip["seconds"], 6)
             self.assertRegex(clip["file"], r"^audio/[a-z0-9-]+\.mp3$")
 
 
