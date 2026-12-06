@@ -56,7 +56,7 @@ test("sampler: JavaScript parses, player follows visible official embed, deck li
   assert.deepEqual(audio.blocked, []);
   const clips = audio.clips || {};
   for (const [key, clip] of Object.entries(clips)) {
-    assert.equal(clip.seconds, 3);
+    assert.ok(clip.seconds >= 2 && clip.seconds <= 20, "Trecho fora do limite de 2 a 20s");
     assert.match(clip.file, /^audio\/[a-z0-9-]+\.mp3$/);
     assert.ok(readFileSync(new URL("../site/sampler/" + clip.file, import.meta.url)).length > 1000, "Missing/empty MP3: " + key);
   }
@@ -65,5 +65,8 @@ test("sampler: JavaScript parses, player follows visible official embed, deck li
   assert.match(js, /cache: "no-store"/);
   assert.match(js, /audio\//);
   assert.match(js, /new Audio\(\)/);
-  assert.match(js, /Number\(entry.seconds\) === 3/);
+  assert.match(js, /Number\(entry.seconds\) >= 2/);
+  assert.match(js, /v\?\.duration/);
+  assert.match(js, /onAutoplayBlocked/);
+  assert.match(js, /monitorExcerpt/);
 });

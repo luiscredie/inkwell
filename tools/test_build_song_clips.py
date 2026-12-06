@@ -51,12 +51,20 @@ class BuildSongClipsTests(unittest.TestCase):
             finally:
                 builder.BASE = old_base
 
+    def test_validate_variable_durations(self):
+        self.assertEqual(builder.valid_duration(6.1), 6.1)
+        self.assertEqual(builder.valid_duration(10.3), 10.3)
+        for invalid in (0, 1.9, 20.1, float("nan")):
+            with self.assertRaises(ValueError):
+                builder.valid_duration(invalid)
+
     def test_manifest_has_no_unverified_audio_files(self):
         live = json.loads((SCRIPT.parent.parent / "site/sampler/audio-manifest.json").read_text())
         self.assertEqual(live["schema_version"], 1)
         for key, clip in live.get("clips", {}).items():
             self.assertNotIn(key, live.get("blocked", []))
-            self.assertEqual(clip["seconds"], 3)
+            self.assertGreaterEqual(clip["seconds"], 2)
+            self.assertLessEqual(clip["seconds"], 20)
             self.assertRegex(clip["file"], r"^audio/[a-z0-9-]+\.mp3$")
 
 
