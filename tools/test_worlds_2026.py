@@ -396,7 +396,7 @@ class Champion(unittest.TestCase):
 
     def test_only_a_complete_final_between_two_players_names_the_champion(self):
         fn = self.tpl[self.tpl.index("function championInfo()"):self.tpl.index("function vChamp()")]
-        for rule in ('last.status !== "COMPLETE" && ph.status !== "COMPLETE"', 'ms.some(m => m.status !== "COMPLETE")',
+        for rule in ('last.status !== "COMPLETE" && ph.status !== "COMPLETE") return reported()', 'ms.some(m => m.status !== "COMPLETE")) return reported()',
                      "ids.length !== 2", "wins[ids[0]] === wins[ids[1]]"):
             self.assertIn(rule, fn)
 
@@ -405,4 +405,12 @@ class Champion(unittest.TestCase):
         self.assertIn("champion_photo", fn)
         self.assertIn("Foto: ", fn)
         self.assertIn("deckOf(c.id)", fn)
-        self.assertIn('"champion_photo"]', self.tpl)   # kept by keepStatic when the live JSON lacks it
+        self.assertIn('"champion_photo", "champion"]', self.tpl)   # kept by keepStatic when the live JSON lacks them
+
+    def test_reported_champion_until_the_play_hub_closes_the_final(self):
+        recon = json.loads((HERE / "worlds-2026" / "reconciliation.json").read_text(encoding="utf-8"))
+        self.assertEqual(recon["champion"]["player_id"], 30715)
+        self.assertTrue(recon["champion"]["source"])
+        fn = self.tpl[self.tpl.index("function championInfo()"):self.tpl.index("function vChamp()")]
+        self.assertIn("(D.tournament || {}).champion", fn)
+        self.assertIn('"champion"]', self.tpl)
