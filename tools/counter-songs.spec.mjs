@@ -23,7 +23,14 @@ test('each pane has a ♪ button; without a deck it lists every Song, playable o
   await page.locator('[data-songs="p1"]').click();
   await expect(page.locator('#pads')).toBeVisible();
   await expect(page.locator('#pads .pad').first()).toBeEnabled();
-  expect(await page.locator('#pads .pad').count()).toBeGreaterThan(100);
+  // the pads come in banks (A, B, C…) that fit the screen: nothing scrolls
+  expect(await page.locator('#padsBanks button').count()).toBeGreaterThan(1);
+  const fit = await page.evaluate(() => { const d = document.getElementById('padsDeck'); return d.scrollHeight <= d.clientHeight + 1 && d.scrollWidth <= d.clientWidth + 1; });
+  expect(fit).toBe(true);
+  await expect(page.locator('#pads .pad').first()).toHaveAttribute('style', /--art:url\('\.\.\/lorcana-card-images\//);
+  await page.locator('#padsBanks button').nth(1).click();
+  await expect(page.locator('#padsBanks button').nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#padsBanks button').first().click();
   await page.locator('#pads .pad').first().click();
   await expect(page.locator('#pads .pad.on')).toHaveCount(1);
   const yt = await page.evaluate(() => window.__yt[0]);
