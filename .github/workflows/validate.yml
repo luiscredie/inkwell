@@ -94,6 +94,8 @@ jobs:
         run: node tools/decks-plan-contract.test.mjs
       - name: Task metrics contract (events sent, named and documented)
         run: node --test tools/task-metrics-contract.test.mjs
+      - name: Song sampler (MP3 3s, blocked sources, fallback)
+        run: node --test tools/song-sampler.test.mjs
       - name: duels.ink sync (#241) — window, cursor, filters, late replays, no duplicates
         run: node tools/duels-sync.test.mjs && node tools/duels-match.test.mjs && node tools/duels-opening.test.mjs && node tools/duels-deck.test.mjs
   python:
@@ -103,6 +105,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
+      - name: Song sampler licensed-source clip safety
+        run: python -m unittest tools/test_build_song_clips.py
       - name: Release validator fixtures
         run: python -m unittest tools/test_validate_release.py
       - name: Card-art validator fixtures
