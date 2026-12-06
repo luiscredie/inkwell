@@ -26,7 +26,7 @@ MANIFEST = BASE / "audio-manifest.json"
 SOURCES = BASE / "song-sources.json"
 EXTENSIONS = {".wav", ".flac", ".m4a", ".mp3", ".aac", ".aiff", ".ogg"}
 MIN_CLIP_SECONDS = 2.0
-MAX_CLIP_SECONDS = 20.0
+MAX_CLIP_SECONDS = 6.0   # hosted clips stay short (Lei 9.610/98, art. 46, VIII); the YouTube player keeps the full mapped excerpt
 
 
 def name_key(value: str) -> str:
@@ -148,7 +148,7 @@ def build(input_dir: Path, only: list[str], cues_file: Path | None) -> int:
             print(f"SKIP ({'not found' if not files else 'ambiguous'}): {song['card']}, expected '{slug(song['card'])}.wav' etc.")
             continue
         start = float(cues.get(key, song.get("start", 0)))
-        duration = valid_duration(song.get("duration", 7))
+        duration = valid_duration(min(float(song.get("duration", MAX_CLIP_SECONDS)), MAX_CLIP_SECONDS))
         filename = slug(song["card"]) + ".mp3"
         path = allowed_clip_file(filename)
         render_song(files[0], path, start, song["card"], duration)

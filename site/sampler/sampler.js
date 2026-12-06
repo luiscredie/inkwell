@@ -124,32 +124,50 @@
     if (text != null) n.textContent = String(text);
     return n;
   }
+  // One Song as a row of the deck list (the same look as Decks > Lista > Canções): 4× · cost · name · ink.
+  // Touch: the official YouTube iframe sits under the row; a tap on its own ▶ is the one reliable gesture.
+  const INK_KEYS = ["Amber", "Amethyst", "Emerald", "Ruby", "Sapphire", "Steel"];
   function tile(c, position = 0) {
     const has = playable(c);
-    const article = el("article", "song-tile"); article.dataset.ink = c.ink || "";
-    const ink = el("div", "ink-line"); article.append(ink);
+    const item = el("div", "song-item"); item.dataset.ink = c.ink || "";
     const native = nativeMode && !!source(c) && !audioSource(c);
-    const art = el(native ? "div" : "button", "art song-cover"), img = el("img");
+    if (native) item.classList.add("native-song");
+    const row = el("div", "dl-row song-row");
+    row.append(el("span", "q", c.qty ? c.qty + "×" : ""));
+    const cost = el("span", "cost" + (c.inkable ? " ink" : ""), c.cost ?? "");
+    if (c.cost != null) cost.title = "custo " + c.cost + (c.inkable ? " · tintável" : "");
+    row.append(cost);
+    const name = el(native ? "span" : "button", "t song-cover");
     if (!native) {
-      art.type = "button"; art.setAttribute("aria-label", "Tocar " + c.name);
-      art.disabled = !has;
-      if (has) { art.dataset.song = norm(c.name); art.addEventListener("click", () => play(c)); }
-    } else article.classList.add("native-song");
-    img.loading = "lazy"; img.alt = "Carta " + c.name;
-    img.src = "../lorcana-card-images/" + String(c.image || "").split("/").map(encodeURIComponent).join("/");
-    img.onerror = () => { img.hidden = true; };
-    art.append(img, el("div", "art-fallback", c.name));
-    art.append(el("span", "chip", c.ink || "Song"));
-    article.append(art);
-    const meta = el("div", "song-meta"), title = el("h3", "", c.name);
+      name.type = "button"; name.setAttribute("aria-label", "Tocar " + c.name);
+      name.disabled = !has;
+      if (has) { name.dataset.song = norm(c.name); name.addEventListener("click", () => play(c)); }
+    }
     const excerptSeconds = audioSource(c)?.seconds ?? source(c)?.duration;
-    const excerptText = excerptSeconds ? " · " + Number(excerptSeconds).toLocaleString("pt-BR") + "s" : "";
-    const tags = el("p", "", (c.qty ? c.qty + (c.qty === 1 ? " cópia" : " cópias") + " · " + [...c.decks].join(", ") : "Exemplo para experimentar") + excerptText);
-    meta.append(title, tags); article.append(meta);
+    const sub = [c.qty ? [...c.decks].join(", ") : "", excerptSeconds ? Number(excerptSeconds).toLocaleString("pt-BR") + " s" : "",
+      has ? "" : "sem fonte vinculada"].filter(Boolean).join(" · ");
+    name.append(document.createTextNode(c.name), el("small", "", sub));
+    row.append(name);
+    const trail = el("span", "trail"), inks = el("span", "inks");
+    for (const i of String(c.ink || "").split(/[,\/-]/).map(x => x.trim()).filter(x => INK_KEYS.includes(x)).slice(0, 2)) {
+      const dot = el("i"); dot.dataset.ink = i.toLowerCase(); dot.title = i; inks.append(dot);
+    }
+    trail.append(inks);
+    if (!native) {
+      const btn = el("button", "btn small song-button", has ? "▶" : "—");
+      btn.type = "button"; btn.disabled = !has; btn.setAttribute("aria-label", "Tocar " + c.name); if (has) btn.dataset.song = norm(c.name);
+      if (has) btn.addEventListener("click", () => play(c));
+      trail.append(btn);
+    }
+    row.append(trail); item.append(row);
     if (native) {
       const v = source(c), t = cue(c);
       const start = Math.max(0, Math.floor(t.start));
       const end = Math.max(start + 2, Math.ceil(t.start + t.duration));
+      const media = el("div", "native-media");
+      const img = el("img", "thumb"); img.loading = "lazy"; img.alt = "Carta " + c.name;
+      img.src = "../lorcana-card-images/" + String(c.image || "").split("/").map(encodeURIComponent).join("/");
+      img.onerror = () => { img.hidden = true; };
       const frame = el("iframe");
       // Preload the first 3 videos on a deck's Song page (usually a short playlist).
       // Other videos lazy-load to avoid flooding iPhone with many large YouTube embeds.
@@ -160,16 +178,10 @@
       frame.allowFullscreen = true;
       frame.src = "https://www.youtube-nocookie.com/embed/" + v.youtube_id +
         "?controls=1&playsinline=1&rel=0&start=" + start + "&end=" + end;
-      const panel = el("div", "native-video"); panel.append(frame); article.append(panel);
-      article.append(el("span", "native-hint", "▶ Toque uma vez no vídeo para ouvir"));
-    } else {
-      const btn = el("button", "song-button", has ? "▶ Ouvir trecho" : "♪ Sem áudio cadastrado");
-      btn.type = "button"; btn.disabled = !has; btn.setAttribute("aria-label", "Tocar " + c.name); if (has) btn.dataset.song = norm(c.name);
-      if (has) btn.addEventListener("click", () => play(c));
-      article.append(btn);
+      const panel = el("div", "native-video"); panel.append(frame);
+      media.append(img, panel); item.append(media);
     }
-    if (!has) article.append(el("span", "missing", "Fonte oficial ainda não vinculada"));
-    return article;
+    return item;
   }
   function render() {
     const q = norm($("search").value);
@@ -177,7 +189,7 @@
     const visible = songs.filter(c => !q || norm(c.name).includes(q));
     const grid = $("cards"); grid.replaceChildren();
     if (!visible.length) {
-      const empty = el("div", "empty", profiles.length
+      const empty = el("p", "small muted empty-songs", profiles.length
         ? "Este deck não tem cartas Song cadastradas ou o filtro não encontrou músicas."
         : "Não há exemplos de músicas disponíveis no momento.");
       grid.append(empty);
@@ -193,7 +205,7 @@
     if (!more.hidden) more.textContent = "Mostrar mais músicas (" + (visible.length - shown) + ")";
     paintButtons();
     const count = songs.filter(c => playable(c)).length;
-    $("count").textContent = visible.length + " músicas · " + count + " com áudio";
+    $("count").textContent = (songs.some(c => c.qty) ? songs.reduce((n, c) => n + (c.qty || 0), 0) + " cópias · " : "") + visible.length + " músicas";
     $("status").textContent = loadError || (!signedIn
       ? "Prévia: " + songs.length + " músicas com trecho. Para ver as dos seus decks, entre em Decks."
       : !profiles.length ? "Nenhum deck salvo. Experimente as músicas de exemplo ou crie um deck."
@@ -323,7 +335,8 @@
       const on = current && k === norm(current.name);
       const ready = !blocked.has(k) && ((mp3Enabled && clips.has(k)) || (ytReady && videos.has(k)));
       b.disabled = !ready;
-      if (!b.classList.contains("song-cover")) b.textContent = on ? (ytBlocked ? "▶ Tentar novamente" : "■ Parar") : ready ? "▶ Ouvir trecho" : "Preparando player…";
+      if (!b.classList.contains("song-cover")) { b.textContent = on ? (ytBlocked ? "↻" : "■") : ready ? "▶" : "…"; b.title = on ? (ytBlocked ? "Tentar novamente" : "Parar") : ready ? "Ouvir trecho" : "Preparando player…"; }
+      b.closest(".song-item")?.classList.toggle("on", !!on);
       b.setAttribute("aria-pressed", on ? "true" : "false");
     }
   }
@@ -420,7 +433,7 @@
       mp3Enabled = audioManifest.enabled !== false;
       for (const key of audioManifest.blocked || []) blocked.add(norm(key));
       for (const [key, entry] of Object.entries(audioManifest.clips || {})) {
-        if (entry && /^audio\/[a-z0-9-]+\.mp3$/.test(entry.file || "") && Number.isFinite(Number(entry.seconds)) && Number(entry.seconds) >= 2 && Number(entry.seconds) <= 20) clips.set(norm(key), entry);
+        if (entry && /^audio\/[a-z0-9-]+\.mp3$/.test(entry.file || "") && Number.isFinite(Number(entry.seconds)) && Number(entry.seconds) >= 2 && Number(entry.seconds) <= 6) clips.set(norm(key), entry);
       }
       // General catalogue should be interactive without waiting for Supabase.
       // Deck navigation can use a same-tab handoff from Decks so its first videos

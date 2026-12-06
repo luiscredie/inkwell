@@ -42,8 +42,10 @@ test("sampler: JavaScript parses, player follows visible official embed, deck li
   assert.match(js, /card\.name/);
   assert.match(js, /youtube\.com\/iframe_api/);
   assert.match(js, /loadVideoById\(\{ videoId: v\.youtube_id, startSeconds: t\.start, endSeconds: t\.start \+ t\.duration \}\)/);
-  assert.doesNotMatch(html, /target="_blank"/);
-  assert.match(html, /frame-src https:\/\/www\.youtube\.com/);
+  // the page itself never opens another window to play (the site shell's own links are not the player)
+  assert.doesNotMatch(read("src/site/sampler/sampler.template.html"), /target="_blank"/);
+  assert.doesNotMatch(js, /_blank|window\.open/);
+  assert.match(html, /frame-src [^;]*https:\/\/www\.youtube\.com/);
   assert.match(html, /script-src [^;]*https:\/\/www\.youtube\.com/);
   assert.match(html, /id="yt"/);
   assert.match(html, /id="stop"/);
@@ -56,7 +58,7 @@ test("sampler: JavaScript parses, player follows visible official embed, deck li
   assert.deepEqual(audio.blocked, []);
   const clips = audio.clips || {};
   for (const [key, clip] of Object.entries(clips)) {
-    assert.ok(clip.seconds >= 2 && clip.seconds <= 20, "Trecho fora do limite de 2 a 20s");
+    assert.ok(clip.seconds >= 2 && clip.seconds <= 6, "Trecho hospedado fora do limite de 2 a 6 s");
     assert.match(clip.file, /^audio\/[a-z0-9-]+\.mp3$/);
     assert.ok(readFileSync(new URL("../site/sampler/" + clip.file, import.meta.url)).length > 1000, "Missing/empty MP3: " + key);
   }
@@ -66,6 +68,7 @@ test("sampler: JavaScript parses, player follows visible official embed, deck li
   assert.match(js, /audio\//);
   assert.match(js, /new Audio\(\)/);
   assert.match(js, /Number\(entry.seconds\) >= 2/);
+  assert.match(js, /Number\(entry.seconds\) <= 6\)/);
   assert.match(js, /v\?\.duration/);
   assert.match(js, /onAutoplayBlocked/);
   assert.match(js, /monitorExcerpt/);
@@ -75,4 +78,18 @@ test("sampler: JavaScript parses, player follows visible official embed, deck li
   assert.match(js, /if \(!nativeMode\) loadApi\(\)/);
   assert.match(html, /id="moreSongs"/);
   assert.doesNotMatch(js, /\.scrollIntoView\?\.\(/);
+});
+
+test("sampler: built with the site shell and listed like Decks > Canções", () => {
+  const html = read("site/sampler/index.html");
+  const js = read("site/sampler/sampler.js");
+  assert.match(html, /window\.INKWELL_SHELL = \{"page": "decks"\}/);
+  assert.match(html, /class="page sampler-main"/);
+  assert.match(html, /<h3 id="resultsTitle">Canções<\/h3>/);
+  assert.match(html, /frame-src [^;"]*https:\/\/www\.youtube-nocookie\.com/);
+  assert.equal((html.match(/http-equiv="Content-Security-Policy"/g) || []).length, 1);
+  assert.match(js, /el\("div", "dl-row song-row"\)/);
+  for (const c of json("site/sampler/song-cards.json").cards) assert.equal(typeof c.cost, "number", c.id + " sem custo");
+  // other pages keep the site-wide policy without YouTube
+  assert.doesNotMatch(read("site/precos/index.html"), /youtube/);
 });

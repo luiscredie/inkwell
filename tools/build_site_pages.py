@@ -87,7 +87,8 @@ PAGES = {   # site dir -> card index it embeds
     "eventos": None,   # Play Hub events near me + my community tables (rph-events edge function)
     "counter": None,   # the Lore Counter (offline app); its sw.js and manifest are plain files next to it
     "lote": lote_index,   # Escanear lote (beta): many copies of several cards in one photo; a preview, nothing is saved
-    "meta": None,      # Meta Scout: Most Played Cards from authorized tournament data (site/data/meta-scout/), or "unavailable"
+    "meta": None,
+    "sampler": None,   # Músicas: Song cards of my decks with the official YouTube player (sampler.js, sampler.css next to it)      # Meta Scout: Most Played Cards from authorized tournament data (site/data/meta-scout/), or "unavailable"
 }
 
 # Meta Scout modules the pages load as they are (pure JavaScript): the same files the Node tests and the publisher
