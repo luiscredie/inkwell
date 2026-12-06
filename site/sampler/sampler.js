@@ -359,7 +359,20 @@
     $("stop").addEventListener("click", stop);
     $("deck").addEventListener("change", render);
     $("search").addEventListener("input", () => { shown = PAGE_SIZE; render(); });
-    $("moreSongs").addEventListener("click", () => { shown += PAGE_SIZE; render(); });
+    $("moreSongs").addEventListener("click", () => {
+      // Append only new players. Re-rendering would destroy the already preloaded iframes
+      // and could stop a song that is currently playing.
+      const q = norm($("search").value);
+      const visible = songs.filter(c => !q || norm(c.name).includes(q));
+      const next = Math.min(visible.length, shown + PAGE_SIZE);
+      const fragment = document.createDocumentFragment();
+      for (let i = shown; i < next; i++) fragment.append(tile(visible[i], i));
+      $("cards").append(fragment);
+      shown = next;
+      const more = $("moreSongs");
+      more.hidden = shown >= visible.length;
+      if (!more.hidden) more.textContent = "Mostrar mais músicas (" + (visible.length - shown) + ")";
+    });
     $("replay").addEventListener("click", () => {
       if (!current) return;
       if (audioSource(current)) {
