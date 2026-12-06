@@ -29,7 +29,7 @@ test("sampler: curated clips have real card matches and valid embedded video IDs
   for (const s of sources) {
     assert.ok(available.has(name(s.card)), "Unmatched card: " + s.card);
     assert.match(s.youtube_id, /^[a-zA-Z0-9_-]{11}$/);
-    assert.ok(s.duration >= 5 && s.duration <= 120);
+    assert.ok(s.duration >= 1 && s.duration <= 120);
     assert.ok(s.start >= 0);
   }
 });

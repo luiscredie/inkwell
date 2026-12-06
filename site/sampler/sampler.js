@@ -52,7 +52,8 @@
     return { signedIn: true, decks };
   }
   const source = (c) => videos.get(norm(c.name));
-  const cue = (c) => { const v = source(c); const k = norm(c.name); const saved = cues[k] || {}; return { start: sec(saved.start, 0, 7200, v?.start || 0), duration: sec(saved.duration, 5, 120, v?.duration || 30) }; };
+  const cue = (c) => { const v = source(c); const k = norm(c.name); const saved = cues[k] || {}; const num = (n, min, max, fb) => { n = Number(n); return Number.isFinite(n) && n >= min && n <= max ? n : fb; };
+    return { start: num(saved.start, 0, 7200, v?.start || 0), duration: num(saved.duration, 1, 120, v?.duration || 10) }; };   // tenths of a second kept: the excerpts are a few seconds
   function deckCards(deck) {
     const raw = deck?.cards;
     const out = [];
@@ -133,7 +134,7 @@
     const playable = songs.filter(c => source(c)).length;
     $("count").textContent = visible.length + " músicas · " + playable + " com áudio";
     $("status").textContent = loadError || (!signedIn
-      ? "Prévia de seis músicas. Para ouvir as músicas dos seus decks, entre em Decks."
+      ? "Prévia: " + songs.length + " músicas com trecho. Para ver as dos seus decks, entre em Decks."
       : !profiles.length ? "Nenhum deck salvo. Experimente as músicas de exemplo ou crie um deck."
       : "Seus decks: " + profiles.length + " · músicas tocáveis: " + playable + "/" + songs.length + ".");
   }
@@ -176,7 +177,7 @@
     current = c;
     const v = source(c);
     $("nowTitle").textContent = c.name;
-    $("nowVideo").textContent = v.video + " · " + v.channel;
+    $("nowVideo").textContent = [v.video, v.channel].filter(Boolean).join(" · ") + (v.source ? " · trecho: " + v.source : "");
     start(c); paintButtons();
   }
   function stop() {
@@ -192,13 +193,13 @@
       if (!current) return;
       // Uses edited controls immediately, without persisting.
       const k = norm(current.name);
-      cues[k] = { start: sec($("start").value, 0, 7200, 0), duration: sec($("duration").value, 5, 120, 30) };
+      cues[k] = { start: Math.max(0, +$("start").value || 0), duration: Math.min(120, Math.max(1, +$("duration").value || 10)) };
       start(current);
     });
     $("save").addEventListener("click", () => {
       if (!current) return;
       const k = norm(current.name);
-      cues[k] = { start: sec($("start").value, 0, 7200, 0), duration: sec($("duration").value, 5, 120, 30) };
+      cues[k] = { start: Math.max(0, +$("start").value || 0), duration: Math.min(120, Math.max(1, +$("duration").value || 10)) };
       try { localStorage.setItem(CUES_KEY, JSON.stringify(cues)); $("save").textContent = "✓ Salvo"; }
       catch { $("save").textContent = "Não foi possível salvar"; }
       setTimeout(() => { $("save").textContent = "Salvar meu trecho"; }, 1700);
