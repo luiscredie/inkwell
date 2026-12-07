@@ -513,9 +513,12 @@ function players(){ return D.players || []; }
 function pById(id){ return players().find(p => p.id === id); }
 function phases(){ return (D.tournament && D.tournament.phases) || []; }
 function phaseOf(order){ return phases().find(p => p.order === order); }
-function liveRound(){ for (const ph of phases()) for (const r of ph.rounds) if (r.status === "IN_PROGRESS") return {ph, r}; return null; }
+function liveRound(){ if (finished()) return null; for (const ph of phases()) for (const r of ph.rounds) if (r.status === "IN_PROGRESS") return {ph, r}; return null; }
 function started(){ const s = D.tournament && D.tournament.start; return !!s && Date.now() >= new Date(s); }
+// The Worlds is over once the final has a champion from the Play Hub, even if the event's own status never closes.
+function finished(){ const c = championInfo(); return !!(c && !c.reported) || (D.tournament || {}).status === "complete" && phases().every(p => p.status === "COMPLETE"); }
 function currentStage(){
+  if (finished()) return 0;
   const lr = liveRound(); if (lr) return lr.ph.order;
   const ps = phases(); const up = ps.find(p => p.status !== "COMPLETE");
   if (!up) return 5;
@@ -536,17 +539,18 @@ function freshness(){
   else if (lr && m <= LIVE_MAX_MIN) { cls = "live"; txt = `Ao vivo · atualizado há ${m} min`; }
   else if (m > STALE_MIN) { cls = "stale"; txt = `Atualizado em ${fmtT(ok, BRT, {day:"2-digit",month:"2-digit"})} às ${fmtT(ok, BRT, {hour:"2-digit",minute:"2-digit"})} de Brasília (há ${m < 120 ? m + " min" : Math.round(m / 60) + " h"})` + (lr ? " — dados possivelmente desatualizados" : ""); }
   else txt = `Atualizado às ${fmtT(ok, BRT, {hour:"2-digit",minute:"2-digit"})} de Brasília`;
+  if (finished() && cls !== "err") { cls = "ok"; txt = `Mundial encerrado · resultado oficial do Play Hub`; }
   return `<span class="w-dot ${cls}"></span><span>${esc(txt)}</span>`;
 }
 
 function header(){
   const t = D.tournament || {};
   if (t.stream) document.getElementById("wStream").href = t.stream;
-  document.getElementById("where").textContent = `Aulani, Havaí · 4 a 6 de dezembro · ${t.players ?? "—"} jogadores convidados. Super Sealed, Core, Infinity, top 8 e final, rodada a rodada.`;
+  document.getElementById("where").textContent = `Aulani, Havaí · 4 a 6 de dezembro · ${players().length || t.players || "—"} jogadores convidados. ${finished() ? "Encerrado: veja o campeão, a classificação final e todos os confrontos." : "Super Sealed, Core, Infinity, top 8 e final, rodada a rodada."}`;
   document.getElementById("fresh").innerHTML = freshness();
   const cur = currentStage();
   const items = [...phases().filter(p => p.order <= 4).map(p => ({o: p.order, n: p.short || p.label, s: p.round_type === "SWISS" ? `${p.rounds_planned} rodadas · BO${p.best_of}` : `Eliminatória · BO${p.best_of}`, st: p.status})),
-    {o: 5, n: "Final", s: "3 confrontos BO3", st: "UPCOMING"}];
+    {o: 5, n: "Final", s: "3 confrontos BO3", st: phaseOf(5)?.status || (finished() ? "COMPLETE" : "UPCOMING")}];
   document.getElementById("steps").innerHTML = items.map(i => `<div class="w-step ${i.o === cur ? "cur" : i.st === "COMPLETE" ? "done" : ""}" ${i.o === cur ? `aria-current="step" data-lbl="${liveRound() ? "agora" : started() ? "a seguir" : "começa"}"` : ""}><b>${esc(i.n)}</b><span>${esc(i.s)}</span></div>`).join("");
 }
 
@@ -567,17 +571,23 @@ function vAgora(){
   let now;
   if (lr) now = `<div class="w-kpi"><div class="l">Agora</div><div class="v">${esc(lr.ph.short)} · R${lr.r.number}</div><div class="s">Rodada em andamento (rodada ${lr.r.number} de ${t.swiss_rounds || 11} no suíço)</div></div>`;
   else if (!started) now = `<div class="w-kpi"><div class="l">Início</div><div class="v">${fmtT(start, BRT, {hour:"2-digit",minute:"2-digit"})}</div><div class="s">${fmtT(start, BRT, {weekday:"short",day:"2-digit",month:"2-digit"})} em Brasília · ${fmtT(start, HST, {hour:"2-digit",minute:"2-digit"})} no Havaí</div></div>`;
+  else if (finished()) { const c = championInfo(); now = `<div class="w-kpi"><div class="l">Encerrado</div><div class="v">🏆 ${esc(pname(c.id))}</div><div class="s">Campeão mundial${c.score ? ` · final por ${c.score.join(" a ")}` : ""}</div></div>`; }
   else now = `<div class="w-kpi"><div class="l">Agora</div><div class="v">Sem rodada ativa</div><div class="s">Entre rodadas ou fase ainda não aberta no Play Hub</div></div>`;
-  const done = phases().flatMap(p => p.rounds.filter(r => r.status === "COMPLETE" && r.type !== "DECKBUILDING")).length;
+  const done = phases().filter(p => p.round_type === "SWISS").flatMap(p => p.rounds.filter(r => r.status === "COMPLETE" && r.type !== "DECKBUILDING")).length;
   let html = `<div class="w-kpis">${now}
-    <div class="w-kpi"><div class="l">Rodadas suíças</div><div class="v">${done}/${t.swiss_rounds || 11}</div><div class="s">3 Sealed · 4 Core · 4 Infinity</div></div>
+    <div class="w-kpi"><div class="l">Rodadas suíças</div><div class="v">${done}/${finished() ? done : (t.swiss_rounds || 11)}</div><div class="s">3 Sealed · 4 Core · 4 Infinity</div></div>
     <div class="w-kpi"><div class="l">Jogadores</div><div class="v">${players().length}</div><div class="s">${new Set(players().map(p => p.country).filter(Boolean)).size} países · roster oficial do Play Hub</div></div>
     <div class="w-kpi"><div class="l">Transmissão</div><div class="v"><a href="${esc(t.stream)}" target="_blank" rel="noopener">Twitch</a></div><div class="s">canal oficial Disney Lorcana</div></div></div>`;
   // Rodada em andamento / últimos resultados
   const ms = (D.matches || []);
   const focus = lr ? ms.filter(m => m.phase === lr.ph.order && m.round === lr.r.number) : [];
-  html += `<section class="w-card"><h2 class="w-h2">${lr ? `Mesas da rodada ${lr.r.number} — ${esc(lr.ph.label)}` : "Rodada em andamento"}</h2>${focus.length ? focus.map(mRow).join("") : `<div class="w-empty">${lr ? "Pareamentos ainda não publicados." : "Nenhuma rodada em andamento no Play Hub."}</div>`}</section>`;
-  html += `<section class="w-card"><h2 class="w-h2">Classificação oficial ${st ? `· após ${esc(phaseOf(st.phase)?.short || "")} R${st.round}` : ""}</h2>${st ? standingsTable(st.rows.slice(0, 8)) + `<p class="small"><a href="#class">Ver as ${st.rows.length} posições →</a></p>` : `<div class="w-empty">Ainda não publicada. A classificação aparece quando o Play Hub fechar a primeira rodada.</div>`}</section>`;
+  if (!lr && finished()) {
+    const cut = ms.filter(m => m.phase >= 4).sort((a, b) => b.phase - a.phase || b.round - a.round || a.table - b.table);
+    const label = (m) => m.phase >= 5 ? "Final" : m.round === Math.max(...cut.filter(x => x.phase === 4).map(x => x.round)) ? "Semifinais" : "Quartas de final";
+    const groups = []; for (const m of cut) { const l = label(m); let g = groups.find(x => x.l === l); if (!g) groups.push(g = {l, ms: []}); g.ms.push(m); }
+    html += `<section class="w-card"><h2 class="w-h2">Top 8: resultados</h2>${groups.map(g => `<h3 class="w-h3">${g.l}</h3>${g.ms.map(mRow).join("")}`).join("")}</section>`;
+  } else html += `<section class="w-card"><h2 class="w-h2">${lr ? `Mesas da rodada ${lr.r.number} — ${esc(lr.ph.label)}` : "Rodada em andamento"}</h2>${focus.length ? focus.map(mRow).join("") : `<div class="w-empty">${lr ? "Pareamentos ainda não publicados." : "Nenhuma rodada em andamento no Play Hub."}</div>`}</section>`;
+  html += `<section class="w-card"><h2 class="w-h2">Classificação oficial ${st ? (finished() ? "· final" : `· após ${esc(phaseOf(st.phase)?.short || phaseOf(st.phase)?.label || "")} R${st.round}`) : ""}</h2>${st ? standingsTable(st.rows.slice(0, 8)) + `<p class="small"><a href="#class">Ver as ${st.rows.length} posições →</a></p>` : `<div class="w-empty">Ainda não publicada. A classificação aparece quando o Play Hub fechar a primeira rodada.</div>`}</section>`;
   html += scheduleCard();
   html += guideCard();
   html += PROMO;
@@ -959,7 +969,7 @@ function championInfo(){
   const wins = Object.fromEntries(ids.map(i => [i, ms.filter(m => !m.draw && m.winner === i).length]));
   if (wins[ids[0]] === wins[ids[1]]) return null;
   const id = wins[ids[0]] > wins[ids[1]] ? ids[0] : ids[1], loser = ids.find(i => i !== id);
-  const score = ms.length === 1 ? (ms[0].players[0].id === id ? ms[0].score : (ms[0].score || []).slice().reverse()) : [wins[id], wins[loser]];
+  const score = ms.length === 1 ? ms[0].score : [wins[id], wins[loser]];   // the Play Hub gives games won by the winner first
   return { id, loser, score };
 }
 function vChamp(){
