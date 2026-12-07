@@ -414,3 +414,10 @@ class Champion(unittest.TestCase):
         fn = self.tpl[self.tpl.index("function championInfo()"):self.tpl.index("function vChamp()")]
         self.assertIn("(D.tournament || {}).champion", fn)
         self.assertIn('"champion"]', self.tpl)
+
+    def test_finished_without_the_event_closing(self):
+        """The Play Hub may never close the event: a decided final is enough to call the Worlds over."""
+        self.assertIn("function finished()", self.tpl)
+        self.assertIn("function liveRound(){ if (finished()) return null;", self.tpl)
+        self.assertIn("Top 8: resultados", self.tpl)
+        self.assertIn("const score = ms.length === 1 ? ms[0].score", self.tpl)   # games won by the winner first
