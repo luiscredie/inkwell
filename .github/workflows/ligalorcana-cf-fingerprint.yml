@@ -1,10 +1,6 @@
 name: LigaLorcana WAF classification - one request
 on:
-  pull_request:
-    branches: [main]
-    paths:
-      - ".github/workflows/ligalorcana-cf-fingerprint.yml"
-      - "tools/ligalorcana_cf_fingerprint.py"
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
