@@ -1,0 +1,50 @@
+# Manual feasibility test only. Does not publish or write to GitHub.
+# One card, no login, no CAPTCHA/403 bypass. Avoid running before reviewing
+# LigaLorcana site access terms and permissions.
+name: LigaLorcana - teste nuvem sem extensao
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  one_card_probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install isolated browser dependencies
+        run: |
+          python -m pip install "playwright==1.57.0" "beautifulsoup4==4.14.2"
+          python -m playwright install --with-deps chromium
+      - name: Collect one public card into ephemeral runner only
+        run: |
+          mkdir -p "$RUNNER_TEMP/ligalorcana-probe"
+          python tools/ligalorcana_price_agent_daily_v5.py \
+            --limit 1 --no-resume --retries 0 \
+            --delay-min 8 --delay-max 10 \
+            --access-block-threshold 1 \
+            --checkpoint-every 1 \
+            --output "$RUNNER_TEMP/ligalorcana-probe/raw.json" \
+            --mapping-output "$RUNNER_TEMP/ligalorcana-probe/mapping.json" \
+            --price-map-output "$RUNNER_TEMP/ligalorcana-probe/map.json" \
+            --deploy-prices-output "$RUNNER_TEMP/ligalorcana-probe/prices.json" \
+            --history-output "$RUNNER_TEMP/ligalorcana-probe/history.json" \
+            --manifest-output "$RUNNER_TEMP/ligalorcana-probe/manifest.json" \
+            --analytics-output "$RUNNER_TEMP/ligalorcana-probe/analytics.json"
+      - name: Read-only verification
+        if: success()
+        run: |
+          python - <<'PY'
+          import json,os,pathlib
+          p=pathlib.Path(os.environ["RUNNER_TEMP"])/"ligalorcana-probe"/"raw.json"
+          d=json.loads(p.read_text())
+          rows=d.get("cards",[])
+          if len(rows) != 1 or rows[0].get("status") != "ok":
+              raise SystemExit("No proven live price. Probe was not successful.")
+          print("ONE_CARD_PROBE_OK: status=ok, count=1")
+          PY
