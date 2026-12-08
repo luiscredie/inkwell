@@ -42,13 +42,15 @@ h1{font-size:clamp(26px,4vw,40px);line-height:1.05;margin:8px 0 4px;text-wrap:ba
 .tag.alta{color:#1d7a46;border-color:#1d7a4655}.tag.media{color:var(--gold-ink);border-color:#d9b35b66}.tag.baixa,.tag.nenhuma{color:var(--doubt);border-color:#ff7a5966}
 .note{font-size:14px;color:var(--doubt);margin:6px 0 0}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
-.qty{display:flex;align-items:center;gap:4px}.qty button{width:44px;height:44px;font-size:20px}
+.qty{display:flex;align-items:center;gap:4px}.qty button{padding:0;width:44px;height:44px;font-size:20px}
+.ql{font-size:14px;font-weight:700;min-width:3.6em}.foilbox{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-weight:700;cursor:pointer}.foilbox input{width:22px;height:22px;accent-color:var(--gold)}
+.ask{border:1px solid var(--doubt);border-radius:12px;padding:10px 12px;margin-top:8px}.ask .btn{min-width:48px}
 .qty output{min-width:2.2em;text-align:center;font-size:22px;font-weight:800}
 select,input[type=search]{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:6px 10px;max-width:100%}
 .hits{display:grid;gap:4px;margin-top:6px}.hits button{text-align:left;min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:14px;padding:6px 10px;cursor:pointer}
 .total{display:flex;justify-content:space-between;align-items:baseline;border-top:2px solid var(--gold);padding-top:10px;margin-top:6px}
 .total b{font-size:clamp(28px,4vw,40px)}
-table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}td.n{text-align:right;white-space:nowrap}
+table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}td.n,th.n{text-align:right;white-space:nowrap}
 .confirm{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:14px}
 .small{font-size:13px;color:var(--mute)}
 @media (prefers-reduced-motion:reduce){.bar>i{transition:none}}
@@ -110,11 +112,11 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:6px 4px;b
     </section>
     <section aria-label="Pilhas">
       <div id="stacks"></div>
-      <div class="total" id="totalBox" hidden><span>Total</span><b id="total">0</b></div>
+      <div class="total" id="totalBox" hidden><span>Total <span class="small" id="totalSplit"></span></span><b id="total">0</b></div>
       <div class="confirm" id="confirmBox" hidden>
         <h2 style="margin:0 0 6px;font-size:20px">Atualização da coleção (prévia)</h2>
         <p class="small">Beta: nada vai para a sua coleção. Confira a lista; "Guardar neste aparelho" só lembra a prévia neste navegador.</p>
-        <table><thead><tr><th>Carta</th><th>Acabamento</th><th class="n">Qtd.</th></tr></thead><tbody id="plan"></tbody></table>
+        <table><thead id="planHead"></thead><tbody id="plan"></tbody></table>
         <div class="row"><button class="btn main" id="keep">Guardar neste aparelho</button><button class="btn" id="copy">Copiar lista</button></div>
         <p class="small" id="kept"></p>
       </div>
@@ -203,7 +205,7 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
       drawPhoto(); await tick();
       say("Procurando os símbolos de custo e as pilhas…"); await tick();
       const res = B.scan(img); prog(0.25);
-      stacks = res.stacks.map((s, i) => ({ i, s, qty: s.count, finish: "normal", on: true, dec: null, art: null }));
+      stacks = res.stacks.map((s, i) => ({ i, s, normal: s.count, foil: 0, hasFoil: false, ask: false, on: true, dec: null, art: null }));
       drawPhoto(); renderStacks();
       if (!stacks.length) { say("Nenhuma pilha encontrada. Fotografe de cima, com luz uniforme, os símbolos de custo à mostra.", true); prog(0); return; }
       // 1) every stack's front card by its art (fast); 2) the collector code only where the art leaves a choice;
@@ -215,6 +217,8 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
         say(`Pilha ${st.i + 1} de ${stacks.length}: a carta da frente pela arte…`); await tick();
         st.H = B.artHypotheses(img, st.s, { screen: (p) => SE.identify(p, [[1, 0, 0]]), quick: (p) => SE.identify(p, [[1, 0, 0], [0.93, 0, 0], [1.07, 0, 0]]), full: (p) => SE.identifyPocket(p, { detrend: true }) }, PS.warp, { full: 2 });
         st.art = st.H[0] || null; decide(st);
+        // a card counted as one: look for copies behind it; in doubt, ask instead of claiming "1"
+        if (!st.touched) { st.s = B.settleCount(img, st.s, st.art); st.ask = !!st.s.ask; st.normal = st.ask ? 0 : st.s.count; st.foil = 0; st.hasFoil = false; }
         st.needsCode = B.needsCode(st.H.map((h) => ({ id: h.id, score: h.score, group: h.group })), has, PS.parseCollector);
         prog(0.25 + (0.35 * (st.i + 1)) / stacks.length); drawPhoto(); renderStacks(); await tick();
       }
@@ -260,32 +264,41 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
     return c;
   }
   const confClass = (c) => ({ alta: "alta", média: "media", baixa: "baixa", nenhuma: "nenhuma" })[c] || "baixa";
+  // a stack's copies: normal + foil. "Tem foil" splits the count in two; a copy marked foil comes out of the normal
+  // ones, so the total stays the number of cards counted
+  const qtyOf = (st) => st.normal + st.foil;
+  const counter = (k, st) => `<div class="qty" role="group" aria-label="${k === "foil" ? "Foil" : "Normal"}">${st.hasFoil ? `<span class="ql">${k === "foil" ? "Foil" : "Normal"}</span>` : ""}<button class="btn" data-k="${k}" data-d="-1" aria-label="Menos uma ${k}">−</button><output data-q="${k}">${esc(st[k])}</output><button class="btn" data-k="${k}" data-d="1" aria-label="Mais uma ${k}">+</button></div>`;
+  function move(st, k, d) {
+    if (k === "normal") { st.normal = Math.max(0, st.normal + d); return; }
+    if (d > 0) { st.foil++; if (st.normal > 0) st.normal--; } else if (st.foil > 0) { st.foil--; st.normal++; }
+  }
+  function changed(st, focus) { st.touched = true; renderStacks(); renderPlan(); if (focus) { const el = $("stacks").children[stacks.indexOf(st)], b = el && el.querySelector(focus); if (b) b.focus({ preventScroll: true }); } }
   function renderStacks() {
     const box = $("stacks"); box.innerHTML = "";
     for (const st of stacks) {
       const d = st.dec, el = document.createElement("article"); el.className = "stack" + (st.on ? "" : " off");
       const idTxt = st.id ? `${st.id.replace(/^LOR(\d+)-/, "coleção $1 · nº ")}` : "não identificada";
-      const qtyNote = st.s.uncertain ? (st.s.gaps ? "espaço irregular entre as cartas: pode haver uma carta cujo símbolo não aparece (não contada)" : st.s.count === 1 ? "um símbolo só: confira se há cartas atrás" : "confira a contagem") : "";
+      const qtyNote = st.ask ? "" : st.touched ? "" : st.s.behind && st.s.behind.steps.length ? `${st.s.behind.steps.length} cópia(s) achada(s) atrás da carta da frente: confira a quantidade` : st.s.uncertain ? (st.s.gaps ? "espaço irregular entre as cartas: pode haver uma carta cujo símbolo não aparece (não contada)" : st.s.count === 1 ? "um símbolo só: confira se há cartas atrás" : "confira a contagem") : "";
       el.innerHTML = `<div class="th"></div><div>
         <h3>${esc(st.i + 1)}. ${esc(st.id ? nameOf(st.id) : "Carta não identificada")}</h3>
         <div class="meta">${esc(idTxt)}${d && d.lang ? " · " + esc(d.lang) : ""}${d ? " · " + esc(d.by || "") : ""}</div>
         ${d ? `<span class="tag ${confClass(d.confidence)}">confiança ${esc(d.confidence)}</span>` : `<span class="tag">identificando…</span>`}
-        <span class="tag ${st.s.uncertain ? "baixa" : "alta"}">${esc(st.s.count)} símbolo(s) contado(s)${st.s.added ? ` · ${esc(st.s.added)} pela fileira` : ""}</span>
+        <span class="tag ${st.s.uncertain ? "baixa" : "alta"}">${st.s.ask ? "quantidade não confirmada" : st.s.behind ? `${esc(st.s.count)} carta(s) à vista` : `${esc(st.s.count)} símbolo(s) contado(s)${st.s.added ? ` · ${esc(st.s.added)} pela fileira` : ""}`}</span>
         ${d && d.note ? `<p class="note">${esc(d.note)}</p>` : ""}${qtyNote ? `<p class="note">${esc(qtyNote)}</p>` : ""}
-        <div class="row"><div class="qty"><button class="btn" data-a="minus" aria-label="Menos uma">−</button><output>${esc(st.qty)}</output><button class="btn" data-a="plus" aria-label="Mais uma">+</button></div>
-          <select data-a="finish" aria-label="Acabamento"><option value="normal">Normal</option><option value="foil">Foil</option></select>
-          <button class="btn" data-a="toggle">${st.on ? "Ignorar pilha" : "Incluir pilha"}</button></div>
+        ${st.ask && !st.on ? "" : st.ask ? `<div class="ask" role="group" aria-label="Quantas cópias?" data-testid="lote-ask"><b>Quantas cópias?</b><div class="row">${[1, 2, 3, 4].map((n) => `<button class="btn" data-n="${n}">${n}</button>`).join("")}</div><span class="small">Não deu para confirmar se há cartas atrás. Mais de 4: escolha 4 e use o +.</span></div>`
+          : `<div class="row">${counter("normal", st)}${st.hasFoil ? counter("foil", st) : ""}</div>
+        <div class="row"><label class="foilbox"><input type="checkbox" data-a="foil"${st.hasFoil ? " checked" : ""}> Tem foil</label>${st.hasFoil ? `<span class="small" data-testid="lote-sum">Total ${esc(qtyOf(st))}: ${esc(st.normal)} normal · ${esc(st.foil)} foil</span>` : ""}</div>`}
+        <div class="row"><button class="btn" data-a="toggle">${st.on ? "Ignorar pilha" : "Incluir pilha"}</button></div>
         ${st.s.maybe && st.s.maybe.length && !st.maybeTaken ? `<p class="note">Há ${esc(st.s.maybe.length)} símbolo(s) meio coberto(s) marcado(s) em laranja tracejado: se for mesmo outra carta, some.</p><div class="row"><button class="btn" data-a="maybe">+${esc(st.s.maybe.length)} (símbolo meio coberto)</button></div>` : ""}
         ${d && d.options && d.options.length ? `<div class="row">${d.options.map((o) => `<button class="btn" data-pick="${esc(o)}">${esc(nameOf(o))} · ${esc(o)}</button>`).join("")}</div>` : ""}
         ${d && d.alt ? `<div class="row"><button class="btn" data-pick="${esc(d.alt)}">Usar ${esc(nameOf(d.alt))} · ${esc(d.alt)}</button></div>` : ""}
         <div class="row"><input type="search" placeholder="Trocar a carta: nome ou código (ex. 117/204 14)" aria-label="Trocar a carta"></div><div class="hits"></div>
       </div>`;
       el.querySelector(".th").appendChild(thumb(st));
-      el.querySelector("select").value = st.finish;
-      el.querySelector('[data-a="minus"]').onclick = () => { st.qty = Math.max(0, st.qty - 1); renderStacks(); renderPlan(); };
-      el.querySelector('[data-a="plus"]').onclick = () => { st.qty += 1; renderStacks(); renderPlan(); };
-      el.querySelector('[data-a="finish"]').onchange = (e) => { st.finish = e.target.value; renderPlan(); };
-      const mb = el.querySelector('[data-a="maybe"]'); if (mb) mb.onclick = () => { st.qty += st.s.maybe.length; st.maybeTaken = true; renderStacks(); renderPlan(); };
+      el.querySelectorAll("[data-n]").forEach((b) => (b.onclick = () => { st.ask = false; st.normal = +b.dataset.n; st.foil = 0; changed(st); }));
+      el.querySelectorAll("[data-k]").forEach((b) => (b.onclick = () => { move(st, b.dataset.k, +b.dataset.d); changed(st, `[data-k="${b.dataset.k}"][data-d="${b.dataset.d}"]`); }));
+      const fb = el.querySelector('[data-a="foil"]'); if (fb) fb.onchange = () => { st.hasFoil = fb.checked; if (fb.checked) { if (st.normal > 0) { st.normal--; st.foil = 1; } } else { st.normal += st.foil; st.foil = 0; } changed(st, '[data-a="foil"]'); };
+      const mb = el.querySelector('[data-a="maybe"]'); if (mb) mb.onclick = () => { st.normal += st.s.maybe.length; st.maybeTaken = true; changed(st); };
       el.querySelector('[data-a="toggle"]').onclick = () => { st.on = !st.on; drawPhoto(); renderStacks(); renderPlan(); };
       el.querySelectorAll("[data-pick]").forEach((b) => (b.onclick = () => choose(st, b.dataset.pick)));
       const q = el.querySelector("input[type=search]"), hits = el.querySelector(".hits");
@@ -300,16 +313,19 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
   }
   function choose(st, id) { st.id = id; st.on = true;   // naming the card includes a stack that started out of the list
     st.dec = { ...(st.dec || {}), id, by: "escolhida por você", confidence: "alta", note: undefined, options: undefined, alt: undefined }; renderStacks(); renderPlan(); }
-  function plan() { const m = new Map(); for (const st of stacks) if (st.on && st.id && st.qty > 0) { const k = st.id + "|" + st.finish; m.set(k, (m.get(k) || 0) + st.qty); } return [...m].map(([k, n]) => { const [id, finish] = k.split("|"); return { id, finish, n }; }); }
+  function plan() { const m = new Map(); for (const st of stacks) if (st.on && st.id && !st.ask) for (const finish of ["normal", "foil"]) if (st[finish] > 0) { const k = st.id + "|" + finish; m.set(k, (m.get(k) || 0) + st[finish]); } return [...m].map(([k, n]) => { const [id, finish] = k.split("|"); return { id, finish, n }; }); }
   // two stacks with the same card are rare in one photo (the same card is usually one fan): say so before confirming
   function dupWarn() {
     const by = new Map(); for (const st of stacks) if (st.on && st.id) by.set(st.id, [...(by.get(st.id) || []), st.i + 1]);
     return [...by].filter(([, v]) => v.length > 1).map(([id, v]) => `<tr><td colspan="3" class="note dup">As pilhas ${esc(v.join(" e "))} estão como a mesma carta (${esc(nameOf(id))}): confira se não é engano antes de confirmar.</td></tr>`).join("");
   }
   function renderPlan() {
-    const p = plan(), tot = p.reduce((a, x) => a + x.n, 0), pending = stacks.filter((s) => s.on && !s.id).length;
+    const p = plan(), tot = p.reduce((a, x) => a + x.n, 0), foils = p.reduce((a, x) => a + (x.finish === "foil" ? x.n : 0), 0), pending = stacks.filter((s) => s.on && !s.id).length, asks = stacks.filter((s) => s.on && s.id && s.ask).length;
+    const by = new Map(); for (const x of p) by.set(x.id, { normal: 0, foil: 0, ...by.get(x.id), [x.finish]: x.n });
     $("totalBox").hidden = $("confirmBox").hidden = !stacks.length; $("total").textContent = tot;
-    $("plan").innerHTML = p.map((x) => `<tr><td>${esc(nameOf(x.id))} <span class="small">${esc(x.id)}</span></td><td>${x.finish === "foil" ? "Foil" : "Normal"}</td><td class="n">${esc(x.n)}</td></tr>`).join("") + (pending ? `<tr><td colspan="3" class="small">${esc(pending)} pilha(s) sem carta escolhida ficam de fora.</td></tr>` : "") + dupWarn();
+    $("totalSplit").textContent = foils ? `${tot - foils} normal · ${foils} foil` : "";
+    $("planHead").innerHTML = foils ? `<tr><th>Carta</th><th class="n">Normal</th><th class="n">Foil</th></tr>` : `<tr><th>Carta</th><th class="n" colspan="2">Qtd.</th></tr>`;
+    $("plan").innerHTML = [...by].map(([id, q]) => `<tr><td>${esc(nameOf(id))} <span class="small">${esc(id)}</span></td>${foils ? `<td class="n">${esc(q.normal)}</td><td class="n">${esc(q.foil)}</td>` : `<td class="n" colspan="2">${esc(q.normal)}</td>`}</tr>`).join("") + (asks ? `<tr><td colspan="3" class="note">${esc(asks)} pilha(s) sem quantidade confirmada ficam de fora.</td></tr>` : "") + (pending ? `<tr><td colspan="3" class="small">${esc(pending)} pilha(s) sem carta escolhida ficam de fora.</td></tr>` : "") + dupWarn();
   }
   $("keep").onclick = () => { const p = plan(); try { localStorage.setItem("inkwell-lote-previa", JSON.stringify({ at: new Date().toISOString(), plan: p })); $("kept").textContent = `Prévia guardada neste navegador (${p.reduce((a, x) => a + x.n, 0)} cartas). Nada foi enviado à coleção.`; } catch { $("kept").textContent = "Este navegador não deixou guardar a prévia."; } };
   $("copy").onclick = async () => { const t = plan().map((x) => `${x.n} ${nameOf(x.id)}${x.finish === "foil" ? " (foil)" : ""}`).join("\n"); try { await navigator.clipboard.writeText(t); $("kept").textContent = "Lista copiada."; } catch { $("kept").textContent = t; } };

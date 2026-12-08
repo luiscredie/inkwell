@@ -47,7 +47,7 @@ test('two synthetic stacks: two regions, counted by their symbols; the preview i
   const { out, errs } = await open(page);
   await page.setInputFiles('#file', { name: 'lote.png', mimeType: 'image/png', buffer: png(photo(900, 700, [{ x: 300, y: 120, n: 5 }, { x: 300, y: 420, n: 3, step: 60 }])) });
   await done(page);
-  const st = await page.evaluate(() => window.__lote.stacks().map((s) => ({ qty: s.qty, n: s.s ? s.s.count : null, conf: s.dec && s.dec.confidence })));
+  const st = await page.evaluate(() => window.__lote.stacks().map((s) => ({ qty: s.normal + s.foil, n: s.s ? s.s.count : null, conf: s.dec && s.dec.confidence })));
   expect(st.map((s) => s.qty).sort()).toEqual([3, 5]);
   expect(st.every((s) => s.conf !== 'alta')).toBe(true);   // red rectangles are no card: never a confident match
   await expect(page.locator('#photo').first()).toBeVisible();
@@ -67,6 +67,43 @@ test('two stacks set to the same card by hand: the preview warns before confirmi
   await done(page);
   for (const i of [0, 1]) { const q = page.locator('#stacks article').nth(i).locator('input[type=search]'); await q.fill('khan stadium'); await page.locator('#stacks article').nth(i).locator('.hits button').first().click(); }
   await expect(page.locator('#plan .dup')).toContainText('mesma carta');
+  expect(errs).toEqual([]);
+});
+
+test('"Tem foil" splits a stack into normal and foil copies, in the stack and in the list; the total stays', async ({ page }) => {
+  const { errs } = await open(page);
+  await page.setInputFiles('#file', { name: 'lote.png', mimeType: 'image/png', buffer: png(photo(900, 700, [{ x: 300, y: 120, n: 5 }, { x: 300, y: 420, n: 3, step: 60 }])) });
+  await done(page);
+  const a = page.locator('#stacks article').first();
+  await a.locator('input[type=search]').fill('khan stadium'); await a.locator('.hits button').first().click();
+  await expect(a.locator('[data-q=foil]')).toHaveCount(0);
+  await expect(page.locator('#planHead')).not.toContainText('Foil');
+  await a.getByLabel('Tem foil').check();
+  await expect(a.getByTestId('lote-sum')).toHaveText('Total 5: 4 normal · 1 foil');
+  await a.getByLabel('Mais uma foil').click();
+  await expect(a.getByTestId('lote-sum')).toHaveText('Total 5: 3 normal · 2 foil');
+  await expect(page.locator('#planHead')).toContainText('Foil');
+  await expect(page.locator('#plan tr').first().locator('td.n')).toHaveText(['3', '2']);
+  await expect(page.locator('#total')).toHaveText('5');
+  await expect(page.locator('#totalSplit')).toHaveText('3 normal · 2 foil');
+  expect((await page.evaluate(() => window.__lote.plan())).map((x) => [x.finish, x.n])).toEqual([['normal', 3], ['foil', 2]]);
+  await a.getByLabel('Tem foil').uncheck();
+  expect((await page.evaluate(() => window.__lote.plan())).map((x) => [x.finish, x.n])).toEqual([['normal', 5]]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  expect(errs).toEqual([]);
+});
+
+test('a single card the art cannot confirm: the quantity is asked, never claimed, and stays out of the list until given', async ({ page }) => {
+  const { errs } = await open(page);
+  await page.setInputFiles('#file', { name: 'uma.png', mimeType: 'image/png', buffer: png(photo(900, 700, [{ x: 300, y: 120, n: 5 }, { x: 300, y: 420, n: 1 }])) });
+  await done(page);
+  const i = await page.evaluate(() => window.__lote.stacks().findIndex((s) => s.ask)); expect(i).toBeGreaterThanOrEqual(0);
+  const a = page.locator('#stacks article').nth(i);
+  await a.locator('input[type=search]').fill('khan stadium'); await a.locator('.hits button').first().click();
+  expect(await page.evaluate(() => window.__lote.plan())).toEqual([]);
+  await expect(page.locator('#plan')).toContainText('sem quantidade confirmada');
+  await a.getByTestId('lote-ask').getByRole('button', { name: '3' }).click();
+  expect((await page.evaluate(() => window.__lote.plan())).map((x) => x.n)).toEqual([3]);
   expect(errs).toEqual([]);
 });
 
@@ -100,7 +137,7 @@ test('a real photo (only with LOTE_PHOTO)', async ({ page }) => {
   await page.setInputFiles('#file', process.env.LOTE_PHOTO);
   await done(page, 280000);
   console.log(await page.textContent('#status'));
-  for (const s of await page.evaluate(() => window.__lote.stacks().map((s) => ({ qty: s.qty, id: s.id, by: s.dec && s.dec.by, conf: s.dec && s.dec.confidence, options: s.dec && s.dec.options })))) console.log(JSON.stringify(s));
+  for (const s of await page.evaluate(() => window.__lote.stacks().map((s) => ({ qty: s.ask ? '?' : s.normal + s.foil, id: s.id, by: s.dec && s.dec.by, conf: s.dec && s.dec.confidence, options: s.dec && s.dec.options })))) console.log(JSON.stringify(s));
   expect(out.filter((r) => r.method !== 'GET' || r.body)).toEqual([]);
   if (process.env.LOTE_SHOT) fs.writeFileSync(process.env.LOTE_SHOT, await page.screenshot({ fullPage: true }));
 });
