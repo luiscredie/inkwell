@@ -7,13 +7,39 @@
 - Preços TCGplayer via Lorcast são coletados e publicados independentemente; `site/data/prices.json` contém `ligalorcana_last_valid_at` por carta/acabamento, e fallback depois de cinco dias.
 - Sem acesso ao Windows/Chrome não é possível saber se a execução está parada, se a autenticação GitHub caiu ou se apareceu um bloqueio.
 
-## Alternativa A — API oficial / feed licenciado (preferida)
+## API oficial negada
 
-Solicitar à LigaLorcana um endpoint autenticado ou arquivo diário contendo ID de edição, número da carta, preço mínimo/médio/máximo para normal/foil, data de referência, limites de uso e licença de publicação. Implementar fetch incremental em GitHub Actions, guardar respostas imutáveis em branch de revisão, validar `edition_id + idcard + num + nome`, histórico e atualizações só por PR protegido. **Não há API pública documentada confirmada até agora.**
+O usuário confirmou em 08/12/2026 que a LigaLorcana **negou acesso à API**. Não planejar integração oficial como alternativa viável sem uma nova autorização. A negativa não implica automaticamente permissão para scraping: confirmar condições de uso e respeitar bloqueios HTTP/CAPTCHA.
 
-## Alternativa B — Playwright na nuvem (experimento, NÃO habilitado)
+## Prova de acesso à hospedagem — obrigatória antes de Python
 
-O repo já tem um scraper independente da extensão, `tools/ligalorcana_price_agent_daily_v5.py`, usando Playwright/BeautifulSoup. Avaliar no GitHub Actions, inicialmente 1 página pública, sem login, sem contornar CAPTCHA ou HTTP 401/403/429. Confirmar acesso, termos/robots e se há permissão para coleta automatizada. Se for viável, dividir 3.000+ cartas em lotes com checkpoint durável e identificação exata, ritmo controlado e limites de custo/execução. Nunca adicionar proxy rotativo, evasão de bloqueios ou paralelismo agressivo. Nada entra em produção sem checks e aprovação.
+Já existe evidência objetiva de **HTTP 403** em infraestrutura hospedada do GitHub, portanto não gastar recursos preparando um coletor no GitHub Actions antes de resolver acesso permitido:
+
+- Linux Chromium, execução 43971931590 em 16/11/2026: `DOCUMENT_STATUS: 403`, `ACCESS_DENIED` (job 133666009589).
+- Windows Invoke-WebRequest, mesma execução: `WINDOWS_STATUS: 403`, `Forbidden` (job 133666010433).
+- Também falhou o teste Linux anterior 43971530659 (`DOCUMENT_STATUS: 403`).
+- Log: https://github.com/luiscredie/inkwell/actions/runs/43971931590
+
+**Nenhum dos VPS abaixo foi comprovado como acessível.** Uma VM em São Paulo não garante disponibilidade: controles podem considerar ASN/IP e regras do site, não só localização.
+
+### Hospedagens candidatas em São Paulo (levantamento 08/12/2026)
+
+| Opção | Custo de referência | Evidência de hospedagem | Acesso à Liga |
+|---|---|---|---|
+| Akamai/Linode Nanode São Paulo | US$ 7/mês, 1 GB (plano 2 GB a confirmar) | região br-gru, página regional da Akamai | Não testado |
+| Vultr Cloud Compute São Paulo | US$ 7,50/mês 1 GB; 2 GB ~US$ 15/mês (valores variam) | região São Paulo operacional | Não testado |
+| Oracle OCI Brasil East | Always Free se a tenancy foi criada com região home Brasil e houver capacidade; ARM A1 2 OCPU/12 GB somados | região sa-saopaulo-1 | Não testado |
+| AWS EC2 sa-east-1 | t4g.small (2 GiB) ~US$ 21/mês somente instância, + armazenamento/rede | região São Paulo | Não testado |
+| Google Cloud Run southamerica-east1 | tarifação por uso; estimar com calculadora antes de criar | região São Paulo | Não testado |
+| Mini servidor próprio em conexão doméstica | equipamento+energia e conectividade | rede local permitiu coleta histórica no Chrome | Não testado sem extensão; não presume autorização para automação |
+
+Fontes: https://www.akamai.com/pt/cloud/pricing/sao-paulo ; https://www.akamai.com/why-akamai/global-infrastructure/availability ; https://status.vultr.com/ ; https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm ; https://vmprices.com/aws/sa-east-1/ ; https://docs.cloud.google.com/run/docs/locations.
+
+**Método do primeiro teste, quando houver uma conta autorizada:** um único GET sem autenticação na página pública, registrar status HTTP, DNS, IP/ASN de saída, resposta, região e UTC; se HTTP 401/403/429, parar e buscar autorização/alternativa de fonte, sem proxy ou bypass. Não contratar ou iniciar scraping em massa antes deste teste e da revisão das condições do site.
+
+## Coleta sem extensão — fase posterior, NÃO habilitada
+
+O repo já tem um scraper independente da extensão, `tools/ligalorcana_price_agent_daily_v5.py`, usando Playwright/BeautifulSoup. **Não executar no GitHub Actions**: o ambiente foi bloqueado com HTTP 403 em Linux e Windows. Primeiro comprovar acesso *permitido* em outro host; só depois estudar a execução Python. Confirmar termos/robots e se há permissão para coleta automatizada. Se for viável, dividir 3.000+ cartas em lotes com checkpoint durável e identificação exata, ritmo controlado e limites de custo/execução. Nunca adicionar proxy rotativo, evasão de bloqueios ou paralelismo agressivo. Nada entra em produção sem checks e aprovação.
 
 Limite: ações agendadas podem sofrer atraso; jobs hospedados têm duração limitada; uma atualização de 3.000+ cartas com 8–30 segundos de intervalo pode exigir muitas horas e múltiplas execuções. Prever lock por fonte e concorrência 1. Não publicar lote incompleto como edição completa.
 
