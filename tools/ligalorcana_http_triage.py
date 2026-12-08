@@ -7,6 +7,7 @@ or credentials, no evasion of HTTP 403/429. Designed for a manually reviewed PR.
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import argparse
 import json
 import os
 from pathlib import Path
@@ -16,6 +17,7 @@ from urllib.request import Request, urlopen
 
 API = "https://check-host.net"
 HOST = "https://www.ligalorcana.com.br/"
+LISTING_URL = "https://www.ligalorcana.com.br/?view=cards%2Fsearch&card=edid%3D9%20ed%3DLOR14"
 # Independent public networks; these are NOT any VPS vendor's egress IPs.
 NODES = (
     "br1.node.check-host.net",  # Sao Paulo
@@ -32,13 +34,13 @@ def api_get(url: str) -> dict:
         return json.load(response)
 
 
-def check() -> dict:
-    params = urlencode([("host", HOST), *(("node", n) for n in NODES)])
+def check(host: str = HOST, nodes: tuple[str, ...] = NODES) -> dict:
+    params = urlencode([("host", host), *(("node", n) for n in nodes)])
     data = api_get(f"{API}/check-http?{params}")
     if data.get("ok") != 1 or not data.get("request_id"):
         raise RuntimeError("CheckHost did not accept the probe")
     request_id = str(data["request_id"])
-    allowed = set(NODES)
+    allowed = set(nodes)
     nodes = data.get("nodes") or {}
     if not set(nodes).issubset(allowed):
         raise RuntimeError("Unexpected measurement node")
@@ -49,7 +51,7 @@ def check() -> dict:
             break
         if idx != 8:
             time.sleep(3)
-    for n in NODES:
+    for n in nodes:
         metadata = nodes.get(n)
         raw = results.get(n)
         observations = []
@@ -69,7 +71,7 @@ def check() -> dict:
         }
     return {
         "checked_utc": datetime.now(timezone.utc).isoformat(),
-        "target": HOST,
+        "target": host,
         "purpose": "HTTP availability only, not scraping authorization",
         "provider_egress_confirmed": False,
         "report": data.get("permanent_link"),
@@ -78,11 +80,16 @@ def check() -> dict:
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--listing", action="store_true", help="One listing-page HTTP check from Brazilian nodes only")
+    args = parser.parse_args()
+    url = LISTING_URL if args.listing else HOST
+    nodes = NODES[:2] if args.listing else NODES
     try:
-        report = check()
+        report = check(url, nodes)
     except Exception as e:
         report = {"checked_utc": datetime.now(timezone.utc).isoformat(),
-                  "target": HOST, "state": "measurement_unavailable",
+                  "target": url, "state": "measurement_unavailable",
                   "error": f"{type(e).__name__}: {str(e)[:250]}"}
     payload = json.dumps(report, ensure_ascii=False, indent=2)
     print(payload)
@@ -92,7 +99,7 @@ def main() -> int:
             fp.write("### LigaLorcana — public-node HTTP triage\n\n")
             fp.write("This does not prove access from any VPS vendor, or permission to scrape.\n\n")
             fp.write("```json\n" + payload + "\n```\n")
-    out = Path(os.environ.get("RUNNER_TEMP", ".")) / "ligalorcana-http-triage.json"
+    out = Path(os.environ.get("RUNNER_TEMP", ".")) / ("ligalorcana-listing-triage.json" if args.listing else "ligalorcana-http-triage.json")
     out.write_text(payload + "\n", encoding="utf-8")
     return 0
 
