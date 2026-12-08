@@ -268,3 +268,15 @@ test('a stack counted as one: "1" only for a recognised card with nothing behind
   assert.equal(B.settleCount(a.img, one, { card: a.card, score: 0.6 }).ask, true); assert.equal(B.settleCount(a.img, one, null).ask, true);
   const fan = { count: 4, uncertain: false }; assert.equal(B.settleCount(a.img, fan, null), fan);
 });
+
+// ---------- versions whose art is alike ----------
+test('versions of one card with alike art are never told apart by the art alone (Tinker Bell 33/P3 and 34/P3)', () => {
+  const meta = JSON.parse(fs.readFileSync(new URL('../site/data/scan-index.json', import.meta.url))), b = fs.readFileSync(new URL('../site/data/scan-index.bin', import.meta.url)), D = new Int8Array(b.buffer, b.byteOffset, b.length);
+  const norm = meta.ids.map((_, i) => Math.hypot(...D.subarray(i * meta.dims, (i + 1) * meta.dims)));
+  const names = new Map(JSON.parse(fs.readFileSync(new URL('../site/data/cards.json', import.meta.url), 'utf8').replace(/^\uFEFF/, '')).cards.map((c) => [c.card_id, c.name_en]));
+  const alike = B.alikeVersions({ ids: meta.ids, D, dims: meta.dims, norm }, (id) => names.get(id));
+  assert.deepEqual([...alike.get('DLPC1-33-P3')].sort(), ['DLPC1-33-P3', 'DLPC1-34-P3']);   // the Legendary has other art
+  assert.ok(alike.get('LOR9-73').includes('LOR4-87')); assert.equal(alike.get('LOR13-92'), undefined);
+  const d = B.decideCard([], B.artList([{ id: 'DLPC1-33-P3', score: 0.9, group: [] }, { id: 'LOR1-1', score: 0.4 }], alike), has, PS.parseCollector);
+  assert.equal(d.id, null); assert.deepEqual([...d.options].sort(), ['DLPC1-33-P3', 'DLPC1-34-P3']);
+});

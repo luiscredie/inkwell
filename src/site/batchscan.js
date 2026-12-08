@@ -835,7 +835,7 @@
     if (top && artSure && !group) return { ...base, id: top.id, by: "arte", confidence: "média", note: "código ilegível: identificada pela arte" };
     // same art in several printings and no code to tell them apart: no card until the person picks the printing
     // (a guess here would put copies of the wrong printing in the list)
-    if (top && group) return { ...base, id: null, by: "arte", confidence: "baixa", options: group, note: "mesma arte em várias impressões e código ilegível: escolha a impressão" };
+    if (top && group) return { ...base, id: null, by: "arte", confidence: "baixa", options: group, note: "há versões com arte igual ou parecida e o código não foi lido: escolha a versão. Se a pilha mistura versões, fotografe cada uma em sua pilha" };
     // unsure art and no code: candidates only — a low-confidence guess would still be a fabricated match
     if (top) return { ...base, id: null, by: "arte", confidence: "baixa", options: [...new Set((art || []).map((c) => c.id).filter(Boolean))].slice(0, 5), note: "código ilegível e arte incerta: escolha a carta" };
     return { ...base, id: null, by: null, confidence: "nenhuma", note: "não identificada: escolha a carta" };
@@ -844,6 +844,20 @@
   // a lone "symbol" whose card the art cannot place at all is most likely not a card (the playmat's logo, a print on a
   // sleeve): the page leaves it out of the list until the person includes it
   function likelyNoCard(stack, art, opts = {}) { const top = (art || [])[0]; return stack.count === 1 && (!top || top.score < (opts.noCardArt ?? 0.53)); }
+
+  // ---------- versions of one card whose art is alike ----------
+  // Printings with the same name (the "(Store Championship)" part aside) whose art descriptors are close: the art alone
+  // must not pick one of them (Tinker Bell 33/P3 and 34/P3). Different art (an Enchanted, most Epics) stays apart.
+  // ix = { ids, D, dims, norm }; nameOf(id) -> the card's name. Returns id -> [ids alike, itself included].
+  function alikeVersions(ix, nameOf, min = 0.5) {
+    const by = new Map(), out = new Map();
+    ix.ids.forEach((id, i) => { const n = String(nameOf(id) || "").replace(/\s*\([^)]*\)\s*$/, "").toLowerCase(); if (n) by.set(n, [...(by.get(n) || []), i]); });
+    for (const L of by.values()) for (const i of L) { const g = L.filter((j) => { if (j === i) return true; let q = 0; for (let k = 0; k < ix.dims; k++) q += ix.D[i * ix.dims + k] * ix.D[j * ix.dims + k]; return q / (ix.norm[i] * ix.norm[j]) >= min; });
+      if (g.length > 1) out.set(ix.ids[i], [...new Set(g.map((j) => ix.ids[j]))]); }
+    return out;
+  }
+  // the art's hypotheses as decideCard wants them, the alike versions in each group
+  const artList = (H, alike) => (H || []).map((h) => ({ id: h.id, score: h.score, group: [...new Set([...(h.group || []), ...((alike && alike.get(h.id)) || [])])] }));
 
   // does this stack need its collector code read? Yes where the art alone leaves a choice (several printings of the
   // same art, an unsure match, nothing named); no where the art alone already names one card. The code is then only a
@@ -854,6 +868,6 @@
   // playmat, the table's edge); a real stack in this state needs the person to name the card anyway
   function unrecognised(dec, art, opts = {}) { const top = (art || [])[0]; return !!dec && !dec.id && dec.confidence !== "alta" && dec.confidence !== "média" && (!top || top.score < (opts.unrecognisedArt ?? 0.65)) && !(top && top.group && top.group.length > 1); }
 
-  const API = { copiesBehind, settleCount, findCards, maxFilter, minAreaRect, cardStack, pointInQuad, unrecognised, needsCode, partialScore, addPartials, likelyNoCard, CARD, maps, symbolScore, hexScore, detectHex, detectSymbols, groupStacks, mergeRows, extendRow, growRow, scan, cardQuad, frontHypotheses, withMargin, artHypotheses, numbersIn, setsIn, lev, codeStrips, readCode, CODE_STRIPS, refineQuad, ocrImages, codeLine, cropRows, decideCard, patch, sampler, ncc };
+  const API = { alikeVersions, artList, copiesBehind, settleCount, findCards, maxFilter, minAreaRect, cardStack, pointInQuad, unrecognised, needsCode, partialScore, addPartials, likelyNoCard, CARD, maps, symbolScore, hexScore, detectHex, detectSymbols, groupStacks, mergeRows, extendRow, growRow, scan, cardQuad, frontHypotheses, withMargin, artHypotheses, numbersIn, setsIn, lev, codeStrips, readCode, CODE_STRIPS, refineQuad, ocrImages, codeLine, cropRows, decideCard, patch, sampler, ncc };
   root.INKWELL_BATCH = API;
 })(typeof window !== "undefined" ? window : globalThis);

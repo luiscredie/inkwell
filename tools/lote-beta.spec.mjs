@@ -51,6 +51,7 @@ test('two synthetic stacks: two regions, counted by their symbols; the preview i
   expect(st.map((s) => s.qty).sort()).toEqual([3, 5]);
   expect(st.every((s) => s.conf !== 'alta')).toBe(true);   // red rectangles are no card: never a confident match
   await expect(page.locator('#photo').first()).toBeVisible();
+  await expect(page.getByTestId('lote-complete')).toContainText('Achei 2 pilha(s)');   // never presented as complete
 
   await page.click('#keep');
   const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('inkwell-lote-previa') || 'null'));
@@ -115,6 +116,7 @@ test('more than 6 stacks: a warning suggests photos of up to 6 (3×2); up to 6, 
   expect(await page.evaluate(() => window.__lote.stacks().length)).toBe(8);
   await expect(page.getByTestId('lote-too-many')).toBeVisible();
   await expect(page.getByTestId('lote-too-many')).toContainText('até 6 (3 colunas × 2 linhas)');
+  await expect(page.getByTestId('lote-too-many')).toContainText('podem não ter sido reconhecidas');
   await page.setInputFiles('#file', { name: 'poucas.png', mimeType: 'image/png', buffer: png(photo(900, 700, [{ x: 300, y: 120, n: 5 }, { x: 300, y: 420, n: 3, step: 60 }])) });
   await done(page);
   await expect(page.getByTestId('lote-too-many')).toBeHidden();

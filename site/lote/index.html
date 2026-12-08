@@ -120,6 +120,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:6px 4px;b
         <h2 style="margin:0 0 6px;font-size:20px">Atualização da coleção (prévia)</h2>
         <p class="small">Beta: nada vai para a sua coleção. Confira a lista; "Guardar neste aparelho" só lembra a prévia neste navegador.</p>
         <table><thead id="planHead"></thead><tbody id="plan"></tbody></table>
+        <p class="warn-box" id="complete" data-testid="lote-complete"></p>
         <div class="row"><button class="btn main" id="keep">Guardar neste aparelho</button><button class="btn" id="copy">Copiar lista</button></div>
         <p class="small" id="kept"></p>
       </div>
@@ -1419,7 +1420,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:6px 4px;b
     if (top && artSure && !group) return { ...base, id: top.id, by: "arte", confidence: "média", note: "código ilegível: identificada pela arte" };
     // same art in several printings and no code to tell them apart: no card until the person picks the printing
     // (a guess here would put copies of the wrong printing in the list)
-    if (top && group) return { ...base, id: null, by: "arte", confidence: "baixa", options: group, note: "mesma arte em várias impressões e código ilegível: escolha a impressão" };
+    if (top && group) return { ...base, id: null, by: "arte", confidence: "baixa", options: group, note: "há versões com arte igual ou parecida e o código não foi lido: escolha a versão. Se a pilha mistura versões, fotografe cada uma em sua pilha" };
     // unsure art and no code: candidates only — a low-confidence guess would still be a fabricated match
     if (top) return { ...base, id: null, by: "arte", confidence: "baixa", options: [...new Set((art || []).map((c) => c.id).filter(Boolean))].slice(0, 5), note: "código ilegível e arte incerta: escolha a carta" };
     return { ...base, id: null, by: null, confidence: "nenhuma", note: "não identificada: escolha a carta" };
@@ -1428,6 +1429,20 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:6px 4px;b
   // a lone "symbol" whose card the art cannot place at all is most likely not a card (the playmat's logo, a print on a
   // sleeve): the page leaves it out of the list until the person includes it
   function likelyNoCard(stack, art, opts = {}) { const top = (art || [])[0]; return stack.count === 1 && (!top || top.score < (opts.noCardArt ?? 0.53)); }
+
+  // ---------- versions of one card whose art is alike ----------
+  // Printings with the same name (the "(Store Championship)" part aside) whose art descriptors are close: the art alone
+  // must not pick one of them (Tinker Bell 33/P3 and 34/P3). Different art (an Enchanted, most Epics) stays apart.
+  // ix = { ids, D, dims, norm }; nameOf(id) -> the card's name. Returns id -> [ids alike, itself included].
+  function alikeVersions(ix, nameOf, min = 0.5) {
+    const by = new Map(), out = new Map();
+    ix.ids.forEach((id, i) => { const n = String(nameOf(id) || "").replace(/\s*\([^)]*\)\s*$/, "").toLowerCase(); if (n) by.set(n, [...(by.get(n) || []), i]); });
+    for (const L of by.values()) for (const i of L) { const g = L.filter((j) => { if (j === i) return true; let q = 0; for (let k = 0; k < ix.dims; k++) q += ix.D[i * ix.dims + k] * ix.D[j * ix.dims + k]; return q / (ix.norm[i] * ix.norm[j]) >= min; });
+      if (g.length > 1) out.set(ix.ids[i], [...new Set(g.map((j) => ix.ids[j]))]); }
+    return out;
+  }
+  // the art's hypotheses as decideCard wants them, the alike versions in each group
+  const artList = (H, alike) => (H || []).map((h) => ({ id: h.id, score: h.score, group: [...new Set([...(h.group || []), ...((alike && alike.get(h.id)) || [])])] }));
 
   // does this stack need its collector code read? Yes where the art alone leaves a choice (several printings of the
   // same art, an unsure match, nothing named); no where the art alone already names one card. The code is then only a
@@ -1438,7 +1453,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:6px 4px;b
   // playmat, the table's edge); a real stack in this state needs the person to name the card anyway
   function unrecognised(dec, art, opts = {}) { const top = (art || [])[0]; return !!dec && !dec.id && dec.confidence !== "alta" && dec.confidence !== "média" && (!top || top.score < (opts.unrecognisedArt ?? 0.65)) && !(top && top.group && top.group.length > 1); }
 
-  const API = { copiesBehind, settleCount, findCards, maxFilter, minAreaRect, cardStack, pointInQuad, unrecognised, needsCode, partialScore, addPartials, likelyNoCard, CARD, maps, symbolScore, hexScore, detectHex, detectSymbols, groupStacks, mergeRows, extendRow, growRow, scan, cardQuad, frontHypotheses, withMargin, artHypotheses, numbersIn, setsIn, lev, codeStrips, readCode, CODE_STRIPS, refineQuad, ocrImages, codeLine, cropRows, decideCard, patch, sampler, ncc };
+  const API = { alikeVersions, artList, copiesBehind, settleCount, findCards, maxFilter, minAreaRect, cardStack, pointInQuad, unrecognised, needsCode, partialScore, addPartials, likelyNoCard, CARD, maps, symbolScore, hexScore, detectHex, detectSymbols, groupStacks, mergeRows, extendRow, growRow, scan, cardQuad, frontHypotheses, withMargin, artHypotheses, numbersIn, setsIn, lev, codeStrips, readCode, CODE_STRIPS, refineQuad, ocrImages, codeLine, cropRows, decideCard, patch, sampler, ncc };
   root.INKWELL_BATCH = API;
 })(typeof window !== "undefined" ? window : globalThis);
 </script>
@@ -1453,7 +1468,7 @@ const CARD_INDEX = {"cards":[["D100-18","Mickey Mouse - Friendly Face (Alternate
   const say = (t, err) => { $("status").textContent = t; $("status").className = err ? "err" : ""; }, prog = (f) => { $("prog").style.width = Math.round(f * 100) + "%"; };
   const tick = () => new Promise((ok) => setTimeout(ok, 0));
   $("ver").textContent = CFG.version;
-  let CAT = null, IDX = null, ocrW = null, shot = null, stacks = [];
+  let CAT = null, IDX = null, ALIKE = null, ocrW = null, shot = null, stacks = [];
 
   async function loadData() {
     if (CAT && IDX) return;
@@ -1462,7 +1477,7 @@ const CARD_INDEX = {"cards":[["D100-18","Mickey Mouse - Friendly Face (Alternate
     CAT = new Map(cat.cards.map((c) => Array.isArray(c) ? [c[0], { id: c[0], name: c[1], rarity: c[2], type: c[3] }] : [c.card_id, { id: c.card_id, name: c.name_en || c.card_id, rarity: c.rarity, type: c.card_type }]));
     const D = new Int8Array(bin), n = meta.ids.length, dims = meta.dims, norm = new Float32Array(n);
     for (let i = 0; i < n; i++) { let q = 0; for (let k = i * dims; k < (i + 1) * dims; k++) q += D[k] * D[k]; norm[i] = Math.sqrt(q); }
-    SE.use({ ids: meta.ids, D, dims, n, norm }); IDX = true;
+    SE.use({ ids: meta.ids, D, dims, n, norm }); ALIKE = B.alikeVersions({ ids: meta.ids, D, dims, norm }, (id) => (CAT.get(id) || {}).name); IDX = true;
   }
   const has = (id) => !!(CAT && CAT.has(id)), nameOf = (id) => (CAT && CAT.get(id) ? CAT.get(id).name : id || "—");
 
@@ -1501,7 +1516,7 @@ const CARD_INDEX = {"cards":[["D100-18","Mickey Mouse - Friendly Face (Alternate
     const rest = (shot && shot.rest) || []; $("moreCodes").hidden = true;
     for (const [n, st] of rest.entries()) { say(`Confirmando pelo código: ${n + 1} de ${rest.length}…`); await tick();
       st.texts = (await readCodes(shot.img, st.art.card)).texts; st.codeRead = true;
-      const art = st.H.map((h) => ({ id: h.id, score: h.score, group: h.group })), keep = st.dec && st.dec.by === "escolhida por você";
+      const art = B.artList(st.H, ALIKE), keep = st.dec && st.dec.by === "escolhida por você";
       if (!keep) { st.dec = B.decideCard(st.texts, art, has, PS.parseCollector); st.id = st.dec.id; }
       renderStacks(); renderPlan(); drawPhoto(); await tick(); }
     say(`Códigos conferidos em ${rest.length} pilha(s).`); };
@@ -1525,7 +1540,7 @@ const CARD_INDEX = {"cards":[["D100-18","Mickey Mouse - Friendly Face (Alternate
       if (!stacks.length) { say("Nenhuma pilha encontrada. Fotografe de cima, com luz uniforme, os símbolos de custo à mostra.", true); prog(0); return; }
       // 1) every stack's front card by its art (fast); 2) the collector code only where the art leaves a choice;
       // 3) the other codes on request ("Ler os códigos das demais"), as confirmation
-      const decide = (st) => { const art = st.H.map((h) => ({ id: h.id, score: h.score, group: h.group }));
+      const decide = (st) => { const art = B.artList(st.H, ALIKE);
         st.dec = B.decideCard(st.texts || [], art, has, PS.parseCollector); st.id = st.dec.id;
         if (B.likelyNoCard(st.s, art) || B.unrecognised(st.dec, art)) { st.on = false; st.dec = { ...st.dec, note: "não reconhecida (pode não ser uma pilha: logo, borda da mesa): fora da lista; toque em Incluir pilha se for e escolha a carta" }; } };
       for (const st of stacks) {
@@ -1534,7 +1549,7 @@ const CARD_INDEX = {"cards":[["D100-18","Mickey Mouse - Friendly Face (Alternate
         st.art = st.H[0] || null; decide(st);
         // a card counted as one: look for copies behind it; in doubt, ask instead of claiming "1"
         if (!st.touched) { st.s = B.settleCount(img, st.s, st.art); st.ask = !!st.s.ask; st.normal = st.ask ? 0 : st.s.count; st.foil = 0; st.hasFoil = false; }
-        st.needsCode = B.needsCode(st.H.map((h) => ({ id: h.id, score: h.score, group: h.group })), has, PS.parseCollector);
+        st.needsCode = B.needsCode(B.artList(st.H, ALIKE), has, PS.parseCollector);
         prog(0.25 + (0.35 * (st.i + 1)) / stacks.length); drawPhoto(); renderStacks(); await tick();
       }
       shot.tArt = performance.now();
@@ -1549,7 +1564,7 @@ const CARD_INDEX = {"cards":[["D100-18","Mickey Mouse - Friendly Face (Alternate
       prog(1); say(`Pronto em ${((performance.now() - shot.t0) / 1000).toFixed(1)} s: ${nOn} pilha(s); código lido em ${need.length}. Confira cada uma; o que estiver marcado em laranja pede atenção.`);
       // more than 6 stacks: each card is small in the photo and recognition gets worse (measured); suggest smaller photos
       $("tooMany").hidden = stacks.length <= MAX_STACKS;
-      $("tooMany").textContent = `Esta foto tem ${stacks.length} pilhas. O reconhecimento é melhor com até ${MAX_STACKS} (3 colunas × 2 linhas): confira com atenção ou divida em fotos menores.`;
+      $("tooMany").textContent = `Esta foto tem ${stacks.length} pilhas. O reconhecimento é melhor com até ${MAX_STACKS} (3 colunas × 2 linhas): algumas pilhas podem não ter sido reconhecidas. Confira com atenção ou divida em fotos menores.`;
       $("moreCodes").hidden = !shot.rest.length; $("moreCodes").textContent = `Ler os códigos das demais (${shot.rest.length}) para confirmar`;
       renderPlan();
     } catch (e) { say("Não consegui analisar esta foto: " + (e && e.message ? e.message : e), true); prog(0); }
@@ -1638,6 +1653,8 @@ const CARD_INDEX = {"cards":[["D100-18","Mickey Mouse - Friendly Face (Alternate
     const p = plan(), tot = p.reduce((a, x) => a + x.n, 0), foils = p.reduce((a, x) => a + (x.finish === "foil" ? x.n : 0), 0), pending = stacks.filter((s) => s.on && !s.id).length, asks = stacks.filter((s) => s.on && s.id && s.ask).length;
     const by = new Map(); for (const x of p) by.set(x.id, { normal: 0, foil: 0, ...by.get(x.id), [x.finish]: x.n });
     $("totalBox").hidden = $("confirmBox").hidden = !stacks.length; $("total").textContent = tot;
+    // the list is never presented as complete: the person compares the number of stacks with the table
+    $("complete").textContent = `Achei ${stacks.length} pilha(s) nesta foto. Se havia mais na mesa, esta lista está incompleta: fotografe de novo as que faltaram.`;
     $("totalSplit").textContent = foils ? `${tot - foils} normal · ${foils} foil` : "";
     $("planHead").innerHTML = foils ? `<tr><th>Carta</th><th class="n">Normal</th><th class="n">Foil</th></tr>` : `<tr><th>Carta</th><th class="n" colspan="2">Qtd.</th></tr>`;
     $("plan").innerHTML = [...by].map(([id, q]) => `<tr><td>${esc(nameOf(id))} <span class="small">${esc(id)}</span></td>${foils ? `<td class="n">${esc(q.normal)}</td><td class="n">${esc(q.foil)}</td>` : `<td class="n" colspan="2">${esc(q.normal)}</td>`}</tr>`).join("") + (asks ? `<tr><td colspan="3" class="note">${esc(asks)} pilha(s) sem quantidade confirmada ficam de fora.</td></tr>` : "") + (pending ? `<tr><td colspan="3" class="small">${esc(pending)} pilha(s) sem carta escolhida ficam de fora.</td></tr>` : "") + dupWarn();
