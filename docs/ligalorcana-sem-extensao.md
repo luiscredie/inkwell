@@ -58,3 +58,31 @@ Pesquisar licença e formato de dados de outras marketplaces brasileiras. Preço
 - Outbox de uploads persistente em `chrome.storage.local`, sem perder payload se OAuth expirar ou rede cair; reenvio idempotente por `run_id` e hash.
 - Início automático da aba já existente/aba nova; edição vazia explicitamente reconhecida avança, sem jamais publicar preço zero.
 - Atualização in-place, mantendo ID e checkpoint. **Não apagar a extensão atual nem recriar armazenamento.**
+
+## Triagem ativa executada — 08/12/2026 (GitHub CI + CheckHost)
+
+**Rodada concluída:** 12:58:38 UTC (09:58 Brasília). GET público somente na home da LigaLorcana.
+
+| Nó de medição | Região | ASN informado pelo CheckHost | Código |
+|---|---|---|---|
+| br1 | São Paulo | AS268581 (QNAX) | **403 Forbidden** |
+| br2 | Osasco/SP | AS208690 (JeskeSolutions/JSK Cloud) | **200 OK** |
+| us4 | Miami | AS26141 | **403 Forbidden** |
+| de1 | Nuremberg | AS24940 | **403 Forbidden** |
+
+Relatório público: https://check-host.net/check-report/5de0c324k82
+
+Execução no GitHub (sem coleta de preços): https://github.com/luiscredie/inkwell/actions/runs/48065100769
+
+**Candidato preferencial agora: JeskeSolutions/HypeHost.** A rede AS208690 aparece como própria da JeskeSolutions em https://jeske.sh/ e a marca HypeHost oferece VPS Xeon em São Paulo 2 GB RAM/1 vCPU/25 GB a **R$ 39/mês** (ou 4 GB/2 vCPU a **R$ 59/mês**), preços de tabela em 08/12/2026 em https://hypehost.com.br/pricing. Note que o IP do nó de monitoramento não é o IP da futura VPS; um HTTP 200 por nó **não homologa** rede inteira, acesso a páginas de cartas, corpo correto, estabilidade ou autorização para scraping. Não contratar sem confirmar ASN da VPS/egress e uma prova de acesso permitida.
+
+**Tentativa adicional:** em 13:00 UTC para a home e uma página pública de listagem (view=cards/search, LOR14), por nós brasileiros. **Inconclusiva**, porque o serviço de medição CheckHost respondeu HTTP **429 Too Many Requests** antes de iniciar as medições. Isso **não é** evidência de 429 da LigaLorcana. Respeitar o rate limit, não insistir. Execução: https://github.com/luiscredie/inkwell/actions/runs/48065336070. O workflow de triagem agora é **manual**, sem execução automática por PR.
+
+### Próxima decisão
+
+1. Solicitar à HypeHost confirmação de que uma VPS em São Paulo terá saída via AS208690, com IPv4 fixo e preço mensal, e se oferece teste reembolsável/curto. O nó br2 foi identificado como AS208690, mas não há garantia de que os clientes compartilhem a mesma rota.
+2. Obter permissão aplicável ao acesso automatizado às páginas públicas; a Liga já negou **API**, o que não equivale a uma autorização para scraping.
+3. Validar uma requisição de página pública de cartas na VPS real antes de instalar Python. Se houver 401/403/429 ou desafio, interromper e usar fonte alternativa, não contornar bloqueios.
+4. Só então avaliar o coletor v5 Python/Playwright, respeitando controles de taxa, checkpoints e PR protegido.
+
+**Resultado até aqui:** 1 de 4 nós públicos com 200 na home, mas **0 VPS homologadas** e **0 páginas de cartas verificadas**.
