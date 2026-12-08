@@ -86,3 +86,31 @@ Execução no GitHub (sem coleta de preços): https://github.com/luiscredie/inkw
 4. Só então avaliar o coletor v5 Python/Playwright, respeitando controles de taxa, checkpoints e PR protegido.
 
 **Resultado até aqui:** 1 de 4 nós públicos com 200 na home, mas **0 VPS homologadas** e **0 páginas de cartas verificadas**.
+
+
+## Cloudflare/WAF — verificação real em 08/12/2026 10:05 BRT
+
+Foi executado um único GET da home via GitHub Actions, sem cookies, sem login, sem reexecução e sem simulação de navegador, apenas para classificar o bloqueio. Resultado:
+
+- HTTP **403 Forbidden**
+- **server: cloudflare**
+- **cf-ray: a66bfbac883b7f60-IAD**
+- **content-type: text/plain; charset=UTF-8**
+- sem cabeçalho cf-mitigated: challenge
+- sem HTML de desafio detectado nos primeiros 16 KiB
+
+Log verificável: https://github.com/luiscredie/inkwell/actions/runs/48066305977
+
+**Conclusão:** Cloudflare está no caminho HTTP. Os dados não provam qual regra causou o 403, pois Cloudflare também pode encaminhar um 403 da origem. Não há evidência de desafio intersticial/CAPTCHA no GET observado. O HTTP 200 de Osasco na home não comprova acesso contínuo, nem acesso a listagens e cartas. Página de listagem não foi medida porque CheckHost retornou 429 na segunda tentativa (limite do próprio verificador).
+
+**Risco contratual adicional:** HypeHost afirma que rotinas agressivas de web scraping em rede compartilhada sem acordo prévio podem ser moderadas/suspensas: https://ajuda.hypehost.com.br/pt-BR/articles/15258254-o-trafego-dos-planos-e-ilimitado. Consultar previamente o provedor e o site sobre uso permitido; não tentar driblar proteção do Cloudflare com proxies, rotação de IP ou camuflagem de cliente.
+
+### Critérios obrigatórios antes de contratar VPS
+
+1. Provedor confirma por escrito o IPv4 e ASN de saída da VPS, condições de teste e se a coleta planejada respeita sua política de rede.
+2. Permissão de acesso automatizado ao site e limites de uso esclarecidos (negativa da API não equivale à permissão de scraping).
+3. Requisição HTTP pontual na **VPS real** recebe conteúdo válido de uma página pública de cartas, não bloqueio ou desafio.
+4. Verificar retorno com autorização em datas distintas, taxa modesta e parada imediata no primeiro 401/403/429.
+5. Se não atender esses critérios, **não migrar** o coletor; manter fallback TCGplayer e diagnosticar coleta local existente.
+
+Workflow de fingerprint agora apenas manual: .github/workflows/ligalorcana-cf-fingerprint.yml.
