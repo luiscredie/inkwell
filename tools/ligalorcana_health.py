@@ -51,7 +51,7 @@ def evaluate(source: Path, now: datetime, max_age_hours: float = 24) -> dict:
                        "age_hours": round(max(0.0, age), 2),
                        "total": len(records),
                        "completed_editions": sum(
-                           int(v.get("queued_urls", 0)) > 0
+                           type(v.get("queued_urls")) is int and v.get("queued_urls") > 0
                            and v.get("queued_urls") == v.get("captured_urls")
                            and v.get("failed_urls", 0) == 0
                            and v.get("skipped_urls", 0) == 0
