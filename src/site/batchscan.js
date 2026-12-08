@@ -586,6 +586,62 @@
   }
   const regroup = (all) => groupStacks(all, { reach: 1e9 })[0];
 
+  // ---------- copies behind a front card that was counted as one ----------
+  // A copy behind shows the same strip of card as the front one (its left side when the fan opens to the left, its top
+  // when it opens upwards), shifted by the fan's step. So the front card's own strip is looked for one step out, then
+  // one step out from there. Gold discs, uninkable hexagons and sleeves all work, and no symbol has to be detected.
+  // card = the front card [TL, TR, BR, BL], in photo px. Returns { count, steps, best, sure }: best is the strongest match
+  // beyond the last copy counted; sure = false when that is neither a copy nor clearly something else.
+  const BEHIND = { yes: 0.64, next: 0.6, no: 0.5, min: 0.08, max: 0.5, drift: 0.12 };
+  function copiesBehind(img, card, opts = {}) {
+    const o = { ...BEHIND, ...opts }, [tl, tr, , bl] = card, X = [tr[0] - tl[0], tr[1] - tl[1]], Y = [bl[0] - tl[0], bl[1] - tl[1]];
+    const W = Math.hypot(...X), H = Math.hypot(...Y), w = img.width, h = img.height, D = img.data;
+    if (!(W > 40 && H > 40)) return { count: 1, steps: [], best: 0, sure: false };
+    // the card's surroundings, straightened once: N px per card width, colour, from one and a half cards out
+    const N = 120, M = Math.round(N / CARD.aspect), PAD = Math.round(1.6 * N), w2 = PAD + N, h2 = PAD + M, I = new Float32Array(w2 * h2 * 3), sub = Math.max(1, Math.round(W / N));
+    for (let y = 0; y < h2; y++) for (let x = 0; x < w2; x++) { let r = 0, g = 0, b = 0, n = 0;
+      for (let a = 0; a < sub; a++) for (let c = 0; c < sub; c++) { const u = (x - PAD + (a + 0.5) / sub) / N, v = (y - PAD + (c + 0.5) / sub) / M, px = Math.floor(tl[0] + X[0] * u + Y[0] * v), py = Math.floor(tl[1] + X[1] * u + Y[1] * v);
+        if (px < 0 || py < 0 || px >= w || py >= h) continue; const q = (py * w + px) * 4; r += D[q]; g += D[q + 1]; b += D[q + 2]; n++; }
+      const i = (y * w2 + x) * 3; if (n) { I[i] = r / n; I[i + 1] = g / n; I[i + 2] = b / n; } else I[i] = -1; }
+    // the match of a strip of the front card (x0..x1, y0..y1) with the same strip moved by (dx, dy) and turned by t
+    const match = (x0, x1, y0, y1, st, dx, dy, t) => { let n = 0, m = 0, aa = 0, bb = 0, ab = 0; const A = [0, 0, 0], Bm = [0, 0, 0];
+      for (let y = y0; y < y1; y += st) for (let x = x0; x < x1; x += st) { m++;
+        const qx = Math.round(x + dx - t * y), qy = Math.round(y + dy + t * x) + PAD; if (qx + PAD < 0 || qy < 0 || qx >= N || qy >= h2) continue;
+        const p = ((y + PAD) * w2 + x + PAD) * 3, q = (qy * w2 + qx + PAD) * 3; if (I[p] < 0 || I[q] < 0) continue; n++;
+        for (let c = 0; c < 3; c++) { const a = I[p + c], b = I[q + c]; A[c] += a; Bm[c] += b; aa += a * a; bb += b * b; ab += a * b; } }
+      if (n < m / 2) return 0;
+      for (let c = 0; c < 3; c++) { aa -= (A[c] * A[c]) / n; bb -= (Bm[c] * Bm[c]) / n; ab -= (A[c] * Bm[c]) / n; }
+      return aa < 60 * n || bb < 60 * n ? 0 : ab / Math.sqrt(aa * bb); };
+    let res = { count: 1, steps: [], best: 0 };
+    for (const left of [true, false]) {
+      let px = 0, py = 0, pt = 0, best = 0; const steps = [];
+      const score = (d, e, t, st) => { const c = Math.round(Math.min(d - 2, 0.19 * N)), dx = px - (left ? d : e), dy = py - (left ? e : d);
+        const a = left ? match(2, c, 3, M - 4, st, dx, dy, t) : match(3, N - 3, 2, c, st, dx, dy, t); if (st > 2 && a < 0.2) return 0;
+        const b = left ? match(2, c, 2, Math.round(0.19 * N), 1, dx, dy, t) : match(2, Math.round(0.19 * N), 2, c, 1, dx, dy, t); return 0.5 * a + 0.5 * b; };
+      while (steps.length < 12) {
+        let c = [];
+        for (let d = Math.round(o.min * N); d <= o.max * N; d += 2) for (let e = -Math.round(o.drift * N); e <= o.drift * N; e += 2) for (const t of [pt - 0.035, pt, pt + 0.035]) { const v = score(d, e, t, 3); if (v > 0.3) c.push([v, d, e, t]); }
+        c.sort((a, b) => b[0] - a[0]); c = c.slice(0, 5); let top = [0];
+        for (const [, d, e, t] of c) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const f of [-0.017, 0, 0.017]) { const v = score(d + a, e + b, t + f, 2); if (v > top[0]) top = [v, d + a, e + b, t + f]; }
+        best = top[0]; if (best < (steps.length ? o.next : o.yes)) break;
+        steps.push(top[1] / N); px -= left ? top[1] : top[2]; py -= left ? top[2] : top[1]; pt = top[3];
+      }
+      if (steps.length + 1 > res.count || (steps.length + 1 === res.count && best > res.best)) res = { count: steps.length + 1, steps, best };
+    }
+    return { ...res, sure: res.best < o.no };
+  }
+
+  // The quantity of a stack counted as one, once its front card is known. "1" is only stated when nothing like a copy
+  // shows behind a card the art recognised; copies found are counted but stay to be checked; in doubt the person is
+  // asked (ask: true) and no number is claimed. Stacks of two or more symbols keep their count.
+  function settleCount(img, stack, front, opts = {}) {
+    if (stack.count !== 1) return stack;
+    if (!front || !front.card || !(front.score >= (opts.minArt ?? 0.76))) return { ...stack, uncertain: true, ask: true };
+    const b = copiesBehind(img, front.card, opts), behind = { steps: b.steps, best: Math.round(b.best * 1000) / 1000 };
+    if (b.count > 1) return { ...stack, count: b.count, behind, uncertain: true, ask: false };
+    return { ...stack, behind, uncertain: !b.sure, ask: !b.sure };
+  }
+
   // ---------- the front card ----------
   // The front card's symbol is at one end of the row. Its card lies, in portrait, below its symbol ("up" points from the
   // card's body to the symbol). Cards are fanned so that each one behind shows its symbol: the fan runs along the row, so
@@ -798,6 +854,6 @@
   // playmat, the table's edge); a real stack in this state needs the person to name the card anyway
   function unrecognised(dec, art, opts = {}) { const top = (art || [])[0]; return !!dec && !dec.id && dec.confidence !== "alta" && dec.confidence !== "média" && (!top || top.score < (opts.unrecognisedArt ?? 0.65)) && !(top && top.group && top.group.length > 1); }
 
-  const API = { findCards, maxFilter, minAreaRect, cardStack, pointInQuad, unrecognised, needsCode, partialScore, addPartials, likelyNoCard, CARD, maps, symbolScore, hexScore, detectHex, detectSymbols, groupStacks, mergeRows, extendRow, growRow, scan, cardQuad, frontHypotheses, withMargin, artHypotheses, numbersIn, setsIn, lev, codeStrips, readCode, CODE_STRIPS, refineQuad, ocrImages, codeLine, cropRows, decideCard, patch, sampler, ncc };
+  const API = { copiesBehind, settleCount, findCards, maxFilter, minAreaRect, cardStack, pointInQuad, unrecognised, needsCode, partialScore, addPartials, likelyNoCard, CARD, maps, symbolScore, hexScore, detectHex, detectSymbols, groupStacks, mergeRows, extendRow, growRow, scan, cardQuad, frontHypotheses, withMargin, artHypotheses, numbersIn, setsIn, lev, codeStrips, readCode, CODE_STRIPS, refineQuad, ocrImages, codeLine, cropRows, decideCard, patch, sampler, ncc };
   root.INKWELL_BATCH = API;
 })(typeof window !== "undefined" ? window : globalThis);

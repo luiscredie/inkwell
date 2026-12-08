@@ -79,8 +79,9 @@ async function analyse(file) {
     const dec = B.decideCard(texts, H.map((h) => ({ id: h.id, score: h.score, group: h.group })), has, PS.parseCollector);
     if (B.unrecognised && B.unrecognised(dec, artL)) continue;   // the page leaves these out of the list
     if (B.likelyNoCard && B.likelyNoCard(st, H.map((h) => ({ id: h.id, score: h.score })))) continue;   // the page leaves these out (the person can include them)
+    const sc = B.settleCount ? B.settleCount(img, st, H[0]) : st;   // copies behind a card counted as one
     const cx = st.symbols.reduce((a, q) => a + q.x, 0) / st.symbols.length / img.width, cy = st.symbols.reduce((a, q) => a + q.y, 0) / st.symbols.length / img.height;
-    stacks.push({ count: st.count, maybe: (st.maybe || []).length, uncertain: st.uncertain, center: [+cx.toFixed(3), +cy.toFixed(3)], id: dec.id, by: dec.by, confidence: dec.confidence, options: dec.options || null, art: H[0] ? H[0].id : null, artScore: H[0] ? +H[0].score.toFixed(3) : null, read: texts.filter((x) => /\d{2}/.test(x)).slice(0, 3) });
+    stacks.push({ count: sc.ask ? null : sc.count, ask: !!sc.ask, behind: sc.behind, maybe: (st.maybe || []).length, uncertain: sc.uncertain, center: [+cx.toFixed(3), +cy.toFixed(3)], id: dec.id, by: dec.by, confidence: dec.confidence, options: dec.options || null, art: H[0] ? H[0].id : null, artScore: H[0] ? +H[0].score.toFixed(3) : null, read: texts.filter((x) => /\d{2}/.test(x)).slice(0, 3) });
   }
   return { size: `${img.width}x${img.height}`, ms: Date.now() - t0, msScan: tScan, msOcr: tOcr, ocrStacks: nOcr, stacks };
 }
@@ -93,7 +94,7 @@ function score(ph, pred) {
     stacks.forEach((s, i) => { if (used.has(i) || s.center[0] < x0 || s.center[0] > x1 || s.center[1] < y0 || s.center[1] > y1) return; const d = Math.hypot(s.center[0] - mx, s.center[1] - my); if (d < kd) { kd = d; k = i; } });
     if (k >= 0) used.add(k);
     const s = stacks[k];
-    rows.push({ truth: { id: t.id, qty: t.qty }, found: !!s, artScore: s ? s.artScore : null, id: s ? s.id : null, qty: s ? s.count : null, idRight: !!s && s.id === t.id, idUndecided: !!s && !s.id, qtyRight: !!s && s.count === t.qty, maybe: s ? s.maybe : 0, maybeRight: !!s && s.maybe > 0 && s.count + s.maybe === t.qty, by: s ? s.by : null, confidence: s ? s.confidence : null, uncertain: s ? s.uncertain : null, read: s ? s.read : [] });
+    rows.push({ truth: { id: t.id, qty: t.qty }, found: !!s, artScore: s ? s.artScore : null, id: s ? s.id : null, qty: s ? s.count : null, idRight: !!s && s.id === t.id, idUndecided: !!s && !s.id, qtyRight: !!s && s.count === t.qty, ask: !!s && !!s.ask, qtyWrongSure: !!s && !s.ask && !s.uncertain && s.count !== t.qty, maybe: s ? s.maybe : 0, maybeRight: !!s && s.maybe > 0 && s.count + s.maybe === t.qty, by: s ? s.by : null, confidence: s ? s.confidence : null, uncertain: s ? s.uncertain : null, read: s ? s.read : [] });
   }
   return { file: ph.file, split: ph.split || 'treino', size: pred.size, ms: pred.ms, msScan: pred.msScan, msOcr: pred.msOcr, ocrStacks: pred.ocrStacks, rows, falseStacks: stacks.filter((_, i) => !used.has(i)) };
 }
@@ -101,7 +102,7 @@ function score(ph, pred) {
 function summary(photos) {
   const all = photos.flatMap((p) => p.rows || []), N = all.length, c = (f) => all.filter(f).length, S = (k) => photos.reduce((a, p) => a + (p[k] || 0), 0);
   return { photos: photos.length, stacks: N, detected: c((r) => r.found), id_right: c((r) => r.idRight), id_wrong: c((r) => r.found && r.id && !r.idRight), id_undecided: c((r) => r.idUndecided), qty_exact: c((r) => r.qtyRight),
-    qty_over: c((r) => r.found && r.qty > r.truth.qty), qty_under: c((r) => r.found && r.qty < r.truth.qty), both_right: c((r) => r.idRight && r.qtyRight), false_stacks: S('falseStacks_n'),
+    qty_over: c((r) => r.found && !r.ask && r.qty > r.truth.qty), qty_under: c((r) => r.found && !r.ask && r.qty < r.truth.qty), qty_asked: c((r) => r.ask), qty_wrong_sure: c((r) => r.qtyWrongSure), both_right: c((r) => r.idRight && r.qtyRight), false_stacks: S('falseStacks_n'),
     suggestions: c((r) => r.maybe > 0), suggestions_right: c((r) => r.maybeRight), cards_true: all.reduce((a, r) => a + r.truth.qty, 0), cards_counted: all.reduce((a, r) => a + (r.qty || 0), 0), seconds: +(S('ms') / 1000).toFixed(1), seconds_ocr: +(S('msOcr') / 1000).toFixed(1) };
 }
 function print(title, photos) {
@@ -109,7 +110,7 @@ function print(title, photos) {
   const S = summary(photos), pc = (a) => (S.stacks ? `${a}/${S.stacks}` : '–');
   console.log(`\n${title}: ${S.photos} foto(s), ${S.stacks} pilhas rotuladas`);
   for (const p of photos) console.log(`  ${p.file} (${p.size}, ${(p.ms / 1000).toFixed(1)} s): ${p.rows.map((r) => `${CAT.get(r.truth.id)?.split(' - ')[0]} ${r.idRight ? '✓' : r.idUndecided ? '?' : r.found ? '✗' : '·'}${r.qty ?? '–'}/${r.truth.qty}${r.qtyRight ? '✓' : '✗'}`).join(' · ')}${p.falseStacks.length ? ` · ${p.falseStacks.length} pilha(s) falsa(s)` : ''}`);
-  console.log(`  Pilhas detectadas ${pc(S.detected)} · Identificação certa ${pc(S.id_right)} · errada ${S.id_wrong} · sem decisão ${S.id_undecided} · Quantidade exata ${pc(S.qty_exact)} (a mais ${S.qty_over}, a menos ${S.qty_under}) · Pilhas falsas ${S.false_stacks} · Sugestões "+1" certas ${S.suggestions_right}/${S.suggestions} · Tempo ${S.seconds} s (OCR ${S.seconds_ocr} s)`);
+  console.log(`  Pilhas detectadas ${pc(S.detected)} · Identificação certa ${pc(S.id_right)} · errada ${S.id_wrong} · sem decisão ${S.id_undecided} · Quantidade exata ${pc(S.qty_exact)} (a mais ${S.qty_over}, a menos ${S.qty_under}, perguntada ${S.qty_asked}, errada sem aviso ${S.qty_wrong_sure}) · Pilhas falsas ${S.false_stacks} · Sugestões "+1" certas ${S.suggestions_right}/${S.suggestions} · Tempo ${S.seconds} s (OCR ${S.seconds_ocr} s)`);
   return S;
 }
 const VERSION = (() => { try { return execFileSync('git', ['-C', ROOT, 'rev-parse', '--short', 'HEAD']).toString().trim() + (execFileSync('git', ['-C', ROOT, 'status', '--porcelain', 'src/site/batchscan.js', 'src/site/lote']).toString().trim() ? '+alterado' : ''); } catch { return 'desconhecida'; } })();

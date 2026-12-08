@@ -244,3 +244,27 @@ test('cards by their black frame: three cards on a light table, one sideways; a 
   assert.equal(found.length, 3);
   for (const c of found) assert.ok(Math.abs(c.w / c.h - 126 / 176) < 0.04);
 });
+
+// ---------- copies behind a card counted as one ----------
+// a card with print of its own (colour blocks), n copies one step apart to the left or upwards, the front one last
+function printed(n, { left = true, step = 30, other = false } = {}) {
+  const W = 800, H = 500, data = new Uint8ClampedArray(W * H * 4).fill(255), w = 180, h = Math.round(w / B.CARD.aspect), x0 = 420, y0 = 200;
+  for (let i = 0; i < W * H; i++) data.set([60, 90, 80], i * 4);
+  const hue = (a, b, k) => [(a * 73 + b * 151 + k * 37) % 255, (a * 199 + b * 41 + k * 91) % 255, (a * 29 + b * 113 + k * 53) % 255];
+  for (let i = n - 1; i >= 0; i--) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const px = x0 + x - (left ? i * step : 0), py = y0 + y - (left ? 0 : i * step); if (px < 0 || py < 0 || px >= W || py >= H) continue;
+    const edge = x < 5 || y < 5 || x >= w - 5 || y >= h - 5; data.set(edge ? [20, 20, 22] : hue(Math.floor(x / 12), Math.floor(y / 12), other && i ? 5 : 0), (py * W + px) * 4); }
+  return { img: { width: W, height: H, data }, card: [[x0, y0], [x0 + w, y0], [x0 + w, y0 + h], [x0, y0 + h]] };
+}
+test('copies behind the front card are counted by the strip they show: to the left, upwards, or none', () => {
+  for (const [n, o] of [[1, {}], [3, {}], [4, { step: 34 }], [3, { left: false }]]) { const { img, card } = printed(n, o); assert.equal(B.copiesBehind(img, card).count, n, JSON.stringify([n, o])); }
+});
+test('a different card behind is not a copy', () => {
+  const { img, card } = printed(2, { other: true }); assert.equal(B.copiesBehind(img, card).count, 1);
+});
+test('a stack counted as one: "1" only for a recognised card with nothing behind; found copies stay to be checked; else asked', () => {
+  const one = { count: 1, uncertain: false, symbols: [] }, a = printed(1), c = printed(3);
+  assert.deepEqual((({ count, ask, uncertain }) => ({ count, ask, uncertain }))(B.settleCount(a.img, one, { card: a.card, score: 0.9 })), { count: 1, ask: false, uncertain: false });
+  assert.deepEqual((({ count, ask, uncertain }) => ({ count, ask, uncertain }))(B.settleCount(c.img, one, { card: c.card, score: 0.9 })), { count: 3, ask: false, uncertain: true });
+  assert.equal(B.settleCount(a.img, one, { card: a.card, score: 0.6 }).ask, true); assert.equal(B.settleCount(a.img, one, null).ask, true);
+  const fan = { count: 4, uncertain: false }; assert.equal(B.settleCount(a.img, fan, null), fan);
+});
