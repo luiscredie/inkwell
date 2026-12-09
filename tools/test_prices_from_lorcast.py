@@ -72,3 +72,38 @@ class LoadSetRetry(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LigaAlwaysPreferred(unittest.TestCase):
+    """Policy of 09/12/2026: an old Liga price beats a fresh TCGplayer one; TCGplayer only where Liga is missing or zero."""
+
+    def run_main(self, liga, ages):
+        import tempfile
+        cards = json.loads((P.ROOT / "site" / "data" / "cards.json").read_text(encoding="utf-8-sig"))["cards"]
+        code = P.SETS[0]
+        lor = [c for c in cards if P.card_id(code, str(c.get("card_number") or "")) == c["card_id"]][:3]
+        self.ids = [c["card_id"] for c in lor]
+        api = [{"collector_number": str(c["card_number"]), "name": c["name_en"].split(" - ")[0],
+                "version": c["name_en"].split(" - ", 1)[1] if " - " in c["name_en"] else None,
+                "prices": {"usd": "2.00", "usd_foil": "4.00"}} for c in lor]
+        with tempfile.TemporaryDirectory() as d:
+            pf = Path(d) / "prices.json"
+            pf.write_text(json.dumps({"prices": {}, "liga_prices": liga(self.ids), "ligalorcana_last_valid_at": ages(self.ids)}), encoding="utf-8")
+            with mock.patch.object(P, "PRICES", pf), mock.patch.object(P, "MIN_TCG", 1), \
+                    mock.patch.object(P, "load_set", lambda c, i: api if c == code else []), \
+                    mock.patch.object(sys, "argv", ["x", "--rate", "5"]):
+                P.main()
+            return json.loads(pf.read_text(encoding="utf-8"))
+
+    def test_old_liga_wins_zero_or_missing_falls_back(self):
+        old = "2026-10-01T10:00:00Z"
+        out = self.run_main(
+            lambda i: {i[0]: {"n": 30, "nl": 25, "nh": 40, "f": 0, "fl": 0, "fh": 0},
+                       i[1]: {"n": 12, "nl": 11, "nh": 13}},
+            lambda i: {i[0]: {"normal": old, "foil": old}, i[1]: {"normal": old}})
+        a, b, c = (out["prices"][x] for x in self.ids)
+        self.assertEqual((a["nl"], a["fl"]), (25, 20.0))      # Liga normal 2 months old kept; Liga foil zero -> TCGplayer
+        self.assertEqual((b["nl"], b["fl"]), (11, 20.0))      # no Liga foil -> TCGplayer
+        self.assertEqual((c["nl"], c["fl"]), (10.0, 20.0))    # no Liga at all -> TCGplayer
+        self.assertEqual(out["sources"]["ligalorcana_active"], 0)
+        self.assertEqual(out["sources"]["ligalorcana_used"], 2)

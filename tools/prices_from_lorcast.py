@@ -137,6 +137,14 @@ def add_history(day: str, rate: float, tcg: dict[str, dict]) -> int:
     return len(keep)
 
 
+def liga_valid(entry, keys):
+    """A Liga finish counts only when all three values are there and above zero."""
+    try:
+        return all(k in entry and float(entry[k]) > 0 for k in keys)
+    except (TypeError, ValueError):
+        return False
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--rate", required=True, help="BRL per USD, or 'auto' for today's rate")
@@ -169,10 +177,8 @@ def main() -> int:
     if tcg < MIN_TCG:
         raise SystemExit(f"only {tcg} cards priced from TCGplayer (expected {MIN_TCG}+): keeping current prices")
     fresh = dict(out)
-    # Keep independent datasets. Liga prices are the preferred *per-finish*
-    # source until five full local days have elapsed since their last valid
-    # capture. Expired Liga finishes fall back to fresh TCG prices if available.
-    from datetime import date
+    # Keep independent datasets. Policy of 09/12/2026 (Luis): a Liga price is always preferred, however old; TCGplayer
+    # only fills a card/finish with no Liga price, or whose Liga price is zero. Age only decides the "recent" count.
     liga = old.get("liga_prices") or {}
     ages = old.get("ligalorcana_last_valid_at") or {}
     today = datetime.fromisoformat(today_sp()).date()
@@ -184,36 +190,32 @@ def main() -> int:
             for k, value in previous.items():
                 if k in ("n", "nl", "nh", "f", "fl", "fh"):
                     dest.setdefault(k, value)
-    active_liga = set()
+    active_liga, liga_used = set(), set()
     fallback_count = 0
     for cid, source_entry in liga.items():
         if not isinstance(source_entry, dict):
             continue
         dest = combined.setdefault(cid, {})
         for finish, keys in (("normal", ("nl", "n", "nh")), ("foil", ("fl", "f", "fh"))):
-            if not all(k in source_entry for k in keys):
+            if not liga_valid(source_entry, keys):
+                if any(k in source_entry for k in keys):
+                    fallback_count += 1   # a zero/incomplete Liga price: TCGplayer (or the previous value) stays
                 continue
-            last = ages.get(cid, {}).get(finish)
-            # Legacy Liga values without a per-card timestamp are stale;
-            # never re-date them using the latest edition's liga_date.
+            dest.update({k: source_entry[k] for k in keys})
+            liga_used.add(cid)
             try:
-                last_date = datetime.fromisoformat(str(last).replace("Z", "+00:00")).date()
-                active = 0 <= (today - last_date).days < 5
-            except (ValueError, TypeError):
-                active = False
-            if active or not all(k in fresh.get(cid, {}) for k in keys):
-                dest.update({k: source_entry[k] for k in keys})
-                if active:
+                last_date = datetime.fromisoformat(str(ages.get(cid, {}).get(finish)).replace("Z", "+00:00")).date()
+                if 0 <= (today - last_date).days < 5:
                     active_liga.add(cid)
-            else:
-                fallback_count += 1
+            except (ValueError, TypeError):
+                pass
     doc = {
         "schema_version": old.get("schema_version", 2),
         "generated_at": datetime.now(timezone.utc).isoformat(),
-        "source": "LigaLorcana (<5 days) preferred, TCGplayer via Lorcast fallback",
+        "source": "LigaLorcana preferred at any age, TCGplayer via Lorcast only where Liga has no price or zero",
         "currency": "BRL",
         "usd_brl": a.rate,
-        "sources": {"tcgplayer": tcg, "ligalorcana_active": len(active_liga),
+        "sources": {"tcgplayer": tcg, "ligalorcana_active": len(active_liga), "ligalorcana_used": len(liga_used),
                     "tcgplayer_fallback_finishes": fallback_count},
         "liga_date": old.get("liga_date"),
         "liga_prices": dict(sorted(liga.items())),
@@ -222,7 +224,7 @@ def main() -> int:
         "prices": dict(sorted(combined.items())),
     }
     PRICES.write_text(json.dumps(doc, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
-    print(f"{tcg} TCGplayer cards, {len(active_liga)} recent Liga cards, {fallback_count} fallback finishes")
+    print(f"{tcg} TCGplayer cards, {len(liga_used)} Liga cards ({len(active_liga)} recent), {fallback_count} fallback finishes")
     if a.history:
         print(f"price-history-tcg.json: {add_history(today_sp(), a.rate, fresh)} snapshots")
     return 0
