@@ -29,6 +29,7 @@ const CAT = new Map(JSON.parse(fs.readFileSync(ROOT + 'site/data/cards.json', 'u
 const OCRMODE = opt('--ocr-mode') || 'needed';   // needed: only where the art leaves a choice (as the page); all: every stack
 const SCANOPTS = process.env.BATCH_OPTS ? JSON.parse(process.env.BATCH_OPTS) : {};   // experiments only
 const has = (id) => CAT.has(id), truth = JSON.parse(fs.readFileSync(opt('--truth') || ROOT + 'tools/batchscan-truth.json', 'utf8'));
+const ALIKE = B.alikeVersions({ ids: meta.ids, D, dims, norm }, (id) => CAT.get(id));
 
 // minimal PNG writer, for the OCR
 import zlib from 'node:zlib';
@@ -73,10 +74,10 @@ async function analyse(file) {
   const img = decode(file), t0 = Date.now(), res = B.scan(img, SCANOPTS), tScan = Date.now() - t0, stacks = []; let tOcr = 0, nOcr = 0;
   for (const st of res.stacks) {
     const H = B.artHypotheses(img, st, { ...(process.env.ART_SCREEN === '0' ? {} : { screen: (p) => E.identify(p, [[1, 0, 0]]) }), quick: (p) => E.identify(p, [[1, 0, 0], [0.93, 0, 0], [1.07, 0, 0]]), full: (p) => E.identifyPocket(p, { detrend: true }) }, PS.warp, { full: +(process.env.ART_FULL || 2) });
-    const artL = H.map((h) => ({ id: h.id, score: h.score, group: h.group })), tO = Date.now();
+    const artL = B.artList(H, ALIKE), tO = Date.now();
     const texts = H[0] && (OCRMODE === 'all' || !B.needsCode || B.needsCode(artL, has, PS.parseCollector)) ? await readCodes(img, H[0].card) : [];
     tOcr += Date.now() - tO; if (texts.length || (ocr && H[0] && (OCRMODE === 'all' || !B.needsCode || B.needsCode(artL, has, PS.parseCollector)))) nOcr++;
-    const dec = B.decideCard(texts, H.map((h) => ({ id: h.id, score: h.score, group: h.group })), has, PS.parseCollector);
+    const dec = B.decideCard(texts, B.artList(H, ALIKE), has, PS.parseCollector);
     if (B.unrecognised && B.unrecognised(dec, artL)) continue;   // the page leaves these out of the list
     if (B.likelyNoCard && B.likelyNoCard(st, H.map((h) => ({ id: h.id, score: h.score })))) continue;   // the page leaves these out (the person can include them)
     const sc = B.settleCount ? B.settleCount(img, st, H[0]) : st;   // copies behind a card counted as one
