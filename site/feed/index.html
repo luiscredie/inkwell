@@ -542,6 +542,9 @@ window.INKWELL_CARD_PICKER = (opts) => {
   const Tx = (en, v) => { const s = lang === "pt" && PT[en] ? PT[en] : en; return v ? s.replace(/\{(\w+)\}/g, (m, k) => (k in v ? String(v[k]) : m)) : s; };
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  // search words: nothing until 2 letters are typed (one letter matches almost every card and redraws them all)
+  const qWords = (q) => { const t = norm(q); return t.replace(/ /g, "").length >= 2 ? t.split(" ").filter(Boolean) : []; };
+  let qTimer = 0;
   const split = (name) => { const i = name.search(/\s[-–]\s/); return i > 0 ? [name.slice(0, i), name.slice(i + 3)] : [name, ""]; };
   const setRank = (code, i) => { const m = /^LOR(\d+)$/.exec(code) || []; const q = /^Q(\d+)$/.exec(code) || []; return m[1] ? +m[1] : q[1] ? 100 + +q[1] : 200 + i; };
   const SETS = (opts.sets || []).map((x, i) => ({ ...x, rank: setRank(x.code, i) })).sort((a, b) => a.rank - b.rank);
@@ -580,7 +583,7 @@ window.INKWELL_CARD_PICKER = (opts) => {
   const finOf = (c) => pk.fin_of[c.id] || (pk.fin && finishes(c).includes(pk.fin) ? pk.fin : finishes(c)[0]);
   const dupe = (c, fin) => pk.taken.some((f) => f.id === c.id && !!f.foil === (fin === "f"));
   function results() {
-    const words = norm(pk.q).split(" ").filter(Boolean), start = !words.length && !pk.set && !pk.ink && !pk.rar && !pk.fin && pk.scope === "all";
+    const words = qWords(pk.q), start = !words.length && !pk.set && !pk.ink && !pk.rar && !pk.fin && pk.scope === "all";
     let rows = CARDS.filter((c) => (!words.length || words.every((w) => c.k.includes(w))) && (!pk.set || c.set === pk.set) && (!pk.ink || inksOf(c).includes(pk.ink))
       && (!pk.rar || c.rarity === pk.rar) && (!pk.fin || finishes(c).includes(pk.fin))
       && (pk.scope !== "owned" || (+coll.data[c.id]?.n || 0) + (+coll.data[c.id]?.f || 0) > 0));
@@ -647,7 +650,11 @@ window.INKWELL_CARD_PICKER = (opts) => {
   function wire() {
     const $q = (s) => d.querySelector(s);
     $q("#pkClose").onclick = () => d.close();
-    $q("#pkQ")?.addEventListener("input", (e) => { pk.q = e.target.value; pk.shown = PAGE; draw(); });
+    // redraw after a pause in typing, and only when the search words change
+    $q("#pkQ")?.addEventListener("input", (e) => { const was = qWords(pk.q).join(" "); pk.q = e.target.value; if (qWords(pk.q).join(" ") === was) return;
+      // until the list is redrawn, the old results can't be tapped (a tap would pick a card of the previous search)
+      const old = d.querySelector('[data-testid="results"]'); if (old) { old.classList.add("iw-stale"); old.setAttribute("aria-busy", "true"); }
+      clearTimeout(qTimer); const go = () => { pk.shown = PAGE; draw(); }; if (!e.target.value) go(); else qTimer = setTimeout(go, 250); });
     for (const [id, k] of [["pkSet", "set"], ["pkInk", "ink"], ["pkRar", "rar"], ["pkFin", "fin"]]) $q("#" + id)?.addEventListener("change", (e) => { pk[k] = e.target.value; pk.shown = PAGE; draw(); });
     d.querySelectorAll("[data-scope]").forEach((b) => b.addEventListener("click", () => { if (b.disabled) return; pk.scope = b.dataset.scope; pk.shown = PAGE; draw(); }));
     $q("#pkMore")?.addEventListener("click", () => { const n = pk.shown; pk.shown += PAGE; draw(); d.querySelectorAll(".iw-result [data-zoom]")[n]?.focus(); });

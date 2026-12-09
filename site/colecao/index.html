@@ -758,6 +758,11 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","sets":[{"code":"D100"
   const RAR = [["C", "Common"], ["U", "Uncommon"], ["R", "Rare"], ["SR", "Super rare"], ["L", "Legendary"], ["E", "Enchanted"], ["EP", "Epic"], ["I", "Iconic"], ["P", "Promo"]];
   const rarName = (r) => Tx((RAR.find(([k]) => k === r) || [r, r])[1] || "");
   const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  // search words: nothing until 2 letters are typed (one letter matches almost every card and redraws them all)
+  const SEARCH_MIN = 2, SEARCH_WAIT = 250;
+  const qWords = (q) => { const t = norm(q); return t.replace(/ /g, "").length >= SEARCH_MIN ? t.split(" ").filter(Boolean) : []; };
+  // run fn after a pause in typing; now = right away (Enter, clearing the field)
+  const typing = (fn) => { let t = 0; return (now) => { clearTimeout(t); if (now) fn(); else t = setTimeout(fn, SEARCH_WAIT); }; };
   const inksOf = (c) => String(c.ink || "").split(/[,\/]\s*/).map((x) => x.trim()).filter(Boolean);
   const inkDots = (c) => `<span class="inks">${inksOf(c).slice(0, 2).map((i) => `<i data-ink="${i.toLowerCase()}"></i>`).join("")}</span>`;
   const split = (name) => { const i = name.indexOf(" - "); return i > 0 ? [name.slice(0, i), name.slice(i + 3)] : [name, ""]; };
@@ -911,7 +916,7 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","sets":[{"code":"D100"
   const langHit = (id, want) => { const s = window.INKWELL_CARD_LANG.split(coll()[id]);
     return want.some((x) => (x === "none" ? s.unknown.n + s.unknown.f > 0 : (s.l[x]?.n || 0) + (s.l[x]?.f || 0) > 0)); };
   function filtered(f = v) {
-    const words = norm(f.q).split(" ").filter(Boolean), c = coll();
+    const words = qWords(f.q), c = coll();
     const tot = (x) => { const q = inPlace(x.id, f.place); return q.n + q.f; };
     const rows = CARDS.filter((x) => (!f.sets.length || f.sets.includes(x.set)) && (!f.inks.length || inksOf(x).some((i) => f.inks.includes(i)))
       && (!f.rar.length || f.rar.includes(x.rarity)) && (!f.cost.length || f.cost.includes(Math.min(8, +x.cost || 0)))
@@ -1024,10 +1029,13 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","sets":[{"code":"D100"
     wire();
     if (keep && $(keep)) { const el = $(keep); el.focus(); try { if (caret != null) el.setSelectionRange(caret, caret); } catch { /* */ } }
   }
-  const again = () => { shown = 120; save(); render(); };
+  let shownQ = "";   // the search words the grid was last drawn with
+  const again = () => { shown = 120; shownQ = qWords(v.q).join(" "); save(); render(); };
   function wire() {
     langWire();
-    $("q").addEventListener("input", (e) => { v.q = e.target.value; again(); });
+    const qIn = $("q"), runQ = typing(() => { const k = qWords(v.q).join(" "); if (k === shownQ) save(); else { shownQ = k; again(); } });
+    qIn.addEventListener("input", (e) => { v.q = e.target.value; runQ(!e.target.value); });
+    qIn.addEventListener("keydown", (e) => { if (e.key === "Enter") runQ(true); });
     $("sort").onchange = (e) => { v.sort = e.target.value; again(); };
     $("openFilters").onclick = openFilters;
     document.querySelectorAll("[data-view]").forEach((b) => b.onclick = () => { v.view = b.dataset.view; again(); });
@@ -1289,7 +1297,7 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","sets":[{"code":"D100"
           </div></div>`;
       };
       const results = () => {
-        const words = norm(a.q).split(" ").filter(Boolean); if (!words.length) return "";
+        const words = qWords(a.q); if (!words.length) return "";
         const rows = CARDS.filter((x) => (avail(x.id).n + avail(x.id).f) > 0 && words.every((w) => x.k.includes(w))).slice(0, 8);
         return rows.length ? rows.map((x) => { const [nm, ver] = split(x.name); return `<button type="button" class="list-row flat" data-add="${esc(x.id)}">${thumb(x, "xs", false)}</span><span class="t"><span>${esc(nm)}${ver ? ` · ${esc(ver)}` : ""}</span><span class="meta">${esc(setName(x.set))} · nº ${esc(x.num)}</span></span><i class="ic i-plus"></i></button>`; }).join("")
           : `<p class="small muted">${Tx("None of your cards match.")}</p>`;
@@ -1329,7 +1337,8 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","sets":[{"code":"D100"
       $("aDue")?.addEventListener("input", (e) => { a.due = e.target.value; });
       $("aNote")?.addEventListener("input", (e) => { a.note = e.target.value; });
       $("aTotal")?.addEventListener("input", (e) => { a.total = e.target.value; upd(); });
-      $("aQ")?.addEventListener("input", (e) => { a.q = e.target.value; $("aRes").innerHTML = ""; const keep = e.target.selectionStart; draw(); const q = $("aQ"); q.focus(); q.setSelectionRange(keep, keep); });
+      const runA = typing(() => { const q = $("aQ"); if (!q) return; const keep = q.selectionStart; draw(); const n = $("aQ"); n.focus(); n.setSelectionRange(keep, keep); });
+      $("aQ")?.addEventListener("input", (e) => { const was = qWords(a.q).join(" "); a.q = e.target.value; if (qWords(a.q).join(" ") !== was) runA(!e.target.value); });
       on("[data-price]", "input", (e) => { a.items[+e.target.dataset.price].price = e.target.value; if (a.total == null) $("aTotal").value = sum().toFixed(2); upd(); });
       on("[data-q]", "click", (e) => { const [i, d] = e.currentTarget.dataset.q.split(":"), it = a.items[+i]; it.qty = Math.max(1, Math.min(maxOf(it), it.qty + +d)); draw(); });
       on("[data-fin]", "click", (e) => { const [i, k] = e.currentTarget.dataset.fin.split(":"), it = a.items[+i]; it.k = k; it.lang = undefined; it.qty = Math.min(it.qty, maxOf(it)) || 1; it.price = unitPrice(it.id, k); draw(); });
