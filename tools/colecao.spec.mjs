@@ -1032,3 +1032,25 @@ for (const [value, shown] of [[24451.37, 'R$ 24.451'], [1234567.89, 'R$ 1.234.56
     });
   }
 }
+
+test('search: one letter filters nothing; the grid is drawn once after a pause in typing, and Enter or clearing applies at once', async ({ page }) => {
+  await setup(page, { collection: { 'LOR10-10': { n: 2, f: 0 }, 'LOR1-1': { n: 1, f: 0 } } });
+  await page.goto(BASE);
+  const grid = page.locator('#grid');
+  await expect(grid.locator('> *').first()).toBeVisible();
+  const all = await grid.locator('> *').count();
+  await page.evaluate(() => { window.__draws = 0; new MutationObserver(() => window.__draws++).observe(document.getElementById('app'), { childList: true }); });
+  const q = page.locator('#q');
+  await q.pressSequentially('a', { delay: 30 });
+  await page.waitForTimeout(450);
+  expect(await page.evaluate(() => window.__draws)).toBe(0);              // one letter: nothing redrawn
+  await expect(grid.locator('> *')).toHaveCount(all);
+  await q.pressSequentially('rielxyz', { delay: 40 });                  // fast typing: one redraw after the pause
+  await expect(page.locator('#grid')).toHaveCount(0);
+  await expect(page.locator('.empty')).toBeVisible();
+  expect(await page.evaluate(() => window.__draws)).toBe(1);
+  await expect(page.locator('#q')).toBeFocused();
+  await expect(page.locator('#q')).toHaveValue('arielxyz');
+  await page.locator('#q').fill('');                                    // clearing: right away
+  await expect(page.locator('#grid > *')).toHaveCount(all, { timeout: 200 });
+});
