@@ -829,9 +829,10 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:6px 4px;b
       if (pts.length < (opts.cardMinArea ?? 0.003) * n || pts.length > 0.5 * n || edge > 2) continue;
       const rect = minAreaRect(pts.map((i) => [i % w, Math.floor(i / w)])); if (!rect) continue;
       const short = Math.min(rect.a, rect.b), long = Math.max(rect.a, rect.b), aspect = short / long;
-      // a card (63 × 88), or three side by side whose frames touch (88 × 189), cut apart later
+      // a card (63 × 88, up to 0.86 when the phone is tilted and the far cards look shorter: 09/12/2026), or three side
+      // by side whose frames touch (88 × 189), cut apart later
       const three = aspect > 0.42 && aspect < 0.52;
-      if (short * long < (opts.cardMinArea ?? 0.003) * 3 * n || (!three && (aspect < (opts.aspectLo ?? 0.66) || aspect > (opts.aspectHi ?? 0.78)))) continue;
+      if (short * long < (opts.cardMinArea ?? 0.003) * 3 * n || (!three && (aspect < (opts.aspectLo ?? 0.66) || aspect > (opts.aspectHi ?? 0.86)))) continue;
       const [a0, a1, a2, a3] = rect.pts, cx = (a0[0] + a2[0]) / 2, cy = (a0[1] + a2[1]) / 2;
       let ring = 0, tot = 0;
       for (const [p0, p1] of [[a0, a1], [a1, a2], [a2, a3], [a3, a0]]) for (let t = 0.04; t < 0.97; t += 0.02) {
@@ -1119,6 +1120,9 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:6px 4px;b
     const grown0 = stacks.map((r) => growRow(M, r, { stepR, ...opts })).filter((g) => {
       if (g.count < 2) return true;
       const st = g.symbols.slice(1).map((q, i) => Math.hypot(q.x - g.symbols[i].x, q.y - g.symbols[i].y) / g.r);
+      // closer than a disc's width: not copies showing their symbols but a column of small icons on one card (lore
+      // diamonds in a text box, 09/12/2026); in real fans the steps measured 1.95 radii or more
+      if (median(st.slice()) < (opts.minStepR ?? 1.85)) { stray.push(g); return false; }
       if (median(st.slice()) <= (opts.maxStepR ?? (clear.length >= 3 ? 4.5 : 5.5))) return true;   // single cards side by side: a fan is tighter
       // far apart: not a fan but separate cards; each symbol that passed the colour test clearly is one card
       for (const q of g.symbols) if (q.by !== "fileira" ? (q.score || 0) >= 0.7 : (q.ncc || 0) >= (opts.splitNcc ?? 0.8)) splitOut.push({ symbols: [q], outliers: [], axis: [1, 0], center: [q.x, q.y], r: q.r, step: 0, count: 1, gaps: 0, uncertain: true });
@@ -1142,7 +1146,19 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:6px 4px;b
     // A fan's front card shows its whole outline too: a stack of two or more keeps its count, and the outline found
     // over it (or over any of its symbols) is dropped; single symbols inside an outline give way to the outline.
     if (byCard.length) {
-      const fans = done.filter((g) => g.count >= 2), inQ = (q, C) => pointInQuad([q.x, q.y], C);
+      const inQ = (q, C) => pointInQuad([q.x, q.y], C);
+      // a "fan" whose symbols all lie inside cards found whole, two or more of them apart from each other, is print on
+      // those cards (lore and ink icons lined up from card to card; 09/12/2026, loose cards on a white table counted
+      // as 13). A real fan's copies overlap, and its copies behind show no whole outline. So is a weak fan (no symbol
+      // that passed the colour test clearly) with a symbol in the body of a whole card, away from that card's own symbol.
+      const ctrOf = (c) => c.card.reduce((a, p) => [a[0] + p[0] / 4, a[1] + p[1] / 4], [0, 0]), wOf = (c) => Math.min(Math.hypot(c.card[1][0] - c.card[0][0], c.card[1][1] - c.card[0][1]), Math.hypot(c.card[2][0] - c.card[1][0], c.card[2][1] - c.card[1][1]));
+      const apart = (a, b) => { const p = ctrOf(a), q = ctrOf(b); return Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.9 * Math.min(wOf(a), wOf(b)); };
+      for (let i = done.length - 1; i >= 0; i--) { const g = done[i]; if (g.count < 2) continue;
+        const hit = g.symbols.map((q) => byCard.find((c) => inQ(q, c.card)));
+        const weak = Math.max(...g.symbols.map((q) => (q.by === "fileira" ? 0 : q.score || 0))) < 0.7;
+        const inBody = g.symbols.some((q, j) => hit[j] && Math.hypot(q.x - hit[j].symbols[0].x, q.y - hit[j].symbols[0].y) > 0.35 * wOf(hit[j]));
+        if ((hit.every(Boolean) && hit.some((c) => c !== hit[0] && apart(c, hit[0]))) || (weak && inBody)) stray.push(...done.splice(i, 1)); }
+      const fans = done.filter((g) => g.count >= 2);
       const cardsKept = byCard.filter((c) => !fans.some((g) => g.symbols.some((q) => inQ(q, c.card)) || pointInQuad(g.center, c.card)));
       const ok = (g) => g.count >= 2 || !cardsKept.some((c) => g.symbols.some((q) => inQ(q, c.card)));
       for (let i = done.length - 1; i >= 0; i--) if (!ok(done[i])) stray.push(...done.splice(i, 1));
