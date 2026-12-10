@@ -32,6 +32,8 @@ HEAD_SECURITY = (f'<meta http-equiv="Content-Security-Policy" content="{CSP}">\n
 YOUTUBE = {"script-src": " https://www.youtube.com https://s.ytimg.com",
            "frame-src": " https://www.youtube.com https://www.youtube-nocookie.com"}
 PAGE_CSP = {page: "; ".join(p + YOUTUBE.get(p.split(" ", 1)[0], "") for p in CSP.split("; ")) for page in ("sampler", "counter")}   # Músicas and the Lore Counter's song pads
+# Lore Counter on iPhone: the silent looping video that keeps the screen on is a data: URL (works offline, no file).
+PAGE_CSP["counter"] = PAGE_CSP["counter"].replace("media-src 'self' blob: mediastream:", "media-src 'self' blob: mediastream: data:", 1)
 
 
 def add_head(html: str, name: str) -> str:

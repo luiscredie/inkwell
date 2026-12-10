@@ -8,8 +8,10 @@ import { test, expect } from '@playwright/test';
 
 const BASE = new URL('counter/', process.env.INKWELL_URL || 'http://localhost:8080/index.html').href;
 
-async function setup(page, { mode = 'grant', state = {}, awake = null } = {}) {
+async function setup(page, { mode = 'grant', state = {}, awake = null, ios = false } = {}) {
   const log = [];
+  // the device: a desktop browser unless the test is about the iPhone (the iphone project's own user agent aside)
+  await page.addInitScript((ios) => { if (!ios) { Object.defineProperty(navigator, 'userAgent', { get: () => 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36' }); Object.defineProperty(navigator, 'maxTouchPoints', { get: () => 0 }); } }, ios);
   await page.exposeBinding('__wl', (_src, ev) => { log.push(ev); });
   await page.addInitScript(([mode, state, awake]) => {
     if (!sessionStorage.getItem('t')) {
@@ -239,4 +241,31 @@ test('English, and the setting does not touch the counter\'s saved match', async
   await sw.click();
   await expect(sw).toHaveAttribute('aria-checked', 'false');
   expect(await page.evaluate(() => localStorage.getItem('inkwell-lorecounter-v3'))).toBe(before);
+});
+
+// iPhone/iPad (09/12/2026: on a real iPhone the screen went dark after 30 s): a silent looping video plays along
+test('iPhone: a silent looping video keeps the screen on with the lock, and stops when turned off, hidden or the match ends', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'userAgent', { get: () => 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1' }));
+  await setup(page, { mode: 'absent', ios: true });
+  await page.goto(BASE);
+  await expect.poll(() => page.evaluate(() => window.__inkwellAwake())).toMatchObject({ ios: true, video: true, state: 'unsupported' });
+  const v = page.locator('video[aria-hidden="true"]');
+  await expect(v).toHaveCount(1);
+  expect(await v.evaluate((e) => ({ muted: e.muted, loop: e.loop, inline: e.playsInline, w: e.getBoundingClientRect().width }))).toEqual({ muted: true, loop: true, inline: true, w: 1 });
+  await expect(page.locator('#menuBtn')).toHaveAttribute('data-awake', 'on');
+  await page.evaluate(() => window.__setVisible(false));
+  await expect.poll(() => page.evaluate(() => window.__inkwellAwake().video)).toBe(false);
+  await page.evaluate(() => window.__setVisible(true));
+  await expect.poll(() => page.evaluate(() => window.__inkwellAwake().video)).toBe(true);
+  await openSettings(page); await awakeSwitch(page).click();
+  await expect.poll(() => page.evaluate(() => window.__inkwellAwake().video)).toBe(false);
+  await expect(v).toHaveCount(1);   // one video, reused
+});
+
+test('not an iPhone: no video', async ({ page }) => {
+  await setup(page);
+  await page.goto(BASE);
+  await expect.poll(() => page.evaluate(() => window.__inkwellAwake().state)).toBe('on');
+  expect(await page.evaluate(() => window.__inkwellAwake())).toMatchObject({ ios: false, video: false });
+  await expect(page.locator('video[aria-hidden="true"]')).toHaveCount(0);
 });
