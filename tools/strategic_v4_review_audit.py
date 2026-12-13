@@ -18,6 +18,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from strategic_v4_sparring_loss_batch import review_batch
+from ai_lab_review_classify import classify
 
 
 def audit(checkpoints, cache, node, reviewer, output, batch_size):
@@ -48,13 +49,27 @@ def audit(checkpoints, cache, node, reviewer, output, batch_size):
             for path in selected[start:start + batch_size]:
                 shutil.copy2(path, folder / path.name)
             fresh_cache = root / f"cache-{start // batch_size:04d}"
-            records.extend(review_batch(folder, fresh_cache, node, Path(reviewer), os.environ.copy()))
+            batch_records = review_batch(folder, fresh_cache, node, Path(reviewer), os.environ.copy())
+            for record in batch_records:
+                evidence_path = fresh_cache / record['checkpoint']
+                if evidence_path.is_file():
+                    try:
+                        evidence = json.loads(evidence_path.read_text(encoding='utf-8'))
+                        record['classification'] = classify(evidence)
+                        record['evidence'] = evidence
+                    except (ValueError, OSError, KeyError) as error:
+                        record['classification_error'] = str(error)[:300]
+                elif record.get('status') in ('inconclusive', 'survived_reply', 'own_win'):
+                    record['classification_error'] = 'review returned no persisted evidence'
+            records.extend(batch_records)
     report = {
         "schema": 1, "created_utc": datetime.now(timezone.utc).isoformat(),
         "kind": "fresh_review_of_cached_inconclusive", "source": "synthetic-benchmark",
         "checkpoint_count": len(list(checkpoints.glob("*.json"))),
         "cached_inconclusive_selected": len(selected),
         "fresh_executed": sum(x.get("origem") == "executada" for x in records),
+        "classified": sum("classification" in x for x in records),
+        "category_counts": dict(Counter(x["classification"]["category"] for x in records if "classification" in x)),
         "status_counts": dict(Counter(x.get("status", "unknown") for x in records)),
         "records": records,
         "limitations": [
@@ -63,6 +78,7 @@ def audit(checkpoints, cache, node, reviewer, output, batch_size):
             "Original cache is not changed."
         ]
     }
+    report["complete"] = len(selected) == len(records) and all(r.get("origem") == "executada" and "classification" in r for r in records)
     output = Path(output)
     output.parent.mkdir(parents=True, exist_ok=True)
     temp = output.with_suffix(output.suffix + ".tmp")
