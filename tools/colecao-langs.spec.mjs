@@ -485,3 +485,25 @@ test('Suporte: the first time the frame is placed (move, resize, turn), saved on
   await page.getByTestId('stand-adjust').click(); await expect(page.getByTestId('stand-bar')).toBeVisible();
   await page.locator('#standCancel').click(); expect((await page.evaluate(() => window.__inkwellStand().saved)).rot).toBe(90);
 });
+
+// 13/12/2026: "não sei quantas cópias são de cada idioma" / "como vejo quais estão sem idioma?"
+test('the languages show under the total, with "Marcar idiomas"; "Sem idioma (n)" filters the collection in one tap', async ({ page }) => {
+  await setup(page, { collection: { [MUSHU]: { n: 3, f: 1, l: { it: { n: 1 }, en: { f: 1 } } }, [MICKEY]: { n: 1, f: 0, l: { en: { n: 1 } } } }, prefs: { card_lang_prompt: 'done' } });
+  await page.goto(BASE);
+  const btn = page.getByTestId('no-lang');
+  await expect(btn).toHaveText(/Sem idioma \(1\)/);
+  await btn.click();
+  await expect(page.locator('#count')).toHaveText('1 cartas');
+  await expect(page.locator(`[data-card="${MICKEY}"]`)).toHaveCount(0);
+  await expect(btn).toHaveCount(0);                                     // now the usual filter chip, removed with its ×
+  await page.getByRole('button', { name: /Remover filtro Sem idioma/ }).click();
+  await expect(page.locator(`[data-card="${MICKEY}"]`)).toBeVisible();
+  await page.locator(`[data-card="${MUSHU}"]`).click();
+  await expect(page.getByTestId('lang-line')).toContainText('1 EN (1 foil) · 1 IT · 2 sem idioma');
+  await page.getByTestId('lang-go').click();
+  await expect(page.locator('[data-testid="card-langs"] [data-le]').first()).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.locator(`[data-card="${MICKEY}"]`).click();
+  await expect(page.getByTestId('lang-line')).toContainText('1 EN');
+  await expect(page.getByTestId('lang-go')).toHaveCount(0);            // nothing left to mark
+});
