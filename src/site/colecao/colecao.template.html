@@ -134,6 +134,7 @@ button.stock-h.stock-empty .open-word .ic { width: 14px; height: 14px; }
 #scan .strip .s-more { flex: none; align-self: center; padding: 0 4px; }
 /* Scanner 2.0: Escanear página */
 #scan .modes { justify-self: center; }
+#scan .sizebtn { justify-self: center; min-height: 36px; padding: 4px 14px; font-size: 14px; }
 #scan .guide.page { background-image: linear-gradient(90deg, transparent calc(33.33% - 1px), rgba(255,255,255,.55) calc(33.33% - 1px), rgba(255,255,255,.55) calc(33.33% + 1px), transparent calc(33.33% + 1px), transparent calc(66.67% - 1px), rgba(255,255,255,.55) calc(66.67% - 1px), rgba(255,255,255,.55) calc(66.67% + 1px), transparent calc(66.67% + 1px)), linear-gradient(180deg, transparent calc(33.33% - 1px), rgba(255,255,255,.55) calc(33.33% - 1px), rgba(255,255,255,.55) calc(33.33% + 1px), transparent calc(33.33% + 1px), transparent calc(66.67% - 1px), rgba(255,255,255,.55) calc(66.67% - 1px), rgba(255,255,255,.55) calc(66.67% + 1px), transparent calc(66.67% + 1px)); }
 #scan .pagerev .items { gap: 12px; width: min(100%, 560px); margin-inline: auto; grid-auto-rows: max-content; }   /* an overflowing grid would squash auto rows to 0 */
 #scan .pagerev footer { width: min(100%, 560px); margin-inline: auto; }
@@ -1908,7 +1909,11 @@ self.onmessage = async (e) => {
 
   // ---------- scanner screen ----------
   const scan = { stream: null, timer: null, busy: false, foil: false, added: [], last: null, wait: false, seen: null, seenN: 0, askOpen: false, misses: 0, reads: [], ocrTries: 0, torch: false,
-    mode: "card", layout: "3x3", pageSig: null };   // Scanner 2.0: "card" (one at a time) or "page" (a binder page at once)
+    mode: "card", layout: "3x3", pageSig: null, size: 1 };
+  // the card frame's size (13/12/2026): a smaller frame lets the phone stay farther from the card, where the camera can
+  // still focus (iPhone main cameras blur closer than about 15–20 cm). Remembered on this device.
+  const SCAN_SIZES = [1, 0.75, 0.55];
+  try { const z = +localStorage.getItem("inkwell-scan-size"); if (SCAN_SIZES.includes(z)) scan.size = z; } catch { /* storage off: big frame */ }   // Scanner 2.0: "card" (one at a time) or "page" (a binder page at once)
   function guideRect() {   // on-screen frame, card shaped (page shaped in "Página" mode)
     const st = $("scan").querySelector(".stage"), vw = st?.clientWidth || window.innerWidth, vh = st?.clientHeight || window.innerHeight;
     if (scan.mode === "page") {   // a whole binder page: as large as the screen allows above the panel
@@ -1918,6 +1923,7 @@ self.onmessage = async (e) => {
     }
     let h = Math.min(vh * 0.58, 560), w = h * SG.W / SG.H;
     if (w > vw * 0.8) { w = vw * 0.8; h = w * SG.H / SG.W; }
+    w *= scan.size; h *= scan.size;
     return { x: (vw - w) / 2, y: Math.max(64, (vh - h) / 2 - vh * 0.06), w, h, vw, vh };
   }
   function videoRect(g) {   // the guide in video pixels (video uses object-fit: cover)
@@ -1935,6 +1941,7 @@ self.onmessage = async (e) => {
       <div class="top"><button type="button" class="btn icon" data-scan-close aria-label="${Tx("Close")}"><i class="ic i-close"></i></button><h2 id="scanT">${Tx("Scan cards")}</h2><button type="button" class="btn icon" id="scanTorch" hidden aria-pressed="false" aria-label="${Tx("Light")}"><i class="ic i-sparkle"></i></button>
         <div class="seg" role="group" aria-label="${Tx("Card")}"><button type="button" data-foil="0" aria-pressed="${!scan.foil}">${Tx("Normal")}</button><button type="button" class="is-foil" data-foil="1" aria-pressed="${scan.foil}">${Tx("Foil")}</button></div></div>
       <div class="panel"><div class="seg modes" role="group" aria-label="${esc(P("Modo", "Mode"))}" data-testid="scan-mode"><button type="button" data-smode="card" aria-pressed="${scan.mode === "card"}">${esc(P("Uma carta", "One card"))}</button><button type="button" data-smode="page" aria-pressed="${scan.mode === "page"}">${esc(P("Página 3×3", "3×3 page"))} <span class="beta">beta</span></button><a href="../lote/" data-testid="scan-mode-lote" title="${esc(P("Várias cópias de várias cartas numa foto, em leque", "Many copies of several cards in one photo, fanned out"))}">${esc(P("Lote", "Batch"))} <span class="beta">beta</span></a></div>
+        <button type="button" class="btn sizebtn" id="scanSize" data-testid="scan-size" ${scan.mode === "page" ? "hidden" : ""} aria-label="${esc(P("Tamanho da moldura", "Frame size"))}">${esc(sizeName())}</button>
         <div class="say" id="scanSay" role="status" aria-live="polite">${scan.mode === "page" ? esc(pageHint()) : Tx("Point the camera at one card inside the frame.")}</div><div id="scanPick"></div><div id="scanLast"></div><div class="strip" id="scanStrip" data-testid="scan-strip" role="list" aria-label="${esc(P("Cartas desta leitura", "Cards in this scan"))}" hidden></div>
         ${scan.mode === "page" ? `<button type="button" class="btn primary" id="pageShoot" data-testid="page-shoot"><i class="ic i-camera"></i>${esc(P("Fotografar página", "Take the page photo"))}</button>` : ""}
         <div class="row between"><span class="small"><b data-testid="scan-count" id="scanCount"></b> <span id="scanValue" data-testid="scan-value-line"></span></span><button type="button" class="btn primary" data-scan-done>${Tx("Done scanning")}</button></div></div></div>`;
@@ -1942,9 +1949,14 @@ self.onmessage = async (e) => {
     sh.querySelectorAll("[data-foil]").forEach((b) => b.onclick = () => { scan.foil = b.dataset.foil === "1"; sh.querySelectorAll("[data-foil]").forEach((x) => x.setAttribute("aria-pressed", String((x.dataset.foil === "1") === scan.foil))); });
     sh.querySelectorAll("[data-smode]").forEach((b) => b.onclick = () => setScanMode(b.dataset.smode));
     $("pageShoot")?.addEventListener("click", shootPage);
+    $("scanSize")?.addEventListener("click", () => {   // big → medium → small → big
+      scan.size = SCAN_SIZES[(SCAN_SIZES.indexOf(scan.size) + 1) % SCAN_SIZES.length]; try { localStorage.setItem("inkwell-scan-size", String(scan.size)); } catch { /* not kept */ }
+      $("scanSize").textContent = sizeName(); placeGuide(); scan.seen = null; scan.seenN = 0;
+    });
     if (scan.mode === "page") $("scanGuide").classList.add("page");
     drawLast();
   }
+  function sizeName() { return P("Moldura: ", "Frame: ") + (scan.size === 1 ? P("grande", "large") : scan.size === 0.75 ? P("média", "medium") : P("pequena", "small")); }
   function placeGuide() { const g = guideRect(), el = $("scanGuide"); if (el) Object.assign(el.style, { left: g.x + "px", top: g.y + "px", width: g.w + "px", height: g.h + "px" }); }
   function drawLast() {   // last card added, "+1 desta", undo, count
     const lastC = scan.last && BY.get(scan.last.id), box = $("scanLast"); if (!box) return;
@@ -2170,7 +2182,7 @@ self.onmessage = async (e) => {
     scan.mode = m; scan.seen = null; scan.seenN = 0; scan.wait = false;
     const sh = $("scan");
     sh.querySelectorAll("[data-smode]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.smode === m)));
-    $("scanGuide")?.classList.toggle("page", m === "page"); placeGuide();
+    $("scanGuide")?.classList.toggle("page", m === "page"); placeGuide(); if ($("scanSize")) $("scanSize").hidden = m === "page";
     $("pageShoot")?.remove();
     if (m === "page") {
       const b = document.createElement("button"); b.type = "button"; b.className = "btn primary"; b.id = "pageShoot"; b.dataset.testid = "page-shoot"; b.setAttribute("data-testid", "page-shoot");

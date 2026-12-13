@@ -410,3 +410,29 @@ test('trade form at 320 px: the card name readable, foil and language on their o
   expect(sel.y).toBeGreaterThan(name.y + name.height - 1);
   await expect(row.locator('.t > span').first()).toHaveText('Mickey Mouse · Brave Little Tailor');
 });
+
+// the frame's size (13/12/2026: on an iPhone the card had to be too close to fit the big frame, and blurred)
+test('scanner: the frame can be made smaller, is remembered, and a card in the small frame is still recognised', async ({ page }) => {
+  await setup(page, { prefs: { card_lang_prompt: 'done' } });
+  await page.addInitScript((src) => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const c = document.createElement('canvas'); c.width = 720; c.height = 1280;
+      const ctx = c.getContext('2d'), img = new Image(); img.src = src;
+      setInterval(() => { ctx.fillStyle = '#4a3426'; ctx.fillRect(0, 0, c.width, c.height); const g = window.__inkwellScanGuide?.();
+        if (g && img.complete && img.naturalWidth) { const w = g.w * 0.68, h = g.h * 0.68; ctx.drawImage(img, g.x + g.w * 0.02 - (w - g.w) / 2, g.y - g.h * 0.015 - (h - g.h) / 2, w, h); } }, 60);
+      return c.captureStream(15);
+    };
+  }, IMG('Fru_Fru_-_VIP_Guest__LOR14-1.jpg'));
+  await page.goto(BASE);
+  await page.getByRole('button', { name: 'Escanear' }).click();
+  const size = page.getByTestId('scan-size'), guide = page.locator('#scanGuide');
+  await expect(size).toHaveText('Moldura: grande');
+  const big = (await guide.boundingBox()).height;
+  await size.click(); await expect(size).toHaveText('Moldura: média');
+  await size.click(); await expect(size).toHaveText('Moldura: pequena');
+  expect((await guide.boundingBox()).height / big).toBeCloseTo(0.55, 1);
+  await expect(page.locator('[data-testid="scan-last"]')).toContainText('Fru Fru', { timeout: 15000 });
+  expect(await page.evaluate(() => localStorage.getItem('inkwell-scan-size'))).toBe('0.55');
+  await page.getByRole('button', { name: 'Página 3×3' }).click(); await expect(size).toBeHidden();
+  await page.getByRole('button', { name: 'Uma carta' }).click(); await expect(size).toBeVisible();
+});
