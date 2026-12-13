@@ -36,4 +36,21 @@ ctx.openBinder();
 assert.equal(pending.size, 1, 'binder can open again');
 for (const fn of [...pending.values()]) fn();
 assert.equal(ctx.binderOpen, true, 'new opening completes normally');
-console.log('PASS binder close/open race');
+// Simulate a callback already queued by the event loop before clearTimeout.
+// A cancelled stale callback must not reopen the binder after a close.
+ctx.closeBinder();
+ctx.openBinder();
+const staleCallback = [...pending.values()][0];
+ctx.closeBinder();
+staleCallback();
+assert.equal(ctx.binderOpen, false, 'stale callback must not reopen a closed binder');
+assert.equal(pending.size, 0, 'no timer remains after close');
+
+// Reduced-motion opening should be immediate and schedule no timer.
+ctx.window.matchMedia = () => ({ matches: true });
+ctx.openBinder();
+assert.equal(ctx.binderOpen, true, 'reduced motion opens immediately');
+assert.equal(pending.size, 0, 'reduced motion schedules no timer');
+ctx.closeBinder();
+assert.equal(ctx.binderOpen, false, 'reduced motion closes normally');
+console.log('PASS binder close/open race, stale callback, reduced motion');
