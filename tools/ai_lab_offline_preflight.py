@@ -8,7 +8,6 @@ import json
 import os
 from pathlib import Path
 import shutil
-import subprocess
 import sys
 import tempfile
 from datetime import datetime, timezone
@@ -22,6 +21,7 @@ REQUIRED = (
 ENGINE_CANDIDATES = (
     ".sparring-rules/dist/index.mjs",
     "simulator-for-lorcana/dist/index.mjs",
+    "dist/simulator-for-lorcana.mjs",
 )
 def digest(path):
     h = hashlib.sha256()
@@ -42,13 +42,25 @@ def inspect(root, engine=None):
     if configured and not configured.is_absolute():
         configured = root / configured
     candidates = [configured] if configured else [root / p for p in ENGINE_CANDIDATES]
-    selected = next((p for p in candidates if p and p.is_file()), None)
+    if not configured:
+        for directory in (root / ".sparring-rules", root / "simulator-for-lorcana",
+                          root / "dist", root / "build"):
+            if directory.is_dir():
+                candidates.extend(sorted(directory.glob("**/*.mjs"))[:100])
+    selected = next((p for p in candidates if p and p.is_file()
+                     and (configured or "simulator" in p.name.lower() or
+                          p.name == "index.mjs")), None)
     programs = {name: shutil.which(name) for name in ("node", "python3")}
     missing = [name for name, data in files.items() if not data["exists"]]
     if not selected:
         missing.append("engine_bundle")
     if not programs["node"]:
         missing.append("node")
+    if not programs["python3"]:
+        missing.append("python3")
+    disk = shutil.disk_usage(root) if root.is_dir() else None
+    if disk and disk.free < 1024 ** 3:
+        missing.append("disk_space_under_1_gib")
     report = {
         "schema": 1, "source": "local_preflight", "offline": True,
         "created_utc": datetime.now(timezone.utc).isoformat(),
@@ -56,6 +68,8 @@ def inspect(root, engine=None):
         "engine": ({"path": str(selected), "sha256": digest(selected), "bytes": selected.stat().st_size}
                    if selected else None),
         "programs": programs, "missing": missing,
+        "disk": ({"free_bytes": disk.free, "total_bytes": disk.total} if disk else None),
+        "engine_candidates_checked": len(candidates),
         "ready_for_review": not missing,
         "limitations": ["No game engine import or simulation was performed.",
                         "Readiness does not establish correctness or game-rule coverage.",
