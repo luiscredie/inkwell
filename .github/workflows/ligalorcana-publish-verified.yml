@@ -44,6 +44,8 @@ jobs:
           persist-credentials: false
       - name: Verify importer unit tests
         run: python -m unittest discover -s tools -p 'test_ligalorcana_publish_incremental.py' -v
+      - name: Verify automation regression guards
+        run: python -m unittest tools/test_ligalorcana_workflow.py -v
       - name: Build incremental patch and quality report
         run: |
           python tools/ligalorcana_publish_incremental.py \
