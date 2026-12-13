@@ -20,7 +20,7 @@ const ctx = {
     setTimeout: fn => { const id = ++nextId; pending.set(id, fn); return id; },
     clearTimeout: id => pending.delete(id),
   },
-  updateTiles() { this.updates = (this.updates || 0) + 1; },
+  updateTiles: () => {},
 };
 vm.createContext(ctx);
 vm.runInContext(snippet + '\nthis.openBinder=openBinder;this.closeBinder=closeBinder;', ctx);
@@ -34,7 +34,7 @@ assert.equal(ctx.binderOpen, false, 'binder stays closed');
 assert.equal(ctx.binderPage, 0, 'closing resets the page');
 ctx.openBinder();
 assert.equal(pending.size, 1, 'binder can open again');
-for (const fn of [...pending.values()]) fn();
+for (const [id, fn] of [...pending.entries()]) { pending.delete(id); fn(); }
 assert.equal(ctx.binderOpen, true, 'new opening completes normally');
 // Simulate a callback already queued by the event loop before clearTimeout.
 // A cancelled stale callback must not reopen the binder after a close.
