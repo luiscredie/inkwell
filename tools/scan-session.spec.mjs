@@ -136,6 +136,7 @@ test('continuous scan: 20 consecutive cards, repeats and foils', async ({ page }
   await page.getByRole('button', { name: 'Concluir' }).click();
   const review = page.getByTestId('scan-review');
   await expect(review).toBeVisible();
+  await expect(review.getByTestId('scan-worth')).toHaveText(/Vale ≈ R\$\s?\d/);   // what the list is worth (13/12/2026)
   // printings to pick: the person picks the true one in the review (Add stays blocked until then)
   for (let n = 0; n < 40 && await review.locator('[data-pend]').count(); n++) {
     const row = review.locator('[data-pend]').first(), i = +(await row.getAttribute('data-pend'));

@@ -87,6 +87,14 @@ test('"Tem foil" splits a stack into normal and foil copies, in the stack and in
   await expect(page.locator('#plan tr').first().locator('td.n')).toHaveText(['3', '2']);
   await expect(page.locator('#total')).toHaveText('5');
   await expect(page.locator('#totalSplit')).toHaveText('3 normal · 2 foil');
+  // prices (13/12/2026): each card's price and what the list is worth
+  const pr = await page.evaluate(async () => (await (await fetch('../data/prices.json')).json()).prices);
+  const id = (await page.evaluate(() => window.__lote.plan()))[0].id, p = pr[id];
+  if (p && (p.nl ?? p.n) != null) {
+    await expect(a.getByTestId('lote-price')).toContainText('cada');
+    const v = 3 * (p.nl ?? p.n) + 2 * (p.fl ?? p.f ?? p.nl ?? p.n);
+    await expect(page.getByTestId('lote-worth').locator('b')).toHaveText('≈ ' + v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
+  }
   expect((await page.evaluate(() => window.__lote.plan())).map((x) => [x.finish, x.n])).toEqual([['normal', 3], ['foil', 2]]);
   await a.getByLabel('Tem foil').uncheck();
   expect((await page.evaluate(() => window.__lote.plan())).map((x) => [x.finish, x.n])).toEqual([['normal', 5]]);
