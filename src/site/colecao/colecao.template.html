@@ -593,7 +593,7 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
       ${homeReady ? placeSeg() : ""}
       ${tradeReady && !readOnly() && ["all", "binder", "trade"].includes(v.place) ? `<div class="row trade-fill" style="margin:0 0 var(--sp-3)">${v.place === "trade" ? `<span class="small muted">${esc(P("Cartas separadas para troca.", "Cards set aside to trade."))}</span>` : ""}<button type="button" class="btn small" id="openTradeFill" data-testid="trade-fill"><i class="ic i-trades"></i>${esc(P("Separar repetidas para trocas", "Set extras aside to trade"))}</button>${v.place === "trade" && !prof()?.shared ? `<button type="button" class="btn small primary" id="openTradePost" data-testid="trade-post"><i class="ic i-board"></i>${esc(P("Anunciar no Mural", "Post on the board"))}</button>` : ""}</div>` : ""}
       <div class="row between" style="margin:-4px 0 var(--sp-4)">
-        <div class="chips">${chips()}<span class="small muted" id="count">${esc(Tx("{n} cards", { n: rows.length.toLocaleString(LOC) }))}</span></div>
+        <div class="chips">${chips()}${noLangBtn()}<span class="small muted" id="count">${esc(Tx("{n} cards", { n: rows.length.toLocaleString(LOC) }))}</span></div>
         <select class="inline" id="sort" aria-label="${Tx("Sort")}">${[["value", "Most valuable"], ["recent", "Recently added"], ["name", "Name"], ["set", "Set and number"], ["cost", "Cost"], ["copies", "Copies"]].map(([k, l]) => `<option value="${k}" ${v.sort === k ? "selected" : ""}>${Tx(l)}</option>`).join("")}</select>
       </div>
       ${rows.length ? (v.view === "grid" ? `<div class="cgrid" id="grid">${rows.slice(0, shown).map(gridCard).join("")}</div>` : `<div class="list" id="grid">${rows.slice(0, shown).map(listRow).join("")}</div>`)
@@ -612,6 +612,7 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
     qIn.addEventListener("keydown", (e) => { if (e.key === "Enter") runQ(true); });
     $("sort").onchange = (e) => { v.sort = e.target.value; again(); };
     $("openFilters").onclick = openFilters;
+    if ($("noLang")) $("noLang").onclick = () => { v.langs = [...v.langs, "none"]; again(); window.INKWELL_TRACK?.("collection_no_lang"); };
     document.querySelectorAll("[data-view]").forEach((b) => b.onclick = () => { v.view = b.dataset.view; again(); });
     document.querySelectorAll("[data-place]").forEach((b) => b.onclick = () => { v.place = b.dataset.place; again(); });
     document.querySelectorAll("[data-unchip]").forEach((b) => b.onclick = () => {
@@ -708,7 +709,16 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
       if (!allN) openPlaces.add("binder");   // no copy anywhere: the Binder is open, its + is how you add the first one
       const place = (k, ic, label) => openPlaces.has(k) ? `<div class="stock-h"${k === "trade" ? ' data-testid="stock-trade"' : k === "binder" ? ' data-testid="stock-binder"' : ""}><i class="ic i-${ic}"></i>${label} <span class="muted">${tot(w[k])}</span></div>${stockRows(k)}`
         : `<button type="button" class="stock-h stock-empty" data-open-place="${k}" data-testid="stock-${k}-empty" aria-expanded="false"><i class="ic i-${ic}"></i>${label} <span class="muted">0</span><span class="small open-word"><i class="ic i-plus"></i>${esc(P("Adicionar", "Add"))}</span></button>`;
-      const stocks = `${stockSum}<div class="card inset stack stocks" style="gap:0;padding:var(--sp-2) var(--sp-3)" data-testid="stocks">
+      // the languages right under the total (13/12/2026: at the end of the sheet nobody saw them): "6 EN · 1 IT (1 foil) · 1 sem idioma"
+      const langLine = (() => {
+        if (!allN || !langsOn() || friendView) return "";
+        const sp = CL.split(coll()[id]), part = (q, label) => `${(q.n || 0) + (q.f || 0)} ${label}${q.f ? ` (${q.f} foil)` : ""}`;
+        const parts = LANGS.filter((x) => (sp.l[x]?.n || 0) + (sp.l[x]?.f || 0) > 0).map((x) => part(sp.l[x], x.toUpperCase()));
+        const u = sp.unknown.n + sp.unknown.f; if (u) parts.push(part(sp.unknown, P("sem idioma", "no language")));
+        const btn = u && lstate() && !readOnly() ? `<button type="button" class="btn ghost small" data-lg-go data-testid="lang-go">${esc(P("Marcar idiomas", "Mark languages"))}</button>` : "";
+        return `<div class="row between lang-line" data-testid="lang-line" style="gap:var(--sp-2);margin:-4px 0 var(--sp-2)"><span class="small"><i class="ic i-globe"></i> ${esc(parts.join(" · "))}</span>${btn}</div>`;
+      })();
+      const stocks = `${stockSum}${langLine}<div class="card inset stack stocks" style="gap:0;padding:var(--sp-2) var(--sp-3)" data-testid="stocks">
         ${place("binder", "cards", Tx("Binder"))}
         ${place("home", "home", Tx("Home"))}
         ${deckedOf(id).decks.length ? `<div class="stock-h" data-testid="stock-decks"><i class="ic i-decks"></i>${esc(P("Em decks", "In decks"))} <span class="muted">${w.decks.n + w.decks.f}</span></div>${deckedOf(id).decks.map((x) => `<div class="row between stock-row" style="min-height:44px;flex-wrap:nowrap;gap:var(--sp-2)"><a href="../decks/?deck=${encodeURIComponent(x.id)}" style="text-decoration:none;color:inherit;min-width:0"><span>${esc(x.name || P("Deck", "Deck"))}</span> <span class="small muted">${esc([x.n ? `${x.n} normal` : "", x.f ? `${x.f} foil` : ""].filter(Boolean).join(" · "))} ›</span></a>
@@ -786,6 +796,8 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
       });
       sh.querySelectorAll("[data-lg-rm]").forEach((x) => x.onclick = () => { const r = lg.rm; lg.rm = null; change(id, r.k, -1, false, r.place, x.dataset.lgRm); draw(); });
       sh.querySelector("[data-lg-rmx]")?.addEventListener("click", () => { lg.rm = null; draw(); });
+      // "Marcar idiomas" under the total: the same split editor as at the end of the sheet, opened and in view
+      sh.querySelector("[data-lg-go]")?.addEventListener("click", () => { lg.edit = JSON.parse(JSON.stringify(CL.split(coll()[id]).l)); lg.rm = lg.pend = lg.saved = null; draw(); const b = sh.querySelector('[data-testid="card-langs"]'); b?.scrollIntoView({ block: "center" }); sh.querySelector("[data-le]")?.focus({ preventScroll: true }); });
       sh.querySelector("[data-lg-edit]")?.addEventListener("click", () => { lg.edit = JSON.parse(JSON.stringify(CL.split(coll()[id]).l)); lg.rm = lg.pend = lg.saved = null; draw(); sh.querySelector("[data-le]")?.focus(); });
       sh.querySelectorAll("[data-le]").forEach((x) => x.onclick = () => {
         const [l2, k, d] = x.dataset.le.split(":"), e = lg.edit[l2] = { ...(lg.edit[l2] || {}) }; e[k] = Math.max(0, (e[k] || 0) + +d);
@@ -1112,6 +1124,13 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
   const langChips = (attr, on, opts = LANGS) => `<div class="chips lang-chips" role="group">${opts.map((lg) => `<button type="button" class="chipbtn" ${attr}="${lg}" aria-pressed="${on === lg}" title="${esc(langName(lg))}"><b>${lg.toUpperCase()}</b> <span class="lang-nm">${esc(langName(lg))}</span></button>`).join("")}</div>`;
 
   // the question about old copies (once), then a progress box while some are still to mark
+  // one tap to the cards that still have copies with no language (13/12/2026: "como vejo quais estão sem idioma?");
+  // once on, it is the usual "Sem idioma" filter chip, removed with its ×
+  function noLangBtn() {
+    if (!langsOn() || readOnly() || friendView || v.langs.includes("none")) return "";
+    const n = Object.values(coll()).filter((e) => { const u = CL.split(e).unknown; return u.n + u.f > 0; }).length;
+    return n ? `<button type="button" class="btn small ghost" id="noLang" data-testid="no-lang"><i class="ic i-globe"></i>${esc(P(`Sem idioma (${n.toLocaleString(LOC)})`, `No language (${n.toLocaleString(LOC)})`))}</button>` : "";
+  }
   function langBanner() {
     const s = lstate(); if (!s || readOnly() || friendView) return "";
     const pg = CL.progress(coll()); if (!pg.copies || !pg.unknown) return "";
