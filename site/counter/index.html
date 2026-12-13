@@ -366,6 +366,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .menu-btn { pointer-events: auto; position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); width: 60px; height: 60px; border-radius: 50%; border: 6px solid var(--night);
   background: radial-gradient(circle at 50% 40%, #232634, #12141b); box-shadow: inset 0 0 0 1px var(--hair); display: grid; place-items: center; color: var(--gold); }
 .menu-btn svg { width: 22px; height: 22px; }
+#awakeHint { position: fixed; z-index: 60; left: 50%; top: 50%; transform: translate(-50%, -50%) translateY(-64px); max-width: calc(100vw - 32px);
+  padding: 10px 16px; border-radius: 999px; border: 1px solid var(--gold, #d9b45a); background: rgba(20, 14, 38, .94); color: #fff; font: inherit; font-weight: 700; font-size: 14px; }
+#awakeHint[hidden] { display: none; }
 .menu-btn[data-awake]::after { content: ""; position: absolute; right: 7px; top: 7px; width: 7px; height: 7px; border-radius: 50%; pointer-events: none; }
 .menu-btn[data-awake=on]::after { background: var(--gold); }
 .menu-btn[data-awake=no]::after { box-shadow: inset 0 0 0 1.5px var(--muted); }
@@ -529,7 +532,7 @@ table.stats td.n { text-align: right; }
       clock: "Relógio da partida", clockSub: "Toque no relógio para começar; toque de novo para pausar e continuar", off: "Desligado",
       turnMode: "Modo turno a turno", turnModeSub: "Cada jogador passa o turno no contador; um cronômetro mede o turno", startTurn: "Começar meu turno", passTurn: "Passar turno", yourTurnTime: "seu último turno", timeUp: "Tempo!", turn: "Turno",
       confirmNew: "Começar nova partida? O placar volta a zero.", yes: "Sim", cancel: "Cancelar", colors: "Tintas", clear: "Apagar histórico", cleared: "Histórico apagado.", game: "Jogo", vs: "vs" ,
-      awake: "Manter tela acesa", awakeOn: "Ativo: a tela não apaga sozinha enquanto o contador estiver aberto.", awakeIdle: "Liga sozinho com o contador aberto e na tela.", awakeTap: "No iPhone: toque uma vez no contador para manter a tela acesa.",
+      awake: "Manter tela acesa", awakeHint: "Toque aqui para manter a tela acesa", awakeOn: "Ativo: a tela não apaga sozinha enquanto o contador estiver aberto.", awakeIdle: "Liga sozinho com o contador aberto e na tela.", awakeTap: "No iPhone: toque uma vez no contador para manter a tela acesa.",
       awakeOff: "Desligado: a tela segue o bloqueio automático do aparelho.", awakeNo: "O dispositivo pode bloquear a tela. Confira o bloqueio automático nas configurações.",
       menuOn: "tela sempre acesa", menuNo: "a tela pode bloquear" },
     en: { you: "You", opp: "Opponent", player: "Player", undo: "Undo", newGame: "Next game", newMatch: "New match", settings: "Settings", judge: "Show the judge", close: "Close",
@@ -546,7 +549,7 @@ table.stats td.n { text-align: right; }
       clock: "Match clock", clockSub: "Tap the clock to start; tap again to pause and go on", off: "Off",
       turnMode: "Turn by turn", turnModeSub: "Each player passes the turn on the counter; a stopwatch times the turn", startTurn: "Start my turn", passTurn: "Pass the turn", yourTurnTime: "your last turn", timeUp: "Time!", turn: "Turn",
       confirmNew: "Start a new match? The score goes back to zero.", yes: "Yes", cancel: "Cancel", colors: "Inks", clear: "Clear history", cleared: "History cleared.", game: "Game", vs: "vs" ,
-      awake: "Keep the screen on", awakeOn: "On: the screen won't turn off by itself while the counter is open.", awakeIdle: "Turns on by itself with the counter open and on screen.", awakeTap: "On iPhone: tap the counter once to keep the screen on.",
+      awake: "Keep the screen on", awakeHint: "Tap here to keep the screen on", awakeOn: "On: the screen won't turn off by itself while the counter is open.", awakeIdle: "Turns on by itself with the counter open and on screen.", awakeTap: "On iPhone: tap the counter once to keep the screen on.",
       awakeOff: "Off: the screen follows the device's auto-lock.", awakeNo: "The device may lock the screen. Check auto-lock in its settings.",
       menuOn: "screen kept on", menuNo: "the screen may lock" },
   };
@@ -1474,6 +1477,14 @@ table.stats td.n { text-align: right; }
         const v = (ios ? vidOn() : st.state === "on") ? "on" : st.enabled && (ios || ["refused", "lost", "unsupported"].includes(st.state)) ? "no" : "";   // iPhone: only the video is trusted
         if (v) b.dataset.awake = v; else delete b.dataset.awake;
         b.setAttribute("aria-label", v === "on" ? `Menu · ${t().menuOn}` : v === "no" ? `Menu · ${t().menuNo}` : "Menu");
+      }
+      // iPhone: the video may only start after a touch (Home Screen app: nothing else keeps the screen on), so say it on
+      // screen, not only in the menu (13/12/2026: left untouched, the screen went dark). Any touch starts it.
+      if (ios) {
+        let h = document.getElementById("awakeHint");
+        const need = st.enabled && !st.left && !vidOn() && shown() && playing();
+        if (need && !h) { h = document.createElement("button"); h.type = "button"; h.id = "awakeHint"; h.dataset.testid = "awake-hint"; h.onclick = () => keepVideo(true); document.body.appendChild(h); }
+        if (h) { h.textContent = t().awakeHint; h.hidden = !need; }
       }
       const sw = $("sAwake");
       if (sw) { sw.setAttribute("aria-checked", String(st.enabled)); const sm = sw.querySelector("small"); if (sm) sm.textContent = line(); }

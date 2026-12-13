@@ -252,9 +252,12 @@ test('iPhone: a silent looping video keeps the screen on with the lock, and stop
   await expect(v).toHaveCount(1);
   // not muted (a muted video did not keep a real iPhone awake): its track is silence, started by a touch if need be
   expect(await v.evaluate((e) => ({ muted: e.muted, loop: e.loop, inline: e.playsInline, w: e.getBoundingClientRect().width }))).toEqual({ muted: false, loop: true, inline: true, w: 1 });
-  if (!(await page.evaluate(() => window.__inkwellAwake().video))) { await expect(page.locator('#menuBtn')).toHaveAttribute('data-awake', 'no'); await page.mouse.click(200, 400); }
+  if (!(await page.evaluate(() => window.__inkwellAwake().video))) { await expect(page.locator('#menuBtn')).toHaveAttribute('data-awake', 'no');
+    await expect(page.getByTestId('awake-hint')).toBeVisible(); await expect(page.getByTestId('awake-hint')).toHaveText(/Toque aqui para manter a tela acesa|Tap here to keep the screen on/);   // said on screen, not only in the menu
+    await page.getByTestId('awake-hint').click(); }
   await expect.poll(() => page.evaluate(() => window.__inkwellAwake())).toMatchObject({ ios: true, video: true, state: 'unsupported' });
   await expect(page.locator('#menuBtn')).toHaveAttribute('data-awake', 'on');
+  await expect(page.getByTestId('awake-hint')).toBeHidden();
   await page.evaluate(() => window.__setVisible(false));
   await expect.poll(() => page.evaluate(() => window.__inkwellAwake().video)).toBe(false);
   await page.evaluate(() => window.__setVisible(true));
@@ -270,4 +273,5 @@ test('not an iPhone: no video', async ({ page }) => {
   await expect.poll(() => page.evaluate(() => window.__inkwellAwake().state)).toBe('on');
   expect(await page.evaluate(() => window.__inkwellAwake())).toMatchObject({ ios: false, video: false });
   await expect(page.locator('video[aria-hidden="true"]')).toHaveCount(0);
+  await expect(page.getByTestId('awake-hint')).toHaveCount(0);
 });
