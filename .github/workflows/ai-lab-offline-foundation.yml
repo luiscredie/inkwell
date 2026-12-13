@@ -5,6 +5,8 @@ on:
       - "tools/ai_lab_offline_preflight.py"
       - "tools/ai_lab_engine_probe.mjs"
       - "tools/test_ai_lab_engine_probe.mjs"
+      - "tools/strategic_v4_review_audit.py"
+      - "tools/test_strategic_v4_review_audit.py"
       - "tools/test_ai_lab_offline_preflight.py"
       - "tools/ai_lab_review_classify.py"
       - "tools/test_ai_lab_review_classify.py"
@@ -21,6 +23,7 @@ jobs:
         run: |
           python3 -m unittest discover -s tools -p 'test_ai_lab_offline_preflight.py' -v
           python3 -m unittest discover -s tools -p 'test_ai_lab_review_classify.py' -v
+          python3 -m unittest discover -s tools -p 'test_strategic_v4_review_audit.py' -v
           python3 -m py_compile tools/ai_lab_offline_preflight.py tools/ai_lab_review_classify.py
       - name: Validate engine and card catalog probe with offline fixture
         run: node --test tools/test_ai_lab_engine_probe.mjs
