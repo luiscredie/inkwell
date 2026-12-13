@@ -454,11 +454,13 @@ table.stats th, table.stats td { text-align: left; padding: 7px 4px; border-bott
 table.stats th { color: var(--muted); font-weight: 500; }
 table.stats td.n { text-align: right; }
 /* the music button (right edge, middle of each pane) and the DJ-style song pads */
-.half .notebtn { position: absolute; z-index: 2; right: 12px; top: 50%; transform: translateY(-50%); width: 46px; height: 46px; border-radius: 50%; border: 0;
+/* the music button in the pane's bottom corner (13/12/2026: in the middle of the right side, a tap for +1 lore hit it) */
+.half .notebtn { position: absolute; z-index: 2; right: 10px; bottom: 8px; width: 46px; height: 46px; border-radius: 50%; border: 0;
   background: rgba(12,14,22,.62); box-shadow: inset 0 0 0 1px var(--hair), 0 6px 16px rgba(0,0,0,.35); color: var(--gold-soft); font-size: 1.35rem; line-height: 1; display: grid; place-items: center; }
-.half .zone.plus { padding-right: calc(11% + 46px); }   /* the + stays clear of the music button */
-.half .notebtn:active { transform: translateY(-50%) scale(.94); }
-.table.n3 .half .notebtn, .table.n4 .half .notebtn { width: 38px; height: 38px; font-size: 1.1rem; right: 8px; }
+.games { margin: 0 0 12px; padding-left: 1.2em; color: var(--muted); font-size: .95rem; line-height: 1.6; }
+.half .notebtn:active { transform: scale(.94); }
+.half .track { right: calc(8% + 44px); }   /* the lore track stops before the music button */
+.table.n3 .half .notebtn, .table.n4 .half .notebtn { width: 38px; height: 38px; font-size: 1.1rem; right: 6px; bottom: 6px; }
 .pads { position: fixed; inset: 0; z-index: 12; background: rgba(5,6,9,.94); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); overflow: hidden; overscroll-behavior: none; touch-action: none; }
 .pads.far .deck { transform: rotate(180deg); }
 /* fits the screen, never scrolls: title, a bank of pads, the bank buttons, the player at the bottom */
@@ -518,6 +520,8 @@ table.stats td.n { text-align: right; }
       decks: "Pedir as tintas ao começar", decksSub: "Seu deck no início, o do oponente no fim (2 jogadores). Desligado, o contador começa direto e você informa as tintas depois, se quiser", tour: "Modo torneio", tourSub: "Deck do oponente só ao fim da partida (Regras §5.2)",
       flip: "Virar os painéis do outro lado", history: "Partidas registradas", none: "Nenhuma partida registrada ainda.",
       wonGame: "Venceu o jogo", tapNext: "Toque para o próximo jogo", iConceded: "Eu concedi", oppConceded: "Oponente concedeu", conceded: "concedeu", winnerIs: "Vencedor do jogo", tie: "Empate", tieGame: "Jogo empatado", byTie: "empate",
+      oppWhen: "Deck do oponente", oppWhenSub: "Quer marcar agora ou no fim da partida?", oppNow: "Escolher agora", oppAtEnd: "No fim da partida",
+      oppAsk: "Qual foi o deck do oponente?", oppPick: "Escolher o deck", gameN: "Jogo", drawn: "empate",
       byLore: "20 de lore", byConcede: "concessão", won: "venceu", wentFirst: "Quem começou este jogo?", me1: "Eu comecei", opp1: "Oponente começou", skip: "Pular",
       yourDeck: "Seu deck", oppDeck: "Deck do oponente", pick2: "Toque em até 2 tintas", pickAny: "Toque nas tintas do deck (quantas quiser)", format: "Formato", formatSub: "Selado (pre-release, draft): qualquer número de tintas", core: "Core", sealed: "Selado", name: "Nome do deck (opcional)", left: "faltam {n}", metaDecks: "Decks do meta", metaNone: "Nenhum deck do meta com essas tintas.", pickOppNow: "Escolher deck do oponente", addInks: "Informar tintas (opcional)", noInks: "Tintas não informadas", noOpp: "Sem deck do oponente", oppInkwell: "O oponente usa o Inkwell?", oppInkwellSub: "Se sim, procure pelo nome e escolha um dos decks dele.", no: "Não", findPh: "Nome ou @usuário", typeMore: "Digite pelo menos 2 letras.", noneFound: "Ninguém encontrado. Aparecem perfis públicos e seus amigos.", noDecks: "Nenhum deck visível", pickInks: "Escolher as tintas", friendTag: "amigo", findOff: "A busca não está disponível agora.", back: "Voltar", recent: "Recentes", myDecks: "Meus decks no Inkwell", friendDeck: "Deck de um amigo do Inkwell", back: "Voltar", save: "Salvar", noDeck: "Sem deck",
       matchOver: "Fim da partida", copy: "Copiar histórico", copied: "Copiado.", copyFail: "Selecione e copie o texto abaixo.", winRate: "Vitórias por deck do oponente", games: "Jogos", matches: "Partidas", winPct: "% vitórias",
@@ -533,6 +537,8 @@ table.stats td.n { text-align: right; }
       decks: "Ask for the inks at the start", decksSub: "Your deck at the start, the opponent's at the end (2 players). Off, the counter starts right away and you can add the inks later", tour: "Tournament mode", tourSub: "Opponent's deck only when the match ends (Rules §5.2)",
       flip: "Turn the panes on the far side", history: "Recorded matches", none: "No matches recorded yet.",
       wonGame: "Won the game", tapNext: "Tap for the next game", iConceded: "I conceded", oppConceded: "Opponent conceded", conceded: "conceded", winnerIs: "Game winner", tie: "Tie", tieGame: "Game tied", byTie: "tie",
+      oppWhen: "Opponent's deck", oppWhenSub: "Mark it now or at the end of the match?", oppNow: "Choose now", oppAtEnd: "At the end of the match",
+      oppAsk: "Which deck did the opponent play?", oppPick: "Choose the deck", gameN: "Game", drawn: "draw",
       byLore: "20 lore", byConcede: "concession", won: "won", wentFirst: "Who went first this game?", me1: "I went first", opp1: "Opponent went first", skip: "Skip",
       yourDeck: "Your deck", oppDeck: "Opponent's deck", pick2: "Tap up to 2 inks", pickAny: "Tap the deck's inks (any number)", format: "Format", formatSub: "Sealed (prerelease, draft): any number of inks", core: "Core", sealed: "Sealed", name: "Deck name (optional)", left: "{n} to go", metaDecks: "Meta decks", metaNone: "No meta deck with these inks.", pickOppNow: "Pick the opponent's deck", addInks: "Add the inks (optional)", noInks: "Inks not given", noOpp: "No opponent deck", oppInkwell: "Does your opponent use Inkwell?", oppInkwellSub: "If so, search their name and pick one of their decks.", no: "No", findPh: "Name or @username", typeMore: "Type at least 2 letters.", noneFound: "Nobody found. Public profiles and your friends show up.", noDecks: "No visible deck", pickInks: "Pick the inks", friendTag: "friend", findOff: "Search isn't available right now.", back: "Back", recent: "Recent", myDecks: "My Inkwell decks", friendDeck: "An Inkwell friend's deck", back: "Back", save: "Save", noDeck: "No deck",
       matchOver: "Match over", copy: "Copy history", copied: "Copied.", copyFail: "Select and copy the text below.", winRate: "Wins by opponent deck", games: "Games", matches: "Matches", winPct: "Win %",
@@ -1031,7 +1037,10 @@ table.stats td.n { text-align: right; }
     render();
     if (s.decks && s.players === 2) pickDeck(t().yourDeck, s.match.me, (d) => {
       s.match.me = d; if (d?.inks?.length) { s.color.p1 = d.inks; magic.reset(); } render();
-      if (!s.tour) pickOpp(setOpp);   // not a tournament: the opponent's deck right away
+      // not a tournament: the opponent's deck now, or at the end of the match (13/12/2026: asked again after each game)
+      if (!s.tour) open(`<h2>${t().oppWhen}</h2><p class="sub">${t().oppWhenSub}</p><div class="row"><button type="button" class="btn" id="owLater" data-testid="opp-later">${t().oppAtEnd}</button><button type="button" class="btn primary" id="owNow" data-testid="opp-now">${t().oppNow}</button></div>`, () => {
+        $("owNow").onclick = () => pickOpp(setOpp); $("owLater").onclick = () => { s.match.oppLater = true; save(); close(); };
+      });
     });
   }
   // A game is marked the moment someone reaches 20, or from the menu (concession). No question asked.
@@ -1052,7 +1061,7 @@ table.stats td.n { text-align: right; }
     render();
     if (s.decks && !s.tour && s.players === 2) {
       open(`<h2>${t().wentFirst}</h2><div class="row"><button type="button" class="btn" id="f1">${t().me1}</button><button type="button" class="btn" id="f2">${t().opp1}</button></div><button type="button" class="btn quiet" id="fs">${t().skip}</button>`, () => {
-        const go = (f) => { g.first = f; if (s.match.opp) { close(); render(); } else pickOpp(setOpp); };
+        const go = (f) => { g.first = f; if (s.match.opp || s.match.oppLater) { close(); render(); } else pickOpp(setOpp); };
         $("f1").onclick = () => go("p1"); $("f2").onclick = () => go("p2"); $("fs").onclick = () => go(null);
       });
     }
@@ -1110,11 +1119,15 @@ table.stats td.n { text-align: right; }
   function finishCard() {
     const m = s.history[0]; if (!m) return;
     const two = (m.players || 2) === 2;
-    open(`<h2>${t().matchOver}: ${esc(m.result.replaceAll("-", "–"))}</h2>${two && (s.decks || m.me || m.opp) ? `<p>${swatch(m.me?.inks)} ${esc(deckText(m.me))} ${t().vs} ${swatch(m.opp?.inks)} ${esc(deckText(m.opp))}</p>` : ""}
-      ${two && lacksInks(m) ? `<button type="button" class="btn" id="nInks" data-testid="add-inks">${t().addInks}</button>` : ""}
-      <div class="row"><button type="button" class="btn primary" id="nm">${t().newMatch}</button><button type="button" class="btn quiet" id="nc">${t().close}</button></div>${(SYNC || CLOUD) && (m.players || 2) === 2 ? `<p class="sync" id="syncMsg" aria-live="polite"></p>` : ""}`, () => {
+    const askOpp = two && s.decks && !m.opp;
+    // the games one by one: "Jogo 1 · Você · 20 de lore · 20–14"
+    const gl = (m.games || []).map((g, i) => `<li>${t().gameN} ${i + 1} · ${g.winner === "draw" ? t().drawn : esc(nm(g.winner))} · ${g.reason === "lore" ? t().byLore : t().byConcede}${g.lore ? ` · ${seats().map((x) => g.lore[x] ?? 0).join("–")}` : ""}</li>`).join("");
+    open(`<h2>${t().matchOver}: ${esc(m.result.replaceAll("-", "–"))}</h2>${gl ? `<ol class="games" data-testid="match-games">${gl}</ol>` : ""}${two && (s.decks || m.me || m.opp) ? `<p>${swatch(m.me?.inks)} ${esc(deckText(m.me))} ${t().vs} ${swatch(m.opp?.inks)} ${esc(deckText(m.opp))}</p>` : ""}
+      ${askOpp ? `<p><b>${t().oppAsk}</b></p><button type="button" class="btn primary" id="nOpp" data-testid="ask-opp">${t().oppPick}</button>` : two && lacksInks(m) ? `<button type="button" class="btn" id="nInks" data-testid="add-inks">${t().addInks}</button>` : ""}
+      <div class="row"><button type="button" class="btn ${askOpp ? "" : "primary"}" id="nm">${t().newMatch}</button><button type="button" class="btn quiet" id="nc">${t().close}</button></div>${(SYNC || CLOUD) && (m.players || 2) === 2 ? `<p class="sync" id="syncMsg" aria-live="polite"></p>` : ""}`, () => {
       $("nm").onclick = () => { close(); startMatch(); }; $("nc").onclick = close;
       $("nInks")?.addEventListener("click", () => askInks(m, finishCard));
+      $("nOpp")?.addEventListener("click", () => pickOpp((d) => { if (d) histOpp(m, d); finishCard(); }));
       sync();   // after the card exists, so it can show the result
     });
   }
@@ -1142,9 +1155,9 @@ table.stats td.n { text-align: right; }
       render();
       finishCard();
     };
-    // the opponent's deck at the end: always in tournament mode (Rules §5.2), and in any mode if it was skipped
-    if (s.decks && s.players === 2 && (s.tour || !s.match.opp)) pickOpp((d) => { if (d) { s.match.opp = d; if (d.inks?.length) { s.color.p2 = d.inks; magic.reset(); } } done(); });
-    else done();
+    // 13/12/2026: first that the match is over and its score; the opponent's deck, when still missing (left for the end,
+    // skipped, or a tournament: Rules §5.2), is asked on that card
+    done();
   }
 
   // ---------- menu ----------

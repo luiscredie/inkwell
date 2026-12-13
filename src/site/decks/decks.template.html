@@ -437,7 +437,7 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
     "Only the ones I have": "Só as que tenho", "More filters": "Mais filtros", "Set": "Coleção", "Any set": "Qualquer coleção", "Inkable or not": "Tintável ou não", "Inkable only": "Tintáveis", "Not inkable only": "Não tintáveis", "Items": "Itens", "Locations": "Locais",
     "Builder": "Montar deck", "My deck": "Meu deck", "Name or ability": "Nome ou habilidade", "Clear filters": "Limpar filtros", "Loading abilities…": "Carregando habilidades…",
     "None of your cards fit these filters.": "Nenhuma carta sua com esses filtros.", "Take an ink out first.": "Tire uma tinta antes de escolher outra.",
-    "Copy limit": "Limite de cópias", "Other ink": "Outra tinta", "Not in Core": "Fora do Core", "Ink limit": "Limite de tintas", "Type at least 2 letters.": "Digite pelo menos 2 letras.", "No card found.": "Nenhuma carta encontrada.",
+    "Copy limit": "Limite de cópias", "Other ink": "Outra tinta", "Not in Core": "Fora do Core", "Banned": "Banida", "{name} is banned in {f}.": "{name} está banida no formato {f}.", "Ink limit": "Limite de tintas", "Type at least 2 letters.": "Digite pelo menos 2 letras.", "No card found.": "Nenhuma carta encontrada.",
     "Deck name": "Nome do deck", "Inks": "Tintas", "Pick up to 2.": "Escolha até 2.", "Create deck": "Criar deck", "Save": "Salvar", "Cancel": "Cancelar", "Close": "Fechar",
     "Paste a list": "Cole a lista", "One card per line, like \"4 Stitch - Rock Star\". Lists from duels.ink, Dreamborn and Lorcanito work.": "Uma carta por linha, como \"4 Stitch - Rock Star\". Listas do duels.ink, Dreamborn e Lorcanito funcionam.",
     "{n} cards recognised": "{n} cartas reconhecidas", "Not recognised: {l}": "Não reconhecidas: {l}", "Import deck": "Importar deck", "Imported deck": "Deck importado",
@@ -501,8 +501,14 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
   // Core sets come from ../data/legality.json (the same file the Inkwell app reads); this list is only the fallback.
   let CORE_SETS = ["LOR9", "LOR10", "LOR11", "LOR12", "LOR13", "LOR14", "Q2", "DLPC2"];
   const MIN = 60, MAX_INKS = 2;
-  const copyLimit = (c) => (String(c?.name || "").replace(/\s*\(.*?\)\s*/g, "").trim().toLowerCase() === "dalmatian puppy - tail wagger" ? 99 : 4);
-  const legal = (c, fmt) => fmt === "infinity" || !fmt || printings(c).some((p) => CORE_SETS.includes(p.set));
+  // Bans and copy exceptions come from ../data/legality.json too (same fields the Inkwell app reads); these are the fallback.
+  let RULES = { core: { banned_full_names: ["my adventure book", "hiram flaversham - toymaker", "fortisphere"] }, infinity: { banned_full_names: ["hiram flaversham - toymaker"] } };
+  const COPY_FALLBACK = { "dalmatian puppy - tail wagger": 99, "microbots": 99 };   // their own text: "up to 99 copies" / "any number"
+  const baseName = (c) => String(c?.name || "").replace(/\s*\(.*?\)\s*/g, "").trim().toLowerCase();
+  const copyLimit = (c, fmt) => { const o = RULES[fmt || "core"]?.copy_limit_overrides || {}, k = baseName(c); return +o[k] || COPY_FALLBACK[k] || 4; };
+  const banned = (c, fmt) => { if (!fmt) return false; const r = RULES[fmt] || {}, k = baseName(c);
+    return (r.banned_card_ids || []).includes(c.id) || (r.banned_full_names || []).some((n) => String(n).toLowerCase() === k); };
+  const legal = (c, fmt) => !banned(c, fmt) && (fmt === "infinity" || !fmt || printings(c).some((p) => CORE_SETS.includes(p.set)));
   const kind = (c) => (c.song ? "song" : c.type === "Character" ? "char" : c.type === "Action" ? "action" : "item");
   const typeName = (c) => Tx(c.song ? "Song" : c.type || "");
   let PRICES = {}, pricesDate = null, priceSrc = "TCGplayer", PRICE_SOURCE = "", PRJ = null;   // PRJ: prices.json as loaded (null: unavailable)
@@ -718,7 +724,7 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
       CLOUD.api("listings?select=id,user_id,kind,card_id,qty,foil,price_brl&order=created_at.desc&limit=3000").catch(() => []),
       CLOUD.api("friendships?select=requester,addressee,status&status=eq.accepted").catch(() => []),
       CLOUD.api(`game_logs?select=game_id,played_at,summary,players:log->players&user_id=eq.${me.id}&order=played_at.desc&limit=400`).catch(() => { gamesOk = false; return []; }),
-      fetch("../data/legality.json").then((r) => (r.ok ? r.json() : null)).then((l) => { const ls = l?.formats?.core?.legal_sets; if (Array.isArray(ls) && ls.length) CORE_SETS = ls; }).catch(() => {}),
+      fetch("../data/legality.json").then((r) => (r.ok ? r.json() : null)).then((l) => { const ls = l?.formats?.core?.legal_sets; if (Array.isArray(ls) && ls.length) CORE_SETS = ls; if (l?.formats?.core && l?.formats?.infinity) RULES = l.formats; }).catch(() => {}),
     ]);
     profiles = (p || []).map((x) => ({ ...x, decks: Array.isArray(x.decks) ? x.decks.filter((d) => d && d.id) : [], collection: x.collection && typeof x.collection === "object" ? x.collection : {} }));
     PRJ = pr?.prices ? pr : null;
@@ -800,9 +806,10 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
     for (const e of known) {
       const ci = inksOf(e.c);
       if (colors.length && ci.length && !ci.every((i) => colors.includes(i))) issues.push({ code: "OFF_COLOR", id: e.id, text: Tx("{name} is outside this deck's inks.", { name: e.c.name }) });
-      if (!legal(e.c, d.format)) issues.push({ code: "ROTATED", id: e.id, text: Tx("{name} is not legal in Core.", { name: e.c.name }) });
+      if (banned(e.c, d.format)) issues.push({ code: "BANNED", id: e.id, text: Tx("{name} is banned in {f}.", { name: e.c.name, f: fmtName(d.format) }) });
+      else if (!legal(e.c, d.format)) issues.push({ code: "ROTATED", id: e.id, text: Tx("{name} is not legal in Core.", { name: e.c.name }) });
     }
-    for (const { c, q } of byName.values()) { const m = copyLimit(c); if (q > m) issues.push({ code: "COPY_LIMIT", id: c.id, text: Tx("{name}: {n} copies (max {m}, counting reprints).", { name: split(c.name)[0], n: q, m }) }); }
+    for (const { c, q } of byName.values()) { const m = copyLimit(c, d.format); if (q > m) issues.push({ code: "COPY_LIMIT", id: c.id, text: Tx("{name}: {n} copies (max {m}, counting reprints).", { name: split(c.name)[0], n: q, m }) }); }
     if (used.size > MAX_INKS) issues.push({ code: "MAX_INKS", text: Tx("{n} inks (max {m}).", { n: used.size, m: MAX_INKS }) });
     const bad = new Set(issues.map((i) => i.id).filter(Boolean));
     const dg = deckGames(d), wins = dg.filter((g) => g.win).length;
@@ -1469,8 +1476,9 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
     const colors = (d.colors || []).filter((x) => INKS.includes(x)), ci = inksOf(c);
     if (colors.length && ci.length && !ci.every((i) => colors.includes(i))) return Tx("Other ink");
     const used = new Set([...colors, ...m.inks, ...ci]); if (used.size > MAX_INKS) return Tx("Ink limit");
+    if (banned(c, d.format)) return Tx("Banned");
     if (!legal(c, d.format)) return Tx("Not in Core");
-    let n = 0; for (const e of m.known) if (e.c.key === c.key) n += e.q; if (n >= copyLimit(c)) return Tx("Copy limit");
+    let n = 0; for (const e of m.known) if (e.c.key === c.key) n += e.q; if (n >= copyLimit(c, d.format)) return Tx("Copy limit");
     return "";
   }
   // ---------- Montar (edit mode): the cards that fit the deck's inks, as a grid ----------
@@ -1560,11 +1568,12 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
     const sel = bInks(d, m), ci = inksOf(c);
     if (sel.length && !bFits(c, sel)) return Tx("Other ink");
     if (!sel.length && new Set([...m.inks, ...ci]).size > MAX_INKS) return Tx("Ink limit");
+    if (banned(c, d.format)) return Tx("Banned");
     if (!legal(c, d.format)) return Tx("Not in Core");
     return "";
   }
   function bTile(d, m, g) {
-    const c = bArt(d, g), [a, b] = split(c.name), q = bQty(d, g.key), lim = copyLimit(c), own = ownedMine(c), miss = Math.max(0, q - own), why = bWhy(c, d, m);
+    const c = bArt(d, g), [a, b] = split(c.name), q = bQty(d, g.key), lim = copyLimit(c, d.format), own = ownedMine(c), miss = Math.max(0, q - own), why = bWhy(c, d, m);
     return `<article class="bt${q ? " in" : ""}" data-bkey="${esc(g.key)}" data-testid="bt">
       <span class="thumb bt-img" data-card="${esc(c.id)}" data-ink="${(inksOf(c)[0] || "steel").toLowerCase()}">${c.img ? `<img src="${imgUrl(c)}" alt="${esc(c.name)}" loading="lazy" decoding="async" onerror="this.remove()">` : `<span class="bt-ph">${esc(c.name)}</span>`}</span>
       ${c.img ? `<button type="button" class="bt-zoom" data-bzoom aria-label="${esc(Tx("See the card") + " · " + a)}"><i class="ic i-eye"></i></button>` : ""}
@@ -1715,7 +1724,7 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
     } else el.querySelectorAll("[data-bkey]").forEach((t) => { const g = B.list?.find((x) => x.key === t.dataset.bkey); if (g) bTileNums(t, d, m, g); });
   }
   function bTileNums(t, d, m, g) {
-    const q = bQty(d, g.key), c = bPrint(d, g), lim = copyLimit(c), own = ownedMine(c), why = bWhy(c, d, m);
+    const q = bQty(d, g.key), c = bPrint(d, g), lim = copyLimit(c, d.format), own = ownedMine(c), why = bWhy(c, d, m);
     if (why && !q) { t.outerHTML = bTile(d, m, g); return; }
     const out = t.querySelector("[data-bn]"); if (!out) { t.outerHTML = bTile(d, m, g); return; }
     out.textContent = `${q}/${lim > 9 ? "∞" : lim}`; t.classList.toggle("in", q > 0);
@@ -1737,7 +1746,7 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
   }
   function bStep(key, delta) {
     const d = bDeck(), g = bPool().find((x) => x.key === key); if (!d || !g) return;
-    if (delta > 0) { const m = measure(d), c = bPrint(d, g); if (bWhy(c, d, m) || bQty(d, key) >= copyLimit(c)) return; setQty(d, c.id, 1); }
+    if (delta > 0) { const m = measure(d), c = bPrint(d, g); if (bWhy(c, d, m) || bQty(d, key) >= copyLimit(c, d.format)) return; setQty(d, c.id, 1); }
     else { const id = bInDeck(d, g)?.id; if (!id) return; setQty(d, id, -1); }
     bRedraw(false);
   }

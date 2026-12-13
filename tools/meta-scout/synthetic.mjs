@@ -3,9 +3,10 @@
 // synthetic and the site refuses it (artifact.mjs) unless a test explicitly allows it.
 import { canonical } from './contract.mjs';
 
-export function syntheticDataset(cards, { asOf = '2026-11-30' } = {}) {
+export function syntheticDataset(cards, { asOf = '2026-11-30', legality = null } = {}) {
   const list = Array.isArray(cards) ? cards : cards.cards;
-  const seen = new Set();   // one printing per name (alternate printings would exceed the copy limit)
+  // a name banned in Core (legality.json) is never picked: the contract would rightly refuse those lists
+  const seen = new Set((legality?.formats?.core?.banned_full_names || []).map(canonical));   // one printing per name (alternate printings would exceed the copy limit)
   const pick = (inks, n) => list.filter((c) => c.set_code === 'LOR13' && /^LOR13-\d+$/.test(c.card_id) && inks.includes(c.ink_color) && !seen.has(canonical(c.name_en)) && seen.add(canonical(c.name_en))).slice(0, n).map((c) => c.card_id);
   const AS = pick(['Amber', 'Steel'], 20), RS = [...pick(['Ruby'], 8), ...pick(['Sapphire'], 8)], EA = [...pick(['Emerald'], 8), ...pick(['Amethyst'], 8)];
   const src = { id: 'org-sintetico', name: 'Organizador sintético (teste)', url: 'https://example.org/', kind: 'tournament_results', terms_url: 'https://example.org/terms', terms_checked_at: '2026-10-01', redistribution: 'link_only',

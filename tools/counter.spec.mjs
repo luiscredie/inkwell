@@ -44,6 +44,7 @@ test('casual match: my Inkwell deck, then the opponent found by name, right away
   const calls = await setup(page);
   await newMatch(page);
   await page.getByRole('button', { name: 'Circle of Life' }).click();
+  await page.getByTestId('opp-now').click();                                  // the opponent's deck: now
   await expect(page.getByRole('heading', { name: 'O oponente usa o Inkwell?' })).toBeVisible();
   await page.getByRole('button', { name: 'Sim' }).click();
   await page.getByPlaceholder('Nome ou @usuário').fill('r');
@@ -62,6 +63,7 @@ test('opponent not on Inkwell: just the inks', async ({ page }) => {
   await setup(page);
   await newMatch(page);
   await page.getByRole('button', { name: 'Circle of Life' }).click();
+  await page.getByTestId('opp-now').click();                                  // the opponent's deck: now
   await page.getByRole('button', { name: 'Não' }).click();
   await expect(page.getByRole('heading', { name: 'Deck do oponente' })).toBeVisible();
   await page.locator('#dk [data-ink="Ruby"]').click();
@@ -74,6 +76,7 @@ test('search unavailable: says so and the inks still work', async ({ page }) => 
   await setup(page, { findFails: true });
   await newMatch(page);
   await page.getByRole('button', { name: 'Circle of Life' }).click();
+  await page.getByTestId('opp-now').click();                                  // the opponent's deck: now
   await page.getByRole('button', { name: 'Sim' }).click();
   await page.getByPlaceholder('Nome ou @usuário').fill('rodr');
   await expect(page.locator('#fpList')).toContainText('A busca não está disponível agora');
@@ -92,6 +95,7 @@ test('meta deck library: filtered by the inks chosen, picks name and inks', asyn
   await setup(page);
   await newMatch(page);
   await page.getByRole('button', { name: 'Circle of Life' }).click();
+  await page.getByTestId('opp-now').click();                                  // the opponent's deck: now
   await page.getByRole('button', { name: 'Não' }).click();
   await expect(page.locator('#metaGrp')).toContainText('Decks do meta');
   await page.locator('#dk [data-ink="Steel"]').click();
@@ -110,6 +114,7 @@ test('opponent deck skipped: asked again at the end, and can still be set from t
   const calls = await setup(page);
   await newMatch(page);
   await page.getByRole('button', { name: 'Circle of Life' }).click();
+  await page.getByTestId('opp-now').click();                                  // the opponent's deck: now
   await page.getByRole('button', { name: 'Pular' }).click();                 // "O oponente usa o Inkwell?" → skip
   await winGame(page);
   await page.getByRole('button', { name: 'Pular' }).click();                 // who went first → skip
@@ -117,9 +122,13 @@ test('opponent deck skipped: asked again at the end, and can still be set from t
   await page.locator('#sheet').waitFor({ state: 'hidden' });
   { const bx = await page.locator('#h1').boundingBox(); await page.mouse.click(bx.x + bx.width * 0.85, bx.y + bx.height / 2); }   // a tap starts the next game
   await winGame(page);
-  await expect(page.getByRole('heading', { name: 'O oponente usa o Inkwell?' })).toBeVisible();   // end of match, still unknown
+  // end of match: first the result, then the question on that card (13/12/2026)
+  await expect(page.getByRole('heading', { name: /Fim da partida: 2–0/ })).toBeVisible();
+  await expect(page.getByTestId('match-games').locator('li')).toHaveCount(2);
+  await page.getByTestId('ask-opp').click();
+  await expect(page.getByRole('heading', { name: 'O oponente usa o Inkwell?' })).toBeVisible();
   await page.getByRole('button', { name: 'Pular' }).click();
-  await page.getByRole('button', { name: 'Informar tintas (opcional)' }).click();
+  await page.getByTestId('ask-opp').click();                                 // still asked on the card
   await page.getByRole('button', { name: 'Não' }).click();
   await page.locator('#dk [data-ink="Ruby"]').click();
   await page.getByRole('button', { name: 'Salvar' }).click();
@@ -290,6 +299,7 @@ test('sealed format: any number of inks, no Inkwell decks, opponent by inks only
   await expect(page.getByText('Toque nas tintas do deck (quantas quiser)')).toBeVisible();
   for (const i of ['Amber', 'Ruby', 'Steel']) await page.locator(`#dk [data-ink="${i}"]`).click();
   await page.getByRole('button', { name: 'Salvar' }).click();
+  await page.getByTestId('opp-now').click();
   // the opponent: straight to the inks (a sealed deck isn't on Inkwell)
   await expect(page.getByRole('heading', { name: 'Deck do oponente' })).toBeVisible();
   for (const i of ['Sapphire', 'Emerald', 'Amethyst']) await page.locator(`#dk [data-ink="${i}"]`).click();
@@ -410,4 +420,37 @@ test('the menu says "Próximo jogo" (same match, next game) and "Nova partida" (
   await page.click('#menuBtn');
   await expect(page.locator('#mGame')).toHaveText('Próximo jogo');
   await expect(page.locator('#mMatch')).toHaveText('Nova partida');
+});
+
+
+// 13/12/2026: the opponent's deck left for the end is not asked after each game; the end card shows the games and asks
+test('opponent deck at the end: not asked between games; the end card shows the games and asks it', async ({ page }) => {
+  await setup(page);
+  await newMatch(page);
+  await page.getByRole('button', { name: 'Circle of Life' }).click();
+  await page.getByTestId('opp-later').click();
+  await page.locator('#sheet').waitFor({ state: 'hidden' });
+  await winGame(page);
+  await page.getByRole('button', { name: 'Eu comecei' }).click();           // who went first; then no opponent question
+  await page.locator('#sheet').waitFor({ state: 'hidden' });
+  { const bx = await page.locator('#h1').boundingBox(); await page.mouse.click(bx.x + bx.width * 0.85, bx.y + bx.height / 2); }
+  await winGame(page);
+  await expect(page.getByRole('heading', { name: /Fim da partida: 2–0/ })).toBeVisible();
+  await expect(page.getByTestId('match-games')).toContainText('Jogo 1 · Você · 20 de lore');
+  await expect(page.getByTestId('match-games')).toContainText('Jogo 2 · Você · 20 de lore');
+  await expect(page.getByText('Qual foi o deck do oponente?')).toBeVisible();
+  await page.getByTestId('ask-opp').click();
+  await page.getByRole('button', { name: 'Não' }).click();
+  await page.locator('#dk [data-ink="Ruby"]').click();
+  await page.getByRole('button', { name: 'Salvar' }).click();
+  await expect(page.getByTestId('ask-opp')).toHaveCount(0);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('inkwell-lorecounter-v3')).history[0].opp.inks)).toEqual(['Ruby']);
+});
+
+test('the music button sits in the bottom corner of the pane, clear of the middle of the +1 zone', async ({ page }) => {
+  await setup(page);
+  await page.goto(BASE);
+  const h = await page.locator('#h1').boundingBox(), b = await page.locator('#h1 .notebtn').boundingBox();
+  expect(b.y + b.height).toBeGreaterThan(h.y + h.height - 20);
+  expect(b.y).toBeGreaterThan(h.y + h.height * 0.7);
 });
