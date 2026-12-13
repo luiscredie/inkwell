@@ -14,7 +14,7 @@ import { syntheticDataset } from './synthetic.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (p) => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'));
 const cards = read('site/data/cards.json'), legality = read('site/data/legality.json'), CTX = { cards, legality };
-const { dataset, ids } = syntheticDataset(cards);
+const { dataset, ids } = syntheticDataset(cards, { legality });
 const built = () => buildArtifact(dataset, CTX, { asOf: '2026-11-30' });
 
 test('the artefact: computed by the contracts, marked synthetic for example.org, refused by the site unless allowed', () => {

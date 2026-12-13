@@ -14,7 +14,7 @@ import { syntheticDataset } from './meta-scout/synthetic.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'));
 const cards = read('site/data/cards.json'), legality = read('site/data/legality.json');
-const { dataset, ids } = syntheticDataset(cards);
+const { dataset, ids } = syntheticDataset(cards, { legality });
 const BUILT = buildArtifact(dataset, { cards, legality }, { asOf: '2026-11-30' }).artifact;   // synthetic: true, publishable: false
 const SYNTH = { ...BUILT, publishable: true };   // still synthetic: refused unless the test allows it
 const SITE = new URL('./', process.env.INKWELL_URL || 'http://localhost:8080/index.html').href;
