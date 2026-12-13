@@ -117,6 +117,10 @@ jobs:
         run: python -m unittest tools/test_ligalorcana_price_agent_daily_v4.py
       - name: Price-agent v5 safety suite
         run: python -m unittest tools/test_ligalorcana_price_agent_daily_v5.py
+      - name: LigaLorcana publication safety and workflow guards
+        run: |
+          python -m unittest discover -s tools -p 'test_ligalorcana_publish_incremental.py' -v
+          python -m unittest tools/test_ligalorcana_workflow.py -v
       - name: Daily-price fetch retry suite
         run: python -m unittest tools/test_prices_from_lorcast.py
       - name: PT-BR translation suite
