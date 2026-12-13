@@ -88,7 +88,7 @@ button.stock-h.stock-empty .open-word .ic { width: 14px; height: 14px; }
 #scan { inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: #000; color: #fff; }
 #scan::backdrop { background: #000; }
 #scan .stage { position: absolute; inset: 0; overflow: hidden; }
-#scan video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#scan video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
 #scan .guide { position: absolute; border-radius: 14px; border: 2px solid rgba(255,255,255,.85); box-shadow: 0 0 0 9999px rgba(8,6,20,.55); transition: border-color .2s; pointer-events: none; }
 #scan .guide.ok { border-color: var(--win); } #scan .guide.ask { border-color: var(--accent); }
 #scan .top { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); padding: calc(env(safe-area-inset-top, 0px) + 10px) 12px 10px; }
@@ -1914,20 +1914,29 @@ self.onmessage = async (e) => {
   // still focus (iPhone main cameras blur closer than about 15–20 cm). Remembered on this device.
   const SCAN_SIZES = [1, 0.75, 0.55];
   try { const z = +localStorage.getItem("inkwell-scan-size"); if (SCAN_SIZES.includes(z)) scan.size = z; } catch { /* storage off: big frame */ }   // Scanner 2.0: "card" (one at a time) or "page" (a binder page at once)
-  function guideRect() {   // on-screen frame, card shaped (page shaped in "Página" mode)
-    const st = $("scan").querySelector(".stage"), vw = st?.clientWidth || window.innerWidth, vh = st?.clientHeight || window.innerHeight;
-    if (scan.mode === "page") {   // a whole binder page: as large as the screen allows above the panel
-      const A = PS().LAYOUTS[scan.layout].aspect; let h = Math.min(vh * 0.66, 900), w = h * A;
-      if (w > vw * 0.92) { w = vw * 0.92; h = w / A; }
-      return { x: (vw - w) / 2, y: Math.max(56, (vh - h) / 2 - vh * 0.1), w, h, vw, vh };
-    }
-    let h = Math.min(vh * 0.58, 560), w = h * SG.W / SG.H;
-    if (w > vw * 0.8) { w = vw * 0.8; h = w * SG.H / SG.W; }
-    w *= scan.size; h *= scan.size;
-    return { x: (vw - w) / 2, y: Math.max(64, (vh - h) / 2 - vh * 0.06), w, h, vw, vh };
+  // The whole camera picture is shown (object-fit: contain), as in the phone's own camera: 13/12/2026, with a 16:9 4K
+  // stream cut to fill the screen, a card looked about twice as close as in the iPhone camera, so it had to be held too
+  // near to focus. The guide sits inside the picture actually shown.
+  function shownVideo(vw, vh) {
+    const v = $("scanVideo"); if (!v?.videoWidth) return { x: 0, y: 0, w: vw, h: vh };
+    const k = Math.min(vw / v.videoWidth, vh / v.videoHeight), w = v.videoWidth * k, h = v.videoHeight * k;
+    return { x: (vw - w) / 2, y: (vh - h) / 2, w, h };
   }
-  function videoRect(g) {   // the guide in video pixels (video uses object-fit: cover)
-    const v = $("scanVideo"), k = Math.max(g.vw / v.videoWidth, g.vh / v.videoHeight), ox = (v.videoWidth * k - g.vw) / 2, oy = (v.videoHeight * k - g.vh) / 2;
+  function guideRect() {   // on-screen frame, card shaped (page shaped in "Página" mode)
+    const st = $("scan").querySelector(".stage"), vw = st?.clientWidth || window.innerWidth, vh = st?.clientHeight || window.innerHeight, sv = shownVideo(vw, vh);
+    if (scan.mode === "page") {   // a whole binder page: as large as the screen allows above the panel
+      const A = PS().LAYOUTS[scan.layout].aspect; let h = Math.min(vh * 0.66, sv.h * 0.96, 900), w = h * A;
+      if (w > sv.w * 0.94) { w = sv.w * 0.94; h = w / A; }
+      return { x: (vw - w) / 2, y: Math.max(56, sv.y + sv.h * 0.02, Math.min((vh - h) / 2 - vh * 0.1, sv.y + sv.h - h)), w, h, vw, vh };
+    }
+    let h = Math.min(vh * 0.58, sv.h * 0.9, 560), w = h * SG.W / SG.H;
+    if (w > sv.w * 0.8) { w = sv.w * 0.8; h = w * SG.H / SG.W; }
+    w *= scan.size; h *= scan.size;
+    const y = Math.min(Math.max(64, (vh - h) / 2 - vh * 0.06), sv.y + sv.h - h);
+    return { x: (vw - w) / 2, y: Math.max(sv.y, y), w, h, vw, vh };
+  }
+  function videoRect(g) {   // the guide in video pixels (video uses object-fit: contain)
+    const v = $("scanVideo"), k = Math.min(g.vw / v.videoWidth, g.vh / v.videoHeight), ox = (v.videoWidth * k - g.vw) / 2, oy = (v.videoHeight * k - g.vh) / 2;
     return { x: (g.x + ox) / k, y: (g.y + oy) / k, w: g.w / k, h: g.h / k };
   }
   window.__inkwellScanSession = () => scan.added.map((a) => ({ id: a.id, foil: a.foil, at: a.at || null, choose: a.choose || null }));   // used by the browser test
@@ -2728,10 +2737,10 @@ self.onmessage = async (e) => {
       if (scan.added.length && !scan.review) { e.preventDefault(); showReview(); } };
     try { await loadScan(); } catch { scanSay(Tx("Couldn't load the card scanner."), true); return; }
     try {
-      scan.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 3840 }, height: { ideal: 2160 } } });
+      scan.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 4032 }, height: { ideal: 3024 }, aspectRatio: { ideal: 4 / 3 } } });   // 4:3, the whole sensor, like the phone's photo mode
     } catch { scanSay(Tx("The camera didn't open. Allow camera access for this site and try again."), true); return; }
     if (!sh.open) { scan.stream.getTracks().forEach((t) => t.stop()); return; }
-    const v = $("scanVideo"); v.srcObject = scan.stream; await v.play().catch(() => {});
+    const v = $("scanVideo"); v.srcObject = scan.stream; v.addEventListener("loadedmetadata", placeGuide); v.addEventListener("resize", placeGuide); await v.play().catch(() => {}); placeGuide();
     const track = scan.stream.getVideoTracks()[0], caps = track?.getCapabilities?.() || {};
     if ((caps.focusMode || []).includes("continuous")) track.applyConstraints({ advanced: [{ focusMode: "continuous" }] }).catch(() => {});   // Android Chrome; iPhone focuses on its own
     if (caps.torch) { const b = $("scanTorch"); b.hidden = false; b.onclick = () => { scan.torch = !scan.torch; b.setAttribute("aria-pressed", String(scan.torch)); track.applyConstraints({ advanced: [{ torch: scan.torch }] }).catch(() => {}); }; }
