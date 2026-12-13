@@ -248,10 +248,12 @@ test('iPhone: a silent looping video keeps the screen on with the lock, and stop
   await page.addInitScript(() => Object.defineProperty(navigator, 'userAgent', { get: () => 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1' }));
   await setup(page, { mode: 'absent', ios: true });
   await page.goto(BASE);
-  await expect.poll(() => page.evaluate(() => window.__inkwellAwake())).toMatchObject({ ios: true, video: true, state: 'unsupported' });
   const v = page.locator('video[aria-hidden="true"]');
   await expect(v).toHaveCount(1);
-  expect(await v.evaluate((e) => ({ muted: e.muted, loop: e.loop, inline: e.playsInline, w: e.getBoundingClientRect().width }))).toEqual({ muted: true, loop: true, inline: true, w: 1 });
+  // not muted (a muted video did not keep a real iPhone awake): its track is silence, started by a touch if need be
+  expect(await v.evaluate((e) => ({ muted: e.muted, loop: e.loop, inline: e.playsInline, w: e.getBoundingClientRect().width }))).toEqual({ muted: false, loop: true, inline: true, w: 1 });
+  if (!(await page.evaluate(() => window.__inkwellAwake().video))) { await expect(page.locator('#menuBtn')).toHaveAttribute('data-awake', 'no'); await page.mouse.click(200, 400); }
+  await expect.poll(() => page.evaluate(() => window.__inkwellAwake())).toMatchObject({ ios: true, video: true, state: 'unsupported' });
   await expect(page.locator('#menuBtn')).toHaveAttribute('data-awake', 'on');
   await page.evaluate(() => window.__setVisible(false));
   await expect.poll(() => page.evaluate(() => window.__inkwellAwake().video)).toBe(false);
