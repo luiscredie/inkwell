@@ -416,7 +416,7 @@ test('scanner: the frame can be made smaller, is remembered, and a card in the s
   await setup(page, { prefs: { card_lang_prompt: 'done' } });
   await page.addInitScript((src) => {
     navigator.mediaDevices.getUserMedia = async () => {
-      const c = document.createElement('canvas'); c.width = 720; c.height = 1280;
+      const c = document.createElement('canvas'); c.width = 1080; c.height = 1440;   // 3:4, the whole sensor
       const ctx = c.getContext('2d'), img = new Image(); img.src = src;
       setInterval(() => { ctx.fillStyle = '#4a3426'; ctx.fillRect(0, 0, c.width, c.height); const g = window.__inkwellScanGuide?.();
         if (g && img.complete && img.naturalWidth) { const w = g.w * 0.68, h = g.h * 0.68; ctx.drawImage(img, g.x + g.w * 0.02 - (w - g.w) / 2, g.y - g.h * 0.015 - (h - g.h) / 2, w, h); } }, 60);
@@ -433,6 +433,11 @@ test('scanner: the frame can be made smaller, is remembered, and a card in the s
   expect((await guide.boundingBox()).height / big).toBeCloseTo(0.55, 1);
   await expect(page.locator('[data-testid="scan-last"]')).toContainText('Fru Fru', { timeout: 15000 });
   expect(await page.evaluate(() => localStorage.getItem('inkwell-scan-size'))).toBe('0.55');
+  // the whole camera picture is shown, and the frame lies inside it
+  const fit = await page.evaluate(() => { const v = document.getElementById('scanVideo'), st = v.parentElement, g = document.getElementById('scanGuide').getBoundingClientRect(), s = st.getBoundingClientRect();
+    const k = Math.min(s.width / v.videoWidth, s.height / v.videoHeight), w = v.videoWidth * k, h = v.videoHeight * k, x = s.left + (s.width - w) / 2, y = s.top + (s.height - h) / 2;
+    return { fit: getComputedStyle(v).objectFit, inside: g.left >= x - 1 && g.top >= y - 1 && g.right <= x + w + 1 && g.bottom <= y + h + 1 }; });
+  expect(fit).toEqual({ fit: 'contain', inside: true });
   await page.getByRole('button', { name: 'Página 3×3' }).click(); await expect(size).toBeHidden();
   await page.getByRole('button', { name: 'Uma carta' }).click(); await expect(size).toBeVisible();
 });
