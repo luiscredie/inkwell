@@ -59,7 +59,10 @@
     const { w, h, tan, V } = M, at = (x, y) => { const xi = Math.round(x), yi = Math.round(y); return xi < 0 || yi < 0 || xi >= w || yi >= h ? -1 : yi * w + xi; };
     // the ring: gold all around (most sectors), the hole: not gold and darker than the ring
     const sect = new Float32Array(SECT); let ringTan = 0, ringV = 0, n = 0;
-    for (const P of P_RING) for (let i = 0; i < RING; i++) { const j = at(cx + P[i][0] * R, cy + P[i][1] * R); if (j < 0) return 0; const t = tan[j]; ringTan += t; ringV += V[j]; n++; sect[Math.floor((i * SECT) / RING)] += t; }
+    // (speed, same result) after the inner ring, stop when the outer one could no longer bring the mean to 0.62
+    for (let r = 0; r < P_RING.length; r++) { const P = P_RING[r];
+      for (let i = 0; i < RING; i++) { const j = at(cx + P[i][0] * R, cy + P[i][1] * R); if (j < 0) return 0; const t = tan[j]; ringTan += t; ringV += V[j]; n++; sect[Math.floor((i * SECT) / RING)] += t; }
+      if (ringTan + RING * (P_RING.length - 1 - r) < 0.62 * RING * P_RING.length) return 0; }
     ringTan /= n; ringV /= n;
     if (ringTan < 0.62) return 0;
     let goodSect = 0; for (let s = 0; s < SECT; s++) if (sect[s] / ((RING / SECT) * P_RING.length) >= 0.5) goodSect++;
@@ -118,9 +121,10 @@
   // ---------- the uninkable card's symbol: a thin gold hexagon, dark inside, the white cost in the middle ----------
   // R = the hexagon's circumradius (about 0.65 of the gold disc's radius on the same photo)
   const HEX_RAYS = 12, HEX_RAD = [0.8, 0.86, 0.92, 0.98, 1.04], HEX_TO_DISC = 0.65;
+  const HEX_C = Array.from({ length: 16 }, (_, i) => Math.cos((2 * Math.PI * i) / 16)), HEX_S = Array.from({ length: 16 }, (_, i) => Math.sin((2 * Math.PI * i) / 16));
   function hexScore(M, cx, cy, R) {
     const { w, h, L, warm } = M, at = (x, y) => { const xi = Math.round(x), yi = Math.round(y); return xi < 0 || yi < 0 || xi >= w || yi >= h ? -1 : yi * w + xi; };
-    let dark = 0; for (let i = 0; i < 16; i++) { const a = (2 * Math.PI * i) / 16, j = at(cx + Math.cos(a) * 1.32 * R, cy + Math.sin(a) * 1.32 * R); if (j < 0) return 0; if (L[j] < 0.33) dark++; }
+    let dark = 0; for (let i = 0; i < 16; i++) { const j = at(cx + HEX_C[i] * 1.32 * R, cy + HEX_S[i] * 1.32 * R); if (j < 0) return 0; if (L[j] < 0.33) dark++; else if (i + 1 - dark > 5) return 0; }
     if (dark < 11) return 0;   // on the card's dark frame (most of the way round: a neighbour card's light edge may cross it)
     let cmax = 0; for (let dy = -0.3; dy <= 0.31; dy += 0.15) for (let dx = -0.3; dx <= 0.31; dx += 0.15) cmax = Math.max(cmax, L[at(cx + dx * R, cy + dy * R)]);
     if (cmax < 0.5) return 0;          // the white number
