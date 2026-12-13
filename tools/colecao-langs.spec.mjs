@@ -441,3 +441,47 @@ test('scanner: the frame can be made smaller, is remembered, and a card in the s
   await page.getByRole('button', { name: 'Página 3×3' }).click(); await expect(size).toBeHidden();
   await page.getByRole('button', { name: 'Uma carta' }).click(); await expect(size).toBeVisible();
 });
+
+// "Suporte" (13/12/2026): the phone on a stand, the card always in the same place, maybe lying on its side
+test('Suporte: the first time the frame is placed (move, resize, turn), saved on the device, and a turned card is read there', async ({ page }) => {
+  await setup(page, { prefs: { card_lang_prompt: 'done' } });
+  await page.addInitScript((src) => {
+    // the camera: the card lies turned 90° (its top to the right), in the lower right part of a 3:4 picture
+    navigator.mediaDevices.getUserMedia = async () => {
+      const c = document.createElement('canvas'); c.width = 1080; c.height = 1440;
+      const ctx = c.getContext('2d'), img = new Image(); img.src = src;
+      setInterval(() => { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#e8e4da'; ctx.fillRect(0, 0, 1080, 1440);
+        if (img.complete && img.naturalWidth) { ctx.translate(560 + 220, 820 + 157); ctx.rotate(Math.PI / 2); ctx.drawImage(img, -157, -220, 314, 440); } }, 60);
+      return c.captureStream(15);
+    };
+  }, IMG('Fru_Fru_-_VIP_Guest__LOR14-1.jpg'));
+  await page.goto(BASE);
+  await page.getByRole('button', { name: 'Escanear' }).click();
+  await page.getByTestId('scan-mode').getByRole('button', { name: 'Suporte' }).click();
+  await expect(page.getByTestId('stand-bar')).toBeVisible();          // first time: place the frame
+  await expect(page.getByTestId('scan-size')).toBeHidden();
+  await page.getByTestId('stand-rot').click();                          // turned: the card's top to the right
+  await expect(page.locator('#scanGuide')).toHaveAttribute('data-rot', '90');
+  // move and resize the frame onto the card: card in the picture at x 560..1000, y 820..1134 (of 1080 × 1440)
+  const goal = await page.evaluate(() => { const v = document.getElementById('scanVideo'), s = v.parentElement.getBoundingClientRect(), k = Math.min(s.width / v.videoWidth, s.height / v.videoHeight), ox = s.left + (s.width - v.videoWidth * k) / 2, oy = s.top + (s.height - v.videoHeight * k) / 2;
+    return { x: ox + 560 * k, y: oy + 820 * k, w: 440 * k }; });
+  const g = page.locator('#scanGuide'); let b = await g.boundingBox();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down();
+  await page.mouse.move(goal.x + b.width / 2, goal.y + b.height / 2, { steps: 6 }); await page.mouse.up();
+  b = await g.boundingBox();
+  await page.mouse.move(b.x + b.width + 4, b.y + b.height + 4); await page.mouse.down();
+  await page.mouse.move(b.x + b.width + 4 + (goal.w - b.width), b.y + b.height + 4 + (goal.w - b.width) * 314 / 440, { steps: 6 }); await page.mouse.up();
+  b = await g.boundingBox();
+  expect(Math.abs(b.x - goal.x)).toBeLessThan(6); expect(Math.abs(b.width - goal.w)).toBeLessThan(6);
+  await page.getByTestId('stand-save').click();
+  await expect(page.getByTestId('stand-bar')).toBeHidden();
+  const saved = await page.evaluate(() => window.__inkwellStand().saved);
+  expect(saved.rot).toBe(90); expect(saved.x).toBeCloseTo(560 / 1080, 1);
+  await expect(page.locator('[data-testid="scan-last"]')).toContainText('Fru Fru', { timeout: 15000 });   // read upright
+  // next time: straight to scanning, the frame where it was; "Ajustar" opens the placing again
+  await page.getByTestId('scan-mode').getByRole('button', { name: 'Uma carta' }).click();
+  await page.getByTestId('scan-mode').getByRole('button', { name: 'Suporte' }).click();
+  await expect(page.getByTestId('stand-bar')).toBeHidden();
+  await page.getByTestId('stand-adjust').click(); await expect(page.getByTestId('stand-bar')).toBeVisible();
+  await page.locator('#standCancel').click(); expect((await page.evaluate(() => window.__inkwellStand().saved)).rot).toBe(90);
+});
