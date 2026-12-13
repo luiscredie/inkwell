@@ -28,8 +28,12 @@ class PreflightTests(unittest.TestCase):
             engine = root / ".sparring-rules/dist/index.mjs"
             engine.parent.mkdir(parents=True)
             engine.write_text("engine fixture")
+            (root / "tools/ai_lab_engine_probe.mjs").write_text("// fixture")
+            from subprocess import CompletedProcess
+            fake = CompletedProcess(["node"], 0, stdout=json.dumps({"ready": True}), stderr="")
             with patch("ai_lab_offline_preflight.shutil.which", return_value="/usr/bin/node"):
-                report = inspect(root)
+                with patch("ai_lab_offline_preflight.subprocess.run", return_value=fake):
+                    report = inspect(root)
             self.assertTrue(report["ready_for_review"])
             self.assertEqual(len(report["engine"]["sha256"]), 64)
             self.assertTrue(all(v["exists"] for v in report["files"].values()))
