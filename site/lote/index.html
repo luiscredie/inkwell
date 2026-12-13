@@ -46,6 +46,7 @@ h1{font-size:clamp(26px,4vw,40px);line-height:1.05;margin:8px 0 4px;text-wrap:ba
 .note{font-size:14px;color:var(--doubt);margin:6px 0 0}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
 .qty{display:flex;align-items:center;gap:4px}.qty button{padding:0;width:44px;height:44px;font-size:20px}
+.pp{margin:2px 0 6px;font-size:14px}.pp b{font-size:22px;color:var(--gold);font-variant-numeric:tabular-nums}.total.worth b{color:var(--gold)}
 .ql{font-size:14px;font-weight:700;min-width:3.6em}.foilbox{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-weight:700;cursor:pointer}.foilbox input{width:22px;height:22px;accent-color:var(--gold)}
 .ask{border:1px solid var(--doubt);border-radius:12px;padding:10px 12px;margin-top:8px}.ask .btn{min-width:48px}
 .qty output{min-width:2.2em;text-align:center;font-size:22px;font-weight:800}
@@ -116,6 +117,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:6px 4px;b
     <section aria-label="Pilhas">
       <div id="stacks"></div>
       <div class="total" id="totalBox" hidden><span>Total <span class="small" id="totalSplit"></span></span><b id="total">0</b></div>
+      <div class="total worth" id="worthBox" data-testid="lote-worth" hidden><span>Valor <span class="small" id="worthNote"></span></span><b id="worth"></b></div>
       <div class="confirm" id="confirmBox" hidden>
         <h2 style="margin:0 0 6px;font-size:20px">Atualização da coleção (prévia)</h2>
         <p class="small">Beta: nada vai para a sua coleção. Confira a lista; "Guardar neste aparelho" só lembra a prévia neste navegador.</p>
@@ -1490,9 +1492,17 @@ const CARD_INDEX = {"cards":[["D100-18","Mickey Mouse - Friendly Face (Alternate
   const say = (t, err) => { $("status").textContent = t; $("status").className = err ? "err" : ""; }, prog = (f) => { $("prog").style.width = Math.round(f * 100) + "%"; };
   const tick = () => new Promise((ok) => setTimeout(ok, 0));
   $("ver").textContent = CFG.version;
-  let CAT = null, IDX = null, ALIKE = null, ocrW = null, shot = null, stacks = [];
+  let CAT = null, IDX = null, ALIKE = null, ocrW = null, shot = null, stacks = [], PR = null;
+  // prices (13/12/2026: the value of what was scanned), the site's prices.json: a normal copy at its lowest price, a foil
+  // at the foil price or, without one, the normal price (marked "estimado"). Loaded once, in the background.
+  const money = (v) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  const loadPrices = () => PR || (PR = fetch(CFG.data + "prices.json").then((r) => (r.ok ? r.json() : null)).then((j) => j?.prices || null).catch(() => null));
+  let PRICES = null;
+  const priceOf = (id, foil) => { const p = PRICES?.[id]; if (!p) return null; return foil ? (p.fl ?? p.f ?? p.nl ?? p.n ?? null) : (p.nl ?? p.n ?? null); };
+  const foilEst = (id) => { const p = PRICES?.[id]; return !!p && p.fl == null && p.f == null; };
 
   async function loadData() {
+    loadPrices().then((p) => { PRICES = p; if (stacks.length) { renderStacks(); renderPlan(); } });
     if (CAT && IDX) return;
     say("Carregando o catálogo e o índice de arte…");
     const [cat, meta, bin] = await Promise.all([(CARD_INDEX ? Promise.resolve(CARD_INDEX) : fetch(CFG.data + (CFG.cards || "lote-cards.json")).then((r) => r.json())), fetch(CFG.data + "scan-index.json").then((r) => r.json()), (CFG.indexB64 ? fetch(CFG.data + "scan-index.b64.txt").then((r) => r.text()).then((t) => Uint8Array.from(atob(t.trim()), (c) => c.charCodeAt(0)).buffer) : fetch(CFG.data + "scan-index.bin").then((r) => r.arrayBuffer()))]);
@@ -1633,6 +1643,7 @@ const CARD_INDEX = {"cards":[["D100-18","Mickey Mouse - Friendly Face (Alternate
       const qtyNote = st.ask ? "" : st.touched ? "" : st.s.behind && st.s.behind.steps.length ? `${st.s.behind.steps.length} cópia(s) achada(s) atrás da carta da frente: confira a quantidade` : st.s.uncertain ? (st.s.gaps ? "espaço irregular entre as cartas: pode haver uma carta cujo símbolo não aparece (não contada)" : st.s.count === 1 ? "um símbolo só: confira se há cartas atrás" : "confira a contagem") : "";
       el.innerHTML = `<div class="th"></div><div>
         <h3>${esc(st.i + 1)}. ${esc(st.id ? nameOf(st.id) : "Carta não identificada")}</h3>
+        ${st.id && PRICES && priceOf(st.id, false) != null ? `<p class="pp" data-testid="lote-price"><b>${esc(money(priceOf(st.id, false)))}</b> cada${st.hasFoil && priceOf(st.id, true) != null ? ` · foil ${esc(money(priceOf(st.id, true)))}${foilEst(st.id) ? " (estimado)" : ""}` : ""}</p>` : ""}
         <div class="meta">${esc(idTxt)}${d && d.lang ? " · " + esc(d.lang) : ""}${d ? " · " + esc(d.by || "") : ""}</div>
         ${d ? `<span class="tag ${confClass(d.confidence)}">confiança ${esc(d.confidence)}</span>` : `<span class="tag">identificando…</span>`}
         <span class="tag ${st.s.uncertain ? "baixa" : "alta"}">${st.s.ask ? "quantidade não confirmada" : st.s.behind ? `${esc(st.s.count)} carta(s) à vista` : `${esc(st.s.count)} símbolo(s) contado(s)${st.s.added ? ` · ${esc(st.s.added)} pela fileira` : ""}`}</span>
@@ -1678,8 +1689,12 @@ const CARD_INDEX = {"cards":[["D100-18","Mickey Mouse - Friendly Face (Alternate
     // the list is never presented as complete: the person compares the number of stacks with the table
     $("complete").textContent = `Achei ${stacks.length} pilha(s) nesta foto. Se havia mais na mesa, esta lista está incompleta: fotografe de novo as que faltaram.`;
     $("totalSplit").textContent = foils ? `${tot - foils} normal · ${foils} foil` : "";
+    // what the list is worth, with the site's prices; cards with no price and foils priced as normal are said
+    let v = 0, none = 0, est = 0; for (const x of p) { const u = priceOf(x.id, x.finish === "foil"); if (u == null) none += x.n; else { v += u * x.n; if (x.finish === "foil" && foilEst(x.id)) est += x.n; } }
+    $("worthBox").hidden = !PRICES || !p.length; $("worth").textContent = "≈ " + money(v);
+    $("worthNote").textContent = [none ? `${none} sem preço` : "", est ? `${est} foil estimada(s)` : ""].filter(Boolean).join(" · ");
     $("planHead").innerHTML = foils ? `<tr><th>Carta</th><th class="n">Normal</th><th class="n">Foil</th></tr>` : `<tr><th>Carta</th><th class="n" colspan="2">Qtd.</th></tr>`;
-    $("plan").innerHTML = [...by].map(([id, q]) => `<tr><td>${esc(nameOf(id))} <span class="small">${esc(id)}</span></td>${foils ? `<td class="n">${esc(q.normal)}</td><td class="n">${esc(q.foil)}</td>` : `<td class="n" colspan="2">${esc(q.normal)}</td>`}</tr>`).join("") + (asks ? `<tr><td colspan="3" class="note">${esc(asks)} pilha(s) sem quantidade confirmada ficam de fora.</td></tr>` : "") + (pending ? `<tr><td colspan="3" class="small">${esc(pending)} pilha(s) sem carta escolhida ficam de fora.</td></tr>` : "") + dupWarn();
+    $("plan").innerHTML = [...by].map(([id, q]) => { const pv = (priceOf(id, false) ?? 0) * q.normal + (priceOf(id, true) ?? 0) * q.foil; return `<tr><td>${esc(nameOf(id))} <span class="small">${esc(id)}${PRICES && pv ? ` · ${esc(money(pv))}` : ""}</span></td>${foils ? `<td class="n">${esc(q.normal)}</td><td class="n">${esc(q.foil)}</td>` : `<td class="n" colspan="2">${esc(q.normal)}</td>`}</tr>`; }).join("") + (asks ? `<tr><td colspan="3" class="note">${esc(asks)} pilha(s) sem quantidade confirmada ficam de fora.</td></tr>` : "") + (pending ? `<tr><td colspan="3" class="small">${esc(pending)} pilha(s) sem carta escolhida ficam de fora.</td></tr>` : "") + dupWarn();
   }
   $("keep").onclick = () => { const p = plan(); try { localStorage.setItem("inkwell-lote-previa", JSON.stringify({ at: new Date().toISOString(), plan: p })); $("kept").textContent = `Prévia guardada neste navegador (${p.reduce((a, x) => a + x.n, 0)} cartas). Nada foi enviado à coleção.`; } catch { $("kept").textContent = "Este navegador não deixou guardar a prévia."; } };
   $("copy").onclick = async () => { const t = plan().map((x) => `${x.n} ${nameOf(x.id)}${x.finish === "foil" ? " (foil)" : ""}`).join("\n"); try { await navigator.clipboard.writeText(t); $("kept").textContent = "Lista copiada."; } catch { $("kept").textContent = t; } };

@@ -432,6 +432,11 @@ test('scanner: the frame can be made smaller, is remembered, and a card in the s
   await size.click(); await expect(size).toHaveText('Moldura: pequena');
   expect((await guide.boundingBox()).height / big).toBeCloseTo(0.55, 1);
   await expect(page.locator('[data-testid="scan-last"]')).toContainText('Fru Fru', { timeout: 15000 });
+  // the card's price, big in the middle, then the list's worth on the review (13/12/2026)
+  const want = await page.evaluate(async () => { const p = (await (await fetch('../data/prices.json')).json()).prices['LOR14-1']; return p ? (p.nl ?? p.n) : null; });
+  const pop = page.getByTestId('scan-price');
+  await expect(pop).toContainText('Fru Fru');
+  if (want != null) await expect(pop.locator('b')).toHaveText(want.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }).replace(/\s/g, '\u00a0'));
   expect(await page.evaluate(() => localStorage.getItem('inkwell-scan-size'))).toBe('0.55');
   // the whole camera picture is shown, and the frame lies inside it
   const fit = await page.evaluate(() => { const v = document.getElementById('scanVideo'), st = v.parentElement, g = document.getElementById('scanGuide').getBoundingClientRect(), s = st.getBoundingClientRect();
