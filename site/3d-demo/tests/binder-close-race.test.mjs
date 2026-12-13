@@ -6,7 +6,7 @@ import { dirname, resolve } from 'node:path';
 import vm from 'node:vm';
 
 const source = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '../index.html'), 'utf8');
-const start = source.indexOf('let binderOpeningTimer=null;');
+const start = source.indexOf('let binderOpeningTimer=null,binderOpeningGeneration=0;');
 const end = source.indexOf('let binderTouchY=null', start);
 assert.ok(start >= 0 && end > start, 'binder open/close functions must exist');
 const snippet = source.slice(start, end);
