@@ -32,9 +32,17 @@ class AuditTests(unittest.TestCase):
             with patch.dict("os.environ", {"INKWELL_SPAR_ENGINE": str(root / "engine.mjs")}):
                 with patch("strategic_v4_review_audit.review_batch") as batch:
                     batch.return_value = [{"checkpoint": key, "origem": "executada", "status": "inconclusive"}]
+                    def fake_review(folder, fresh_cache, node, reviewer, env):
+                        fresh_cache.mkdir(parents=True, exist_ok=True)
+                        (fresh_cache / key).write_text(json.dumps({**cached, "cutoff": "branches", "branches": [{"n": 1}]}))
+                        return batch.return_value
+                    batch.side_effect = fake_review
                     result = audit(checkpoints, cache, "node", reviewer, output, 4)
             self.assertEqual(result["cached_inconclusive_selected"], 1)
             self.assertEqual(result["fresh_executed"], 1)
+            self.assertEqual(result["classified"], 1)
+            self.assertEqual(result["category_counts"], {"inconclusive_branch_budget": 1})
+            self.assertTrue(result["complete"])
             self.assertEqual(json.loads((cache / key).read_text()), cached)
             self.assertTrue(output.is_file())
 
