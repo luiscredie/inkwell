@@ -74,6 +74,11 @@ const img = photo(Q);
   ok(PS.classify(null, { luma: 17.9, chroma: 5.2 }) === 'empty', 'grey sleeve with reflections is empty');
   ok(PS.classify({ confident: true, group: ['X'], score: 0.8 }, { luma: 17.9, chroma: 5.2 }) === 'ok', 'a sure card in a grey pocket stays a card');
   ok(PS.classify(null, { luma: 28.6, chroma: 14.5 }) === 'unknown', 'the dullest real card is not empty');
+  // a pocket needs a match of 0.65 with a lead of 0.12 (14/12/2026); wrong cards never led by more than 0.065
+  const busyTex = { luma: 30, chroma: 25 };
+  ok(PS.classify({ confident: false, score: 0.68, gap: 0.137, group: ['X'] }, busyTex) === 'ok', 'a clear lead settles the pocket');
+  ok(PS.classify({ confident: false, score: 0.804, gap: 0.049, group: ['X'] }, busyTex) === 'check', 'a high match with no lead still asks');
+  ok(PS.classify({ confident: false, score: 0.69, gap: 0.2, group: ['X'], lumaOnly: true }, busyTex) === 'check', 'a light-only match still asks');
   const c = PS.crop(busy, { x: 10, y: 10, w: 20, h: 28 }, 0.1, 30, 42);
   ok(c.width === 30 && c.height === 42 && c.data.length === 30 * 42 * 4, 'crop size');
   const edge = PS.crop(busy, { x: -5, y: -5, w: 20, h: 20 }, 0.5, 10, 10); ok(edge.data.every((v) => v >= 0 && v <= 255), 'crop outside the page repeats the edge');
