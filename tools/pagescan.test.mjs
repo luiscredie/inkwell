@@ -172,5 +172,36 @@ ok(PS.signature([{ id: 'C', status: 'empty' }]) === 'C', 'an "empty" pocket the 
   eq(PS.pickByCollector('125/204 EN 11 | 125/204 EN 11', ['LOR2-125', 'LOR11-125']), 'LOR11-125', 'one-card scanner: several readings');
 }
 
+
+// --- regrid / refinePage (13/12/2026): cards recognised off the frame move the grid; the rest is read again there
+// (the fit is pulled a little towards the frame, so the corners land within 2 px here)
+{
+  const W = 750, H = 1050, M = 0.1, card = { W: 250, H: 350, M };
+  const L = PS.LAYOUTS['3x3'], frame = [[100, 100], [850, 100], [850, 1150], [100, 1150]];
+  // pockets read on `frame`, whose cards really sit 6% of the page to the right and 4% lower
+  const sure = (i, dx, dy) => { const c = PS.cells(L, W, H)[i], cw = c.w * (1 + 2 * M), ch = c.h * (1 + 2 * M);
+    return { i, r: c.r, c: c.c, status: 'ok', score: 0.8, cell: c, box: { x: (M * c.w + dx * W) / cw, y: (M * c.h + dy * H) / ch, w: c.w / cw, h: c.h / ch } }; };
+  const ps = [0, 2, 4, 6, 8].map((i) => sure(i, 0.06, 0.04));
+  const g = PS.regrid(ps, '3x3', frame, W, H, M);
+  ok(g && near(g.quad[0][0], 100 + 0.06 * 750, 2) && near(g.quad[0][1], 100 + 0.04 * 1050, 2) && near(g.quad[2][0], 850 + 45, 2), 'regrid: the grid follows the cards');
+  ok(g && near(g.moved, Math.hypot(0.06, 0.04), 3e-3), 'regrid: how far it moved');
+  ok(PS.regrid([ps[0]], '3x3', frame, W, H, M) === null, 'regrid: one card says nothing');
+  const wild = [sure(0, 0.06, 0), sure(4, -0.08, 0), sure(8, 0.07, 0)];
+  ok(PS.regrid(wild, '3x3', frame, W, H, M) === null, 'regrid: cards that disagree leave the frame');
+  // refinePage: pass 1 sure of 0, 2, 4, 6, 8; the others read again only on the corrected corners, and kept if better
+  const calls = [];
+  const run = async (q, only) => { calls.push({ q, only }); const moved = q !== frame;
+    const all = PS.cells(L, W, H).map((c) => (moved ? { ...sure(c.i, 0, 0), score: 0.9 } : [0, 2, 4, 6, 8].includes(c.i) ? sure(c.i, 0.06, 0.04) : { i: c.i, r: c.r, c: c.c, status: 'unknown', score: 0.3, cell: c, box: null }));
+    return { pockets: only ? all.filter((p) => only.includes(p.i)) : all, page: { width: W, height: H, data: new Uint8ClampedArray(W * H * 4) } }; };
+  const img = { width: 1000, height: 1300, data: new Uint8ClampedArray(1000 * 1300 * 4) };
+  const R = await PS.refinePage({ image: img, quad: frame, card, run });
+  {
+    ok(R.passes === 2 && calls.length === 2 && String(calls[1].only) === '1,3,5,7', 'refinePage: only the pockets still needing the person are read again');
+    ok(R.pockets.every((p) => p.status === 'ok'), 'refinePage: a better reading replaces the first');
+    ok(R.pockets[0].quad === frame && R.pockets[1].quad !== frame, 'refinePage: each pocket keeps the corners it was read on');
+    ok(near(R.quad[0][0], 145, 2), 'refinePage: the corrected corners');
+  }
+}
+
 console.log(`${n - bad}/${n} pagescan checks passed`);
 if (bad) process.exit(1);
