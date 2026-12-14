@@ -128,4 +128,4 @@ Dois bugs que só apareceram na execução nativa, ambos já corrigidos:
 | Links e passkeys no app | ❌ | Arquivos `.well-known` no site publicado (autorização), entitlements e chaves de assinatura. |
 | Push nativo | ❌ | FCM/APNs, secrets e mudanças no servidor (aprovação). |
 
-Os testes nativos rodaram em emulador e simulador, não em aparelho real. Auditoria de domínios e links: `docs/mobile-dominios.md`. Avaliação de PI para as lojas: `docs/mobile-pi-lojas.md`.
+Os testes nativos rodaram em emulador e simulador, não em aparelho real. Auditoria de código de 14/12 (o que mudou no site e o impacto no app): `docs/mobile-auditoria-2026-12.md`. Auditoria de domínios e links: `docs/mobile-dominios.md`. Avaliação de PI para as lojas: `docs/mobile-pi-lojas.md`.
