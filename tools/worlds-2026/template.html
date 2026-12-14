@@ -1,0 +1,789 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://raw.githubusercontent.com https://sorefaetiaebmjploanp.supabase.co; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b192c">
+<link rel="icon" href="../ink/icon-192.png">
+<link rel="apple-touch-icon" href="../ink/icon-192.png">
+<title>Mundial 2026 · Inkwell</title>
+<meta name="description" content="O Mundial de Disney Lorcana em português: fases, rodadas, classificação oficial e os 38 jogadores, com fonte e horário de cada dado.">
+<meta property="og:title" content="Inkwell Worlds 2026 — o Mundial de Lorcana em português">
+<meta property="og:description" content="Super Sealed, Core, Infinity, top 8 e final. Classificação oficial e jogadores, rodada a rodada.">
+<meta property="og:image" content="../ink/icon-512.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="../ui/tokens.css">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("inkwell-theme")==="noite"?"noite":"dia"}catch(e){document.documentElement.dataset.theme="dia"}</script>
+<style>
+/* Inkwell Worlds 2026 — usa os tokens do Inkwell (tema Dia padrão, Noite opcional). Classes próprias com prefixo w- */
+body{font-variant-numeric:tabular-nums}
+.w-page{max-width:var(--page-max);margin:0 auto;padding:var(--sp-4) var(--sp-4) calc(var(--sp-12) + env(safe-area-inset-bottom,0px));display:grid;gap:var(--sp-4)}
+.w-hero{position:relative;overflow:hidden;border-radius:var(--r-xl);padding:var(--sp-6) var(--sp-5) var(--sp-5);color:#fff;
+  background:radial-gradient(520px 260px at 100% 0%,rgba(236,192,97,.35),transparent 65%),radial-gradient(600px 320px at -10% 110%,rgba(167,126,224,.40),transparent 60%),linear-gradient(160deg,#13243d 0%,#1b1840 55%,#13102a 100%);
+  box-shadow:var(--e2);isolation:isolate}
+.w-hero::after{content:"";position:absolute;inset:auto -40px -60px auto;width:220px;height:220px;background:url(../ink/logo-coin.png) center/contain no-repeat;opacity:.13;transform:rotate(-12deg);z-index:-1}
+.w-eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:var(--fs-micro);font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#ecc061}
+.w-eyebrow img{width:20px;height:20px}
+.w-hero h1{font:800 clamp(1.75rem,6.4vw,3.25rem)/1.04 var(--display);letter-spacing:-.03em;margin:var(--sp-2) 0 var(--sp-2);text-wrap:balance}
+.w-hero h1 em{font-style:normal;background:linear-gradient(90deg,#f6db95,#ecc061 45%,#c9a8ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.w-hero .w-sub{color:#d5cff0;margin:0 0 var(--sp-4);max-width:52ch}
+.w-hero .w-ctas{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin-top:var(--sp-4)}
+.w-hero .btn:not(.primary){background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.22);color:#fff}
+.w-hero .btn:not(.primary):hover{background:rgba(255,255,255,.14)}
+.w-fresh{display:inline-flex;align-items:center;gap:8px;font-size:var(--fs-small);padding:6px 12px;border-radius:var(--r-pill);background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.14);color:#f5f1fb}
+.w-dot{width:9px;height:9px;border-radius:50%;background:#aaa3cc;flex:none}
+.w-dot.live{background:#ff5c6c;box-shadow:0 0 0 0 rgba(255,92,108,.6);animation:wp 1.6s infinite}.w-dot.ok{background:#6fd3a3}.w-dot.stale{background:#ecc061}.w-dot.err{background:#f38b8b}
+@keyframes wp{70%{box-shadow:0 0 0 8px rgba(255,92,108,0)}100%{box-shadow:0 0 0 0 rgba(255,92,108,0)}}
+.w-steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;position:relative}
+.w-step{position:relative;background:var(--surface-1);box-shadow:var(--e1);border-radius:var(--r-md);padding:10px 6px 9px;text-align:center;min-width:0;border-top:3px solid var(--line)}
+.w-step b{display:block;font:800 12px/1.2 var(--display);letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.w-step span{display:block;font-size:11px;color:var(--text-2);margin-top:2px}
+.w-step.cur{border-top-color:var(--accent);background:linear-gradient(180deg,var(--accent-soft),var(--surface-1) 70%)}
+.w-step.cur b{color:var(--accent-ink)}
+.w-step.cur::before{content:attr(data-lbl);position:absolute;top:-9px;left:50%;transform:translateX(-50%);font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;background:var(--accent);color:var(--on-accent);padding:1px 7px;border-radius:var(--r-pill)}
+.w-step.done{border-top-color:var(--win)}.w-step.done b{color:var(--win)}
+html[data-theme="dia"] .w-step.done b{color:#1c7a4f}
+@media (max-width:480px){.w-step b{font-size:10.5px;letter-spacing:0}.w-step span{font-size:10px}.w-step{padding:9px 3px 8px}}
+.w-tabs{position:sticky;top:var(--bar-h);z-index:30;display:flex;gap:6px;overflow-x:auto;padding:8px 0;margin:0 calc(-1 * var(--sp-4));padding-inline:var(--sp-4);background:var(--bg);scrollbar-width:none;border-bottom:1px solid var(--line-soft)}
+.w-tabs::-webkit-scrollbar{display:none}
+.w-tabs button{flex:none;border:1px solid var(--line);background:var(--surface-1);color:var(--text);border-radius:var(--r-pill);padding:0 16px;font:700 var(--fs-small) var(--font);min-height:40px;cursor:pointer}
+.w-tabs button[aria-selected=true]{background:var(--accent);color:var(--on-accent);border-color:var(--accent);box-shadow:var(--glow)}
+.w-champ{position:relative;overflow:hidden;border-radius:var(--r-xl);padding:var(--sp-5);color:#fff;margin-bottom:var(--sp-4);isolation:isolate;box-shadow:var(--e2);
+  background:radial-gradient(520px 300px at 85% -10%,rgba(246,219,149,.55),transparent 62%),radial-gradient(600px 320px at -10% 110%,rgba(167,126,224,.45),transparent 60%),linear-gradient(160deg,#2a1f08 0%,#1b1840 55%,#13102a 100%)}
+.w-champ[hidden]{display:none}
+.w-champ .w-eyebrow{color:#f6db95}
+.w-champ h2{font:800 clamp(1.9rem,7vw,3.4rem)/1.02 var(--display);letter-spacing:-.03em;margin:var(--sp-2) 0 var(--sp-1);text-wrap:balance}
+.w-champ h2 em{font-style:normal;background:linear-gradient(90deg,#fff3cf,#ecc061 50%,#f6db95);-webkit-background-clip:text;background-clip:text;color:transparent}
+.w-champ .who{color:#e8e2ff;margin:0 0 var(--sp-3)}
+.w-champ-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--sp-4)}
+.w-champ-photo{margin:0}.w-champ-photo img{display:block;width:100%;max-height:420px;object-fit:cover;border-radius:var(--r-lg);border:2px solid rgba(246,219,149,.6)}
+.w-champ-photo figcaption{font-size:var(--fs-micro);color:#cfc8ee;margin-top:4px}
+.w-champ-deck{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);border-radius:var(--r-lg);padding:var(--sp-3) var(--sp-4);color:#fff}
+.w-champ-deck .w-h3,.w-champ-deck .muted,.w-champ-deck .small{color:#e3ddfb}
+.w-champ-deck table.w-deck td{color:#fff;border-color:rgba(255,255,255,.12)}
+.w-champ .btn:not(.primary){background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.22);color:#fff}
+.w-champ .w-curve span,.w-champ .w-curve b{color:#f3efff}
+.w-champ-trophy{position:absolute;right:-30px;top:-30px;font-size:180px;opacity:.12;transform:rotate(12deg);z-index:-1;line-height:1}
+@media (min-width:860px){.w-champ-grid.has-photo{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}}
+.w-card{background:var(--surface-1);border-radius:var(--r-lg);box-shadow:var(--e1);padding:var(--sp-4);min-width:0}
+.w-h2{font:800 var(--fs-h2)/1.25 var(--display);letter-spacing:-.01em;margin:0 0 var(--sp-3);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.w-h2 .w-badge{font-family:var(--font)}
+.w-h3{font:700 var(--fs-h3) var(--font);margin:var(--sp-4) 0 var(--sp-1);display:flex;gap:8px;align-items:center}
+.muted{color:var(--text-2)}.small{font-size:var(--fs-small)}
+.w-seg{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:var(--sp-3);background:var(--field);padding:4px;border-radius:var(--r-md);border:1px solid var(--line)}
+.w-seg button{flex:1 1 auto;border:0;background:transparent;color:var(--text-2);border-radius:8px;padding:0 10px;font:700 var(--fs-small) var(--font);min-height:36px;cursor:pointer}
+.w-seg button[aria-pressed=true]{background:var(--surface-1);color:var(--text);box-shadow:var(--e1)}
+.w-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--sp-3)}
+@media (max-width:760px){.w-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.w-kpi{background:var(--surface-1);box-shadow:var(--e1);border-radius:var(--r-lg);padding:var(--sp-3) var(--sp-4)}
+.w-kpi .l{font-size:var(--fs-micro);font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text-2)}
+.w-kpi .v{font:800 var(--fs-stat)/1.1 var(--display);letter-spacing:-.02em;margin-top:4px;font-stretch:var(--stretch-num)}
+.w-kpi .s{font-size:var(--fs-micro);color:var(--text-2);margin-top:2px}
+.w-kpi .v a{color:var(--accent-ink);text-decoration:none}
+table{width:100%;border-collapse:collapse;font-size:var(--fs-body)}
+th,td{padding:9px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-size:var(--fs-micro);text-transform:uppercase;letter-spacing:.05em;color:var(--text-2);font-weight:700}
+tbody tr:hover{background:var(--hover-tint)}
+td.n,th.n{text-align:right;white-space:nowrap}
+td.rk{font:800 1rem var(--display);text-align:right;width:2.2em}
+tr.top8 td.rk{color:var(--accent-ink)}
+@media (max-width:480px){table{font-size:var(--fs-small)}th,td{padding:8px 4px}.tb2{display:none}}
+.w-scroll{overflow-x:auto}
+.w-input,select.w-input{width:100%;background:var(--field);border:1px solid var(--line-strong);color:var(--text);border-radius:var(--r-md);padding:10px 12px;font:16px var(--font);min-height:44px;margin-bottom:var(--sp-3)}
+.w-row{display:flex;gap:8px;flex-wrap:wrap}.w-row>*{flex:1 1 160px}
+.w-list{display:grid;gap:8px}
+.pl{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--surface-1);border:1px solid var(--line);border-radius:var(--r-md);padding:10px 12px;width:100%;color:var(--text);font:inherit;text-align:left;min-height:52px;cursor:pointer;transition:border-color var(--t-fast) var(--ease)}
+.pl:hover{border-color:var(--line-strong)}
+a.pl{text-decoration:none}
+.pl.flat{border:0;padding:0;background:none;min-height:36px}
+.pl .nm{font-weight:700;overflow-wrap:break-word;word-break:normal;min-width:0}
+.pl .w-rec{white-space:nowrap;flex:none}
+#view{display:grid;gap:var(--sp-4)}
+.w-av{width:36px;height:36px;border-radius:50%;flex:none;display:grid;place-items:center;font:800 14px var(--display);background:var(--surface-3);color:var(--accent-ink);border:2px solid var(--accent)}
+html[data-theme="dia"] .w-av{background:#13243d;color:#ecc061}
+.w-pl-main{display:flex;align-items:center;gap:10px;min-width:0}
+.w-badge{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:var(--r-pill);background:var(--surface-2);color:var(--text-2);border:1px solid var(--line);white-space:nowrap}
+.w-badge.g{color:var(--accent-ink);border-color:var(--accent);background:var(--accent-soft)}
+.w-badge.w{color:var(--win);background:var(--win-soft);border-color:transparent}
+html[data-theme="dia"] .w-badge.w{color:#1c7a4f}
+.w-badge.l{color:var(--loss);background:var(--loss-soft);border-color:transparent}
+.w-badge.live{color:#fff;background:#e0384c;border-color:transparent}
+.m{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.m:last-child{border-bottom:0}
+.m .p{min-width:0;overflow-wrap:anywhere}.m .p.r{text-align:right}.m .p.r .pl{justify-content:flex-end}.m .win{color:var(--win)}
+html[data-theme="dia"] .m .win{color:#1c7a4f}
+.m .sc{text-align:center;font:800 1rem var(--display);min-width:58px;padding:4px 8px;border-radius:8px;background:var(--field)}
+.w-inks{display:inline-flex;gap:1px;vertical-align:middle}.w-inks i{width:18px;height:18px;display:inline-block;background-position:center;background-size:contain;background-repeat:no-repeat}
+.w-ink-amber{background-image:url(../ink/amber.svg)}.w-ink-amethyst{background-image:url(../ink/amethyst.svg)}.w-ink-emerald{background-image:url(../ink/emerald.svg)}.w-ink-ruby{background-image:url(../ink/ruby.svg)}.w-ink-sapphire{background-image:url(../ink/sapphire.svg)}.w-ink-steel{background-image:url(../ink/steel.svg)}
+.w-empty{padding:var(--sp-5) var(--sp-4);text-align:center;color:var(--text-2);border:1px dashed var(--line-strong);border-radius:var(--r-md);background:var(--field)}
+.w-warn{border-left:3px solid var(--accent);padding:10px 12px;background:var(--accent-soft);border-radius:0 var(--r-md) var(--r-md) 0;font-size:var(--fs-small);margin:0 0 var(--sp-3)}
+dialog{background:var(--surface-1);color:var(--text);border:1px solid var(--line-strong);border-radius:var(--r-xl);padding:0;width:min(640px,96vw);max-height:88dvh;box-shadow:var(--e3)}
+dialog::backdrop{background:var(--scrim)}
+dialog .hd{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:var(--sp-4);border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--surface-1);z-index:1}
+dialog .bd{padding:var(--sp-4);display:grid;gap:var(--sp-4)}
+#dlgT{font:800 1.375rem/1.15 var(--display);margin:2px 0 0;overflow-wrap:anywhere}
+.x{background:var(--surface-2);border:1px solid var(--line);color:var(--text);border-radius:var(--r-md);min-width:44px;min-height:44px;font-size:20px;cursor:pointer}
+dl.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0;font-size:var(--fs-body)}dl.kv dt{color:var(--text-2)}dl.kv dd{margin:0}
+.w-bars{display:grid;gap:6px;margin-bottom:var(--sp-3)}
+.w-bar{display:grid;grid-template-columns:minmax(0,9.5em) 1fr 2em 3em;gap:8px;align-items:center;background:none;border:1px solid transparent;border-radius:8px;padding:4px 6px;color:var(--text);font:600 var(--fs-small) var(--font);text-align:left;cursor:pointer;min-height:36px}
+.w-bar:hover{background:var(--hover-tint)}.w-bar[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft)}
+.w-bar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.w-bar i{display:block;height:10px;border-radius:999px;background:linear-gradient(90deg,var(--accent),#c9a8ff)}
+.w-bar b{text-align:right}.w-bar em{font-style:normal;color:var(--text-2);text-align:right}
+.w-curve{display:grid;grid-template-columns:repeat(9,1fr);gap:4px;align-items:end;height:96px;padding:6px 0 0}
+.w-curve div{display:grid;justify-items:center;align-content:end;gap:2px;font-size:11px;color:var(--text-2)}
+.w-curve i{display:block;width:70%;min-height:2px;border-radius:4px 4px 0 0;background:var(--accent)}
+.w-curve b{font-size:11px;color:var(--text);order:-1}
+table.w-deck td{padding:5px 4px}
+.w-cost{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;font:800 11px var(--display);background:var(--surface-3);color:var(--text);vertical-align:middle}
+html[data-theme="dia"] .w-cost{background:#13243d;color:#fff}
+.linkbtn{background:none;border:0;padding:0;color:var(--accent-ink);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
+/* chamadas para o Inkwell */
+.w-promo{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--sp-3)}
+@media (max-width:760px){.w-promo{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.w-promo a{display:grid;gap:6px;align-content:start;padding:var(--sp-4);border-radius:var(--r-lg);background:var(--surface-1);box-shadow:var(--e1);color:var(--text);text-decoration:none;border:1px solid transparent;transition:border-color var(--t-fast) var(--ease),transform var(--t-fast) var(--ease)}
+.w-promo a:hover{border-color:var(--accent);transform:translateY(-2px)}
+.w-promo .ic{width:28px;height:28px;color:var(--accent-ink)}
+.w-promo b{font:800 1rem/1.2 var(--display)}
+.w-promo span{font-size:var(--fs-small);color:var(--text-2)}
+.w-promo em{font-style:normal;font-size:var(--fs-small);font-weight:700;color:var(--accent-ink)}
+.w-cta{display:flex;flex-wrap:wrap;gap:var(--sp-3);align-items:center;justify-content:space-between;padding:var(--sp-4) var(--sp-5);border-radius:var(--r-lg);
+  background:linear-gradient(120deg,#13243d,#2a2552);color:#fff;box-shadow:var(--e2)}
+.w-cta p{margin:0;color:#d5cff0;font-size:var(--fs-small)}.w-cta strong{display:block;font:800 1.125rem var(--display);color:#fff}
+.w-cta-inline{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:var(--sp-3);padding-top:var(--sp-3);border-top:1px solid var(--line)}
+.w-cta-inline p{margin:0;font-size:var(--fs-small);color:var(--text-2)}
+footer.w-foot{display:grid;gap:6px;justify-items:center;text-align:center;font-size:var(--fs-micro);color:var(--text-2);padding-top:var(--sp-4)}
+footer.w-foot img{width:28px;height:28px}
+footer.w-foot b{font:800 var(--fs-small) var(--display);color:var(--text)}
+@media (max-width:480px){.w-hero{padding:var(--sp-5) var(--sp-4) var(--sp-4)}.w-hero .w-sub{font-size:var(--fs-small);margin-bottom:var(--sp-3)}
+  .w-hero .w-ctas{flex-wrap:nowrap}.w-hero .w-ctas .btn{flex:1 1 0;min-height:44px;padding:0 10px;font-size:var(--fs-small)}.w-fresh{font-size:var(--fs-micro)}}
+@media (prefers-reduced-motion:reduce){.w-dot.live{animation:none}.w-promo a{transition:none}}
+[hidden]{display:none!important}
+:focus-visible{outline:none;box-shadow:var(--focus)}
+.w-err{color:var(--danger,#b3261e)}
+</style>
+</head>
+<body>
+<header class="appbar"><div class="appbar-in">
+  <a class="brand" href="../"><img src="../ink/logo-coin.png" alt="" width="32" height="32">Inkwell</a>
+  <div class="end">
+    <button type="button" class="btn ghost icon" id="wTheme" aria-label="Alternar tema claro/escuro"><i class="ic i-moon"></i></button>
+    <a class="btn small primary" href="../comecar/">Começar meu Inkwell</a>
+  </div>
+</div></header>
+<div class="w-page">
+<section class="w-champ" id="champ" aria-labelledby="champT" hidden></section>
+<section class="w-hero" aria-labelledby="wT">
+  <div class="w-eyebrow"><img src="../ink/logo-coin.png" alt="">Inkwell Worlds 2026</div>
+  <h1 id="wT">O <em>Mundial</em> de Disney Lorcana, em português</h1>
+  <p class="w-sub" id="where"></p>
+  <div class="w-fresh" id="fresh" role="status" aria-live="polite"></div>
+  <div class="w-ctas">
+    <a class="btn primary" id="wStream" href="https://www.twitch.tv/disneylorcana" target="_blank" rel="noopener"><i class="ic i-external"></i>Assistir na Twitch</a>
+    <a class="btn" href="#class">Classificação oficial</a>
+  </div>
+</section>
+
+<div class="w-steps" id="steps" aria-label="Fases do Mundial"></div>
+
+<nav class="w-tabs" role="tablist" aria-label="Seções">
+  <button role="tab" data-t="agora" aria-selected="true">Agora</button>
+  <button role="tab" data-t="class">Classificação</button>
+  <button role="tab" data-t="conf">Confrontos</button>
+  <button role="tab" data-t="jog">Jogadores</button>
+  <button role="tab" data-t="decks">Decks</button>
+  <button role="tab" data-t="br">Brasil</button>
+  <button role="tab" data-t="fan">Fantasy</button>
+  <button role="tab" data-t="fontes">Fontes</button>
+</nav>
+
+<main id="view"></main>
+
+<section class="w-cta" aria-label="Inkwell">
+  <div><strong>Do Mundial para a sua mesa</strong><p>Coleção, decks, preços em reais e contador de lore. Grátis, feito por ilumineers.</p></div>
+  <a class="btn primary" href="../comecar/">Começar meu Inkwell</a>
+</section>
+
+<footer class="w-foot">
+  <img src="../ink/logo-coin.png" alt="">
+  <b>Inkwell — de ilumineers para ilumineers</b>
+  <span>Projeto de fãs, sem vínculo com a Disney ou a Ravensburger. Dados do Play Hub usados só como referência; não alimentam treinamento de IA.</span>
+</footer>
+</div>
+
+<dialog id="dlg" aria-labelledby="dlgT"><div class="hd"><div><div class="small muted" id="dlgS"></div><h2 id="dlgT"></h2></div><button class="x" id="dlgX" aria-label="Fechar">×</button></div><div class="bd" id="dlgB"></div></dialog>
+
+<script>/*@CLOUD@*/</script>
+<script>
+"use strict";
+const EMBED = __DATA__;
+const DATA_URL = "https://raw.githubusercontent.com/luiscredie/inkwell/worlds-data/worlds-2026.json";
+let D = EMBED, TAB = (location.hash || "#agora").slice(1), SUB = {class: "oficial", conf: null};
+const LIVE_MAX_MIN = 12, STALE_MIN = 30;
+const BRT = "America/Sao_Paulo", HST = "Pacific/Honolulu";
+const COUNTRY = {NL:"Holanda",US:"Estados Unidos",CL:"Chile",IT:"Itália",FR:"França",PL:"Polônia",AT:"Áustria",JP:"Japão",CA:"Canadá",DE:"Alemanha",CN:"China",PH:"Filipinas",BR:"Brasil",AU:"Austrália",GB:"Reino Unido"};
+const flag = c => c && c.length === 2 ? String.fromCodePoint(...[...c.toUpperCase()].map(ch => 0x1F1E6 + ch.charCodeAt(0) - 65)) : "";
+const countryTxt = p => p.country ? `${flag(p.country)} ${COUNTRY[p.country] || p.country}` : "País desconhecido";
+const countryBadge = p => !p.country ? "" : p.country_status === "comunidade" ? '<span class="w-badge">indicação da comunidade</span>' : '<span class="w-badge w">confirmado</span>';
+const INK = {amber:"Âmbar",amethyst:"Ametista",emerald:"Esmeralda",ruby:"Rubi",sapphire:"Safira",steel:"Aço"};
+const TB = {opponent_match_win_percentage:"OMW% (partidas dos adversários)",game_win_percentage:"GW% (games)",opponent_game_win_percentage:"OGW% (games dos adversários)"};
+const FMT = {super_sealed:"Super Sealed",core:"Core",infinity:"Infinity"};
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmtT = (iso, tz, opt) => iso ? new Intl.DateTimeFormat("pt-BR", Object.assign({timeZone: tz}, opt || {day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})).format(new Date(iso)) : "—";
+const minsAgo = iso => iso ? Math.round((Date.now() - new Date(iso)) / 60000) : null;
+const INKS_OK = new Set(Object.keys(INK));
+const inks = a => a && a.length ? `<span class="w-inks" role="img" aria-label="${esc(a.map(k => INK[k] || k).join(" / "))}">${a.filter(k => INKS_OK.has(k)).map(k => `<i class="w-ink-${k}"></i>`).join("")}</span>` : "";
+
+function initials(n){ const w = String(n || "?").replace(/^\[[^\]]*\]\s*/, "").replace(/[^\p{L}\p{N} ]/gu, " ").trim().split(/\s+/); return ((w[0] || "?")[0] + (w[1] ? w[1][0] : "")).toUpperCase(); }
+function players(){ return D.players || []; }
+function pById(id){ return players().find(p => p.id === id); }
+function phases(){ return (D.tournament && D.tournament.phases) || []; }
+function phaseOf(order){ return phases().find(p => p.order === order); }
+function liveRound(){ if (finished()) return null; for (const ph of phases()) for (const r of ph.rounds) if (r.status === "IN_PROGRESS") return {ph, r}; return null; }
+function started(){ const s = D.tournament && D.tournament.start; return !!s && Date.now() >= new Date(s); }
+// The Worlds is over once the final has a champion from the Play Hub, even if the event's own status never closes.
+function finished(){ const c = championInfo(); return !!(c && !c.reported) || (D.tournament || {}).status === "complete" && phases().every(p => p.status === "COMPLETE"); }
+function currentStage(){
+  if (finished()) return 0;
+  const lr = liveRound(); if (lr) return lr.ph.order;
+  const ps = phases(); const up = ps.find(p => p.status !== "COMPLETE");
+  if (!up) return 5;
+  return up.order;
+}
+function officialStandings(){
+  const s = D.standings_snapshots || []; if (!s.length) return null;
+  return s.reduce((a, b) => (b.phase > a.phase || (b.phase === a.phase && (b.round > a.round || (b.round === a.round && b.fetched_at > a.fetched_at)))) ? b : a);
+}
+function matchesOf(pid){ return (D.matches || []).filter(m => m.players.some(p => p.id === pid)); }
+function statusTxt(m){ return m.status === "COMPLETE" ? "Finalizada" : m.status === "IN_PROGRESS" ? "Em andamento" : "Prevista"; }
+
+function freshness(){
+  const h = D.health || {}, ok = h.last_success_at, m = minsAgo(ok), lr = liveRound();
+  let cls = "ok", txt;
+  if (!ok) { cls = "err"; txt = "Ainda sem coleta bem-sucedida."; }
+  else if (h.ok === false && m > STALE_MIN) { cls = "err"; txt = `Coletor com falha — último dado bom há ${m} min (${fmtT(ok, BRT, {hour:"2-digit",minute:"2-digit"})} de Brasília).`; }
+  else if (lr && m <= LIVE_MAX_MIN) { cls = "live"; txt = `Ao vivo · atualizado há ${m} min`; }
+  else if (m > STALE_MIN) { cls = "stale"; txt = `Atualizado em ${fmtT(ok, BRT, {day:"2-digit",month:"2-digit"})} às ${fmtT(ok, BRT, {hour:"2-digit",minute:"2-digit"})} de Brasília (há ${m < 120 ? m + " min" : Math.round(m / 60) + " h"})` + (lr ? " — dados possivelmente desatualizados" : ""); }
+  else txt = `Atualizado às ${fmtT(ok, BRT, {hour:"2-digit",minute:"2-digit"})} de Brasília`;
+  if (finished() && cls !== "err") { cls = "ok"; txt = `Mundial encerrado · resultado oficial do Play Hub`; }
+  return `<span class="w-dot ${cls}"></span><span>${esc(txt)}</span>`;
+}
+
+function header(){
+  const t = D.tournament || {};
+  if (t.stream) document.getElementById("wStream").href = t.stream;
+  document.getElementById("where").textContent = `Aulani, Havaí · 4 a 6 de dezembro · ${players().length || t.players || "—"} jogadores convidados. ${finished() ? "Encerrado: veja o campeão, a classificação final e todos os confrontos." : "Super Sealed, Core, Infinity, top 8 e final, rodada a rodada."}`;
+  document.getElementById("fresh").innerHTML = freshness();
+  const cur = currentStage();
+  const items = [...phases().filter(p => p.order <= 4).map(p => ({o: p.order, n: p.short || p.label, s: p.round_type === "SWISS" ? `${p.rounds_planned} rodadas · BO${p.best_of}` : `Eliminatória · BO${p.best_of}`, st: p.status})),
+    {o: 5, n: "Final", s: "3 confrontos BO3", st: phaseOf(5)?.status || (finished() ? "COMPLETE" : "UPCOMING")}];
+  document.getElementById("steps").innerHTML = items.map(i => `<div class="w-step ${i.o === cur ? "cur" : i.st === "COMPLETE" ? "done" : ""}" ${i.o === cur ? `aria-current="step" data-lbl="${liveRound() ? "agora" : started() ? "a seguir" : "começa"}"` : ""}><b>${esc(i.n)}</b><span>${esc(i.s)}</span></div>`).join("");
+}
+
+// ------------------------------------------------------------------ chamadas para o Inkwell
+const PROMO = `<section aria-labelledby="wPromo"><h2 class="w-h2" id="wPromo">Do Mundial para o seu jogo</h2><div class="w-promo">
+  <a href="../meta/"><i class="ic i-chart"></i><b>Meta competitivo</b><span>Os decks que estão vencendo, com fonte e tamanho da amostra.</span><em>Ver o meta →</em></a>
+  <a href="../decks/"><i class="ic i-decks"></i><b>Monte seu deck</b><span>Veja o que falta na sua coleção e quanto custa em reais.</span><em>Abrir Decks →</em></a>
+  <a href="../counter/"><i class="ic i-counter"></i><b>Contador de lore</b><span>Funciona offline no celular e guarda suas partidas.</span><em>Abrir o Contador →</em></a>
+  <a href="../eventos/"><i class="ic i-calendar"></i><b>Torneios perto de você</b><span>Os eventos do Play Hub na sua região, num calendário.</span><em>Ver eventos →</em></a>
+</div></section>`;
+const ctaInline = (txt, href, label) => `<div class="w-cta-inline"><p>${txt}</p><a class="btn small primary" href="${href}">${label}</a></div>`;
+
+// ------------------------------------------------------------------ Agora
+function vAgora(){
+  const t = D.tournament || {}, lr = liveRound(), st = officialStandings();
+  const start = t.start;
+  const started = start && Date.now() >= new Date(start);
+  let now;
+  if (lr) now = `<div class="w-kpi"><div class="l">Agora</div><div class="v">${esc(lr.ph.short)} · R${lr.r.number}</div><div class="s">Rodada em andamento (rodada ${lr.r.number} de ${t.swiss_rounds || 11} no suíço)</div></div>`;
+  else if (!started) now = `<div class="w-kpi"><div class="l">Início</div><div class="v">${fmtT(start, BRT, {hour:"2-digit",minute:"2-digit"})}</div><div class="s">${fmtT(start, BRT, {weekday:"short",day:"2-digit",month:"2-digit"})} em Brasília · ${fmtT(start, HST, {hour:"2-digit",minute:"2-digit"})} no Havaí</div></div>`;
+  else if (finished()) { const c = championInfo(); now = `<div class="w-kpi"><div class="l">Encerrado</div><div class="v">🏆 ${esc(pname(c.id))}</div><div class="s">Campeão mundial${c.score ? ` · final por ${c.score.join(" a ")}` : ""}</div></div>`; }
+  else now = `<div class="w-kpi"><div class="l">Agora</div><div class="v">Sem rodada ativa</div><div class="s">Entre rodadas ou fase ainda não aberta no Play Hub</div></div>`;
+  const done = phases().filter(p => p.round_type === "SWISS").flatMap(p => p.rounds.filter(r => r.status === "COMPLETE" && r.type !== "DECKBUILDING")).length;
+  let html = `<div class="w-kpis">${now}
+    <div class="w-kpi"><div class="l">Rodadas suíças</div><div class="v">${done}/${finished() ? done : (t.swiss_rounds || 11)}</div><div class="s">3 Sealed · 4 Core · 4 Infinity</div></div>
+    <div class="w-kpi"><div class="l">Jogadores</div><div class="v">${players().length}</div><div class="s">${new Set(players().map(p => p.country).filter(Boolean)).size} países · roster oficial do Play Hub</div></div>
+    <div class="w-kpi"><div class="l">Transmissão</div><div class="v"><a href="${esc(t.stream)}" target="_blank" rel="noopener">Twitch</a></div><div class="s">canal oficial Disney Lorcana</div></div></div>`;
+  // Rodada em andamento / últimos resultados
+  const ms = (D.matches || []);
+  const focus = lr ? ms.filter(m => m.phase === lr.ph.order && m.round === lr.r.number) : [];
+  if (!lr && finished()) {
+    const cut = ms.filter(m => m.phase >= 4).sort((a, b) => b.phase - a.phase || b.round - a.round || a.table - b.table);
+    const label = (m) => m.phase >= 5 ? "Final" : m.round === Math.max(...cut.filter(x => x.phase === 4).map(x => x.round)) ? "Semifinais" : "Quartas de final";
+    const groups = []; for (const m of cut) { const l = label(m); let g = groups.find(x => x.l === l); if (!g) groups.push(g = {l, ms: []}); g.ms.push(m); }
+    html += `<section class="w-card"><h2 class="w-h2">Top 8: resultados</h2>${groups.map(g => `<h3 class="w-h3">${g.l}</h3>${g.ms.map(mRow).join("")}`).join("")}</section>`;
+  } else html += `<section class="w-card"><h2 class="w-h2">${lr ? `Mesas da rodada ${lr.r.number} — ${esc(lr.ph.label)}` : "Rodada em andamento"}</h2>${focus.length ? focus.map(mRow).join("") : `<div class="w-empty">${lr ? "Pareamentos ainda não publicados." : "Nenhuma rodada em andamento no Play Hub."}</div>`}</section>`;
+  html += `<section class="w-card"><h2 class="w-h2">Classificação oficial ${st ? (finished() ? "· final" : `· após ${esc(phaseOf(st.phase)?.short || phaseOf(st.phase)?.label || "")} R${st.round}`) : ""}</h2>${st ? standingsTable(st.rows.slice(0, 8)) + `<p class="small"><a href="#class">Ver as ${st.rows.length} posições →</a></p>` : `<div class="w-empty">Ainda não publicada. A classificação aparece quando o Play Hub fechar a primeira rodada.</div>`}</section>`;
+  html += scheduleCard();
+  html += guideCard();
+  html += PROMO;
+  return html;
+}
+function guideCard(){
+  const t = D.tournament || {}, pz = t.prizes, w = t.watch || [];
+  let h = "";
+  if (w.length) h += `<section class="w-card"><h2 class="w-h2">Onde assistir</h2><div class="w-list">${w.map(x => `<a class="pl" href="${esc(x.url)}" target="_blank" rel="noopener"><span><span class="nm">${esc(x.name)}</span><br><span class="small muted">${esc(x.url.replace(/^https:\/\/(www\.)?/, ""))}</span>${x.when ? `<br><span class="small">${esc(x.when)}</span>` : ""}</span><span class="w-badge ${x.type === "oficial" ? "g" : ""}">${esc(x.type)}</span></a>`).join("")}</div></section>`;
+  if (pz) h += `<section class="w-card"><h2 class="w-h2">O que está em jogo</h2><table>${pz.tiers.map(([k, v]) => `<tr><td><b>${esc(k)}</b></td><td>${esc(v)}</td></tr>`).join("")}</table><p class="small muted">${esc(pz.note || "")} Fonte: <a href="${esc(pz.source_url)}" target="_blank" rel="noopener">Lorcana Player</a> (secundária).</p></section>`;
+  h += `<section class="w-card"><h2 class="w-h2">Os três formatos</h2><dl class="kv"><dt>Super Sealed</dt><dd>18 boosters (6 Wilds Unknown, 6 Attack of the Vine!, 6 Hyperia City), deck de 50+ cartas, até 3 tintas</dd><dt>Core</dt><dd>Coleções 9 a 14, 60+ cartas, até 2 tintas</dd><dt>Infinity</dt><dd>Coleções 1 a 14, 60+ cartas, até 2 tintas</dd><dt>Final</dt><dd>Melhor de 3 confrontos, um por formato, cada um BO3; o Infinity só se estiver 1 a 1</dd></dl></section>`;
+  return h;
+}
+function scheduleCard(){
+  const t = D.tournament || {}, s = t.start;
+  const rows = (t.schedule || []).map(d => `<tr><td>Dia ${d.day}<div class="small muted">${esc(d.date.split("-").reverse().slice(0,2).join("/"))} (Havaí)</div></td><td>${d.stages.map(esc).join("<br>")}</td></tr>`).join("");
+  return `<section class="w-card"><h2 class="w-h2">Programação</h2><p class="small muted">Dia 1 começa às ${fmtT(s, HST, {hour:"2-digit",minute:"2-digit"})} no Havaí = ${fmtT(s, BRT, {hour:"2-digit",minute:"2-digit"})} em Brasília (Brasília está 13 h à frente). Os horários dos dias 2 e 3 ainda não foram publicados no Play Hub.</p><table>${rows}</table></section>`;
+}
+
+// ------------------------------------------------------------------ Classificação
+function standingsTable(rows, q){
+  q = (q || "").toLowerCase();
+  const r = rows.filter(x => !q || (x.nickname || "").toLowerCase().includes(q) || (pById(x.id)?.historical_name || "").toLowerCase().includes(q));
+  if (!r.length) return `<div class="w-empty">Nenhum jogador encontrado.</div>`;
+  const pct = v => v == null ? "—" : (v * 100).toFixed(1);
+  return `<div class="w-scroll"><table><thead><tr><th class="n">#</th><th>Jogador</th><th class="n">V-D-E</th><th class="n">Pts</th><th class="n" title="Aproveitamento dos adversários">OMW%</th><th class="n tb2" title="Aproveitamento em games">GW%</th><th class="n tb2" title="Games dos adversários">OGW%</th></tr></thead><tbody>${
+    r.map(x => `<tr class="${x.rank && x.rank <= 8 ? "top8" : ""}"><td class="rk">${x.rank ?? "—"}</td><td><button class="pl flat" data-p="${x.id}"><span class="nm">${esc(x.nickname)}</span>${x.status === "DROPPED" ? ' <span class="w-badge l">saiu</span>' : ""}</button></td><td class="n">${x.w}-${x.l}-${x.d}</td><td class="n"><b>${x.points ?? "—"}</b></td><td class="n">${pct(x.tiebreakers?.opponent_match_win_percentage)}</td><td class="n tb2">${pct(x.tiebreakers?.game_win_percentage)}</td><td class="n tb2">${pct(x.tiebreakers?.opponent_game_win_percentage)}</td></tr>`).join("")}</tbody></table></div>`;
+}
+function phaseTable(order, q){
+  const recs = D.phase_records || {}, ph = phaseOf(order);
+  q = (q || "").toLowerCase();
+  const rows = players().map(p => ({p, r: (recs[p.id] || {})[order]})).filter(x => x.r && (!q || x.p.nickname.toLowerCase().includes(q)));
+  if (!rows.length) return `<div class="w-empty">${esc(ph?.label || "Fase")}: nenhuma partida concluída ainda.</div>`;
+  rows.sort((a, b) => b.r.w - a.r.w || a.r.l - b.r.l || (b.r.gw - b.r.gl) - (a.r.gw - a.r.gl));
+  return `<p class="w-warn">Resultado <b>só nesta fase</b>, em partidas. Não é classificação oficial: a ordem oficial considera pontos acumulados e desempates do Play Hub.</p><div class="w-scroll"><table><thead><tr><th>Jogador</th><th class="n">V-D-E</th><th class="n">Games</th></tr></thead><tbody>${rows.map(x => `<tr><td><button class="pl flat" data-p="${x.p.id}"><span class="nm">${esc(x.p.nickname)}</span></button></td><td class="n">${x.r.w}-${x.r.l}-${x.r.d}${x.r.byes ? ` <span class="w-badge">${x.r.byes} bye</span>` : ""}</td><td class="n">${x.r.gw}-${x.r.gl}</td></tr>`).join("")}</tbody></table></div>`;
+}
+function vClass(){
+  const st = officialStandings();
+  const segs = [["oficial", "Oficial acumulada"], ["1", "Super Sealed"], ["2", "Core"], ["3", "Infinity"]];
+  let body = SUB.class === "oficial"
+    ? (st ? `<p class="small muted">Classificação oficial do Play Hub após ${esc(phaseOf(st.phase)?.label || "")}, rodada ${st.round}, coletada às ${fmtT(st.fetched_at, BRT)} (Brasília). Desempates, nesta ordem: ${(D.tournament?.tiebreakers || []).map(k => esc(TB[k] || k)).join(" → ") || "não publicados"}.</p>` + standingsTable(st.rows, SUB.q) : `<div class="w-empty">A classificação oficial ainda não foi publicada pelo Play Hub.</div>`)
+    : phaseTable(+SUB.class, SUB.q);
+  return `<section class="w-card"><div class="w-seg" role="group" aria-label="Recorte">${segs.map(([k, l]) => `<button data-sub="${k}" aria-pressed="${SUB.class === k}">${l}</button>`).join("")}</div><input class="w-input" type="search" id="q" placeholder="Buscar jogador" value="${esc(SUB.q || "")}" aria-label="Buscar jogador">${body}${ctaInline("Registre suas partidas e veja seu próprio aproveitamento por matchup.", "../counter/", "Abrir o Contador")}</section>`;
+}
+
+// ------------------------------------------------------------------ Confrontos
+function mRow(m){
+  const [a, b] = m.players, sc = m.bye ? "bye" : m.status !== "COMPLETE" ? (m.status === "IN_PROGRESS" ? '<span class="w-badge live">jogando</span>' : '<span class="w-badge">prevista</span>') : m.draw ? "E" : m.score ? (m.winner === a?.id ? `${m.score[0]}-${m.score[1]}` : `${m.score[1]}-${m.score[0]}`) : (m.winner === a?.id ? "V-D" : "D-V");
+  const nm = (p, r) => p ? `<button class="pl flat" data-p="${p.id}"><span class="nm ${m.status === "COMPLETE" && m.winner === p.id && !m.bye ? "win" : ""}">${r ? inks(p.inks) + " " : ""}${esc(p.nickname)}${r ? "" : " " + inks(p.inks)}</span></button>` : "";
+  return `<div class="m" aria-label="${esc(statusTxt(m))}"><div class="p">${m.table ? `<span class="small muted">Mesa ${m.table}</span><br>` : ""}${nm(a)}</div><div class="sc">${sc}</div><div class="p r">${m.bye ? '<span class="muted small">sem adversário</span>' : nm(b, true)}</div></div>`;
+}
+function vConf(){
+  const ps = phases();
+  const avail = ps.filter(p => p.rounds.some(r => r.type !== "DECKBUILDING"));
+  let html = "";
+  for (const ph of ps) {
+    if (ph.order > 4) continue;
+    const rs = ph.rounds.filter(r => r.type !== "DECKBUILDING");
+    const bo = `BO${ph.best_of}` + (ph.best_of_conflict ? ` <span class="w-badge g" title="O Play Hub registra BO${ph.best_of_api}">Play Hub: BO${ph.best_of_api}</span>` : "");
+    html += `<section class="w-card"><h2 class="w-h2">${esc(ph.label)} · ${bo}</h2>`;
+    if (!rs.length) html += `<div class="w-empty">Rodadas ainda não abertas no Play Hub (${ph.rounds_planned ?? "?"} ${ph.round_type === "SWISS" ? "rodadas suíças" : "rodadas"} previstas).</div>`;
+    for (const r of [...rs].reverse()) {
+      const ms = (D.matches || []).filter(m => m.phase === ph.order && m.round === r.number);
+      html += `<h3 class="w-h3">Rodada ${r.number} <span class="w-badge ${r.status === "IN_PROGRESS" ? "live" : r.status === "COMPLETE" ? "w" : ""}">${r.status === "IN_PROGRESS" ? "em andamento" : r.status === "COMPLETE" ? "finalizada" : "prevista"}</span></h3>${ms.length ? ms.map(mRow).join("") : '<div class="w-empty">Pareamentos não publicados.</div>'}`;
+    }
+    html += `</section>`;
+  }
+  const f = D.tournament?.final || {};
+  html += `<section class="w-card"><h2 class="w-h2">Grande final · domingo</h2><p class="small muted">Melhor de três confrontos, cada um BO3, um por formato. ${esc(f.status || "")}.</p><table>${(f.plan || []).map(g => `<tr><td>Confronto ${g.game}</td><td>${esc(g.label)} · BO${g.best_of}${g.conditional ? ' <span class="w-badge">se necessário</span>' : ""}</td><td class="n muted">—</td></tr>`).join("")}</table></section>`;
+  return html;
+}
+
+// ------------------------------------------------------------------ Jogadores
+function vJog(){
+  const regs = [...new Set(players().map(p => p.qualification?.region || "Não levantada"))].sort();
+  const q = (SUB.jq || "").toLowerCase(), rf = SUB.jr || "";
+  const st = officialStandings(), rank = st ? Object.fromEntries(st.rows.map(r => [r.id, r])) : {};
+  const list = players().filter(p => (!q || (p.nickname + " " + (p.historical_name || "") + " " + (p.short_name || "")).toLowerCase().includes(q)) && (!rf || (p.qualification?.region || "Não levantada") === rf) && (!SUB.jc || (SUB.jc === "?" ? !p.country : p.country === SUB.jc)));
+  return `<section class="w-card"><div class="w-row"><input class="w-input" type="search" id="jq" placeholder="Buscar por nick ou nome" value="${esc(SUB.jq || "")}" aria-label="Buscar jogador"><select class="w-input" id="jr" aria-label="Filtrar por região da vaga"><option value="">Todas as regiões de vaga</option>${regs.map(r => `<option ${r === rf ? "selected" : ""}>${esc(r)}</option>`).join("")}</select><select class="w-input" id="jc" aria-label="Filtrar por país"><option value="">Todos os países</option>${[...new Set(players().map(p => p.country).filter(Boolean))].sort((a, b) => (COUNTRY[a] || a).localeCompare(COUNTRY[b] || b)).map(c => `<option value="${c}" ${c === (SUB.jc || "") ? "selected" : ""}>${esc(flag(c) + " " + (COUNTRY[c] || c))}</option>`).join("")}<option value="?" ${SUB.jc === "?" ? "selected" : ""}>País desconhecido</option></select></div>
+  <p class="small muted">${list.length} de ${players().length}. País <span class="w-badge w">confirmado</span> = declaração explícita em fonte (recap oficial, imprensa, perfil); <span class="w-badge">indicação da comunidade</span> = bandeira em guia de criadores. Região é a da vaga, não a nacionalidade.</p>
+  <div class="w-list">${list.map(p => { const r = rank[p.id]; return `<button class="pl" data-p="${p.id}"><span class="w-pl-main"><span class="w-av" aria-hidden="true">${esc(initials(p.nickname))}</span><span><span class="nm">${esc(p.nickname)}</span><br><span class="small muted">${p.country ? esc(flag(p.country)) + " " : ""}${esc(p.historical_name || p.community_name?.name || p.short_name)}${p.match === "provável" ? " · identificação provável" : ""} · ${esc(p.qualification?.region || "vaga não levantada")}</span></span></span><span class="w-rec">${r ? `<b>#${r.rank}</b> <span class="small muted">${r.w}-${r.l}-${r.d}</span>` : `<span class="small">${esc(countryTxt(p))}</span>`}</span></button>`; }).join("")}</div></section>`;
+}
+function openPlayer(id){
+  const p = pById(id); if (!p) return;
+  const st = officialStandings(), r = st?.rows.find(x => x.id === id), recs = (D.phase_records || {})[id] || {};
+  const ms = matchesOf(id).sort((a, b) => a.phase - b.phase || a.round - b.round);
+  document.getElementById("dlgS").textContent = p.short_name || "";
+  document.getElementById("dlgT").textContent = p.nickname;
+  const q = p.qualification;
+  document.getElementById("dlgB").innerHTML = `
+   <dl class="kv"><dt>Nome (fonte)</dt><dd>${esc(p.historical_name || "não identificado na lista de classificados")}${p.match ? ` <span class="w-badge ${p.match === "confirmado" ? "w" : "g"}">${esc(p.match)}</span>` : ""}</dd>
+   ${p.community_name ? `<dt>Nome (comunidade)</dt><dd>${esc(p.community_name.name)}${p.community_name.conflict ? ` <span class="w-badge g">divergente</span><div class="small muted">${esc(p.community_name.conflict)}</div>` : ""}</dd>` : ""}
+   <dt>País</dt><dd>${p.country ? `${esc(countryTxt(p))} ${countryBadge(p)}<div class="small muted">${esc(p.country_info?.evidence || "")}${p.country_info?.conflict ? `<br>Divergência: ${esc(p.country_info.conflict)}` : ""}${p.country_info?.source_url ? ` · <a href="${esc(p.country_info.source_url)}" target="_blank" rel="noopener">fonte</a>` : ""}</div>` : "Desconhecido"}</dd>
+   <dt>Vaga</dt><dd>${q ? esc(q.events.join(" + ")) + ` <span class="small muted">· região ${esc(q.region)}</span>` : "fora da lista histórica de 32 classificados; origem da vaga não levantada"}</dd>
+   <dt>Classificação</dt><dd>${r ? `#${r.rank} · ${r.w}-${r.l}-${r.d} · ${r.points} pts` : "—"}</dd>
+   <dt>Play Hub</dt><dd><span class="small">id ${p.id}</span></dd></dl>
+   <div class="w-kpis">${[1, 2, 3, 4].map(o => { const x = recs[o], ph = phaseOf(o); return `<div class="w-kpi"><div class="l">${esc(ph?.short || "")}</div><div class="v">${x ? `${x.w}-${x.l}-${x.d}` : "—"}</div><div class="s">${x ? `games ${x.gw}-${x.gl}` : "sem partidas"}</div></div>`; }).join("")}</div>
+   <div><h2 class="w-h2">Rodada a rodada</h2>${ms.length ? ms.map(m => { const o = m.players.find(x => x.id !== id), me = m.players.find(x => x.id === id); const res = m.status !== "COMPLETE" ? statusTxt(m) : m.bye ? "V (bye)" : m.draw ? "E" : m.winner === id ? "V" : "D"; return `<div class="m" style="grid-template-columns:auto 1fr auto"><span class="w-badge">${esc(FMT[m.format] || m.format)} R${m.round}</span><span>${o ? "vs " + esc(o.nickname) + " " + inks(o.inks) : "sem adversário"}</span><b class="${res[0] === "V" ? "win" : ""}" style="${res[0] === "D" ? "color:var(--loss)" : ""}">${esc(res)}${m.score && !m.bye && !m.draw ? ` ${m.winner === id ? m.score.join("-") : [...m.score].reverse().join("-")}` : ""}</b></div>`; }).join("") : '<div class="w-empty">Nenhuma partida publicada.</div>'}</div>
+   <div><h2 class="w-h2">Decks do Mundial</h2>${(() => { const dk = deckOf(id); return dk ? `<button class="pl" data-deck="${dk.hash}" data-pid="${id}"><span class="w-pl-main">${inks(dk.inks)}<span><span class="nm">Core · ${esc(dk.archetype)}</span><br><span class="small muted">transcrição; publicada no InkDecks</span></span></span><span class="w-badge g">ver lista</span></button>` : '<div class="w-empty">Deck Core do Mundial não divulgado.</div>'; })()}<p class="small muted">Infinity e Super Sealed: não divulgados.</p></div>
+   <p class="small muted">Histórico competitivo de 2025–2026 ainda não levantado nesta versão.</p>
+   ${ctaInline("Treine contra o meta do Mundial e guarde seus resultados.", "../counter/", "Abrir o Contador")}`;
+  const d = document.getElementById("dlg"); d.showModal ? d.showModal() : d.setAttribute("open", "");
+}
+
+// ------------------------------------------------------------------ Decks
+function DL(){ return D.decklists || EMBED.decklists || null; }
+function deckOf(pid){ const d = DL(); return d ? d.decks.find(x => x.player_id === pid) : null; }
+const TYPE_PT = {Character:"Personagens",Action:"Ações",Song:"Canções",Item:"Itens",Location:"Locais"};
+// "4 Name - Version" a line, the format the deck builders import (Dreamborn, Inkable, Lorcanito, the Inkwell's own Decks)
+function deckText(dk){ return dk.cards.slice().sort((a, b) => (a.cost ?? 99) - (b.cost ?? 99) || a.name.localeCompare(b.name)).map(c => `${c.q} ${c.name.replace(/[\u2010-\u2013]/g, "-").replace(/[\u2018\u2019]/g, "'")}`).join("\n"); }   // plain hyphens and apostrophes: importers match on them
+async function copyText(t){
+  try { await navigator.clipboard.writeText(t); return true; }
+  catch (_) { const a = document.createElement("textarea"); a.value = t; a.setAttribute("readonly", ""); a.style.position = "fixed"; a.style.opacity = "0"; document.body.appendChild(a); a.select();
+    let ok = false; try { ok = document.execCommand("copy"); } catch (__) {} a.remove(); return ok; }
+}
+function deckBody(dk){
+  const groups = {};
+  for (const c of dk.cards) { const t = /song/i.test(c.type || "") ? "Song" : (c.type || "Outros").split(/[ ·-]/)[0]; (groups[t] ||= []).push(c); }
+  const curve = Array(10).fill(0); dk.cards.forEach(c => { if (c.cost != null) curve[Math.min(9, c.cost)] += c.q; });
+  const mx = Math.max(...curve, 1);
+  return `<div class="w-curve" role="img" aria-label="Curva de custo: ${curve.map((n, i) => `${n} de custo ${i}`).filter(x => !x.startsWith("0 ")).join(", ")}">${curve.slice(1).map((n, i) => `<div><i style="height:${Math.round(n / mx * 56)}px"></i><span>${i + 1}${i === 8 ? "+" : ""}</span><b>${n || ""}</b></div>`).join("")}</div>
+  ${Object.entries(groups).map(([t, cs]) => `<h3 class="w-h3">${esc(TYPE_PT[t] || t)} <span class="w-badge">${cs.reduce((a, c) => a + c.q, 0)}</span></h3><table class="w-deck">${cs.sort((a, b) => (a.cost ?? 99) - (b.cost ?? 99) || a.name.localeCompare(b.name)).map(c => `<tr><td class="n">${c.q}×</td><td><span class="w-cost">${c.cost ?? "?"}</span> ${inks(c.inks)} ${esc(c.name)}</td></tr>`).join("")}</table>`).join("")}`;
+}
+function openDeck(hash, pid){
+  const d = DL(); const dk = d.decks.find(x => x.hash === hash && (pid == null || x.player_id === pid)) || d.decks.find(x => x.hash === hash);
+  const twins = d.decks.filter(x => x.hash === dk.hash && x !== dk).map(x => x.nickname);
+  document.getElementById("dlgS").textContent = `Core · ${dk.archetype}`;
+  document.getElementById("dlgT").textContent = dk.nickname;
+  document.getElementById("dlgB").innerHTML = `<p class="w-warn">Lista transcrita de capturas enviadas ao Inkwell; publicada antes no InkDecks (evento Fanfinity), conferida contra o catálogo (60 cartas, legal no Core, tintas coerentes).</p>
+   ${twins.length ? `<p class="small">Lista idêntica, carta por carta, à de ${twins.map(esc).join(", ")}.</p>` : ""}
+   <div class="small muted">${inks(dk.inks)} ${esc(dk.inks.map(i => INK[i] || i).join(" / "))} · 60 cartas</div>
+   <div class="w-row"><button class="btn primary" id="dkCopy" data-copy="${esc(deckText(dk))}">Copiar lista</button><span class="small muted" id="dkCopied" role="status"></span></div>
+   ${deckBody(dk)}
+   ${ctaInline("Veja quais dessas cartas você já tem e quanto falta em reais.", "../decks/", "Abrir Decks")}`;
+  const g = document.getElementById("dlg"); if (!g.open) g.showModal ? g.showModal() : g.setAttribute("open", "");
+  g.querySelector(".bd").scrollTop = 0;
+}
+function vDecks(){
+  const d = DL(), ss = D.tournament?.super_sealed || {};
+  const segs = [["core", "Core"], ["infinity", "Infinity"], ["sealed", "Super Sealed"]];
+  SUB.dk = SUB.dk || "core";
+  let body = "";
+  if (SUB.dk === "core") {
+    if (!d) body = `<div class="w-empty">Decks Core do Mundial não divulgados.</div>`;
+    else {
+      const n = d.decks.length, af = SUB.af || "";
+      const arch = Object.entries(d.archetypes);
+      const list = d.decks.filter(x => !af || x.archetype === af).sort((a, b) => a.archetype.localeCompare(b.archetype) || a.nickname.localeCompare(b.nickname));
+      const hs = d.decks.map(x => x.hash);
+      body = `<p class="w-warn"><b>Transcrição, não publicação oficial.</b> ${n} listas transcritas de capturas enviadas ao Inkwell. As listas foram entregues ao Play Hub (Spicerack), que não as mostra ao público; a primeira publicação aberta é a página do InkDecks do evento, que bate em jogadores e tintas. Todas conferidas contra o catálogo: 60 cartas, cartas legais no Core, no máximo 4 cópias e tintas coerentes. Os nomes de arquétipo são rótulos de trabalho.</p>
+      <h3 class="w-h3">Arquétipos <span class="w-badge">${n} de ${players().length} jogadores</span></h3>
+      <div class="w-bars">${arch.map(([k, v]) => `<button class="w-bar" data-af="${esc(k)}" aria-pressed="${af === k}"><span>${esc(k)}</span><i style="width:${Math.round(v / arch[0][1] * 100)}%"></i><b>${v}</b><em>${Math.round(v / n * 100)}%</em></button>`).join("")}</div>
+      ${af ? `<p class="small">Filtrando: <b>${esc(af)}</b> · cartas presentes em todas as ${d.per_archetype[af].decks} listas: ${d.per_archetype[af].core_cards.length} · semelhança média entre as listas: ${Math.round((d.per_archetype[af].mean_overlap ?? 1) * 100)}% <button class="linkbtn" data-af="">limpar</button></p>` : ""}
+      <h3 class="w-h3">Listas</h3>
+      <div class="w-list">${list.map(x => { const tw = hs.filter(h => h === x.hash).length; return `<button class="pl" data-deck="${x.hash}" data-pid="${x.player_id ?? ""}"><span class="w-pl-main">${inks(x.inks)}<span><span class="nm">${esc(x.nickname)}</span><br><span class="small muted">${esc(x.archetype)}${x.match === "provável" ? " · jogador provável" : ""}</span></span></span><span>${tw > 1 ? `<span class="w-badge g">idêntica ×${tw}</span>` : ""}</span></button>`; }).join("")}</div>
+      <h3 class="w-h3">Comparar duas listas</h3>
+      <div class="w-row"><select class="w-input" id="cmpA" aria-label="Primeira lista">${d.decks.map(x => `<option value="${x.hash}|${x.player_id}" ${SUB.cmpA === `${x.hash}|${x.player_id}` ? "selected" : ""}>${esc(x.nickname)} · ${esc(x.archetype)}</option>`).join("")}</select><select class="w-input" id="cmpB" aria-label="Segunda lista">${d.decks.map((x, i) => `<option value="${x.hash}|${x.player_id}" ${(SUB.cmpB ? SUB.cmpB === `${x.hash}|${x.player_id}` : i === 1) ? "selected" : ""}>${esc(x.nickname)} · ${esc(x.archetype)}</option>`).join("")}</select></div>
+      <div id="cmpOut">${compare()}</div>
+      <h3 class="w-h3">Cartas mais jogadas</h3><p class="small muted">Em quantas das ${n} listas a carta aparece, e a média de cópias quando aparece.</p>
+      <div class="w-scroll"><table><thead><tr><th>Carta</th><th class="n">Listas</th><th class="n">Média</th></tr></thead><tbody>${d.cards.slice(0, 25).map(c => `<tr><td>${esc(c.card)}</td><td class="n">${c.decks}/${n}</td><td class="n">${c.avg_copies_when_played.toFixed(1)}</td></tr>`).join("")}</tbody></table></div>`;
+    }
+  } else if (SUB.dk === "infinity") body = `<div class="w-empty">Decks Infinity do Mundial ainda não incorporados ao Inkwell.</div>`;
+  else body = `<div class="w-empty">Decks Super Sealed do Mundial ainda não incorporados ao Inkwell.</div>
+   <h3 class="w-h3">Regras do Super Sealed</h3><dl class="kv"><dt>Boosters</dt><dd>${Object.entries(ss.boosters || {}).map(([k, v]) => `${v} ${esc(k)}`).join(" · ")} (${ss.total_boosters})</dd><dt>Deck</dt><dd>mínimo ${ss.deck_min} cartas, até ${ss.max_inks} tintas</dd><dt>Construção</dt><dd>${ss.build_note ? esc(ss.build_note) : ss.build_minutes + " min"} <span class="small muted">(fontes secundárias)</span></dd>${ss.final_same_deck ? `<dt>Final</dt><dd>${esc(ss.final_same_deck)}</dd>` : ""}</dl><p class="small muted">A confirmar: ${(ss.unconfirmed || []).map(esc).join("; ")}.</p>`;
+  return `<section class="w-card"><div class="w-seg" role="group" aria-label="Formato">${segs.map(([k, l]) => `<button data-dk="${k}" aria-pressed="${SUB.dk === k}">${l}</button>`).join("")}</div>${body}</section>
+   <section class="w-card"><h2 class="w-h2">Quer jogar com o que vencer em Aulani?</h2><p class="small muted">Monte a lista no Inkwell e veja o que já tem na coleção, o que falta e quanto custa em reais.</p>${ctaInline("Comece montando seu deck agora.", "../decks/", "Abrir Decks")}</section>`;
+}
+function compare(){
+  const d = DL(); if (!d) return "";
+  const a = document.getElementById("cmpA")?.value || SUB.cmpA || `${d.decks[0].hash}|${d.decks[0].player_id}`;
+  const b = document.getElementById("cmpB")?.value || SUB.cmpB || `${d.decks[1].hash}|${d.decks[1].player_id}`;
+  const get = v => { const [h, p] = v.split("|"); return d.decks.find(x => x.hash === h && String(x.player_id) === p) || d.decks.find(x => x.hash === h); };
+  const A = get(a), B = get(b); if (!A || !B) return "";
+  const qa = Object.fromEntries(A.cards.map(c => [c.name, c.q])), qb = Object.fromEntries(B.cards.map(c => [c.name, c.q]));
+  const names = [...new Set([...Object.keys(qa), ...Object.keys(qb)])].filter(k => (qa[k] || 0) !== (qb[k] || 0)).sort();
+  const same = [...new Set([...Object.keys(qa), ...Object.keys(qb)])].reduce((s, k) => s + Math.min(qa[k] || 0, qb[k] || 0), 0);
+  if (!names.length) return `<p class="small"><b>Listas idênticas</b> (60 de 60 cartas iguais).</p>`;
+  return `<p class="small"><b>${same} de 60</b> cartas em comum · ${names.length} linhas diferentes</p><div class="w-scroll"><table><thead><tr><th>Carta</th><th class="n">${esc(A.nickname)}</th><th class="n">${esc(B.nickname)}</th></tr></thead><tbody>${names.map(k => `<tr><td>${esc(k)}</td><td class="n">${qa[k] || "—"}</td><td class="n">${qb[k] || "—"}</td></tr>`).join("")}</tbody></table></div>`;
+}
+
+// ------------------------------------------------------------------ Fantasy
+// Regras e custos do Fantasy Lorcana (databorn.ink); times guardados no Supabase do Inkwell (supabase/worlds_fantasy.sql).
+// A pontuação sai daqui, dos resultados e da classificação oficiais do Play Hub.
+const CLOUD = window.INKWELL_CLOUD || null;
+const FAN = { teams: null, mine: undefined, pick: null, msg: "", busy: false, seg: "br", loading: false };
+const EVENT_ID_FAN = "1294131";
+function FC(){ return D.fantasy || EMBED.fantasy || null; }
+function fanFinal(){ return (D.tournament?.status || "") === "COMPLETE"; }
+function fanLocked(){ const f = FC(); return !f || Date.now() >= Date.parse(f.locks_at); }
+function fanPlaces(){
+  const s = D.standings_snapshots || [];
+  const latest = (ok) => s.filter(ok).reduce((a, b) => !a || b.phase > a.phase || (b.phase === a.phase && (b.round > a.round || (b.round === a.round && b.fetched_at > a.fetched_at))) ? b : a, null);
+  const sw = latest(x => x.phase < 4), el = latest(x => x.phase >= 4), out = {};
+  for (const r of sw?.rows || []) out[r.id] = r.rank;
+  for (const r of el?.rows || []) if (r.rank <= 8) out[r.id] = r.rank;
+  return out;
+}
+function fanPlayerLore(){
+  const f = FC(), rec = {}, places = fanPlaces();
+  for (const m of D.matches || []) if (m.status === "COMPLETE") for (const p of m.players) {
+    const r = rec[p.id] ??= { w: 0, d: 0 };
+    if (m.draw) r.d++; else if (m.bye || m.winner === p.id) r.w++;
+  }
+  const band = (rank) => { for (const [a, b, l] of f.finish_lore) if (rank >= a && rank <= b) return l; return f.floor_lore; };
+  const out = {};
+  for (const id of Object.keys(f.costs)) {
+    const r = rec[id] || { w: 0, d: 0 }, rank = places[id] ?? null, fin = rank ? band(rank) : 0, ml = r.w * f.win_lore + r.d * f.draw_lore;
+    // a colocação só conta quando o torneio acaba; antes disso vira uma projeção pela classificação oficial do momento
+    out[id] = { w: r.w, d: r.d, rank, finish: fin, lore: ml + (fanFinal() ? fin : 0), proj: ml + fin };
+  }
+  return out;
+}
+function fanRank(teams){
+  const pl = fanPlayerLore();
+  return teams.map(t => {
+    const ps = t.picks.map(id => pl[id] || { w: 0, d: 0, rank: null, lore: 0 });
+    return { ...t, lore: ps.reduce((a, p) => a + p.lore, 0), proj: ps.reduce((a, p) => a + (p.proj ?? 0), 0), best: Math.min(...ps.map(p => p.rank ?? 999)), wins: ps.reduce((a, p) => a + p.w, 0) };
+  }).sort((a, b) => b.lore - a.lore || b.proj - a.proj || a.best - b.best || b.wins - a.wins || a.spent - b.spent || (a.updated_at < b.updated_at ? -1 : 1));
+}
+const ID_ALIAS = { "68427": "39634" };   // SKY: id no databorn x id no Play Hub do Mundial (fantasy.json id_notes)
+function pname(id){ id = ID_ALIAS[id] || id; const p = players().find(x => String(x.id) === String(id)); return p ? (p.community_name?.name || p.nickname) : `#${id}`; }
+async function fanLoad(){
+  if (!CLOUD || FAN.loading) return; FAN.loading = true;
+  try {
+    FAN.teams = await CLOUD.api(`worlds_fantasy_teams?event_id=eq.${FC().event_id}&select=id,team_name,handle,from_brazil,picks,spent,created_at,updated_at`, { anon: true });
+    if (CLOUD.user()) { const r = await CLOUD.api("rpc/my_worlds_fantasy_team", { method: "POST", body: { p_event: FC().event_id } }); FAN.mine = r?.[0] || null; }
+    else FAN.mine = undefined;
+    if (FAN.pick === null) FAN.pick = new Set(FAN.mine?.picks || []);
+  } catch (e) { FAN.msg = "Não foi possível carregar os times agora."; console.error(e); }
+  FAN.loading = false; if (TAB === "fan") render();
+}
+async function fanSave(){
+  const f = FC(), name = document.getElementById("fName")?.value.trim(), handle = document.getElementById("fHandle")?.value.trim(), br = document.getElementById("fBr")?.checked;
+  if (!name || !handle) { FAN.msg = "Dê um nome ao time e um apelido."; render(); return; }
+  if (!FAN.pick.size) { FAN.msg = "Escolha pelo menos um jogador."; render(); return; }
+  const body = { team_name: name, handle, from_brazil: !!br, picks: [...FAN.pick] };
+  FAN.busy = true; FAN.msg = ""; render();
+  try {
+    if (FAN.mine) await CLOUD.api(`worlds_fantasy_teams?id=eq.${FAN.mine.id}`, { method: "PATCH", prefer: "return=minimal", body });
+    else await CLOUD.api("worlds_fantasy_teams", { method: "POST", prefer: "return=minimal", body: { event_id: f.event_id, ...body } });
+    FAN.msg = "Time salvo.";
+  } catch (e) { FAN.msg = "Não salvou: " + (e.why || "tente de novo em instantes."); }
+  FAN.busy = false; FAN.draft = null; await fanLoad(); render();
+}
+async function fanDelete(){
+  if (!FAN.mine || !confirm("Apagar seu time do fantasy?")) return;
+  try { await CLOUD.api(`worlds_fantasy_teams?id=eq.${FAN.mine.id}`, { method: "DELETE", prefer: "return=minimal" }); FAN.pick = new Set(); FAN.msg = "Time apagado."; }
+  catch (e) { FAN.msg = "Não apagou: " + (e.why || "tente de novo."); }
+  await fanLoad(); render();
+}
+// Fantasy Lorcana do databorn.ink: classificação pública lida pelo coletor (D.databorn); quem é do Brasil indica o próprio time.
+const DBF = { claims: null, mine: undefined, q: "", msg: "", loading: false };
+async function dbfLoad(){
+  if (!CLOUD || DBF.loading) return; DBF.loading = true;
+  try {
+    DBF.claims = (await CLOUD.api(`worlds_fantasy_claims?event_id=eq.${EVENT_ID_FAN}&select=code,created_at`, { anon: true })) || [];
+    DBF.mine = CLOUD.user() ? (await CLOUD.api("rpc/my_worlds_fantasy_claim", { method: "POST", body: { p_event: EVENT_ID_FAN } })) || null : undefined;
+  } catch (e) { DBF.msg = "Não foi possível carregar a lista dos brasileiros agora."; console.error(e); }
+  DBF.loading = false; if (TAB === "fan") render();
+}
+async function dbfClaim(code){
+  try { await CLOUD.api("worlds_fantasy_claims", { method: "POST", prefer: "return=minimal", body: { event_id: EVENT_ID_FAN, code } }); DBF.msg = "Pronto: seu time entrou no ranking dos brasileiros."; }
+  catch (e) { DBF.msg = /duplicate|unique|23505/.test(e.why || "") ? "Esse time já foi indicado por outra conta, ou você já indicou um time." : "Não deu certo: " + (e.why || "tente de novo."); }
+  DBF.q = ""; await dbfLoad();
+}
+async function dbfUnclaim(){
+  try { await CLOUD.api(`worlds_fantasy_claims?event_id=eq.${EVENT_ID_FAN}&code=eq.${DBF.mine}`, { method: "DELETE", prefer: "return=minimal" }); DBF.msg = "Indicação removida."; }
+  catch (e) { DBF.msg = "Não removeu: " + (e.why || "tente de novo."); }
+  await dbfLoad();
+}
+function vDataborn(){
+  const db = D.databorn || null, src = db?.source_url || `https://databorn.ink/fantasy/live.html?e=${EVENT_ID_FAN}`;
+  if (DBF.claims === null && !DBF.loading) setTimeout(dbfLoad, 0);
+  const head = `<section class="w-card"><h2 class="w-h2">Fantasy Lorcana (databorn.ink)</h2>
+    <p>O fantasy da comunidade para o Mundial é o <a href="https://databorn.ink/fantasy/index.html?e=${EVENT_ID_FAN}" target="_blank" rel="noopener"><b>Fantasy Lorcana do databorn.ink</b></a>${db ? `, com <b>${db.total} times</b>` : ""}. As inscrições lá fecharam hoje às 16h; agora é acompanhar.</p>
+    <p class="small muted">Classificação lida da <a href="${esc(src)}" target="_blank" rel="noopener">página pública do databorn</a>${db ? `, atualizada às ${fmtT(db.fetched_at, BRT)} (a cada 15 min)` : ""}. Os pontos são deles e provisórios até o fim do torneio. O databorn não informa país: o ranking abaixo mostra quem indicou o próprio time como brasileiro.</p>
+    <a class="btn primary" href="${esc(src)}" target="_blank" rel="noopener">Ver a classificação completa no databorn</a></section>`;
+  if (!db?.teams?.length) return head + `<section class="w-card"><div class="w-empty">A classificação do databorn aparece aqui na próxima atualização.</div></section>`;
+  const byCode = Object.fromEntries(db.teams.map(t => [t.code, t]));
+  const row = (t) => `<tr><td class="rk">${t.place ?? "–"}</td><td><b>${esc(t.name)}</b><div class="small muted">${esc(t.username || "")}</div></td><td class="small">${(t.picks || []).map(p => esc(pname(p.id))).join(", ")}</td><td><b>${t.now ?? 0}</b></td></tr>`;
+  const table = (list) => `<div class="w-scroll"><table><thead><tr><th>Geral</th><th>Time</th><th>Escolhas</th><th>Pontos</th></tr></thead><tbody>${list.map(row).join("")}</tbody></table></div>`;
+  const br = (DBF.claims || []).map(c => byCode[c.code]).filter(Boolean).sort((a, b) => (a.place ?? 1e9) - (b.place ?? 1e9));
+  let claim;
+  if (!CLOUD) claim = "";
+  else if (!CLOUD.user()) claim = `<p class="small">Jogou no databorn e é do Brasil? Entre no Inkwell e indique seu time.</p><button class="btn" id="fLogin">Entrar para indicar meu time</button>`;
+  else if (DBF.mine) claim = `<p class="small">Seu time: <b>${esc(byCode[DBF.mine]?.name || DBF.mine)}</b></p><button class="btn ghost" id="dbUn">Remover minha indicação</button>`;
+  else {
+    const q = DBF.q.trim().toLowerCase(), hits = q.length < 2 ? [] : db.teams.filter(t => (t.name || "").toLowerCase().includes(q) || (t.username || "").toLowerCase().includes(q)).slice(0, 8);
+    claim = `<p class="small">É do Brasil e montou time no databorn? Busque pelo nome do time ou pelo seu apelido de lá.</p><input class="w-input" type="search" id="dbq" placeholder="Nome do time ou apelido no databorn" value="${esc(DBF.q)}" aria-label="Buscar meu time no databorn">
+      ${hits.length ? `<div class="w-list">${hits.map(t => `<button class="pl" data-claim="${esc(t.code)}"><span><span class="nm">${esc(t.name)}</span><br><span class="small muted">${esc(t.username || "")} · ${t.now ?? 0} pontos</span></span><span class="w-badge g">É o meu ${flag("BR")}</span></button>`).join("")}</div>` : q.length >= 2 ? `<div class="w-empty">Nenhum time com esse nome.</div>` : ""}`;
+  }
+  return head + `<section class="w-card"><h2 class="w-h2">${flag("BR")} Brasileiros no databorn</h2>${DBF.msg ? `<p class="small" role="status">${esc(DBF.msg)}</p>` : ""}
+    ${DBF.claims === null ? `<div class="w-empty">Carregando…</div>` : br.length ? table(br) : `<div class="w-empty">Nenhum time indicado ainda. Seja o primeiro.</div>`}
+    <div class="w-cta-inline" style="display:block">${claim}</div></section>
+    <section class="w-card"><h2 class="w-h2">Top 10 geral do databorn</h2>${table(db.teams.slice().sort((a, b) => (a.place ?? 1e9) - (b.place ?? 1e9)).slice(0, 10))}</section>`;
+}
+
+function vFan(){
+  const f = FC(); if (!f) return `<div class="w-empty">Fantasy indisponível.</div>`;
+  if (FAN.teams === null && !FAN.loading) setTimeout(fanLoad, 0);
+  const pl = fanPlayerLore(), locked = fanLocked(), signed = !!CLOUD?.user(), sel = FAN.pick || new Set();
+  const spent = [...sel].reduce((a, id) => a + (f.costs[id] || 0), 0), over = spent > f.budget || sel.size > f.slots;
+  const final = fanFinal();
+  const intro = `<section class="w-card"><h2 class="w-h2">Perdeu o prazo? Fantasy do Inkwell</h2>
+    <p>Para quem não entrou no databorn: mesmos custos e pontos, inscrições até sábado às 15h. Monte um time com até <b>${f.slots} jogadores</b> gastando até <b>${f.budget} de tinta</b>. Cada jogador pontua pela colocação final (1º = 25, 2º = 20, 3º–4º = 15, 5º–8º = 12, 9º–16º = 9, 17º–32º = 5, 33º–38º = 3) mais <b>${f.win_lore} por vitória</b> e ${f.draw_lore} por empate, em todas as rodadas.</p>
+    <p class="small muted">${esc(f.lock_note)} ${final ? "" : "Até o fim do torneio, \"Pontos\" somam só vitórias e empates; \"Projeção\" soma também a colocação que o jogador teria se a classificação oficial de agora fosse a final."}</p>
+    <p class="small">Custos, teto e tabela de pontos: <a href="${esc(f.source.url)}" target="_blank" rel="noopener">${esc(f.source.name)}</a> (<a href="${esc(f.source.rules_url)}" target="_blank" rel="noopener">regras</a>). ${esc(f.source.note)}</p></section>`;
+  let mine;
+  if (!CLOUD) mine = `<div class="w-empty">Login indisponível nesta página.</div>`;
+  else if (!signed) mine = `<p>Entre na sua conta do Inkwell para montar o seu time.</p><button class="btn primary" id="fLogin">Entrar para montar meu time</button>`;
+  else if (FAN.mine === undefined) mine = `<div class="w-empty">Carregando seu time…</div>`;
+  else {
+    const rows = Object.entries(f.costs).sort((a, b) => b[1] - a[1] || pname(a[0]).localeCompare(pname(b[0])));
+    mine = `<div class="w-row"><input class="w-input" id="fName" maxlength="40" placeholder="Nome do time" value="${esc((FAN.draft?.n ?? FAN.mine?.team_name) || "")}" ${locked ? "disabled" : ""} aria-label="Nome do time"><input class="w-input" id="fHandle" maxlength="30" placeholder="Seu apelido (aparece no ranking)" value="${esc((FAN.draft?.h ?? FAN.mine?.handle) || "")}" ${locked ? "disabled" : ""} aria-label="Apelido"></div>
+      <label class="small"><input type="checkbox" id="fBr" ${(FAN.draft?.b ?? FAN.mine?.from_brazil) ? "checked" : ""} ${locked ? "disabled" : ""}> Sou do Brasil (entra no ranking dos brasileiros)</label>
+      <p class="${over ? "w-err" : ""}"><b>${spent}/${f.budget}</b> de tinta · <b>${sel.size}/${f.slots}</b> jogadores</p>
+      <div class="w-scroll"><table><thead><tr><th></th><th>Jogador</th><th>Custo</th><th>Pontos</th></tr></thead><tbody>${rows.map(([id, c]) => `<tr><td><input type="checkbox" data-fp="${id}" ${sel.has(id) ? "checked" : ""} ${locked ? "disabled" : ""} aria-label="Escolher ${esc(pname(id))}"></td><td><button class="pl flat" data-p="${id}"><span class="nm">${esc(pname(id))}</span></button></td><td>${c}</td><td>${pl[id].lore}</td></tr>`).join("")}</tbody></table></div>
+      ${locked ? `<p class="small muted">Os times já fecharam.</p>` : `<div class="w-row"><button class="btn primary" id="fSave" ${over || FAN.busy ? "disabled" : ""}>${FAN.mine ? "Salvar alterações" : "Inscrever meu time"}</button>${FAN.mine ? `<button class="btn ghost" id="fDel">Apagar meu time</button>` : ""}</div>`}`;
+  }
+  const all = FAN.teams || [], list = fanRank(FAN.seg === "br" ? all.filter(t => t.from_brazil) : all);
+  const rank = FAN.teams === null ? `<div class="w-empty">Carregando…</div>` : !list.length ? `<div class="w-empty">${FAN.seg === "br" ? "Nenhum time de brasileiro ainda. Seja o primeiro." : "Nenhum time ainda."}</div>` :
+    `<div class="w-scroll"><table><thead><tr><th>#</th><th>Time</th><th>Escolhas</th><th>Tinta</th><th>Pontos</th>${final ? "" : `<th>Projeção</th>`}<th class="tb2">Inscrito</th></tr></thead><tbody>${list.map((t, i) => `<tr><td>${i + 1}</td><td><b>${esc(t.team_name)}</b><div class="small muted">${esc(t.handle)}${t.from_brazil ? " " + flag("BR") : ""}</div></td><td class="small">${t.picks.map(id => esc(pname(id))).join(", ")}</td><td>${t.spent}</td><td><b>${t.lore}</b></td>${final ? "" : `<td>${t.proj}</td>`}<td class="small tb2">${fmtT(t.created_at, BRT)}</td></tr>`).join("")}</tbody></table></div>`;
+  const counts = {}; for (const t of all) for (const id of t.picks) counts[id] = (counts[id] || 0) + 1;
+  return `${vDataborn()}${intro}
+  <section class="w-card"><h2 class="w-h2">Meu time</h2>${FAN.msg ? `<p class="small" role="status">${esc(FAN.msg)}</p>` : ""}${mine}</section>
+  <section class="w-card"><h2 class="w-h2">Ranking</h2><div class="w-seg" role="group" aria-label="Ranking"><button data-fseg="br" aria-pressed="${FAN.seg === "br"}">Brasileiros</button><button data-fseg="all" aria-pressed="${FAN.seg === "all"}">Todos no Inkwell</button></div>
+  <p class="small muted">"Brasileiros" são quem marcou "Sou do Brasil" ao inscrever o time. Ranking só dos times montados no Inkwell; o do databorn.ink é outro.</p>${rank}</section>
+  ${all.length ? `<section class="w-card"><h2 class="w-h2">Mais escolhidos</h2><div class="w-scroll"><table><thead><tr><th>Jogador</th><th>Custo</th><th>Times</th><th>Pontos</th></tr></thead><tbody>${Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([id, n]) => `<tr><td>${esc(pname(id))}</td><td>${f.costs[id]}</td><td>${n} de ${all.length}</td><td>${pl[id]?.lore ?? 0}</td></tr>`).join("")}</tbody></table></div></section>` : ""}`;
+}
+
+// ------------------------------------------------------------------ Brasil
+function brRows(){
+  const byId = Object.fromEntries(players().map(p => [p.id, p])), out = new Map();
+  const add = (p, t) => { if (p) out.set(p.id, [p, out.has(p.id) ? out.get(p.id)[1] + " · " + t : t]); };
+  for (const b of (D.tournament?.brazil_slots || [])) {
+    const o = players().find(p => (p.community_name?.name || p.historical_name) === b.original);
+    if (b.original === b.used_by) add(byId[b.used_by_id], `Classificado no ${b.event}; usa a própria vaga`);
+    else { add(o, `Classificado no ${b.event}; já tinha convite, a vaga passou para ${b.used_by}`); add(byId[b.used_by_id], `Joga com a vaga do ${b.event} (pass-down de ${b.original})`); }
+  }
+  for (const p of players().filter(p => p.brazil?.qualified_in_brazil)) if (!out.has(p.id)) add(p, (p.qualification?.events || []).filter(e => /Brazil|São Paulo/.test(e)).join(" + "));
+  return [...out.values()];
+}
+function vBr(){
+  const nat = players().filter(p => p.brazil?.nationality === "brasileira (confirmada)");
+  return `<section class="w-card"><h2 class="w-h2">Nacionalidade brasileira confirmada</h2>${nat.length ? nat.map(p => `<button class="pl" data-p="${p.id}">${esc(p.nickname)}</button>`).join("") : '<div class="w-empty">Nenhuma confirmada por fonte até agora.</div>'}</section>
+  ${(D.tournament?.brazil_slots || []).length ? `<section class="w-card"><h2 class="w-h2">As três vagas do circuito brasileiro</h2><p class="small muted">Quem se classificou e quem está usando a vaga em Aulani. Quando o classificado já tinha convite, a vaga passou (pass-down) para o próximo da lista. Usar vaga do Brasil não define nacionalidade.</p><div class="w-scroll"><table><thead><tr><th>Torneio</th><th>Classificado</th><th>Joga em Aulani</th></tr></thead><tbody>${D.tournament.brazil_slots.map(b => `<tr><td>${esc(b.event)}</td><td>${esc(b.original)}</td><td>${b.used_by_id ? `<button class="pl flat" data-p="${b.used_by_id}"><span class="nm">${esc(b.used_by)}</span></button>` : esc(b.used_by)}<div class="small muted">${esc(b.status)}</div></td></tr>`).join("")}</tbody></table></div></section>` : ""}
+  <section class="w-card"><h2 class="w-h2">Ligados aos torneios do Brasil</h2><p class="small muted">Quem se classificou ou joga com vaga de torneio no Brasil. Isso <b>não</b> torna ninguém brasileiro: o país ao lado vem de fonte própria.</p><div class="w-list">${brRows().map(([p, why]) => `<button class="pl" data-p="${p.id}"><span><span class="nm">${esc(p.community_name?.name || p.nickname)}</span><br><span class="small muted">${esc(why)}</span></span><span class="w-badge">${esc(countryTxt(p))}</span></button>`).join("")}</div></section>
+  <section class="w-card"><h2 class="w-h2">Participação em torneios brasileiros</h2><div class="w-empty">Ainda não levantada.</div>${ctaInline("O próximo classificado pode sair da sua loja. Encontre torneios no Brasil.", "../eventos/", "Ver eventos")}</section>`;
+}
+
+// ------------------------------------------------------------------ Fontes
+function vFontes(){
+  const s = D.sources || {}, h = D.health || {}, t = D.tournament || {};
+  return `<section class="w-card"><h2 class="w-h2">Fontes</h2><table>${Object.entries(s).map(([k, v]) => `<tr><td><a href="${esc(v.url)}" target="_blank" rel="noopener">${esc(v.name || k)}</a><div class="small muted">${esc(v.note || v.terms || "")}</div></td><td>${esc(v.type)}</td><td class="small">${fmtT(v.fetched_at, BRT)}</td></tr>`).join("")}
+   <tr><td><a href="${esc(t.rules_url)}" target="_blank" rel="noopener">Regulamento (Takara Tomy)</a><div class="small muted">Formato e melhor-de de cada fase</div></td><td>oficial</td><td></td></tr></table></section>
+   <section class="w-card"><h2 class="w-h2">Saúde do coletor</h2><dl class="kv"><dt>Última tentativa</dt><dd>${fmtT(h.last_attempt_at, BRT)}</dd><dt>Último sucesso</dt><dd>${fmtT(h.last_success_at, BRT)}</dd><dt>Falhas seguidas</dt><dd>${h.consecutive_failures ?? 0}</dd>${h.error ? `<dt>Erro</dt><dd>${esc(h.error)}</dd>` : ""}<dt>Correções de resultado</dt><dd>${(D.corrections || []).length}</dd></dl></section>
+   ${(D.not_in_roster || []).length ? `<section class="w-card"><h2 class="w-h2">Na lista histórica, fora do roster</h2>${D.not_in_roster.map(x => `<p class="small">${esc(x.historical_name)} — ${esc(x.qualification.events.join(", "))}. ${esc(x.note)}</p>`).join("")}</section>` : ""}`;
+}
+
+// ------------------------------------------------------------------ Campeão
+// The champion comes only from the Play Hub: the last round of the last phase, complete, with a single decided match.
+// Photo only when the tournament data carries one with its credit (champion_photo: {src, credit, credit_url}).
+function championInfo(){
+  const ph = phases().slice().sort((a, b) => b.order - a.order)[0]; if (!ph) return null;
+  const last = (ph.rounds || []).slice().sort((a, b) => b.number - a.number)[0];
+  const ms = last ? (D.matches || []).filter(m => m.phase === ph.order && m.round === last.number && !m.bye) : [];
+  // until the Play Hub closes the final: the result reported from the official broadcast (reconciliation.json)
+  const rep = (D.tournament || {}).champion || (EMBED.tournament || {}).champion;
+  const reported = () => {
+    if (!rep?.player_id) return null;
+    const fm = ms.find(m => m.players.some(x => x.id === rep.player_id));
+    return { id: rep.player_id, loser: fm ? fm.players.find(x => x.id !== rep.player_id)?.id : null, score: null, reported: rep };
+  };
+  if (!last) return reported();
+  if (last.status !== "COMPLETE" && ph.status !== "COMPLETE") return reported();
+  if (!ms.length || ms.some(m => m.status !== "COMPLETE")) return reported();
+  // the final may come as one match or as one match per format between the same two players
+  const ids = [...new Set(ms.flatMap(m => m.players.map(x => x.id)))]; if (ids.length !== 2) return null;
+  const wins = Object.fromEntries(ids.map(i => [i, ms.filter(m => !m.draw && m.winner === i).length]));
+  if (wins[ids[0]] === wins[ids[1]]) return null;
+  const id = wins[ids[0]] > wins[ids[1]] ? ids[0] : ids[1], loser = ids.find(i => i !== id);
+  const score = ms.length === 1 ? ms[0].score : [wins[id], wins[loser]];   // the Play Hub gives games won by the winner first
+  return { id, loser, score };
+}
+function vChamp(){
+  const c = championInfo(); if (!c) return "";
+  const p = pById(c.id) || { nickname: pname(c.id) }, name = pname(c.id), dk = deckOf(c.id);
+  const ph = (D.tournament || {}).champion_photo || (EMBED.tournament || {}).champion_photo;
+  const photo = ph?.src ? `<figure class="w-champ-photo"><img src="${esc(ph.src)}" alt="${esc(name)}, campeão mundial de Disney Lorcana 2026" loading="eager">${ph.credit ? `<figcaption>Foto: ${ph.credit_url ? `<a href="${esc(ph.credit_url)}" target="_blank" rel="noopener" style="color:inherit">${esc(ph.credit)}</a>` : esc(ph.credit)}</figcaption>` : ""}</figure>` : "";
+  const deck = dk ? `<div class="w-champ-deck"><h3 class="w-h3" style="margin-top:0">O deck campeão (Core) · ${esc(dk.archetype)}</h3>
+     <div class="small">${inks(dk.inks)} ${esc(dk.inks.map(i => INK[i] || i).join(" / "))} · ${dk.cards.reduce((a, x) => a + x.q, 0)} cartas · lista publicada antes do evento</div>
+     ${deckBody(dk)}
+     <div class="w-ctas" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px"><button class="btn primary" data-deck="${dk.hash}" data-pid="${c.id}">Ver e copiar a lista</button><a class="btn" href="../decks/">Montar no Inkwell</a></div></div>` : "";
+  return `<span class="w-champ-trophy" aria-hidden="true">🏆</span>
+   <div class="w-eyebrow"><img src="../ink/logo-coin.png" alt="">Campeão Mundial de Disney Lorcana 2026</div>
+   <h2 id="champT">Parabéns, <em>${esc(name)}</em>!</h2>
+   <p class="who">${esc(p.nickname || "")}${p.country ? " · " + esc(countryTxt(p)) : ""} · ${c.loser != null ? `venceu a final contra <button class="w-link" data-p="${c.loser}" style="all:unset;cursor:pointer;text-decoration:underline">${esc(pname(c.loser))}</button>${c.score ? ` por ${c.score.join(" a ")}` : ""}.` : "venceu a final."}</p>
+   ${c.reported ? `<p class="small" style="color:#cfc8ee;margin:-6px 0 12px">Fonte: ${esc(c.reported.source || "transmissão oficial")}. O placar entra quando o Play Hub fechar a final.</p>` : ""}
+   <div class="w-champ-grid ${photo ? "has-photo" : ""}">${photo}${deck}</div>`;
+}
+
+// ------------------------------------------------------------------ montagem
+const VIEWS = {agora: vAgora, class: vClass, conf: vConf, jog: vJog, decks: vDecks, br: vBr, fan: vFan, fontes: vFontes};
+function render(){
+  if (!VIEWS[TAB]) TAB = "agora";
+  header();
+  const ch = document.getElementById("champ");
+  if (ch) { let h = ""; try { h = vChamp(); } catch (e) { console.error(e); } if (h) { if (ch.dataset.k !== h.length + "") { ch.innerHTML = h; ch.dataset.k = h.length + ""; } ch.hidden = false; } else ch.hidden = true; }
+  document.querySelectorAll("nav.w-tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.t === TAB));
+  const v = document.getElementById("view");
+  try { v.innerHTML = VIEWS[TAB](); } catch (e) { v.innerHTML = `<div class="w-empty">Não foi possível montar esta seção.</div>`; console.error(e); }
+}
+document.querySelector("nav.w-tabs").addEventListener("click", e => { const b = e.target.closest("button[data-t]"); if (!b) return; TAB = b.dataset.t; history.replaceState(null, "", "#" + TAB); render(); });
+document.getElementById("view").addEventListener("click", e => {
+  const fs = e.target.closest("[data-fseg]"); if (fs) { FAN.seg = fs.dataset.fseg; render(); return; }
+  if (e.target.id === "fLogin") { try { localStorage.setItem("inkwell-return", JSON.stringify({ path: location.pathname + "#fan", at: Date.now() })); } catch (_) {} location.href = "../entrar/"; return; }
+  if (e.target.id === "dbUn") { dbfUnclaim(); return; }
+  const cl = e.target.closest("[data-claim]"); if (cl) { dbfClaim(cl.dataset.claim); return; }
+  if (e.target.id === "fSave") { fanSave(); return; }
+  if (e.target.id === "fDel") { fanDelete(); return; }
+  const fp = e.target.closest("[data-fp]"); if (fp) { const keep = { n: document.getElementById("fName")?.value, h: document.getElementById("fHandle")?.value, b: document.getElementById("fBr")?.checked };
+    FAN.pick ??= new Set(); fp.checked ? FAN.pick.add(fp.dataset.fp) : FAN.pick.delete(fp.dataset.fp); FAN.draft = keep; render(); return; }
+  const s = e.target.closest("[data-sub]"); if (s) { SUB.class = s.dataset.sub; render(); return; }
+  const k = e.target.closest("[data-dk]"); if (k) { SUB.dk = k.dataset.dk; render(); return; }
+  const f = e.target.closest("[data-af]"); if (f) { SUB.af = SUB.af === f.dataset.af ? "" : f.dataset.af; render(); return; }
+  const dk = e.target.closest("[data-deck]"); if (dk) { openDeck(dk.dataset.deck, dk.dataset.pid ? +dk.dataset.pid : null); return; }
+  const p = e.target.closest("[data-p]"); if (p) openPlayer(+p.dataset.p);
+});
+document.getElementById("view").addEventListener("change", e => {
+  if (e.target.id === "cmpA" || e.target.id === "cmpB") { SUB[e.target.id] = e.target.value; document.getElementById("cmpOut").innerHTML = compare(); }
+});
+document.getElementById("view").addEventListener("input", e => {
+  const id = e.target.id; if (!["q", "jq", "jr", "jc", "dbq"].includes(id)) return;
+  if (id === "dbq") DBF.q = e.target.value; else SUB[id] = e.target.value; const pos = e.target.selectionStart; render();
+  const el = document.getElementById(id); if (el) { el.focus(); if (pos != null && el.setSelectionRange) try { el.setSelectionRange(pos, pos); } catch (_) {} }
+});
+document.getElementById("dlg").addEventListener("click", e => { const d = e.currentTarget; if (e.target === d) d.close();
+  const cp = e.target.closest("#dkCopy"); if (cp) { copyText(cp.dataset.copy).then(ok => { const m = document.getElementById("dkCopied"); if (m) m.textContent = ok ? "Lista copiada. Cole no seu construtor de decks." : "Não deu para copiar; selecione a lista abaixo."; }); return; }
+  const dk = e.target.closest("[data-deck]"); if (dk) { openDeck(dk.dataset.deck, dk.dataset.pid ? +dk.dataset.pid : null); return; } const p = e.target.closest("[data-p]"); if (p) openPlayer(+p.dataset.p); });
+document.getElementById("champ").addEventListener("click", e => {
+  const dk = e.target.closest("[data-deck]"); if (dk) { openDeck(dk.dataset.deck, dk.dataset.pid ? +dk.dataset.pid : null); return; }
+  const p = e.target.closest("[data-p]"); if (p) openPlayer(+p.dataset.p);
+});
+document.getElementById("dlgX").addEventListener("click", () => document.getElementById("dlg").close());
+window.addEventListener("hashchange", () => { TAB = location.hash.slice(1) || "agora"; render(); });
+
+function keepStatic(j){
+  const et = EMBED.tournament || {}, jt = j.tournament || (j.tournament = {});
+  for (const k of ["prizes", "watch", "brazil_slots", "champion_photo", "champion"]) if (jt[k] == null && et[k] != null) jt[k] = et[k];
+  const cn = Object.fromEntries((EMBED.players || []).map(p => [p.id, p.community_name]));
+  const ep = Object.fromEntries((EMBED.players || []).map(p => [p.id, p]));
+  (j.players || []).forEach(p => {
+    if (p.community_name == null && cn[p.id]) p.community_name = cn[p.id];
+    const e = ep[p.id];
+    if (e && p.country_info === undefined) { p.country = e.country; p.country_info = e.country_info; p.country_status = e.country_status; p.brazil = e.brazil; }
+  });
+  for (const k of Object.keys(EMBED.sources || {})) if (!(j.sources || {})[k]) (j.sources ||= {})[k] = EMBED.sources[k];
+}
+async function refresh(){
+  try {
+    const r = await fetch(DATA_URL + "?t=" + Date.now(), {cache: "no-store"});
+    if (!r.ok) throw new Error(r.status);
+    const j = await r.json();
+    if (j && j.health && (!D.health || (j.health.last_attempt_at || "") >= (D.health.last_attempt_at || ""))) { if (!j.decklists && EMBED.decklists) j.decklists = EMBED.decklists; if (!j.fantasy && EMBED.fantasy) j.fantasy = EMBED.fantasy; if (!j.databorn && D.databorn) j.databorn = D.databorn; keepStatic(j); D = j; render(); }
+  } catch (_) { /* sem dado ao vivo: fica a versão embutida; o indicador de frescor mostra a idade real */ render(); }
+}
+function themeBtn(){ const n = document.documentElement.dataset.theme === "noite"; const b = document.getElementById("wTheme"); b.innerHTML = `<i class="ic ${n ? "i-sun" : "i-moon"}"></i>`; b.setAttribute("aria-label", n ? "Usar o tema claro" : "Usar o tema escuro"); }
+document.getElementById("wTheme").addEventListener("click", () => { const n = document.documentElement.dataset.theme === "noite" ? "dia" : "noite"; document.documentElement.dataset.theme = n; try { localStorage.setItem("inkwell-theme", n); } catch (_) {} themeBtn(); });
+themeBtn(); render(); refresh(); setInterval(refresh, 120000);
+</script>
+</body>
+</html>

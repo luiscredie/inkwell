@@ -10,10 +10,10 @@ const IDS = ['LOR10-1', 'LOR10-10', 'LOR10-11', 'LOR10-12', 'LOR10-13', 'LOR10-1
   'LOR10-17', 'LOR10-18', 'LOR10-2', 'LOR10-21', 'LOR10-22', 'LOR10-23'];   // Amber, 14 × 4 = 56 cards
 const AMBER = { id: 'deck-a', name: 'Amber Test', format: 'core', colors: ['Amber'], cards: Object.fromEntries(IDS.map((id) => [id, 4])), created_at: '2026-10-01' };
 
-async function setup(page, { deck = AMBER, coll } = {}) {
+async function setup(page, { deck = AMBER, coll, holdSaves = false, failSaves = 0 } = {}) {
   const collection = coll || Object.fromEntries(IDS.map((id) => [id, { n: id === 'LOR10-1' ? 2 : 4, f: 0 }]));
   const db = { profiles: [{ profile: 'luiscredie', updated_at: '2026-10-20T10:00:00Z', collection, decks: [JSON.parse(JSON.stringify(deck))] }] };
-  const calls = [], texts = [];
+  const calls = [], texts = [], held = [], fails = { n: failSaves };
   await page.addInitScript((me) => {
     localStorage.setItem('inkwell-lang', 'pt');
     const exp = Math.floor(Date.now() / 1000) + 3600;
@@ -28,6 +28,8 @@ async function setup(page, { deck = AMBER, coll } = {}) {
     if (path === 'inkwell_profiles') return json(db.profiles);
     if (path === 'profiles') return json([{ user_id: ME, display_name: 'Luis' }]);
     if (path === 'rpc/save_deck') {   // kept, so a reload reads back what was saved
+      if (holdSaves) await new Promise((go) => held.push(go));   // the answer waits until the test lets it go
+      if (fails.n > 0) { fails.n--; return route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"boom"}' }); }   // not stored
       const saved = { ...body.p_deck, updated_at: '2026-10-21T10:00:00Z' }, ds = db.profiles[0].decks;
       ds.splice(Math.max(0, ds.findIndex((x) => x.id === saved.id)), 1, JSON.parse(JSON.stringify(saved)));
       return json(saved);
@@ -35,7 +37,7 @@ async function setup(page, { deck = AMBER, coll } = {}) {
     if (path === 'rpc/my_duels_sync') return json(null);
     return json([]);
   });
-  return { calls, texts };
+  return { calls, texts, fails, stored: () => db.profiles[0].decks.find((x) => x.id === deck.id), release: () => { const n = held.length; held.splice(0).forEach((go) => go()); return n; }, waiting: () => held.length };
 }
 const saves = (calls) => calls.filter((c) => c.path === 'rpc/save_deck');
 const lastDeck = (calls) => saves(calls).at(-1)?.body.p_deck;
@@ -404,7 +406,10 @@ test('panel: no request beyond the deck saves while building (prices and collect
   const seen = [];
   page.on('request', (r) => { const u = r.url(); if (/\/rest\/v1\/|\/data\/.*\.json|\/functions\//.test(u)) seen.push(u.replace(/^.*?(\/rest\/v1\/|\/data\/|\/functions\/)/, '$1')); });
   const g = tile(page, 'Gurgi');
-  for (let i = 0; i < 5; i++) { await g.locator('[data-bq$=":-1"]').click(); await g.locator('[data-bq$=":1"]').click(); }
+  // 3 round trips are enough to see a stray request. With 5, WebKit took 18–28 s of the 30 s limit (26/11, 2 workers):
+  // each +/− costs ~0.5 s of style/layout/paint there (the handler 3–14 ms; Chromium ~30 ms in all). See the issue on
+  // measuring this in real Safari (#347).
+  for (let i = 0; i < 3; i++) { await g.locator('[data-bq$=":-1"]').click(); await g.locator('[data-bq$=":1"]').click(); }
   await page.waitForTimeout(1200);
   expect(seen.filter((u) => u !== '/rest/v1/rpc/save_deck')).toEqual([]);
 });
@@ -516,4 +521,146 @@ test('contrast of the compact line: at least 4.5:1 in both themes', async ({ pag
     });
     expect(Math.min(...ratios)).toBeGreaterThanOrEqual(4.5);
   }
+});
+
+// A save answered after a newer edit (slow network): the answer describes the deck as it was sent and must not undo the
+// edit made meanwhile, on screen or in the save that follows. Before the fix, the answer overwrote the deck: the "−"
+// came back as 4/4, the "+" stayed disabled, and the next save stored the old count (found 29/11 through the WebKit
+// timeout of "panel: no request beyond the deck saves…", traced to this).
+test('an edit made while a save is on its way survives the answer, on screen and in the next save', async ({ page }) => {
+  const { calls, release, waiting } = await setup(page, { coll: P2_COLL, holdSaves: true });
+  await openBuilder(page);
+  await page.locator('#addQ').fill('gurgi apple');
+  await expect(tile(page, 'Gurgi')).toHaveCount(1);
+  const g = tile(page, 'Gurgi'), n = g.locator('[data-bn]');
+  await expect(n).toHaveText('4/4');
+  await g.locator('[data-bq$=":-1"]').click();                              // 3: its save leaves 0.7 s later…
+  await expect.poll(waiting).toBe(1);                                       // …and is still on its way
+  await g.locator('[data-bq$=":-1"]').click();                              // 2, while the first save waits
+  await expect(n).toHaveText('2/4');
+  expect(release()).toBe(1);                                                // the first answer (3 copies) arrives now
+  await page.waitForTimeout(300);
+  await expect(n).toHaveText('2/4');                                        // not put back to 3
+  await expect(g.locator('[data-bq$=":1"]')).toBeEnabled();
+  await expect.poll(waiting).toBe(1);                                       // the newer edit's own save
+  const id = Object.keys(saves(calls)[0].body.p_deck.cards).find((k) => saves(calls)[0].body.p_deck.cards[k] === 3);
+  expect(saves(calls).at(-1).body.p_deck.cards[id]).toBe(2);                // it stores 2, not the old 3
+  release();
+  await page.waitForTimeout(300);
+  await expect(n).toHaveText('2/4');
+});
+
+// the same race, then the deck opened again: what was stored is the newer edit
+test('after the race, reloading the deck shows the newer edit (it is what was stored)', async ({ page }) => {
+  const { release, waiting, stored } = await setup(page, { coll: P2_COLL, holdSaves: true });
+  await openBuilder(page);
+  await page.locator('#addQ').fill('gurgi apple');
+  const g = tile(page, 'Gurgi'), n = g.locator('[data-bn]');
+  await expect(n).toHaveText('4/4');
+  await g.locator('[data-bq$=":-1"]').click();
+  await expect.poll(waiting).toBe(1);
+  await g.locator('[data-bq$=":-1"]').click();
+  release();                                                                // first answer (3 copies)
+  await expect.poll(waiting).toBe(1);                                       // the newer edit's save
+  release();
+  await expect.poll(() => Object.values(stored().cards).filter((x) => x === 2).length).toBe(1);
+  await page.waitForTimeout(300);
+  await openBuilder(page);                                                  // the deck read again from the database
+  await page.locator('#addQ').fill('gurgi apple');
+  await expect(tile(page, 'Gurgi').locator('[data-bn]')).toHaveText('2/4');
+});
+
+// #369: a save that fails keeps the edit on screen, says it is not saved, and "Tentar de novo" stores exactly what is shown
+test('a failed save: the edit stays on screen, marked not saved; "Tentar de novo" stores what the screen shows', async ({ page }) => {
+  const { stored, fails } = await setup(page, { coll: P2_COLL, failSaves: 1 });
+  await openBuilder(page);
+  await page.locator('#addQ').fill('gurgi apple');
+  const g = tile(page, 'Gurgi'), n = g.locator('[data-bn]');
+  const before = JSON.stringify(stored().cards);
+  await g.locator('[data-bq$=":-1"]').click();
+  await expect(n).toHaveText('3/4');
+  await expect(page.getByText('Não foi possível salvar. Suas alterações continuam aqui, ainda não salvas.')).toBeVisible();
+  await expect(page.getByTestId('unsaved-deck')).toContainText('Alterações não salvas');
+  await expect(n).toHaveText('3/4');                                        // the edit is still there
+  expect(JSON.stringify(stored().cards)).toBe(before);
+  expect(fails.n).toBe(0);
+  await page.getByTestId('unsaved-save').click();                           // try again: exactly what the screen shows
+  await expect(page.getByTestId('unsaved-deck')).toHaveCount(0);
+  expect(Object.values(stored().cards).filter((x) => x === 3).length).toBe(1);
+  await expect(n).toHaveText('3/4');
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('inkwell-deck-unsaved')).length)).toBe(0);
+});
+
+// a failed save while a newer edit waits: neither is lost — the newer save stores both, and the screen agrees
+test('a save fails while a newer edit waits: both edits survive and end stored', async ({ page }) => {
+  const { stored, release, waiting, fails } = await setup(page, { coll: P2_COLL, holdSaves: true, failSaves: 1 });
+  await openBuilder(page);
+  await page.locator('#addQ').fill('gurgi apple');
+  const g = tile(page, 'Gurgi'), n = g.locator('[data-bn]');
+  await g.locator('[data-bq$=":-1"]').click();                              // 3 — its save will fail
+  await expect.poll(waiting).toBe(1);
+  await g.locator('[data-bq$=":-1"]').click();                              // 2, meanwhile
+  release();                                                                // the failure arrives
+  await expect(page.getByText('Não foi possível salvar. Suas alterações continuam aqui, ainda não salvas.')).toBeVisible();
+  await expect(n).toHaveText('2/4');
+  for (let i = 0; i < 3; i++) { await page.waitForTimeout(900); release(); } // the newer save goes through
+  expect(fails.n).toBe(0);
+  await expect(n).toHaveText('2/4');
+  await expect.poll(() => Object.values(stored().cards).filter((x) => x === 2).length).toBe(1);
+  await expect(page.getByTestId('unsaved-deck')).toHaveCount(0);
+});
+
+// reload with unsaved edits: same stored deck → the edits come back on screen, marked, and nothing is saved by itself
+test('reload after a failed save: the edits come back, marked not saved, and are not stored until asked', async ({ page }) => {
+  const { stored, calls } = await setup(page, { coll: P2_COLL, failSaves: 1 });
+  await openBuilder(page);
+  await page.locator('#addQ').fill('gurgi apple');
+  const before = JSON.stringify(stored().cards);
+  await tile(page, 'Gurgi').locator('[data-bq$=":-1"]').click();
+  await expect(page.getByTestId('unsaved-deck')).toBeVisible();
+  const n0 = saves(calls).length;
+  await page.reload();
+  await expect(page.getByTestId('unsaved-deck')).toContainText('Alterações não salvas');
+  await page.waitForTimeout(1200);
+  expect(saves(calls).length).toBe(n0);                                     // nothing saved by itself
+  expect(JSON.stringify(stored().cards)).toBe(before);
+  await page.getByTestId('unsaved-save').click();
+  await expect(page.getByTestId('unsaved-deck')).toHaveCount(0);
+  expect(Object.values(stored().cards).filter((x) => x === 3).length).toBe(1);
+  await page.goto(BASE);                                                    // the list no longer warns
+  await expect(page.getByTestId('unsaved-list')).toHaveCount(0);
+});
+
+// "Descartar alterações": back to what is stored, and the browser forgets the edits
+test('discarding unsaved edits: back to the stored deck, nothing kept in the browser', async ({ page }) => {
+  const { stored } = await setup(page, { coll: P2_COLL, failSaves: 1 });
+  await openBuilder(page);
+  await page.locator('#addQ').fill('gurgi apple');
+  const g = tile(page, 'Gurgi'), n = g.locator('[data-bn]'), before = JSON.stringify(stored().cards);
+  await g.locator('[data-bq$=":-1"]').click();
+  await expect(page.getByTestId('unsaved-deck')).toBeVisible();
+  await page.getByTestId('unsaved-discard').click();
+  await expect(page.getByTestId('unsaved-deck')).toHaveCount(0);
+  await expect(n).toHaveText('4/4');
+  expect(JSON.stringify(stored().cards)).toBe(before);
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('inkwell-deck-unsaved')).length)).toBe(0);
+});
+
+// the deck changed on another device after the failed save: nothing is applied by itself; the person chooses
+test('reload when the deck changed elsewhere: the stored deck is shown, and the person chooses', async ({ page }) => {
+  const { stored } = await setup(page, { coll: P2_COLL, failSaves: 1 });
+  await openBuilder(page);
+  await page.locator('#addQ').fill('gurgi apple');
+  await tile(page, 'Gurgi').locator('[data-bq$=":-1"]').click();             // 3, not saved
+  await expect(page.getByTestId('unsaved-deck')).toBeVisible();
+  const elsewhere = JSON.parse(JSON.stringify(stored().cards)); const k = Object.keys(elsewhere)[0]; elsewhere[k] = 1;
+  Object.assign(stored(), { cards: elsewhere, updated_at: '2026-10-25T10:00:00Z' });   // another device saved meanwhile
+  await page.reload();
+  await expect(page.getByTestId('unsaved-deck')).toContainText('mudou em outro aparelho');
+  await page.getByRole('button', { name: 'Editar lista' }).click().catch(() => {});
+  expect(JSON.stringify(stored().cards)).toBe(JSON.stringify(elsewhere));   // not overwritten by itself
+  await page.getByTestId('unsaved-save').click();                           // "Usar as minhas e salvar"
+  await expect(page.getByTestId('unsaved-deck')).toHaveCount(0);
+  await expect.poll(() => Object.values(stored().cards).filter((x) => x === 3).length).toBe(1);
+  expect(stored().cards[k]).not.toBe(1);
 });

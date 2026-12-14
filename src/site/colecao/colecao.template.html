@@ -88,9 +88,18 @@ button.stock-h.stock-empty .open-word .ic { width: 14px; height: 14px; }
 #scan { inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: #000; color: #fff; }
 #scan::backdrop { background: #000; }
 #scan .stage { position: absolute; inset: 0; overflow: hidden; }
-#scan video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#scan video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
 #scan .guide { position: absolute; border-radius: 14px; border: 2px solid rgba(255,255,255,.85); box-shadow: 0 0 0 9999px rgba(8,6,20,.55); transition: border-color .2s; pointer-events: none; }
-#scan .guide.ok { border-color: var(--win); } #scan .guide.ask { border-color: var(--accent); }
+#scan .guide.ok { border-color: var(--win); }
+/* the price of the card just read, big in the middle of the picture (13/12/2026), then it fades */
+#scan .price-pop { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%) scale(.9); z-index: 4; pointer-events: none; text-align: center; opacity: 0; transition: opacity .25s, transform .25s;
+  background: rgba(11,7,24,.78); border: 1px solid var(--gold); border-radius: 18px; padding: 10px 22px; box-shadow: 0 10px 30px rgba(0,0,0,.45); max-width: 86%; }
+#scan .review .worth { margin: 0; text-align: right; font-size: var(--fs-small); line-height: 1.2; } #scan .review .worth b { display: block; color: var(--gold); font-size: 1.15rem; }
+#scan .review .rev-price { display: block; color: var(--gold-soft, var(--gold)); font-weight: 700; }
+#scan .review .lang-line .rev-price { display: inline; margin-left: auto; white-space: nowrap; }
+#scan .price-pop.on { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+#scan .price-pop b { display: block; font-family: var(--serif, inherit); font-size: clamp(2rem, 11vw, 3.2rem); line-height: 1.05; color: var(--gold); font-variant-numeric: tabular-nums; }
+#scan .price-pop span { display: block; font-size: .9rem; color: var(--ivory, #f6f0e1); opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #scan .guide.ask { border-color: var(--accent); }
 #scan .top { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); padding: calc(env(safe-area-inset-top, 0px) + 10px) 12px 10px; }
 #scan .top h2 { font-size: var(--fs-body); margin: 0; }
 #scan .panel { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 12px calc(env(safe-area-inset-bottom, 0px) + 12px); background: linear-gradient(180deg, transparent, rgba(8,6,20,.92) 28%); display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
@@ -117,6 +126,95 @@ button.stock-h.stock-empty .open-word .ic { width: 14px; height: 14px; }
 #scan .review .item .lang-line { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: var(--fs-small); }
 #scan .review select.lang-mini { width: auto; flex: none; min-height: 34px; padding: 0 26px 0 10px; background-position: right 8px center; }
 #scan .review .lang-all { display: flex; align-items: center; justify-content: center; gap: var(--sp-2); white-space: nowrap; }
+#scan .strip { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; padding: 2px 0; min-height: 0; }
+#scan .strip::-webkit-scrollbar { display: none; }
+#scan .strip .s-item { flex: none; width: 30px; }
+#scan .strip .s-item .thumb { width: 30px; }
+#scan .strip .s-item:first-child { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 4px; }
+#scan .strip .s-item { position: relative; }
+#scan .strip .s-q { position: absolute; right: -3px; top: -3px; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); color: #1b1405; font: 700 10px/14px system-ui, sans-serif; text-align: center; }
+#scan .review .pending { display: grid; gap: 8px; padding: 10px; border-radius: 12px; border: 2px solid var(--accent); }
+#scan .review .pending p { margin: 0; }
+#scan .review .item.pend { display: grid; gap: 6px; }
+#scan .review .item.pend .opts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+#scan .review .item.pend .opts [data-choose] { display: grid; justify-items: center; gap: 2px; padding: 4px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); max-width: 96px; }
+#scan .review .foilbtn { font: inherit; color: var(--text); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; min-height: 24px; cursor: pointer; }
+#scan .review .foilbtn[aria-pressed="true"] { background: linear-gradient(120deg, #f6d36540, #c3a6ff40, #7fe0d440); border-color: var(--accent); }
+#scan .strip .s-more { flex: none; align-self: center; padding: 0 4px; }
+/* Scanner 2.0: Escanear página */
+#scan .modes { justify-self: center; max-width: 100%; flex-wrap: wrap; justify-content: center; }
+@media (max-width: 400px) { #scan .modes > * { padding: 0 8px; font-size: 14px; } }
+@media (max-width: 340px) { #scan .modes .beta { display: none; } }   /* 320 px: the four modes on one line */
+#scan .sizebtn { justify-self: center; min-height: 36px; padding: 4px 14px; font-size: 14px; }
+#scan .guide .grip { display: none; }
+#scan .guide.edit { pointer-events: auto; touch-action: none; cursor: move; border-style: dashed; border-color: var(--gold); }
+#scan .guide.edit .grip { display: block; position: absolute; right: -14px; bottom: -14px; width: 36px; height: 36px; border-radius: 50%; background: var(--gold); border: 3px solid #0b0718; cursor: nwse-resize; touch-action: none; }
+/* while placing the frame, a mark shows where the card's top is (Girar turns it) */
+#scan .guide.edit::before { content: "▲"; position: absolute; color: var(--gold); font-size: 18px; line-height: 1; text-shadow: 0 1px 3px #000; }
+#scan .guide.edit[data-rot="0"]::before { top: 6px; left: 50%; transform: translateX(-50%); }
+#scan .guide.edit[data-rot="90"]::before { right: 6px; top: 50%; transform: translateY(-50%) rotate(90deg); }
+#scan .guide.edit[data-rot="180"]::before { bottom: 6px; left: 50%; transform: translateX(-50%) rotate(180deg); }
+#scan .guide.edit[data-rot="270"]::before { left: 6px; top: 50%; transform: translateY(-50%) rotate(270deg); }
+#scan .standbar { display: grid; gap: 8px; justify-items: center; text-align: center; }
+#scan .guide.page { background-image: linear-gradient(90deg, transparent calc(33.33% - 1px), rgba(255,255,255,.55) calc(33.33% - 1px), rgba(255,255,255,.55) calc(33.33% + 1px), transparent calc(33.33% + 1px), transparent calc(66.67% - 1px), rgba(255,255,255,.55) calc(66.67% - 1px), rgba(255,255,255,.55) calc(66.67% + 1px), transparent calc(66.67% + 1px)), linear-gradient(180deg, transparent calc(33.33% - 1px), rgba(255,255,255,.55) calc(33.33% - 1px), rgba(255,255,255,.55) calc(33.33% + 1px), transparent calc(33.33% + 1px), transparent calc(66.67% - 1px), rgba(255,255,255,.55) calc(66.67% - 1px), rgba(255,255,255,.55) calc(66.67% + 1px), transparent calc(66.67% + 1px)); }
+#scan .pagerev .items { gap: 12px; width: min(100%, 560px); margin-inline: auto; grid-auto-rows: max-content; }   /* an overflowing grid would squash auto rows to 0 */
+#scan .pagerev footer { width: min(100%, 560px); margin-inline: auto; }
+#scan .pagerev .photo { position: relative; width: 100%; max-width: 420px; justify-self: center; border-radius: 12px; overflow: clip; background: #000; touch-action: pan-y; }   /* touch-action: none here blocked scrolling on Android (24/11) */
+#scan .pagerev .photo canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#scan .pagerev .photo svg { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; }   /* a finger on the photo scrolls */
+#scan .pagerev.adjusting .photo, #scan .pagerev.adjusting .photo svg { touch-action: none; }   /* except while the corners are being dragged */
+#scan .pagerev .pk { cursor: pointer; outline: none; }
+#scan .pagerev .pk polygon { fill: transparent; pointer-events: all; stroke: var(--st, rgba(255,255,255,.6)); stroke-width: 3; vector-effect: non-scaling-stroke; }
+#scan .pagerev .pk:hover polygon, #scan .pagerev .pk:focus-visible polygon { fill: rgba(255,255,255,.12); stroke-width: 5; }
+#scan .pagerev .pk .badge { fill: var(--st, rgba(0,0,0,.55)); stroke: #fff; stroke-width: 2; vector-effect: non-scaling-stroke; }
+#scan .pagerev .pk text { font-family: system-ui, sans-serif; font-weight: 800; fill: #111; pointer-events: none; }
+#scan .pagerev .pk[data-st=""] .badge { fill: rgba(0,0,0,.55); } #scan .pagerev .pk[data-st=""] text { fill: #fff; }
+#scan .pagerev.adjusting .pk { pointer-events: none; }
+#scan .pagerev .corner { fill: var(--accent); stroke: #fff; stroke-width: 3; vector-effect: non-scaling-stroke; cursor: grab; }
+#scan .pagerev [data-st="ok"] { --st: var(--win); } #scan .pagerev [data-st="choose"], #scan .pagerev [data-st="check"] { --st: var(--accent); }
+#scan .pagerev [data-st="unknown"] { --st: var(--loss); } #scan .pagerev [data-st="empty"] { --st: rgba(160,160,180,.85); }
+#scan .pagerev .pg-bar { height: 6px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+#scan .pagerev .pg-bar span { display: block; height: 100%; background: var(--accent); transition: width .2s; }
+#scan .pagerev .pg-lead { margin: 0; text-align: center; }
+#scan .seg.modes a { display: inline-flex; align-items: center; justify-content: center; gap: 4px; text-decoration: none; color: inherit; padding: 0 10px; }
+#scan .beta { display: inline-block; vertical-align: middle; font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; line-height: 1; padding: 3px 6px; border-radius: 99px; background: var(--accent); color: #111; }
+#scan .pagerev .pg-tools { gap: 8px; }
+#scan .pagerev .pg-ok { color: var(--win); margin: 0; text-align: center; font-weight: 600; }
+#scan .pg-sheet { position: absolute; inset: 0; z-index: 5; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; background: var(--bg); padding: max(12px, env(safe-area-inset-top)) 14px max(16px, env(safe-area-inset-bottom)); display: grid; gap: 12px; align-content: start; }
+#scan .pg-sheet > * { width: min(100%, 520px); justify-self: center; }
+#scan .pgs-head { display: flex; align-items: center; gap: 8px; } #scan .pgs-head h3 { margin: 0; flex: 1; font-size: var(--fs-h3, 18px); }
+#scan .pgs-head .chip { font-size: var(--fs-micro); font-weight: 700; color: #111; background: var(--st, var(--surface-2)); border-radius: 99px; padding: 2px 10px; }
+#scan .pgs-prog, #scan .pgs-why { margin: 0; }
+#scan .pgs-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#scan .pgs-compare figure { margin: 0; display: grid; gap: 4px; justify-items: center; text-align: center; min-width: 0; }
+#scan .pgs-compare .crop, #scan .pgs-compare .thumb { width: 100%; max-width: 200px; border-radius: 8px; }
+#scan .pgs-compare .ph { width: 100%; max-width: 200px; aspect-ratio: 5 / 7; display: grid; place-items: center; border-radius: 8px; background: var(--surface-2); font-size: 32px; }
+#scan .pgs-actions { display: grid; gap: 8px; } #scan .pgs-actions .btn { min-height: 48px; }
+#scan .pgs-find label { display: grid; gap: 4px; } #scan .pgs-find input { min-height: 44px; font-size: 16px; }
+#scan .pgs-alts p { margin: 0 0 6px; }
+#scan .pgs-nav { gap: 8px; } #scan .pgs-nav .btn { flex: 1; min-height: 44px; }
+#scan .pg-sheet .cands { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
+#scan .pg-sheet .cands button { display: grid; gap: 3px; padding: 4px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font-size: var(--fs-micro); text-align: left; min-width: 0; }
+#scan .pg-sheet .cands .thumb { width: 100%; }
+#scan .pockets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+#scan .pocket { display: grid; gap: 4px; align-content: start; min-width: 0; padding: 6px; border-radius: 10px; border: 2px solid var(--st, var(--line)); background: var(--surface-2); color: var(--text); text-align: left; font-size: var(--fs-micro); }
+#scan .pocket .thumb { width: 100%; }
+#scan .pocket b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; line-height: 1.2; }
+#scan .pocket .chip { color: var(--st); font-weight: 700; }
+#scan .pocket.skip { opacity: .45; }
+#scan .pocket .shot { width: 100%; aspect-ratio: 5 / 7; object-fit: cover; border-radius: 6px; }
+#scan .pagerev .pg-out { color: var(--text); }
+#scan .pocket .ph { aspect-ratio: 5 / 7; border-radius: 6px; background: rgba(160,160,180,.15); display: grid; place-items: center; font-size: 22px; }
+#scan .pedit { display: grid; gap: 10px; padding: 10px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); }
+#scan .pedit .crop { width: 96px; border-radius: 6px; flex: none; }
+#scan .pagerev .pg-note { margin: 0; text-align: center; } #scan .pagerev .pg-dup { color: var(--accent); }
+#scan .pedit .pe-head { gap: 10px; align-items: flex-start; } #scan .pedit .pe-t { min-width: 0; } #scan .pedit .pe-t p { margin: 4px 0 0; }
+#scan .pedit .pe-find { display: grid; gap: 4px; } #scan .pedit .pe-row { flex-wrap: wrap; gap: 8px; } #scan .pedit .pe-foil { gap: 6px; }
+#scan .pedit .pe-qty { display: flex; align-items: center; gap: 6px; }
+#scan .pedit .cands { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
+#scan .pedit .cands button { display: grid; gap: 3px; padding: 4px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font-size: var(--fs-micro); text-align: left; }
+#scan .pedit .cands button[aria-pressed="true"] { border-color: var(--win); box-shadow: 0 0 0 2px var(--win); }
+#scan .pedit .cands .thumb { width: 100%; }
 #scan .review footer { display: grid; gap: 8px; padding: 12px 12px calc(env(safe-area-inset-bottom, 0px) + 12px); border-top: 1px solid var(--line); }
 .imp-list { display: grid; gap: 2px; max-height: 260px; overflow: auto; border: 1px solid var(--line); border-radius: var(--r-md); padding: 6px 10px; }
 .imp-list > div { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: baseline; padding: 3px 0; border-bottom: 1px solid var(--line); }
@@ -243,6 +341,11 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
   const RAR = [["C", "Common"], ["U", "Uncommon"], ["R", "Rare"], ["SR", "Super rare"], ["L", "Legendary"], ["E", "Enchanted"], ["EP", "Epic"], ["I", "Iconic"], ["P", "Promo"]];
   const rarName = (r) => Tx((RAR.find(([k]) => k === r) || [r, r])[1] || "");
   const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  // search words: nothing until 2 letters are typed (one letter matches almost every card and redraws them all)
+  const SEARCH_MIN = 2, SEARCH_WAIT = 250;
+  const qWords = (q) => { const t = norm(q); return t.replace(/ /g, "").length >= SEARCH_MIN ? t.split(" ").filter(Boolean) : []; };
+  // run fn after a pause in typing; now = right away (Enter, clearing the field)
+  const typing = (fn) => { let t = 0; return (now) => { clearTimeout(t); if (now) fn(); else t = setTimeout(fn, SEARCH_WAIT); }; };
   const inksOf = (c) => String(c.ink || "").split(/[,\/]\s*/).map((x) => x.trim()).filter(Boolean);
   const inkDots = (c) => `<span class="inks">${inksOf(c).slice(0, 2).map((i) => `<i data-ink="${i.toLowerCase()}"></i>`).join("")}</span>`;
   const split = (name) => { const i = name.indexOf(" - "); return i > 0 ? [name.slice(0, i), name.slice(i + 3)] : [name, ""]; };
@@ -396,7 +499,7 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
   const langHit = (id, want) => { const s = window.INKWELL_CARD_LANG.split(coll()[id]);
     return want.some((x) => (x === "none" ? s.unknown.n + s.unknown.f > 0 : (s.l[x]?.n || 0) + (s.l[x]?.f || 0) > 0)); };
   function filtered(f = v) {
-    const words = norm(f.q).split(" ").filter(Boolean), c = coll();
+    const words = qWords(f.q), c = coll();
     const tot = (x) => { const q = inPlace(x.id, f.place); return q.n + q.f; };
     const rows = CARDS.filter((x) => (!f.sets.length || f.sets.includes(x.set)) && (!f.inks.length || inksOf(x).some((i) => f.inks.includes(i)))
       && (!f.rar.length || f.rar.includes(x.rarity)) && (!f.cost.length || f.cost.includes(Math.min(8, +x.cost || 0)))
@@ -499,7 +602,7 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
       ${homeReady ? placeSeg() : ""}
       ${tradeReady && !readOnly() && ["all", "binder", "trade"].includes(v.place) ? `<div class="row trade-fill" style="margin:0 0 var(--sp-3)">${v.place === "trade" ? `<span class="small muted">${esc(P("Cartas separadas para troca.", "Cards set aside to trade."))}</span>` : ""}<button type="button" class="btn small" id="openTradeFill" data-testid="trade-fill"><i class="ic i-trades"></i>${esc(P("Separar repetidas para trocas", "Set extras aside to trade"))}</button>${v.place === "trade" && !prof()?.shared ? `<button type="button" class="btn small primary" id="openTradePost" data-testid="trade-post"><i class="ic i-board"></i>${esc(P("Anunciar no Mural", "Post on the board"))}</button>` : ""}</div>` : ""}
       <div class="row between" style="margin:-4px 0 var(--sp-4)">
-        <div class="chips">${chips()}<span class="small muted" id="count">${esc(Tx("{n} cards", { n: rows.length.toLocaleString(LOC) }))}</span></div>
+        <div class="chips">${chips()}${noLangBtn()}<span class="small muted" id="count">${esc(Tx("{n} cards", { n: rows.length.toLocaleString(LOC) }))}</span></div>
         <select class="inline" id="sort" aria-label="${Tx("Sort")}">${[["value", "Most valuable"], ["recent", "Recently added"], ["name", "Name"], ["set", "Set and number"], ["cost", "Cost"], ["copies", "Copies"]].map(([k, l]) => `<option value="${k}" ${v.sort === k ? "selected" : ""}>${Tx(l)}</option>`).join("")}</select>
       </div>
       ${rows.length ? (v.view === "grid" ? `<div class="cgrid" id="grid">${rows.slice(0, shown).map(gridCard).join("")}</div>` : `<div class="list" id="grid">${rows.slice(0, shown).map(listRow).join("")}</div>`)
@@ -509,12 +612,16 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
     wire();
     if (keep && $(keep)) { const el = $(keep); el.focus(); try { if (caret != null) el.setSelectionRange(caret, caret); } catch { /* */ } }
   }
-  const again = () => { shown = 120; save(); render(); };
+  let shownQ = "";   // the search words the grid was last drawn with
+  const again = () => { shown = 120; shownQ = qWords(v.q).join(" "); save(); render(); };
   function wire() {
     langWire();
-    $("q").addEventListener("input", (e) => { v.q = e.target.value; again(); });
+    const qIn = $("q"), runQ = typing(() => { const k = qWords(v.q).join(" "); if (k === shownQ) save(); else { shownQ = k; again(); } });
+    qIn.addEventListener("input", (e) => { v.q = e.target.value; runQ(!e.target.value); });
+    qIn.addEventListener("keydown", (e) => { if (e.key === "Enter") runQ(true); });
     $("sort").onchange = (e) => { v.sort = e.target.value; again(); };
     $("openFilters").onclick = openFilters;
+    if ($("noLang")) $("noLang").onclick = () => { v.langs = [...v.langs, "none"]; again(); window.INKWELL_TRACK?.("collection_no_lang"); };
     document.querySelectorAll("[data-view]").forEach((b) => b.onclick = () => { v.view = b.dataset.view; again(); });
     document.querySelectorAll("[data-place]").forEach((b) => b.onclick = () => { v.place = b.dataset.place; again(); });
     document.querySelectorAll("[data-unchip]").forEach((b) => b.onclick = () => {
@@ -611,7 +718,16 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
       if (!allN) openPlaces.add("binder");   // no copy anywhere: the Binder is open, its + is how you add the first one
       const place = (k, ic, label) => openPlaces.has(k) ? `<div class="stock-h"${k === "trade" ? ' data-testid="stock-trade"' : k === "binder" ? ' data-testid="stock-binder"' : ""}><i class="ic i-${ic}"></i>${label} <span class="muted">${tot(w[k])}</span></div>${stockRows(k)}`
         : `<button type="button" class="stock-h stock-empty" data-open-place="${k}" data-testid="stock-${k}-empty" aria-expanded="false"><i class="ic i-${ic}"></i>${label} <span class="muted">0</span><span class="small open-word"><i class="ic i-plus"></i>${esc(P("Adicionar", "Add"))}</span></button>`;
-      const stocks = `${stockSum}<div class="card inset stack stocks" style="gap:0;padding:var(--sp-2) var(--sp-3)" data-testid="stocks">
+      // the languages right under the total (13/12/2026: at the end of the sheet nobody saw them): "6 EN · 1 IT (1 foil) · 1 sem idioma"
+      const langLine = (() => {
+        if (!allN || !langsOn() || friendView) return "";
+        const sp = CL.split(coll()[id]), part = (q, label) => `${(q.n || 0) + (q.f || 0)} ${label}${q.f ? ` (${q.f} foil)` : ""}`;
+        const parts = LANGS.filter((x) => (sp.l[x]?.n || 0) + (sp.l[x]?.f || 0) > 0).map((x) => part(sp.l[x], x.toUpperCase()));
+        const u = sp.unknown.n + sp.unknown.f; if (u) parts.push(part(sp.unknown, P("sem idioma", "no language")));
+        const btn = u && lstate() && !readOnly() ? `<button type="button" class="btn ghost small" data-lg-go data-testid="lang-go">${esc(P("Marcar idiomas", "Mark languages"))}</button>` : "";
+        return `<div class="row between lang-line" data-testid="lang-line" style="gap:var(--sp-2);margin:-4px 0 var(--sp-2)"><span class="small"><i class="ic i-globe"></i> ${esc(parts.join(" · "))}</span>${btn}</div>`;
+      })();
+      const stocks = `${stockSum}${langLine}<div class="card inset stack stocks" style="gap:0;padding:var(--sp-2) var(--sp-3)" data-testid="stocks">
         ${place("binder", "cards", Tx("Binder"))}
         ${place("home", "home", Tx("Home"))}
         ${deckedOf(id).decks.length ? `<div class="stock-h" data-testid="stock-decks"><i class="ic i-decks"></i>${esc(P("Em decks", "In decks"))} <span class="muted">${w.decks.n + w.decks.f}</span></div>${deckedOf(id).decks.map((x) => `<div class="row between stock-row" style="min-height:44px;flex-wrap:nowrap;gap:var(--sp-2)"><a href="../decks/?deck=${encodeURIComponent(x.id)}" style="text-decoration:none;color:inherit;min-width:0"><span>${esc(x.name || P("Deck", "Deck"))}</span> <span class="small muted">${esc([x.n ? `${x.n} normal` : "", x.f ? `${x.f} foil` : ""].filter(Boolean).join(" · "))} ›</span></a>
@@ -689,6 +805,8 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
       });
       sh.querySelectorAll("[data-lg-rm]").forEach((x) => x.onclick = () => { const r = lg.rm; lg.rm = null; change(id, r.k, -1, false, r.place, x.dataset.lgRm); draw(); });
       sh.querySelector("[data-lg-rmx]")?.addEventListener("click", () => { lg.rm = null; draw(); });
+      // "Marcar idiomas" under the total: the same split editor as at the end of the sheet, opened and in view
+      sh.querySelector("[data-lg-go]")?.addEventListener("click", () => { lg.edit = JSON.parse(JSON.stringify(CL.split(coll()[id]).l)); lg.rm = lg.pend = lg.saved = null; draw(); const b = sh.querySelector('[data-testid="card-langs"]'); b?.scrollIntoView({ block: "center" }); sh.querySelector("[data-le]")?.focus({ preventScroll: true }); });
       sh.querySelector("[data-lg-edit]")?.addEventListener("click", () => { lg.edit = JSON.parse(JSON.stringify(CL.split(coll()[id]).l)); lg.rm = lg.pend = lg.saved = null; draw(); sh.querySelector("[data-le]")?.focus(); });
       sh.querySelectorAll("[data-le]").forEach((x) => x.onclick = () => {
         const [l2, k, d] = x.dataset.le.split(":"), e = lg.edit[l2] = { ...(lg.edit[l2] || {}) }; e[k] = Math.max(0, (e[k] || 0) + +d);
@@ -774,7 +892,7 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
           </div></div>`;
       };
       const results = () => {
-        const words = norm(a.q).split(" ").filter(Boolean); if (!words.length) return "";
+        const words = qWords(a.q); if (!words.length) return "";
         const rows = CARDS.filter((x) => (avail(x.id).n + avail(x.id).f) > 0 && words.every((w) => x.k.includes(w))).slice(0, 8);
         return rows.length ? rows.map((x) => { const [nm, ver] = split(x.name); return `<button type="button" class="list-row flat" data-add="${esc(x.id)}">${thumb(x, "xs", false)}</span><span class="t"><span>${esc(nm)}${ver ? ` · ${esc(ver)}` : ""}</span><span class="meta">${esc(setName(x.set))} · nº ${esc(x.num)}</span></span><i class="ic i-plus"></i></button>`; }).join("")
           : `<p class="small muted">${Tx("None of your cards match.")}</p>`;
@@ -814,7 +932,8 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
       $("aDue")?.addEventListener("input", (e) => { a.due = e.target.value; });
       $("aNote")?.addEventListener("input", (e) => { a.note = e.target.value; });
       $("aTotal")?.addEventListener("input", (e) => { a.total = e.target.value; upd(); });
-      $("aQ")?.addEventListener("input", (e) => { a.q = e.target.value; $("aRes").innerHTML = ""; const keep = e.target.selectionStart; draw(); const q = $("aQ"); q.focus(); q.setSelectionRange(keep, keep); });
+      const runA = typing(() => { const q = $("aQ"); if (!q) return; const keep = q.selectionStart; draw(); const n = $("aQ"); n.focus(); n.setSelectionRange(keep, keep); });
+      $("aQ")?.addEventListener("input", (e) => { const was = qWords(a.q).join(" "); a.q = e.target.value; if (qWords(a.q).join(" ") !== was) runA(!e.target.value); });
       on("[data-price]", "input", (e) => { a.items[+e.target.dataset.price].price = e.target.value; if (a.total == null) $("aTotal").value = sum().toFixed(2); upd(); });
       on("[data-q]", "click", (e) => { const [i, d] = e.currentTarget.dataset.q.split(":"), it = a.items[+i]; it.qty = Math.max(1, Math.min(maxOf(it), it.qty + +d)); draw(); });
       on("[data-fin]", "click", (e) => { const [i, k] = e.currentTarget.dataset.fin.split(":"), it = a.items[+i]; it.k = k; it.lang = undefined; it.qty = Math.min(it.qty, maxOf(it)) || 1; it.price = unitPrice(it.id, k); draw(); });
@@ -1014,6 +1133,13 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
   const langChips = (attr, on, opts = LANGS) => `<div class="chips lang-chips" role="group">${opts.map((lg) => `<button type="button" class="chipbtn" ${attr}="${lg}" aria-pressed="${on === lg}" title="${esc(langName(lg))}"><b>${lg.toUpperCase()}</b> <span class="lang-nm">${esc(langName(lg))}</span></button>`).join("")}</div>`;
 
   // the question about old copies (once), then a progress box while some are still to mark
+  // one tap to the cards that still have copies with no language (13/12/2026: "como vejo quais estão sem idioma?");
+  // once on, it is the usual "Sem idioma" filter chip, removed with its ×
+  function noLangBtn() {
+    if (!langsOn() || readOnly() || friendView || v.langs.includes("none")) return "";
+    const n = Object.values(coll()).filter((e) => { const u = CL.split(e).unknown; return u.n + u.f > 0; }).length;
+    return n ? `<button type="button" class="btn small ghost" id="noLang" data-testid="no-lang"><i class="ic i-globe"></i>${esc(P(`Sem idioma (${n.toLocaleString(LOC)})`, `No language (${n.toLocaleString(LOC)})`))}</button>` : "";
+  }
   function langBanner() {
     const s = lstate(); if (!s || readOnly() || friendView) return "";
     const pg = CL.progress(coll()); if (!pg.copies || !pg.unknown) return "";
@@ -1682,87 +1808,124 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
     const dims = meta.dims, n = meta.ids.length, D = new Int8Array(buf), norm = new Float32Array(n);
     for (let i = 0; i < n; i++) { let q = 0; for (let k = i * dims, e = k + dims; k < e; k++) q += D[k] * D[k]; norm[i] = Math.sqrt(q) || 1; }
     SCAN = { ids: meta.ids, D, dims, n, norm };
+    SE().use(SCAN);
     return SCAN;
   }
-  const lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
-  const fl = (t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
-  function lab(r, g, b) {
-    const R = lin(r), G = lin(g), B = lin(b);
-    const x = fl((R * 0.4124 + G * 0.3576 + B * 0.1805) / 0.95047), y = fl(R * 0.2126 + G * 0.7152 + B * 0.0722), z = fl((R * 0.0193 + G * 0.1192 + B * 0.9505) / 1.08883);
-    return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
-  }
-  function integral(img) {   // ImageData -> summed-area table, 3 channels
-    const { width: w, height: h, data } = img, W1 = w + 1, I = new Float64Array(W1 * (h + 1) * 3);
-    for (let y = 0; y < h; y++) { let r = 0, g = 0, b = 0;
-      for (let x = 0; x < w; x++) { const p = (y * w + x) * 4; r += data[p]; g += data[p + 1]; b += data[p + 2];
-        const o = ((y + 1) * W1 + x + 1) * 3, u = (y * W1 + x + 1) * 3; I[o] = I[u] + r; I[o + 1] = I[u + 1] + g; I[o + 2] = I[u + 2] + b; } }
-    return { I, w, h };
-  }
-  function fingerprint(T, ox, oy, s) {   // same steps as tools/build_scan_index.py: cell means -> Lab -> standardise -> unit length
-    const { I, w, h } = T, W1 = w + 1, n = SG.gx * SG.gy, v = new Float32Array(n * 3), cell = SG.cell * s, x0 = ox + SG.ax * s, y0 = oy + SG.ay * s;
-    for (let j = 0; j < SG.gy; j++) for (let i = 0; i < SG.gx; i++) {
-      let xa = Math.round(x0 + i * cell), xb = Math.round(x0 + (i + 1) * cell), ya = Math.round(y0 + j * cell), yb = Math.round(y0 + (j + 1) * cell);
-      xa = Math.max(0, xa); xb = Math.min(w, Math.max(xa + 1, xb)); ya = Math.max(0, ya); yb = Math.min(h, Math.max(ya + 1, yb));
-      const a = (yb * W1 + xb) * 3, b = (ya * W1 + xb) * 3, c = (yb * W1 + xa) * 3, d = (ya * W1 + xa) * 3, area = (xb - xa) * (yb - ya);
-      const L = lab((I[a] - I[b] - I[c] + I[d]) / area, (I[a + 1] - I[b + 1] - I[c + 1] + I[d + 1]) / area, (I[a + 2] - I[b + 2] - I[c + 2] + I[d + 2]) / area);
-      const k = (j * SG.gx + i) * 3; v[k] = L[0]; v[k + 1] = L[1]; v[k + 2] = L[2];
-    }
-    for (let ch = 0; ch < 3; ch++) { let m = 0, q = 0; for (let k = ch; k < v.length; k += 3) m += v[k]; m /= n; for (let k = ch; k < v.length; k += 3) q += (v[k] - m) ** 2;
-      const sd = Math.sqrt(q / n) + 1e-6; for (let k = ch; k < v.length; k += 3) v[k] = (v[k] - m) / sd; }
-    let q = 0; for (let k = 0; k < v.length; k++) q += v[k] * v[k]; q = Math.sqrt(q) || 1; for (let k = 0; k < v.length; k++) v[k] /= q;
-    return v;
-  }
-  // Card size in the frame: from 60% (a card held far away, or a picture on a screen) to 110% of the guide.
-  // Coarse pass over sizes and positions; the fine pass refines around the best coarse placements.
-  const COARSE = [];
-  for (const s of [0.62, 0.7, 0.78, 0.86, 0.94, 1, 1.07]) {
-    const d = Math.max(0.035, (1.04 - s) * 0.38);   // a smaller card can sit further from the centre
-    for (const dx of [-d, 0, d]) for (const dy of [-d, 0, d]) COARSE.push([s, dx, dy]);
-  }
-  const fineAround = ([s, dx, dy]) => { const g = [];
-    for (const ks of [0.95, 0.975, 1, 1.025, 1.05]) for (const ex of [-0.03, -0.015, 0, 0.015, 0.03]) for (const ey of [-0.03, -0.015, 0, 0.015, 0.03]) g.push([s * ks, dx + ex * s, dy + ey * s]);
-    return g; };
-  function variants(T, grid) {
-    return grid.map(([s, dx, dy]) => { const ox = T.w / 2 - (SG.W / 2) * s + dx * SG.W, oy = T.h / 2 - (SG.H / 2) * s + dy * SG.H; return { v: fingerprint(T, ox, oy, s), s, dx, dy }; });
-  }
-  const dot = (i, v) => { const { D, dims } = SCAN; let q = 0; for (let k = 0, o = i * dims; k < dims; k++) q += D[o + k] * v[k]; return q / SCAN.norm[i]; };
-  // Returns { id, score, group: [ids with the same art], confident }
-  function identify(img) {
-    const T = integral(img), Q = variants(T, COARSE), n = SCAN.n, coarse = new Float32Array(n), where = new Int16Array(n);
-    for (let i = 0; i < n; i++) { let best = -1, bq = 0; for (let j = 0; j < Q.length; j++) { const d = dot(i, Q[j].v); if (d > best) { best = d; bq = j; } } coarse[i] = best; where[i] = bq; }
-    const order = [...coarse.keys()].sort((a, b) => coarse[b] - coarse[a]), top = order.slice(0, 15);
-    const seeds = [...new Set(top.slice(0, 6).map((i) => where[i]))].slice(0, 3);   // the placements the best candidates agree on
-    const F = variants(T, seeds.flatMap((j) => fineAround(COARSE[j])));
-    const fine = top.map((i) => { let best = -1, at = null; for (const q of F) { const d = dot(i, q.v); if (d > best) { best = d; at = q; } } return [i, best, at]; }).sort((a, b) => b[1] - a[1]);
-    const [bi, bs, at] = fine[0], group = fine.filter(([, s]) => s >= bs - 0.04).map(([i]) => SCAN.ids[i]);
-    const runner = (fine.find(([, s]) => s < bs - 0.04) || [0, coarse[order[15]]])[1];
-    // where the card sits in the analysed image (fractions), so the collector line can be cut out precisely
-    const box = { x: (T.w / 2 - (SG.W / 2) * at.s + at.dx * SG.W) / T.w, y: (T.h / 2 - (SG.H / 2) * at.s + at.dy * SG.H) / T.h, w: SG.W * at.s / T.w, h: SG.H * at.s / T.h };
-    return { id: SCAN.ids[bi], score: bs, gap: bs - runner, group, confident: (bs >= 0.70 && bs - runner >= 0.15) || (bs >= 0.80 && bs - runner >= 0.08), box };   // a glare spot lowers the gap, not the match
-  }
+  // The engine itself is src/site/scanengine.js (shared with the Escanear página Worker).
+  const SE = () => window.INKWELL_SCANENGINE;
+  const identify = (img, grid) => SE().identify(img, grid || undefined);
+  // Lightness fallback without the slow gradient (foil shine): on by default since the 24/11 measurement;
+  // INKWELL_SCAN_EXP = "nodetrend" switches it off for comparisons (tools/pagescan-bench.spec.mjs, PAGESCAN_EXP).
+  // ?reflexo=1 (kept for the tab): the experimental glare filter (scanengine.js GLARE), off by default; only to be measured.
+  const GLARE_ON = (() => { try { const on = new URLSearchParams(location.search).get("reflexo") === "1" || sessionStorage.getItem("inkwellReflexo") === "1"; if (on) sessionStorage.setItem("inkwellReflexo", "1"); return on; } catch { return false; } })();
+  const scanExp = () => ({ detrend: window.INKWELL_SCAN_EXP !== "nodetrend", glare: GLARE_ON || window.INKWELL_SCAN_GLARE === true });
+  const identifyPocket = (img) => SE().identifyPocket(img, scanExp());
   window.__inkwellScanIdentify = (img) => (SCAN ? identify(img) : null);   // used by the browser test
 
-  // Same art in several printings (reprints, promos): read the collector line "29/204 · EN · 11" to pick one.
-  function pickByCollector(text, group) {
-    if (String(text).includes(" | ")) {   // several readings: add up each one's evidence
-      const total = new Map(); for (const t of String(text).split(" | ")) for (const [id, sc] of collectorScores(t, group)) total.set(id, (total.get(id) || 0) + sc);
-      const r = [...total].sort((a, b) => b[1] - a[1]); return r.length && r[0][1] >= 2 && r[0][1] >= (r[1]?.[1] ?? 0) + 2 ? r[0][0] : null;
+  // Escanear página on a still picture: the same engine, every pocket. Used by the page screen and by the measurements
+  // (tools/pagescan-bench.spec.mjs). Loads the index on first use.
+  const PS = () => window.INKWELL_PAGESCAN;   // src/site/pagescan.js, loaded after this script
+  // The page is recognised in a Web Worker so the screen never freezes (nine pockets take ~1 s on a computer and several
+  // on a phone). The Worker is built from the same two modules the page uses (pagescan.js, scanengine.js) and gets a
+  // copy of the index once. If a Worker can't be made, the same work runs here, yielding between pockets.
+  // Nine pockets are shared between up to 3 Workers (one per spare processor core): the same work, in parallel. Each
+  // straightens the page itself (cheap) and recognises its share; the answers are the same as with one Worker.
+  let PW = null, pwSeq = 0;
+  const POOL_N = () => window.INKWELL_SCAN_WORKERS || Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1));   // override for tests
+  function makeWorker() {
+    const src = `"use strict";
+const PS = (${window.INKWELL_PAGESCAN_FACTORY.toString()})();
+const SE = (${window.INKWELL_SCANENGINE_FACTORY.toString()})();
+self.postMessage({ type: "ready" });
+self.onmessage = async (e) => {
+  const m = e.data;
+  if (m.type === "index") {
+    SE.use(m.index);
+    // warm-up while the person frames the page: one pocket of grey noise runs every path once (the code gets compiled,
+    // the lightness table gets built). Android emulator 24/11: first page 9.7 s, second 5.0 s. Answers are unchanged.
+    try { const w = 300, h = 420, d = new Uint8ClampedArray(w * h * 4); let s = 7;
+      for (let i = 0; i < w * h; i++) { s = (s * 1103515245 + 12345) >>> 0; const g = 60 + (s >>> 25); d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = g; d[i * 4 + 3] = 255; }
+      const t = Date.now(); SE.identifyPocket({ width: w, height: h, data: d }, m.exp); self.postMessage({ type: "warm", ms: Date.now() - t }); } catch { /* the page still works, just slower the first time */ }
+    return;
+  }
+  if (m.type !== "page") return;
+  try {
+    const r = await PS.scanPage({ image: m.image, quad: m.quad, layout: m.layout, identify: (img) => SE.identifyPocket(img, m.exp), card: m.card, only: m.only,
+      onPocket: (p, i) => self.postMessage({ type: "pocket", job: m.job, p, i }) });
+    const page = m.wantPage ? r.page : null;
+    self.postMessage({ type: "done", job: m.job, pockets: r.pockets, page, ms: r.ms }, page ? [page.data.buffer] : []);
+  } catch (err) { self.postMessage({ type: "fail", job: m.job, error: String(err && err.message || err) }); }
+};`;
+    const url = URL.createObjectURL(new Blob([src], { type: "text/javascript" }));
+    const w = new Worker(url); w.indexSent = false;
+    // WebKit reads the script after new Worker() returns: the blob URL may only go once the Worker has started
+    const ready = (e) => { if (e.data?.type !== "ready") return; URL.revokeObjectURL(url); w.removeEventListener("message", ready); };
+    w.addEventListener("message", ready);
+    return w;
+  }
+  function pageWorker() {   // the pool (PW: array of Workers, or false when Workers can't run here)
+    if (PW !== null) return PW;
+    try { PW = Array.from({ length: POOL_N() }, makeWorker); } catch { PW = false; }
+    return PW;
+  }
+  let WARM_MS = null;
+  const sendIndex = (w) => { if (w.indexSent) return;
+    w.addEventListener("message", (e) => { if (e.data?.type === "warm") WARM_MS = Math.max(WARM_MS || 0, e.data.ms); });
+    w.postMessage({ type: "index", index: { ids: SCAN.ids, D: SCAN.D, dims: SCAN.dims, n: SCAN.n, norm: SCAN.norm }, exp: scanExp() }); w.indexSent = true; };
+  function workerJob(w, msg, onPocket) {
+    const job = ++pwSeq;
+    return new Promise((ok, no) => {
+      const on = (e) => { const m = e.data; if (m.job !== job) return;
+        if (m.type === "pocket") onPocket?.(m.p, m.i);
+        else { w.removeEventListener("message", on); w.removeEventListener("error", bad); m.type === "done" ? ok(m) : no(new Error(m.error)); } };
+      const bad = (e) => { w.removeEventListener("message", on); w.removeEventListener("error", bad); no(e); };
+      w.addEventListener("message", on); w.addEventListener("error", bad);
+      w.postMessage({ ...msg, job });
+    });
+  }
+  // The page on the corners given, then with the grid corrected where the cards say the page sits elsewhere
+  // (PS().refinePage, 13/12/2026: a page a little off the frame lost its edge pockets). ?exp=nogrid: corners as given.
+  async function scanPagePhoto(image, quad, layout = "3x3", onPocket, exp = scanExp()) {   // exp: the A3 measurement compares settings
+    await loadScan();
+    const card = { W: SG.W, H: SG.H, M: SG.M }, t0 = performance.now(); let ms1 = null;
+    if (window.INKWELL_SCAN_EXP === "nogrid") return scanPockets(image, quad, layout, null, onPocket, exp);
+    const R = await PS().refinePage({ image, quad, layout, card, onPocket,
+      run: async (q, only) => { const r = await scanPockets(image, q, layout, only, only ? null : onPocket, exp); ms1 ||= r.ms; return r; } });
+    return { pockets: R.pockets, page: R.page, quad: R.quad, passes: R.passes, ms: { ...ms1, total: Math.round(performance.now() - t0), passes: R.passes } };
+  }
+  async function scanPockets(image, quad, layout, only, onPocket, exp) {   // only: the pocket numbers to read (null: all)
+    const card = { W: SG.W, H: SG.H, M: SG.M }, pool = window.INKWELL_SCAN_NO_WORKER ? false : pageWorker();
+    if (pool) {
+      const L = PS().LAYOUTS[layout], N = L.rows * L.cols, list = only || Array.from({ length: N }, (_, i) => i), K = Math.min(pool.length, list.length), t0 = performance.now();
+      const img = { width: image.width, height: image.height, data: image.data };
+      const res = await Promise.all(pool.slice(0, K).map((w, k) => { sendIndex(w);
+        const mine = list.filter((_, j) => j % K === k);   // pockets k, k+K, …
+        return workerJob(w, { type: "page", image: img, quad, layout, card, exp, only: mine, wantPage: k === 0 && !only }, onPocket); })).catch(() => null);
+      if (res) {
+        const pockets = res.flatMap((r) => r.pockets).sort((a, b) => a.i - b.i), wall = Math.round(performance.now() - t0);
+        const warp = Math.max(...res.map((r) => r.ms.warp)), recognise = Math.max(...res.map((r) => r.ms.recognise));
+        return { pockets, page: res[0].page, ms: { warp, recognise, total: Math.max(...res.map((r) => r.ms.total)), wall, worker: true, workers: K } };
+      }
+      pool.forEach((w) => w.terminate?.()); PW = false;   // a Worker failed: from now on, here
     }
-    const r = collectorScores(text, group);
-    return r.length && r[0][1] >= 2 && r[0][1] >= (r[1]?.[1] ?? 0) + 2 ? r[0][0] : null;
+    return PS().scanPage({ image, quad, layout, identify: (img) => SE().identifyPocket(img, exp), card, onPocket, only: only || undefined, yieldFn: () => new Promise((ok) => setTimeout(ok, 0)) });
   }
-  function collectorScores(text, group) {
-    const toks = String(text || "").match(/\d+/g) || [];
-    if (!toks.length) return [];
-    const first = toks[0], nums = new Set([first, first.length > 3 ? first.slice(0, -3) : first]), last = toks[toks.length - 1];
-    const score = (id) => { const m = id.match(/^LOR(\d+)-(\d+)$/); if (!m) return 0; let s = 0; if (nums.has(m[2]) || toks.includes(m[2])) s += 2; if (last === m[1]) s += 2; else if (toks.length > 1 && last.endsWith(m[1])) s += 1; return s; };
-    return group.map((id) => [id, score(id)]).sort((a, b) => b[1] - a[1]);
+  // Entering "Página 3×3": start the Worker and give it the index before the photo, so the shot only does the work.
+  function pageWarm() {
+    loadScan().then(() => { const pool = window.INKWELL_SCAN_NO_WORKER ? false : pageWorker(); if (pool) pool.forEach(sendIndex); }).catch(() => {});
   }
+  window.__inkwellScanPage = async (image, quad, layout) => { const r = await scanPagePhoto(image, quad, layout); return { pockets: r.pockets, ms: r.ms }; };
+  window.__inkwellScanWorker = () => (PW ? "worker" : PW === false ? "main" : "unused");
+  window.__inkwellScanWorkers = () => (PW ? PW.length : 0);   // used by the browser test
+
+  // Same art in several printings (reprints, promos): read the collector line "29/204 · EN · 11" to pick one.
+  // Reprints in the one-card scanner: unchanged, now in pagescan.js (PS().pickByCollector) so it can be tested in Node.
+  const pickByCollector = (text, group) => PS().pickByCollector(text, group);
   let ocrWorker = null;
   // The collector line is small white text on the dark border: cut it from the full-resolution video frame, enlarge it 3×,
   // stretch the contrast and try it inverted (dark on light, what OCR reads best), thresholded and as is.
-  function collectorImages(rect) {
-    const v = $("scanVideo"), W = Math.min(1200, Math.max(300, Math.round(rect.w * 3))), H = Math.max(40, Math.round(W * rect.h / rect.w));
+  function collectorImages(rect, v = $("scanVideo")) {   // v: the camera, or a canvas (Escanear página)
+    const W = Math.min(1200, Math.max(300, Math.round(rect.w * 3))), H = Math.max(40, Math.round(W * rect.h / rect.w));
     const base = document.createElement("canvas"); base.width = W; base.height = H;
     const ctx = base.getContext("2d", { willReadFrequently: true }); ctx.imageSmoothingQuality = "high";
     ctx.drawImage(v, rect.x, rect.y, rect.w, rect.h, 0, 0, W, H);
@@ -1775,107 +1938,296 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
       for (let i = 0; i < st.length; i++) { const y = f(st[i]); im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = y; im.data[i * 4 + 3] = 255; } x.putImageData(im, 0, 0); return c; };
     return [make((x) => 255 - x), make((x) => (x > mean ? 0 : 255)), make((x) => x)];
   }
+  let ocrReady = null;   // one start for everyone (scanner and page), kept once it worked
+  function ocrWarm() {
+    if (window.INKWELL_SCAN_OCR) return Promise.resolve();
+    if (ocrReady) return ocrReady;
+    ocrReady = (async () => {
+      if (!window.Tesseract) await new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
+      const w = await window.Tesseract.createWorker("eng"); await w.setParameters({ tessedit_pageseg_mode: "7", tessedit_char_whitelist: "0123456789/EN-. " });
+      ocrWorker = w;
+    })();
+    ocrReady.catch(() => { ocrReady = null; });   // offline: try again next time
+    return ocrReady;
+  }
   async function readCollector(canvas) {
     if (window.INKWELL_SCAN_OCR) return window.INKWELL_SCAN_OCR(canvas);   // test hook
-    if (!window.Tesseract) await new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
-    if (!ocrWorker) { ocrWorker = await window.Tesseract.createWorker("eng"); await ocrWorker.setParameters({ tessedit_pageseg_mode: "7", tessedit_char_whitelist: "0123456789/EN-. " }); }
+    await ocrWarm();
     return (await ocrWorker.recognize(canvas)).data.text;
   }
 
   // ---------- scanner screen ----------
-  const scan = { stream: null, timer: null, busy: false, foil: false, added: [], last: null, wait: false, seen: null, seenN: 0, askOpen: false, misses: 0, reads: [], ocrTries: 0, torch: false };
-  function guideRect() {   // on-screen frame, card shaped
-    const st = $("scan").querySelector(".stage"), vw = st?.clientWidth || window.innerWidth, vh = st?.clientHeight || window.innerHeight;
-    let h = Math.min(vh * 0.58, 560), w = h * SG.W / SG.H;
-    if (w > vw * 0.8) { w = vw * 0.8; h = w * SG.H / SG.W; }
-    return { x: (vw - w) / 2, y: Math.max(64, (vh - h) / 2 - vh * 0.06), w, h, vw, vh };
+  const scan = { stream: null, timer: null, busy: false, foil: false, added: [], last: null, wait: false, seen: null, seenN: 0, askOpen: false, misses: 0, reads: [], ocrTries: 0, torch: false,
+    mode: "card", layout: "3x3", pageSig: null, size: 1 };
+  // the card frame's size (13/12/2026): a smaller frame lets the phone stay farther from the card, where the camera can
+  // still focus (iPhone main cameras blur closer than about 15–20 cm). Remembered on this device.
+  const SCAN_SIZES = [1, 0.75, 0.55];
+  try { const z = +localStorage.getItem("inkwell-scan-size"); if (SCAN_SIZES.includes(z)) scan.size = z; } catch { /* storage off: big frame */ }
+  // "Suporte" (13/12/2026): the phone sits on a stand over the card, always at the same height, so the card is always in
+  // the same place of the picture. The person puts the frame on it once (move, resize, turn) and it stays on this device,
+  // in the camera picture's own proportions: { x, y, w } as parts of the picture's width/height, rot 0/90/180/270.
+  const STAND_KEY = "inkwell-scan-stand";
+  const standGet = () => { try { const c = JSON.parse(localStorage.getItem(STAND_KEY) || "null"); return c && [c.x, c.y, c.w].every((n) => n >= 0 && n <= 1) && [0, 90, 180, 270].includes(c.rot) ? c : null; } catch { return null; } };
+  const standPut = (c) => { try { localStorage.setItem(STAND_KEY, JSON.stringify(c)); } catch { /* not kept: asked again next time */ } };   // Scanner 2.0: "card" (one at a time) or "page" (a binder page at once)
+  // The whole camera picture is shown (object-fit: contain), as in the phone's own camera: 13/12/2026, with a 16:9 4K
+  // stream cut to fill the screen, a card looked about twice as close as in the iPhone camera, so it had to be held too
+  // near to focus. The guide sits inside the picture actually shown.
+  function shownVideo(vw, vh) {
+    const v = $("scanVideo"); if (!v?.videoWidth) return { x: 0, y: 0, w: vw, h: vh };
+    const k = Math.min(vw / v.videoWidth, vh / v.videoHeight), w = v.videoWidth * k, h = v.videoHeight * k;
+    return { x: (vw - w) / 2, y: (vh - h) / 2, w, h };
   }
-  function videoRect(g) {   // the guide in video pixels (video uses object-fit: cover)
-    const v = $("scanVideo"), k = Math.max(g.vw / v.videoWidth, g.vh / v.videoHeight), ox = (v.videoWidth * k - g.vw) / 2, oy = (v.videoHeight * k - g.vh) / 2;
+  function guideRect() {   // on-screen frame, card shaped (page shaped in "Página" mode)
+    const st = $("scan").querySelector(".stage"), vw = st?.clientWidth || window.innerWidth, vh = st?.clientHeight || window.innerHeight, sv = shownVideo(vw, vh);
+    if (scan.mode === "page") {   // a whole binder page: as large as the screen allows above the panel
+      const A = PS().LAYOUTS[scan.layout].aspect; let h = Math.min(vh * 0.66, sv.h * 0.96, 900), w = h * A;
+      if (w > sv.w * 0.94) { w = sv.w * 0.94; h = w / A; }
+      return { x: (vw - w) / 2, y: Math.max(56, sv.y + sv.h * 0.02, Math.min((vh - h) / 2 - vh * 0.1, sv.y + sv.h - h)), w, h, vw, vh };
+    }
+    if (scan.mode === "stand") {   // the saved place, or a middle-size frame to start the adjustment from
+      const c = scan.standEdit || standGet() || { x: 0.3, y: 0.25, w: 0.4, rot: 0 }, v = $("scanVideo"), A = v?.videoWidth ? v.videoWidth / v.videoHeight : sv.w / sv.h;
+      const side = c.rot % 180 ? SG.H / SG.W : SG.W / SG.H, w = c.w * sv.w, h = (w / side);   // a turned card lies on its side
+      return { x: sv.x + c.x * sv.w, y: sv.y + c.y * sv.h, w, h, vw, vh, rot: c.rot, a: A };
+    }
+    let h = Math.min(vh * 0.58, sv.h * 0.9, 560), w = h * SG.W / SG.H;
+    if (w > sv.w * 0.8) { w = sv.w * 0.8; h = w * SG.H / SG.W; }
+    w *= scan.size; h *= scan.size;
+    const y = Math.min(Math.max(64, (vh - h) / 2 - vh * 0.06), sv.y + sv.h - h);
+    return { x: (vw - w) / 2, y: Math.max(sv.y, y), w, h, vw, vh };
+  }
+  function videoRect(g) {   // the guide in video pixels (video uses object-fit: contain)
+    const v = $("scanVideo"), k = Math.min(g.vw / v.videoWidth, g.vh / v.videoHeight), ox = (v.videoWidth * k - g.vw) / 2, oy = (v.videoHeight * k - g.vh) / 2;
     return { x: (g.x + ox) / k, y: (g.y + oy) / k, w: g.w / k, h: g.h / k };
   }
+  window.__inkwellScanSession = () => scan.added.map((a) => ({ id: a.id, foil: a.foil, at: a.at || null, choose: a.choose || null }));   // used by the browser test
+  // browser tests (WebKit has no fake camera): fill the session list in memory, as scanning would; nothing is saved
+  window.__inkwellScanSeed = (list) => { if (!$("scan").open) return false; scan.added = list.filter((x) => BY.has(x.id)).map((x) => ({ id: x.id, foil: !!x.foil, lang: x.lang || null, at: performance.now(), ...(x.choose ? { choose: x.choose } : {}) })); scan.last = scan.added[scan.added.length - 1] || null; drawLast(); return scan.added.length; };
   window.__inkwellScanGuide = () => ($("scan").open && $("scanVideo").videoWidth ? videoRect(guideRect()) : null);   // used by the browser test
   function scanSay(text, err) { const el = $("scanSay"); if (el) { el.textContent = text; el.className = `say${err ? " err" : ""}`; } }
   function drawScan() {   // the camera stage, built once per opening
     const sh = $("scan"), g = guideRect();
-    sh.innerHTML = `<div class="stage"><video id="scanVideo" playsinline muted autoplay></video><div class="guide" id="scanGuide" style="left:${g.x}px;top:${g.y}px;width:${g.w}px;height:${g.h}px"></div>
+    sh.innerHTML = `<div class="stage"><video id="scanVideo" playsinline muted autoplay></video><div class="guide" id="scanGuide" style="left:${g.x}px;top:${g.y}px;width:${g.w}px;height:${g.h}px"><span class="grip" aria-hidden="true"></span></div><div class="price-pop" id="scanPrice" data-testid="scan-price" aria-hidden="true"></div>
       <div class="top"><button type="button" class="btn icon" data-scan-close aria-label="${Tx("Close")}"><i class="ic i-close"></i></button><h2 id="scanT">${Tx("Scan cards")}</h2><button type="button" class="btn icon" id="scanTorch" hidden aria-pressed="false" aria-label="${Tx("Light")}"><i class="ic i-sparkle"></i></button>
         <div class="seg" role="group" aria-label="${Tx("Card")}"><button type="button" data-foil="0" aria-pressed="${!scan.foil}">${Tx("Normal")}</button><button type="button" class="is-foil" data-foil="1" aria-pressed="${scan.foil}">${Tx("Foil")}</button></div></div>
-      <div class="panel"><div class="say" id="scanSay" role="status" aria-live="polite">${Tx("Point the camera at one card inside the frame.")}</div><div id="scanPick"></div><div id="scanLast"></div>
-        <div class="row between"><span class="small" data-testid="scan-count" id="scanCount"></span><button type="button" class="btn primary" data-scan-done>${Tx("Done scanning")}</button></div></div></div>`;
+      <div class="panel"><div class="seg modes" role="group" aria-label="${esc(P("Modo", "Mode"))}" data-testid="scan-mode"><button type="button" data-smode="card" aria-pressed="${scan.mode === "card"}">${esc(P("Uma carta", "One card"))}</button><button type="button" data-smode="stand" aria-pressed="${scan.mode === "stand"}">${esc(P("Suporte", "Stand"))}</button><button type="button" data-smode="page" aria-pressed="${scan.mode === "page"}">${esc(P("Página 3×3", "3×3 page"))} <span class="beta">beta</span></button><a href="../lote/" data-testid="scan-mode-lote" title="${esc(P("Várias cópias de várias cartas numa foto, em leque", "Many copies of several cards in one photo, fanned out"))}">${esc(P("Lote", "Batch"))} <span class="beta">beta</span></a></div>
+        <button type="button" class="btn sizebtn" id="standAdjust" data-testid="stand-adjust" ${scan.mode === "stand" ? "" : "hidden"}>${esc(P("Ajustar moldura do suporte", "Adjust the stand frame"))}</button>
+        <div class="standbar" id="standBar" data-testid="stand-bar" hidden><span class="small">${esc(P("Com uma carta no suporte, arraste a moldura até ela e ajuste o tamanho pelo canto.", "With a card on the stand, drag the frame onto it and resize it by the corner."))}</span><div class="row"><button type="button" class="btn" id="standRot" data-testid="stand-rot"><i class="ic i-refresh"></i>${esc(P("Girar", "Turn"))}</button><button type="button" class="btn" id="standCancel">${esc(P("Cancelar", "Cancel"))}</button><button type="button" class="btn primary" id="standSave" data-testid="stand-save">${esc(P("Salvar posição", "Save position"))}</button></div></div>
+        <button type="button" class="btn sizebtn" id="scanSize" data-testid="scan-size" ${scan.mode === "card" ? "" : "hidden"} aria-label="${esc(P("Tamanho da moldura", "Frame size"))}">${esc(sizeName())}</button>
+        <div class="say" id="scanSay" role="status" aria-live="polite">${scan.mode === "page" ? esc(pageHint()) : Tx("Point the camera at one card inside the frame.")}</div><div id="scanPick"></div><div id="scanLast"></div><div class="strip" id="scanStrip" data-testid="scan-strip" role="list" aria-label="${esc(P("Cartas desta leitura", "Cards in this scan"))}" hidden></div>
+        ${scan.mode === "page" ? `<button type="button" class="btn primary" id="pageShoot" data-testid="page-shoot"><i class="ic i-camera"></i>${esc(P("Fotografar página", "Take the page photo"))}</button>` : ""}
+        <div class="row between"><span class="small"><b data-testid="scan-count" id="scanCount"></b> <span id="scanValue" data-testid="scan-value-line"></span></span><button type="button" class="btn primary" data-scan-done>${Tx("Done scanning")}</button></div></div></div>`;
     sh.querySelectorAll("[data-scan-close], [data-scan-done]").forEach((b) => b.onclick = () => (scan.added.length ? showReview() : sh.close()));
     sh.querySelectorAll("[data-foil]").forEach((b) => b.onclick = () => { scan.foil = b.dataset.foil === "1"; sh.querySelectorAll("[data-foil]").forEach((x) => x.setAttribute("aria-pressed", String((x.dataset.foil === "1") === scan.foil))); });
+    sh.querySelectorAll("[data-smode]").forEach((b) => b.onclick = () => setScanMode(b.dataset.smode));
+    $("pageShoot")?.addEventListener("click", shootPage);
+    $("standAdjust")?.addEventListener("click", () => standEditStart());
+    $("standRot")?.addEventListener("click", () => { const c = scan.standEdit; c.rot = (c.rot + 90) % 360; standFit(); placeGuide(); });
+    $("standCancel")?.addEventListener("click", () => standEditEnd(false));
+    $("standSave")?.addEventListener("click", () => standEditEnd(true));
+    standDrag($("scanGuide"));
+    $("scanSize")?.addEventListener("click", () => {   // big → medium → small → big
+      scan.size = SCAN_SIZES[(SCAN_SIZES.indexOf(scan.size) + 1) % SCAN_SIZES.length]; try { localStorage.setItem("inkwell-scan-size", String(scan.size)); } catch { /* not kept */ }
+      $("scanSize").textContent = sizeName(); placeGuide(); scan.seen = null; scan.seenN = 0;
+    });
+    if (scan.mode === "page") $("scanGuide").classList.add("page");
     drawLast();
   }
-  function placeGuide() { const g = guideRect(), el = $("scanGuide"); if (el) Object.assign(el.style, { left: g.x + "px", top: g.y + "px", width: g.w + "px", height: g.h + "px" }); }
+  // ---------- Suporte: placing the frame ----------
+  function standEditStart() {
+    scan.standEdit = { ...(standGet() || { x: 0.3, y: 0.25, w: 0.4, rot: 0 }) }; scan.seen = null; scan.seenN = 0;
+    $("scanGuide")?.classList.add("edit"); $("standBar").hidden = false; $("standAdjust").hidden = true; placeGuide();
+    scanSay(P("Ajuste a moldura sobre a carta do suporte.", "Fit the frame over the card on the stand."));
+  }
+  function standEditEnd(save) {
+    if (save && scan.standEdit) standPut(scan.standEdit);
+    scan.standEdit = null; $("scanGuide")?.classList.remove("edit"); if ($("standBar")) $("standBar").hidden = true; if ($("standAdjust")) $("standAdjust").hidden = scan.mode !== "stand"; placeGuide();
+    scanSay(save ? P("Posição salva. Ponha as cartas no suporte, uma de cada vez.", "Position saved. Put the cards on the stand, one at a time.") : Tx("Point the camera at one card inside the frame."));
+  }
+  // keep the frame inside the picture (its width a part of the picture's, the height following the card's shape)
+  function standFit() {
+    const c = scan.standEdit, st = $("scan").querySelector(".stage"), sv = shownVideo(st.clientWidth, st.clientHeight);
+    const side = c.rot % 180 ? SG.H / SG.W : SG.W / SG.H, hOf = (w) => (w * sv.w) / side / sv.h;
+    c.w = Math.max(0.12, Math.min(c.w, 1, side * sv.h / sv.w)); c.x = Math.max(0, Math.min(c.x, 1 - c.w)); c.y = Math.max(0, Math.min(c.y, 1 - hOf(c.w)));
+  }
+  function standDrag(el) {   // one finger: move; on the corner grip: resize
+    if (!el) return;
+    el.addEventListener("pointerdown", (e) => {
+      const c = scan.standEdit; if (!c) return;
+      e.preventDefault(); el.setPointerCapture?.(e.pointerId);
+      const st = $("scan").querySelector(".stage"), sv = shownVideo(st.clientWidth, st.clientHeight), x0 = e.clientX, y0 = e.clientY, start = { ...c }, corner = e.target.classList.contains("grip");
+      const move = (ev) => { const dx = (ev.clientX - x0) / sv.w, dy = (ev.clientY - y0) / sv.h;
+        if (corner) c.w = start.w + dx; else { c.x = start.x + dx; c.y = start.y + dy; } standFit(); placeGuide(); };
+      const up = () => { el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up); };
+      el.addEventListener("pointermove", move); el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
+    });
+  }
+  window.__inkwellStand = () => ({ saved: standGet(), editing: !!scan.standEdit });   // used by the browser test
+  function sizeName() { return P("Moldura: ", "Frame: ") + (scan.size === 1 ? P("grande", "large") : scan.size === 0.75 ? P("média", "medium") : P("pequena", "small")); }
+  function placeGuide() { const g = guideRect(), el = $("scanGuide"); if (el) { Object.assign(el.style, { left: g.x + "px", top: g.y + "px", width: g.w + "px", height: g.h + "px" }); el.dataset.rot = String(g.rot || 0); } }
   function drawLast() {   // last card added, "+1 desta", undo, count
     const lastC = scan.last && BY.get(scan.last.id), box = $("scanLast"); if (!box) return;
     box.innerHTML = lastC ? `<div class="last" data-testid="scan-last">${thumb(lastC, "xs", scan.last.foil)}</span><span class="t"><b>${esc(split(lastC.name).join(" · ").replace(/ · $/, ""))}</b><span class="small muted">${esc([setName(lastC.set), "nº " + lastC.num, Tx(scan.last.foil ? "foil" : "normal")].join(" · "))}</span></span>
       <button type="button" class="btn small" id="scanAgain">${Tx("+1 of this")}</button><button type="button" class="btn ghost small" id="scanUndo" aria-label="${Tx("Undo")}"><i class="ic i-undo"></i></button></div>` : "";
     $("scanCount").textContent = scan.added.length ? Tx("{n} in the list", { n: scan.added.length }) : "";
-    $("scanAgain")?.addEventListener("click", () => addScanned(scan.last.id));   // uses the Normal/Foil choice shown at the top
+    drawSession();
+    $("scanAgain")?.addEventListener("click", () => { const l = scan.added[scan.added.length - 1]; addScanned(scan.last.id, l?.choose); });   // uses the Normal/Foil choice shown at the top; a printing still to pick stays to pick
     $("scanUndo")?.addEventListener("click", () => { const l = scan.added.pop(); if (!l) return; scan.last = scan.added[scan.added.length - 1] || null; drawLast(); const c = BY.get(l.id); scanSay(Tx("Removed: {c}", { c: c ? split(c.name)[0] : l.id })); });
   }
-  function addScanned(id) {
+  // Continuous scanning (Evolens-style session view, Council 24/11): a quiet strip of the cards read so far, newest
+  // first, and the running count and estimated value with the prices already loaded on this page. Nothing to tap:
+  // the next card can follow at once. The value says when cards have no price, when a foil price is estimated from
+  // the normal one, and when the price file is old or missing (same rule as the rest of the site).
+  const STRIP_N = 12;
+  function sessionValue() {
+    let v = 0, missing = 0, foilEstN = 0;
+    for (const a of scan.added) { const p = priceOf(a.id, a.foil); if (p == null) missing++; else { v += p; if (a.foil && foilEst(a.id)) foilEstN++; } }
+    return { v, missing, foilEstN };
+  }
+  function drawSession() {
+    const strip = $("scanStrip"), cnt = $("scanValue"); if (!strip || !cnt) return;
+    const list = scan.added.slice(-STRIP_N).reverse();
+    strip.hidden = !list.length;
+    strip.innerHTML = list.map((a) => { const c = BY.get(a.id); return c ? `<span role="listitem" class="s-item${a.choose ? " pend" : ""}" title="${esc(split(c.name)[0] + (a.choose ? " · " + P("impressão a escolher", "printing to pick") : ""))}">${thumb(c, "xs", a.foil)}</span>${a.choose ? '<span class="s-q" aria-hidden="true">?</span>' : ""}</span>` : ""; }).join("")
+      + (scan.added.length > STRIP_N ? `<span role="listitem" class="s-more small muted">+${scan.added.length - STRIP_N}</span>` : "");
+    if (!scan.added.length) { cnt.textContent = ""; return; }
+    const { v, missing, foilEstN } = sessionValue(), note = window.INKWELL_PRICE_NOTE?.(PRJ);
+    const flags = [];
+    if (!note?.ok) flags.push(P("preços indisponíveis", "prices unavailable"));
+    else {
+      if (missing) flags.push(P(`${missing} sem preço`, `${missing} without a price`));
+      const pendN = scan.added.filter((a) => a.choose).length;
+      if (pendN) flags.push(P(`${pendN} com impressão a escolher`, `${pendN} with a printing to pick`));
+      if (foilEstN) flags.push(P(`${foilEstN} foil estimado${foilEstN > 1 ? "s" : ""}`, `${foilEstN} foil estimated`));
+      if (note.stale) flags.push(P(`preços de ${note.date}, desatualizados`, `prices from ${note.date}, out of date`));
+    }
+    cnt.innerHTML = `${note?.ok ? `· <span data-testid="scan-value">≈ ${esc(money(v))}</span>` : ""}${flags.length ? ` <span class="${note?.ok && !note.stale ? "muted" : "price-warn"}" data-testid="scan-value-note">(${esc(flags.join(" · "))})</span>` : ""}`;
+  }
+  function addScanned(id, choose) {
     const c = BY.get(id); if (!c) return;
     const lg = scan.lang || addLangNow();   // the language of the last card in the list (default: the collection's)
-    scan.added.push({ id, foil: scan.foil, lang: lg }); scan.last = { id, foil: scan.foil }; scan.wait = true; scan.seen = null; scan.seenN = 0;
+    const opts = choose && choose.length > 1 ? choose.filter((x) => BY.has(x)) : null;
+    scan.added.push({ id, foil: scan.foil, lang: lg, at: performance.now(), ...(opts && opts.length > 1 ? { choose: opts } : {}) });
+    scan.last = { id, foil: scan.foil }; scan.wait = true; scan.seen = null; scan.seenN = 0;
     navigator.vibrate?.(40);
     drawLast();
-    scanSay(Tx("In the list: {c}", { c: split(c.name)[0] }) + " · " + Tx("Remove the card and show the next one."));
+    scanSay(Tx("In the list: {c}", { c: split(c.name)[0] }) + " · " + (opts && opts.length > 1 ? P("escolha a impressão na revisão", "pick the printing in the review") : Tx("Remove the card and show the next one.")));
+    window.INKWELL_TRACK?.(opts && opts.length > 1 ? "scan_pending_printing" : "scan_added");
     $("scanGuide")?.classList.add("ok"); setTimeout(() => $("scanGuide")?.classList.remove("ok"), 700);
+    pricePop(id, scan.foil, opts && opts.length > 1);
+  }
+  // the card's price, big, for a moment; with a printing still to pick, the price waits for the review
+  let popT = 0;
+  function pricePop(id, foil, pend) {
+    const el = $("scanPrice"); if (!el) return;
+    const c = BY.get(id), p = pend || !PRJ ? null : priceOf(id, foil), est = foil && p != null && foilEst(id);
+    el.innerHTML = `<b>${p == null ? "—" : esc(money(p))}</b><span>${esc(split(c.name)[0])}${foil ? " · foil" + (est ? P(" (estimado)", " (estimated)") : "") : ""}${p == null ? " · " + esc(pend ? P("impressão a escolher", "printing to pick") : P("sem preço", "no price")) : ""}</span>`;
+    el.classList.add("on"); clearTimeout(popT); popT = setTimeout(() => el.classList.remove("on"), 2200);
   }
   // Nothing reaches the collection until the list is confirmed here.
   function reviewGroups() {
-    const m = new Map(); for (const a of scan.added) { const k = `${a.id}:${a.foil ? 1 : 0}:${a.lang || ""}`; m.set(k, (m.get(k) || 0) + 1); }
+    const m = new Map(); for (const a of scan.added) { if (a.choose) continue; const k = `${a.id}:${a.foil ? 1 : 0}:${a.lang || ""}`; m.set(k, (m.get(k) || 0) + 1); }
     return [...m].map(([k, n]) => { const [id, f, lg] = k.split(":"); return { id, foil: f === "1", lang: lg || null, n }; });
   }
   const scanPlace = () => { let x = "binder"; try { x = localStorage.getItem("inkwell-scan-place") || "binder"; } catch { /* */ } return x === "home" || (x === "trade" && tradeReady) ? x : "binder"; };
-  function showReview() {
+  // #376: an action in the review (−/+, foil, language, printing, removing a pending card) redraws it without moving
+  // the list: the scroll of .items is kept, the row acted on stays where it was on screen, and focus goes back to the
+  // same control (or, when the row is gone, to the row that took its place) without scrolling.
+  function reviewAct(el, mutate, ctl) {
+    const box = $("scanReview"), items = box?.querySelector(".items");
+    if (!box || !items) { mutate(); return showReview(true); }
+    const top = items.scrollTop, ref = el.closest("[data-rev],[data-pend]");
+    const rows = [...items.querySelectorAll("[data-rev],[data-pend]")], at = rows.indexOf(ref);
+    const ident = (r) => (r.dataset.rev != null ? { rev: r.dataset.rev } : { pend: scan.added[+r.dataset.pend] });
+    const order = at < 0 ? [] : [...rows.slice(at + 1), ...rows.slice(0, at).reverse()].map(ident);   // where focus goes if the row is gone
+    const y0 = ref ? ref.getBoundingClientRect().top : null;
+    const refAfter = mutate();   // the row's identity after the change ({ rev } or { pend }), when it still exists
+    showReview(true);
+    const nb = $("scanReview"), it = nb.querySelector(".items");
+    const find = (x) => (x.rev != null ? it.querySelector(`[data-rev="${CSS.escape(x.rev)}"]`) : x.pend && scan.added.indexOf(x.pend) >= 0 ? it.querySelector(`[data-pend="${scan.added.indexOf(x.pend)}"]`) : null);
+    it.scrollTop = top;
+    const same = refAfter ? find(refAfter) : null;
+    if (same && y0 != null) it.scrollTop += same.getBoundingClientRect().top - y0;   // the row stays under the finger
+    const row = same || order.map(find).find(Boolean);
+    const target = (row && (row.querySelector(ctl) || row.querySelector("button, select"))) || nb.querySelector("#revAdd:not(:disabled)") || nb.querySelector("#revMore");
+    target?.focus({ preventScroll: true });
+  }
+  function showReview(redraw) {
     scan.review = true; scan.discardArmed = false;
     const stage = $("scan").querySelector(".stage"); let box = $("scanReview");
     if (!box) { box = document.createElement("div"); box.className = "review"; box.id = "scanReview"; box.setAttribute("data-testid", "scan-review"); stage.appendChild(box); }
-    const g = reviewGroups(), total = scan.added.length;
-    box.innerHTML = `<header><button type="button" class="btn icon" id="revBack" aria-label="${Tx("Keep scanning")}"><i class="ic i-chevron-left"></i></button><h2>${Tx("Check before adding")}</h2></header>
-      <div class="items">${g.length ? g.map((x) => { const c = BY.get(x.id); return c ? `<div class="item" data-rev="${esc(x.id)}:${x.foil ? 1 : 0}${x.lang ? `:${x.lang}` : ""}">${thumb(c, "xs", x.foil)}</span>
-        <span class="t"><b>${esc(split(c.name).join(" · ").replace(/ · $/, ""))}</b><span class="small muted">${esc([setName(c.set), "nº " + c.num, Tx(x.foil ? "foil" : "normal")].join(" · "))}</span>
-        ${langsOn() ? `<span class="lang-line"><span class="muted">${esc(P("Idioma", "Language"))}</span><select class="inline lang-mini" data-rlang aria-label="${esc(P(`Idioma de ${split(c.name)[0]}`, `Language of ${split(c.name)[0]}`))}">${LANGS.map((l2) => `<option value="${l2}" ${x.lang === l2 ? "selected" : ""}>${l2.toUpperCase()}</option>`).join("")}</select></span>` : ""}</span>
+    const g = reviewGroups(), total = scan.added.length, pend = scan.added.map((a, i) => (a.choose ? i : -1)).filter((i) => i >= 0);
+    const pendHtml = pend.length ? `<div class="pending" data-testid="scan-pending"><p class="small"><b>${esc(P(pend.length === 1 ? "1 carta com impressão a escolher" : `${pend.length} cartas com impressão a escolher`, `${pend.length} card${pend.length === 1 ? "" : "s"} with a printing to pick`))}</b> · ${esc(P("a mesma arte existe em mais de uma impressão; confira o número no canto da carta.", "the same art exists in more than one printing; check the number at the bottom of the card."))}</p>
+      ${pend.map((i) => { const a = scan.added[i], c0 = BY.get(a.id); return `<div class="item pend" data-pend="${i}"><span class="t"><b>${esc(split(c0.name)[0])}</b><span class="small muted">${esc(Tx(a.foil ? "foil" : "normal"))}</span></span>
+        <div class="opts" role="group" aria-label="${esc(P(`Impressão de ${split(c0.name)[0]}`, `Printing of ${split(c0.name)[0]}`))}">${a.choose.map((id) => { const c = BY.get(id); return `<button type="button" data-choose="${esc(id)}">${thumb(c, "xs", a.foil)}</span><span class="small">${esc(setName(c.set))} · nº ${esc(c.num)}</span></button>`; }).join("")}
+        <button type="button" class="btn ghost small" data-unpend aria-label="${esc(P("Tirar da lista", "Take off the list"))}">${esc(P("Tirar", "Remove"))}</button></div></div>`; }).join("")}</div>` : "";
+    // a row's price (all its copies), on the language line so the row keeps its height
+    const revPrice = (x) => (PRJ && priceOf(x.id, x.foil) != null ? `<span class="small rev-price" data-testid="rev-price">${esc(money(priceOf(x.id, x.foil) * x.n))}</span>` : "");
+    // what the list is worth (13/12/2026): the same prices and rule as the rest of the site
+    const sv = sessionValue(), worth = PRJ && total ? `<p class="worth" data-testid="scan-worth" aria-live="polite">${esc(P("Vale", "Worth"))} <b>≈ ${esc(money(sv.v))}</b>${sv.missing ? ` <span class="small muted">· ${esc(P(`${sv.missing} sem preço`, `${sv.missing} without a price`))}</span>` : ""}</p>` : "";
+    box.innerHTML = `<header><button type="button" class="btn icon" id="revBack" aria-label="${Tx("Keep scanning")}"><i class="ic i-chevron-left"></i></button><h2>${Tx("Check before adding")}</h2>${worth}</header>
+      <div class="items">${pendHtml}${g.length ? g.map((x) => { const c = BY.get(x.id); return c ? `<div class="item" data-rev="${esc(x.id)}:${x.foil ? 1 : 0}${x.lang ? `:${x.lang}` : ""}">${thumb(c, "xs", x.foil)}</span>
+        <span class="t"><b>${esc(split(c.name).join(" · ").replace(/ · $/, ""))}</b><span class="small muted">${esc([setName(c.set), "nº " + c.num].join(" · "))} · <button type="button" class="foilbtn" data-rfoil aria-pressed="${x.foil}" aria-label="${esc(P(`Foil: ${split(c.name)[0]}`, `Foil: ${split(c.name)[0]}`))}" title="${esc(P("Tocar para alternar normal / foil", "Tap to switch normal / foil"))}">${esc(Tx(x.foil ? "foil" : "normal"))}</button></span>
+        ${langsOn() ? `<span class="lang-line"><span class="muted">${esc(P("Idioma", "Language"))}</span><select class="inline lang-mini" data-rlang aria-label="${esc(P(`Idioma de ${split(c.name)[0]}`, `Language of ${split(c.name)[0]}`))}">${LANGS.map((l2) => `<option value="${l2}" ${x.lang === l2 ? "selected" : ""}>${l2.toUpperCase()}</option>`).join("")}</select>${revPrice(x)}</span>` : revPrice(x)}</span>
         <div class="qty"><button type="button" data-rq="-1" aria-label="${Tx("Remove one")}">−</button><output>${x.n}</output><button type="button" data-rq="1" aria-label="${Tx("Add one")}">+</button></div></div>` : ""; }).join("")
-        : `<p class="muted" style="text-align:center">${Tx("The list is empty.")}</p>`}</div>
+        : pend.length ? "" : `<p class="muted" style="text-align:center">${Tx("The list is empty.")}</p>`}</div>
       <footer>${homeReady ? `<div class="seg" role="group" aria-label="${Tx("Add to")}" data-testid="scan-place" style="justify-self:center"><span class="small muted" style="align-self:center;padding:0 6px">${Tx("Add to")}</span>${[["binder", "Binder"], ["home", "Home"], ...(tradeReady ? [["trade", "Trades"]] : [])].map(([k, l]) => `<button type="button" data-splace="${k}" aria-pressed="${scanPlace() === k}">${Tx(l)}</button>`).join("")}</div>` : ""}
         ${langsOn() && g.length > 1 ? `<label class="lang-all small" data-testid="scan-lang-all">${esc(P("Idioma de todas:", "Language of all:"))} <select class="inline lang-mini" id="revLangAll"><option value="">—</option>${LANGS.map((l2) => `<option value="${l2}" label="${l2.toUpperCase()}" title="${esc(langName(l2))}">${l2.toUpperCase()}</option>`).join("")}</select></label>` : ""}
         <p class="small muted" style="margin:0;text-align:center">${Tx("Nothing will be saved until you confirm.")}</p>
-        <button type="button" class="btn primary" id="revAdd" ${total ? "" : "disabled"}>${Tx("Add {n} cards to the collection", { n: total })}</button>
+        <button type="button" class="btn primary" id="revAdd" ${total && !pend.length ? "" : "disabled"}>${pend.length ? esc(P(`Escolha a impressão de ${pend.length === 1 ? "1 carta" : pend.length + " cartas"}`, `Pick the printing of ${pend.length} card${pend.length === 1 ? "" : "s"}`)) : Tx("Add {n} cards to the collection", { n: total })}</button>
         <div class="row between"><button type="button" class="btn" id="revMore"><i class="ic i-camera"></i>${Tx("Keep scanning")}</button><button type="button" class="btn ghost" id="revDrop">${Tx("Discard the list")}</button></div></footer>`;
     const back = () => { scan.review = false; box.remove(); scan.wait = false; drawLast(); scanSay(Tx("Point the camera at one card inside the frame.")); };
     $("revBack").onclick = back; $("revMore").onclick = back;
-    box.querySelectorAll("[data-splace]").forEach((b) => b.onclick = () => { try { localStorage.setItem("inkwell-scan-place", b.dataset.splace); } catch { /* */ } showReview(); });
+    box.querySelectorAll("[data-splace]").forEach((b) => b.onclick = () => {
+      try { localStorage.setItem("inkwell-scan-place", b.dataset.splace); } catch { /* */ }
+      const top = box.querySelector(".items").scrollTop, k = b.dataset.splace; showReview(true);
+      const nb = $("scanReview"); nb.querySelector(".items").scrollTop = top; nb.querySelector(`[data-splace="${k}"]`)?.focus({ preventScroll: true });
+    });
     const same = (a, id, foil, lg) => a.id === id && a.foil === foil && (a.lang || "") === lg;
-    box.querySelectorAll("[data-rlang]").forEach((sel) => sel.onchange = () => {
+    const revKey = (id, foil, lg) => `${id}:${foil ? 1 : 0}${lg ? `:${lg}` : ""}`;
+    box.querySelectorAll("[data-rlang]").forEach((sel) => sel.onchange = () => reviewAct(sel, () => {
       const [id, f, lg = ""] = sel.closest("[data-rev]").dataset.rev.split(":");
       for (const a of scan.added) if (same(a, id, f === "1", lg)) a.lang = sel.value;
-      scan.lang = sel.value; showReview(); box.querySelector(`[data-rev="${CSS.escape(`${id}:${f}:${sel.value}`)}"] [data-rlang]`)?.focus();
-    });
-    $("revLangAll")?.addEventListener("change", (e) => { if (!e.target.value) return; for (const a of scan.added) a.lang = e.target.value; scan.lang = e.target.value; showReview(); });
-    box.querySelectorAll("[data-rq]").forEach((b) => b.onclick = () => {
+      scan.lang = sel.value; return { rev: revKey(id, f === "1", sel.value) };
+    }, "[data-rlang]"));
+    box.querySelectorAll("[data-choose]").forEach((b) => b.onclick = () => reviewAct(b, () => {   // the person picks the printing
+      const a = scan.added[+b.closest("[data-pend]").dataset.pend]; if (!a) return null;
+      a.id = b.dataset.choose; delete a.choose; window.INKWELL_TRACK?.("scan_printing_picked"); return null;   // the pending row is gone: focus the next
+    }, "[data-choose]"));
+    box.querySelectorAll("[data-unpend]").forEach((b) => b.onclick = () => reviewAct(b, () => {
+      scan.added.splice(+b.closest("[data-pend]").dataset.pend, 1); scan.last = scan.added[scan.added.length - 1] || null; return null;
+    }, "[data-choose]"));
+    box.querySelectorAll("[data-rfoil]").forEach((b) => b.onclick = () => reviewAct(b, () => {   // foil is set by hand: fix it here for this row
       const [id, f, lg = ""] = b.closest("[data-rev]").dataset.rev.split(":"), foil = f === "1";
+      for (const a of scan.added) if (same(a, id, foil, lg)) a.foil = !foil;
+      window.INKWELL_TRACK?.("scan_foil_fixed"); return { rev: revKey(id, !foil, lg) };
+    }, "[data-rfoil]"));
+    $("revLangAll")?.addEventListener("change", (e) => {
+      if (!e.target.value) return;
+      const top = box.querySelector(".items").scrollTop;
+      for (const a of scan.added) a.lang = e.target.value; scan.lang = e.target.value; showReview(true);
+      const nb = $("scanReview"); nb.querySelector(".items").scrollTop = top; nb.querySelector("#revLangAll")?.focus({ preventScroll: true });
+    });
+    box.querySelectorAll("[data-rq]").forEach((b) => b.onclick = () => reviewAct(b, () => {
+      const key = b.closest("[data-rev]").dataset.rev, [id, f, lg = ""] = key.split(":"), foil = f === "1";
       if (b.dataset.rq === "1") scan.added.push({ id, foil, lang: lg || null });
       else { const i = scan.added.map((a) => same(a, id, foil, lg)).lastIndexOf(true); if (i >= 0) scan.added.splice(i, 1); window.INKWELL_TRACK?.("scan_fixed"); }   // took a scanned card off the list before saving
-      scan.last = scan.added[scan.added.length - 1] || null; showReview();
-    });
+      scan.last = scan.added[scan.added.length - 1] || null;
+      return { rev: key };   // gone when the last copy was removed: then the row that took its place gets the focus
+    }, `[data-rq="${b.dataset.rq}"]`));
     $("revDrop").onclick = (e) => {
       if (!scan.added.length) { $("scan").close(); return; }
       if (!scan.discardArmed) { scan.discardArmed = true; e.currentTarget.textContent = Tx("Tap again to discard"); return; }
       scan.added = []; scan.last = null; $("scan").close();
     };
     $("revAdd").onclick = () => {
+      if (scan.added.some((a) => a.choose)) return;   // a printing still to pick: nothing is saved
       for (const x of reviewGroups()) change(x.id, x.foil ? "f" : "n", x.n, true, homeReady ? scanPlace() : "binder", x.lang || addLangNow());
       if (scan.lang) lastLang = scan.lang;
       scan.saved = scan.added.length; scan.added = []; scan.last = null;
       window.INKWELL_TRACK?.("scan_saved");
       clearTimeout(pendingTimer); $("scan").close();
     };
-    $("revAdd").focus();
+    if (!redraw) $("revAdd").focus({ preventScroll: true });   // opening the review; a redraw keeps its own focus (#376)
   }
   function askWhich(group) {
     scan.askOpen = true; $("scanGuide")?.classList.add("ask"); window.INKWELL_TRACK?.("scan_asked");
@@ -1885,19 +2237,22 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
       <button type="button" data-pick="">${Tx("None of these")}</button></div>`;
     box.querySelectorAll("[data-pick]").forEach((b) => b.onclick = () => { box.innerHTML = ""; scan.askOpen = false; $("scanGuide")?.classList.remove("ask"); if (b.dataset.pick) addScanned(b.dataset.pick); else { scan.wait = true; scanSay(Tx("Remove the card and show the next one.")); } });
   }
-  function grab(rect, outW, outH) {
+  // rot: the card lies turned in the picture (Suporte); the copy comes out upright
+  function grab(rect, outW, outH, rot = 0) {
     const v = $("scanVideo"), cv = document.createElement("canvas"); cv.width = outW; cv.height = outH;
     const ctx = cv.getContext("2d", { willReadFrequently: true }); ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(v, rect.x, rect.y, rect.w, rect.h, 0, 0, outW, outH); return cv;
+    if (!rot) { ctx.drawImage(v, rect.x, rect.y, rect.w, rect.h, 0, 0, outW, outH); return cv; }
+    ctx.translate(outW / 2, outH / 2); ctx.rotate((-rot * Math.PI) / 180);
+    const side = rot % 180 ? [outH, outW] : [outW, outH]; ctx.drawImage(v, rect.x, rect.y, rect.w, rect.h, -side[0] / 2, -side[1] / 2, side[0], side[1]); return cv;
   }
   async function tick() {
     const v = $("scanVideo");
-    if (scan.busy || scan.askOpen || scan.review || !v || !v.videoWidth || !SCAN) return;
+    if (scan.busy || scan.askOpen || scan.review || scan.mode === "page" || scan.standEdit || !v || !v.videoWidth || !SCAN) return;
     scan.busy = true;
     try {
-      const r = videoRect(guideRect()), m = SG.M;
+      const g = guideRect(), r = videoRect(g), m = SG.M;
       const wide = { x: r.x - r.w * m, y: r.y - r.h * m, w: r.w * (1 + 2 * m), h: r.h * (1 + 2 * m) };
-      const cv = grab(wide, Math.round(SG.W * (1 + 2 * m)), Math.round(SG.H * (1 + 2 * m)));
+      const cv = grab(wide, Math.round(SG.W * (1 + 2 * m)), Math.round(SG.H * (1 + 2 * m)), g.rot || 0);
       // Only steady frames count: a frame taken while the phone moves (between two cards, or mid-blur)
       // can look like another card. Compare a tiny grey copy with the previous frame's.
       const th = document.createElement("canvas"); th.width = 24; th.height = 34;
@@ -1930,27 +2285,584 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
         pick = pickByCollector(scan.reads.join(" | "), res.group) || pickByCollector(text, res.group);
         if (pick) break;
       }
-      if (pick) { scan.reads = []; scan.ocrTries = 0; return addScanned(pick); }
-      if (++scan.ocrTries < 3) { scan.seenN = 1; scanSay(Tx("Bring the phone a little closer so the number is sharp.")); return; }   // try again on the next frames
-      scan.reads = []; scan.ocrTries = 0; askWhich(res.group);
+      scan.reads = []; scan.ocrTries = 0;
+      if (pick) return addScanned(pick);
+      // The number couldn't settle which printing it is (blurred line, no OCR offline): keep the card anyway, as
+      // "printing to choose", and let the person pick in the review. No question now, so the next card can follow.
+      return addScanned(res.id, res.group);
     } finally { scan.busy = false; }
   }
+  // ---------- Scanner 2.0: Escanear página (a whole binder page at once; src/site/pagescan.js) ----------
+  // Photo -> the page's corners (the frame, adjustable by dragging) -> nine pockets recognised -> the person checks and
+  // fixes each pocket -> the cards join the same list as the one-card scanner -> "Concluir" -> the same review -> saved.
+  // Nothing is saved before that last confirmation.
+  const pageHint = () => P("Enquadre a página inteira do fichário na moldura, com as 9 cartas, e fotografe.", "Fit the whole binder page in the frame, all 9 cards, and take the photo.");
+  const ST_TXT = { ok: ["Reconhecida", "Recognised"], choose: ["Escolha a impressão", "Pick the printing"], check: ["Confira", "Check it"], unknown: ["Não reconhecida", "Not recognised"], empty: ["Vazia", "Empty"] };
+  const stTxt = (k) => P(...ST_TXT[k]);
+  function setScanMode(m) {
+    if (scan.mode === m) return;
+    scan.mode = m; scan.seen = null; scan.seenN = 0; scan.wait = false;
+    const sh = $("scan");
+    sh.querySelectorAll("[data-smode]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.smode === m)));
+    if (scan.standEdit && m !== "stand") standEditEnd(false);
+    $("scanGuide")?.classList.toggle("page", m === "page"); placeGuide(); if ($("scanSize")) $("scanSize").hidden = m !== "card";
+    if ($("standAdjust")) $("standAdjust").hidden = m !== "stand";
+    if (m === "stand" && !standGet()) setTimeout(standEditStart, 0);   // the first time: put the frame on the card
+    $("pageShoot")?.remove();
+    if (m === "page") {
+      const b = document.createElement("button"); b.type = "button"; b.className = "btn primary"; b.id = "pageShoot"; b.dataset.testid = "page-shoot"; b.setAttribute("data-testid", "page-shoot");
+      b.innerHTML = `<i class="ic i-camera"></i>${esc(P("Fotografar página", "Take the page photo"))}`; b.onclick = shootPage;
+      ($("scanStrip") || $("scanLast")).after(b); scanSay(pageHint()); pageWarm();
+    } else scanSay(Tx("Point the camera at one card inside the frame."));
+    window.INKWELL_TRACK?.(m === "page" ? "scan_page_mode" : m === "stand" ? "scan_stand_mode" : "scan_card_mode");
+  }
+  // A real photo instead of one frame of the video (ImageCapture.takePhoto: Chrome on Android, Safari on iOS 18.4+), still
+  // inside the site: the camera's full resolution and processing (on an iPhone the video is about 1080p; 26/11: "the photo
+  // quality is very low"). The photo is lined up with the video frame the person framed (STILL().alignStill); if it doesn't
+  // line up, or no photo can be taken, the video frame. OFF BY DEFAULT (Conselho 26/11) until the A3 measurement with real
+  // phones shows a gain: only with ?captura=foto (kept for the tab). The A3 measurement (?medicao=a3) takes both anyway.
+  const STILL = () => window.INKWELL_STILL;   // src/site/stillcapture.js
+  const PHOTO_ON = (() => { try { const on = new URLSearchParams(location.search).get("captura") === "foto" || sessionStorage.getItem("inkwellCaptura") === "foto"; if (on) sessionStorage.setItem("inkwellCaptura", "foto"); return on; } catch { return false; } })();
+  const STILL_MAX = 3000;   // long side kept: ~1.6× the video's detail; the photo is copied to each Worker, so not the full 12 MP
+  let stillOff = false;     // takePhoto failed once on this device: don't make the person wait for it again
+  async function takeStill(track, why = {}) {
+    if (window.INKWELL_SCAN_NO_STILL) { why.no = "desligada"; return null; }
+    if (typeof ImageCapture === "undefined") { why.no = "sem ImageCapture"; return null; }
+    if (!track) { why.no = "sem câmera"; return null; }
+    if (stillOff) { why.no = "falhou antes"; return null; }
+    try {
+      const ic = new ImageCapture(track); let opts = {};
+      try { const pc = await ic.getPhotoCapabilities(); if ((pc.fillLightMode || []).includes("off")) opts.fillLightMode = "off"; } catch { /* no capabilities: defaults */ }   // no flash: it glares on the sleeves
+      const blob = await Promise.race([ic.takePhoto(opts), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 4000))]);
+      const bmp = await createImageBitmap(blob, { imageOrientation: "from-image" }); why.photoPx = `${bmp.width}x${bmp.height}`;   // before close(): it zeroes the size
+      const k = Math.min(1, STILL_MAX / Math.max(bmp.width, bmp.height)), cv = document.createElement("canvas");
+      cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
+      const ctx = cv.getContext("2d", { willReadFrequently: true }); ctx.imageSmoothingQuality = "high"; ctx.drawImage(bmp, 0, 0, cv.width, cv.height); bmp.close?.();
+      return cv;
+    } catch (e) { stillOff = true; why.no = `takePhoto: ${String(e?.message || e).slice(0, 60)}`; return null; }
+  }
+  async function shootVideo() {   // the video frame: what Escanear página has always done, and the default
+    const v = $("scanVideo"); if (!v?.videoWidth) { scanSay(P("A câmera ainda não está pronta.", "The camera isn't ready yet."), true); return; }
+    // a still of the whole camera picture, at most 2400 px on the long side (enough for nine cards, quick to straighten)
+    const k = Math.min(1, 2400 / Math.max(v.videoWidth, v.videoHeight)), cv = document.createElement("canvas");
+    cv.width = Math.round(v.videoWidth * k); cv.height = Math.round(v.videoHeight * k);
+    const t0 = performance.now(), ctx = cv.getContext("2d", { willReadFrequently: true }); ctx.drawImage(v, 0, 0, cv.width, cv.height);
+    const r = videoRect(guideRect());
+    window.INKWELL_TRACK?.("scan_page_shot");
+    pageFrom(cv, PS().frameQuad({ x: r.x * k, y: r.y * k, w: r.w * k, h: r.h * k }), t0);
+  }
+
+  async function shootPage() {
+    if (!PHOTO_ON && !A3.on) return shootVideo();
+    const v = $("scanVideo"); if (!v?.videoWidth) { scanSay(P("A câmera ainda não está pronta.", "The camera isn't ready yet."), true); return; }
+    if (scan.shooting) return; scan.shooting = true;
+    // the video frame first: it is what the person framed, and the fallback
+    const k = Math.min(1, 2400 / Math.max(v.videoWidth, v.videoHeight)), cv = document.createElement("canvas");
+    cv.width = Math.round(v.videoWidth * k); cv.height = Math.round(v.videoHeight * k);
+    const t0 = performance.now(), ctx = cv.getContext("2d", { willReadFrequently: true }); ctx.drawImage(v, 0, 0, cv.width, cv.height);
+    const r = videoRect(guideRect()), frameQ = PS().frameQuad({ x: r.x * k, y: r.y * k, w: r.w * k, h: r.h * k });
+    const b = $("pageShoot"); if (b) b.disabled = true;
+    scanSay(P("Fotografando… segure firme.", "Taking the photo… hold still."));
+    let shot = { canvas: cv, quad: frameQ, still: false, corr: null };
+    const tFrame = Math.round(performance.now() - t0), why = {}, m = { frameMs: tFrame };
+    let foto = null;
+    try {
+      const ts = performance.now(), still = await takeStill(scan.stream?.getVideoTracks()[0], why); m.stillMs = Math.round(performance.now() - ts);
+      if (still) {
+        const ta = performance.now();
+        const fr = ctx.getImageData(0, 0, cv.width, cv.height), ph = still.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, still.width, still.height);
+        const a = STILL().alignStill(fr, ph); m.alignMs = Math.round(performance.now() - ta); m.corr = Math.round(a.corr * 100) / 100;
+        foto = { canvas: still, quad: STILL().mapQuad(frameQ, a) };
+        if (a.corr < 0.6) why.no = `não alinhou (${m.corr})`;
+        else if (!PHOTO_ON) why.no = "foto desligada (padrão)";   // A3 without ?captura=foto: the page uses the video, as by default
+        else shot = { canvas: still, quad: foto.quad, still: true, corr: m.corr };
+      }
+    } catch (e) { why.no = why.no || `erro: ${String(e?.message || e).slice(0, 60)}`; }
+    scan.shooting = false; if (b) b.disabled = false;
+    window.INKWELL_TRACK?.("scan_page_shot");   // the same event as always: nothing about the photo or the measurement leaves the phone
+    pageFrom(shot.canvas, shot.quad, t0, { still: shot.still, align: shot.corr, video: `${v.videoWidth}x${v.videoHeight}`, ...(shot.still ? {} : { fallback: why.no || "?" }) });
+    if (A3.on) A3.capture(scan.pg, { video: { canvas: cv, quad: frameQ, px: `${v.videoWidth}x${v.videoHeight}`, kept: `${cv.width}x${cv.height}` },
+      foto: foto && { canvas: foto.canvas, quad: foto.quad, px: why.photoPx, kept: `${foto.canvas.width}x${foto.canvas.height}` }, used: shot.still ? "foto" : "video", fallback: shot.still ? null : why.no || "?", ...m });
+  }
+
+  // A3 measurement (docs/scanner-2.0-avaliacao.md §6): with ?medicao=a3, every "Fotografar página" keeps the video frame
+  // and the photo of the same instant and framing, reads both with the same steps the site uses (engine + collector
+  // numbers), without touching the screen, after the page the person sees is ready, and offers one JSON per page to
+  // download (both pictures, the scanner's corners, resolutions, times, alignment, fallback, what each read in each pocket).
+  // Off by default; the normal flow is untouched (it only runs after "ready" and the OCR).
+  const A3 = (() => {
+    let on = false; try { on = new URLSearchParams(location.search).get("medicao") === "a3" || sessionStorage.getItem("inkwellA3") === "1"; if (on) sessionStorage.setItem("inkwellA3", "1"); } catch { /* private mode */ }
+    let n = 0, last = null;
+    const bar = (txt, rec) => {
+      let el = $("a3Bar"); const st = $("scan")?.querySelector(".stage"); if (!st) return;
+      if (!el) { el = document.createElement("div"); el.id = "a3Bar"; el.dataset.testid = "a3-bar"; el.className = "small"; el.style.cssText = "position:absolute;left:8px;right:8px;bottom:8px;z-index:50;background:#1b1530ee;color:#f3e7c4;padding:8px 10px;border-radius:10px;display:flex;gap:8px;align-items:center;justify-content:space-between"; st.appendChild(el); }
+      el.innerHTML = `<span>${esc(txt)}</span>` + (rec ? `<button type="button" class="btn small" data-testid="a3-download">${esc(P("Baixar medição", "Download measurement"))}</button>` : "");
+      el.querySelector("[data-testid=a3-download]")?.addEventListener("click", () => download(rec));
+    };
+    function download(rec) {
+      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(rec)], { type: "application/json" }));
+      a.download = `${rec.name}.json`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    }
+    // what the site would show in each pocket before the person acts: engine, then the collector numbers
+    // the collector-number step of the page, when this version of the site has a screen-free one (decideByNumber). Asked at
+    // measuring time, never while the script loads: where they exist they are consts declared further down, and touching a
+    // const before its line (even with typeof) throws and would stop the whole page (found combining the branches, 26/11).
+    const numbersStep = () => { try { return typeof decideByNumber === "function" && typeof needsReading === "function"; } catch { return false; } };
+    async function readAs(image, quad, exp) {
+      const t0 = performance.now(), r = await scanPagePhoto(image, quad, scan.layout, undefined, exp), tE = Math.round(performance.now() - t0);
+      const L = PS().LAYOUTS[scan.layout], W = L.cols * SG.W, H = L.rows * SG.H, pockets = r.pockets.map((p) => ({ ...p }));
+      const t1 = performance.now(), NUMBERS = numbersStep(); let read = 0;
+      if (NUMBERS) for (const p of pockets) { if (!needsReading(p)) continue; read++; const d = await decideByNumber(image, quad, p, W, H); if (!d) continue;
+        if (d.pick) { p.id = d.pick; p.status = "ok"; p.ocr = true; } else { p.top = [{ id: d.suggest, s: 1 }, ...(p.top || []).filter((t) => t.id !== d.suggest)]; p.id = d.suggest; p.status = "check"; p.ocr = true; } }
+      return { engineMs: tE, ocrMs: Math.round(performance.now() - t1), ocrN: read, numbers: NUMBERS, worker: !!r.ms.worker,
+        pockets: pockets.map((p) => ({ status: p.status, id: p.id || null, group: p.group || [], top: (p.top || []).slice(0, 6).map((t) => t.id), score: p.score != null ? Math.round(p.score * 1000) / 1000 : null, ocr: !!p.ocr })) };
+    }
+    async function capture(pg, c) {
+      const name = `a3-p${String(++n).padStart(2, "0")}-${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "")}`;
+      bar(P("Medição A3: aguardando a página ficar pronta…", "A3: waiting for the page…"));
+      while (scan.pg === pg && (pg.busy || pg.reading)) await new Promise((ok) => setTimeout(ok, 200));   // the person's page first
+      bar(P("Medição A3: lendo vídeo e foto…", "A3: reading video and photo…"));
+      const img = (x) => x.canvas.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, x.canvas.width, x.canvas.height);
+      const rec = { a3: 2, name, at: new Date().toISOString(), ua: navigator.userAgent, screen: `${screen.width}x${screen.height}@${devicePixelRatio}`, layout: scan.layout,
+        used: c.used, fallback: c.fallback, align: c.corr ?? null, aligned: c.corr != null && c.corr >= 0.6, times: { frameMs: c.frameMs, stillMs: c.stillMs ?? null, alignMs: c.alignMs ?? null },
+        seen: { ready: pg.t?.ready ?? null, ocr: pg.t?.ocr ?? null }, modes: {} };
+      // video and photo with the page's own settings; and, when the engine has the experimental glare filter, both again with it
+      const base = scanExp(), runs = [["video", "video", base], ["foto", "foto", base]];
+      if ("glare" in base) runs.push(["video+reflexo", "video", { ...base, glare: true }], ["foto+reflexo", "foto", { ...base, glare: true }]);
+      for (const [k, src, exp] of runs) {
+        const x = c[src]; if (!x) { rec.modes[k] = null; continue; }
+        let r; try { r = await readAs(img(x), x.quad, exp); } catch (e) { r = { error: String(e?.message || e) }; }
+        rec.modes[k] = { from: src, exp, px: x.px || null, kept: x.kept, quad: x.quad.map((q) => q.map((v) => Math.round(v * 10) / 10)), ...r };
+      }
+      rec.pictures = Object.fromEntries(["video", "foto"].filter((k) => c[k]).map((k) => [k, c[k].canvas.toDataURL("image/jpeg", 0.92)]));
+      last = rec; window.__inkwellA3Last = () => last;
+      bar(P(`Medição A3 ${name}: pronta (página com ${c.used === "foto" ? "a foto" : "o vídeo"}). O arquivo fica só neste aparelho.`, `A3 ${name}: ready. The file stays on this device.`), rec);
+      console.info("[inkwell] A3", JSON.stringify({ name, used: rec.used, fallback: rec.fallback, align: rec.align }));
+    }
+    return { get on() { return on; }, capture };
+  })();  // A still picture of a page with first-guess corners: the camera photo today; a photo from the gallery later.
+  function pageFrom(cv, quad, t0 = performance.now(), how = {}) {
+    const ctx = cv.getContext("2d", { willReadFrequently: true });
+    scan.pg = { canvas: cv, image: ctx.getImageData(0, 0, cv.width, cv.height), quad, pockets: [], edit: null, armDup: false, t: { shot: t0, photo: Math.round(performance.now() - t0), px: `${cv.width}x${cv.height}`, ...how } };
+    // the rest in its own tasks, so the screen keeps answering between them (long tasks measured 24/11)
+    const pg = scan.pg; pg.busy = true;
+    setTimeout(() => { if (scan.pg !== pg) return; pageView(pg); showPage(); runPage(); }, 0);
+  }
+  window.__inkwellScanPageFrom = (cv, quad) => { if ($("scan").open && scan.mode === "page") pageFrom(cv, quad); };   // browser tests where no camera can run (WebKit)
+  // Timings of each stage, kept for the last page (window.__inkwellScanPageTiming, and the console for device logs):
+  // photo = still + pixels, index = card index ready, engine = straighten + nine pockets inside the Worker (or here),
+  // handoff = copying the photo to the Worker and back, first = first pocket on screen, ready = the check screen usable,
+  // ocr = reading the collector numbers (after "ready": the person is already checking), ui = time spent redrawing.
+  let LAST_TIMING = null;
+  window.__inkwellScanPageTiming = () => LAST_TIMING;
+  const since = (pg) => Math.round(performance.now() - pg.t.shot);
+  async function runPage() {
+    const pg = scan.pg; if (!pg) return;
+    pg.t = { ...(pg.t || { shot: performance.now() }), ui: 0, ocr: null };
+    pg.busy = true; pg.pockets = []; pg.edit = null; pg.sheet = null; pg.stage = P("Preparando o reconhecimento…", "Getting ready…"); drawPage();
+    await new Promise((ok) => setTimeout(ok, 0));   // let the screen paint before the photo is copied to the Workers
+    try {
+      const ti = performance.now(); await loadScan(); pg.t.index = Math.round(performance.now() - ti);
+      const te = performance.now();
+      const res = await scanPagePhoto(pg.image, pg.quad, scan.layout, (pk, i) => {
+        if (scan.pg !== pg) return;
+        if (pg.t.first == null) pg.t.first = since(pg);
+        pg.pockets[i] = { ...pk, foil: scan.foil, qty: 1 }; pg.stage = null;
+        if (!pg.drawSoon) { pg.drawSoon = true; requestAnimationFrame(() => { pg.drawSoon = false; if (scan.pg === pg && pg.busy) drawPage(); }); }   // pockets arriving together: one redraw
+      });
+      if (scan.pg !== pg) return;
+      pg.page = res.page; pg.ms = res.ms; pg.crops = null; pg.pageCanvas = null;
+      if (res.quad && res.passes > 1) { pg.quad = res.quad; pg.t.passes = res.passes; }   // the grid where the cards are
+      for (const k of res.pockets) if (pg.pockets[k.i]) pg.pockets[k.i].quad = k.quad;     // each pocket's collector line is cut from its own corners
+      pg.t.warmup = WARM_MS; pg.t.engine = res.ms.total; pg.t.warp = res.ms.warp; pg.t.recognise = res.ms.recognise; pg.t.worker = !!res.ms.worker; pg.t.workers = res.ms.workers || 0;
+      pg.t.handoff = Math.max(0, Math.round(performance.now() - te) - res.ms.total);
+    } catch { if (scan.pg === pg) pg.error = true; }
+    if (scan.pg !== pg) return;
+    pg.busy = false; pg.t.ready = since(pg); drawPage();   // the person can check and fix from here on
+    LAST_TIMING = { ...pg.t }; delete LAST_TIMING.shot;
+    if (pg.error) return;
+    // reprints: read the collector numbers in the background; a clear reading settles the pocket unless the person did
+    // The reader (Tesseract, ~MBs from a CDN the first time) starts only now: started during the recognition, it took the
+    // CPU from it on a 2-core device (Android emulator, 24/11). The person is checking pockets meanwhile.
+    const choose = pg.pockets.filter(needsReading).length;
+    if (!choose) { LAST_TIMING.ocr = 0; console.info("[inkwell] escanear página", JSON.stringify(LAST_TIMING)); return; }
+    setReading(pg, true);
+    const to = performance.now();
+    try { await pickPrintings(pg); } catch { /* the person picks */ }
+    setReading(pg, false); pg.t.ocr = Math.round(performance.now() - to); pg.t.ocrN = choose;
+    LAST_TIMING = { ...pg.t }; delete LAST_TIMING.shot;
+    console.info("[inkwell] escanear página", JSON.stringify(LAST_TIMING));
+  }
+  // The "reading the numbers" line changes in place: a full redraw under a finger would swallow the tap.
+  function setReading(pg, on) {
+    pg.reading = on; if (scan.pg !== pg) return;
+    const box = $("pageReview"), el = box?.querySelector("[data-testid=page-reading]");
+    if (!on) { el?.remove(); return; }
+    if (el || !box) return;
+    const n = document.createElement("p"); n.className = "small muted pg-note"; n.dataset.testid = "page-reading"; n.setAttribute("data-testid", "page-reading");
+    n.textContent = P("Lendo o número das cartas… você já pode conferir.", "Reading the cards' numbers… you can check meanwhile.");
+    box.querySelector("footer")?.prepend(n);
+  }
+  // Pockets whose art exists in several printings: read each one's collector line from the full photo, like the
+  // one-card scanner does. A clear reading settles the pocket; otherwise the person picks.
+  // Pockets worth reading the collector line of: reprints (same art, several printings) and pockets the art alone didn't
+  // settle ("check" / "unknown": gloss on the sleeve, an Enchanted foil, a card the art confuses with another).
+  const needsReading = (p) => p && !p.resolved && !p.skip && (p.status === "choose" || p.status === "check" || p.status === "unknown");
+  // Read each such pocket's collector line from the full photo, like the one-card scanner does. What the readings settle is
+  // PS().decideNumber (pagescan.js): a clear number settles the pocket, a number naming another card only goes first as a
+  // suggestion, readings that disagree change nothing.
+  async function pickPrintings(pg) {
+    const L = PS().LAYOUTS[scan.layout], W = L.cols * SG.W, H = L.rows * SG.H;
+    for (const p of pg.pockets) {
+      if (scan.pg !== pg || !needsReading(p)) continue;
+      const d = await decideByNumber(pg.image, p.quad || pg.quad, p, W, H);
+      if (!d || scan.pg !== pg || p.resolved || p.skip) continue;
+      if (d.pick) { applyReading(pg, p, d.pick); continue; }
+      if (pg.sheet != null && pg.pockets[pg.sheet] === p) continue;   // never under the person's finger
+      p.top = [{ id: d.suggest, s: 1 }, ...(p.top || []).filter((t) => t.id !== d.suggest)];
+      p.id = d.suggest; p.status = "check"; p.ocr = true;
+      patchPage(pg);
+    }
+  }
+  // The readings of one pocket's collector line and what they settle, without touching the screen.
+  async function decideByNumber(image, quad, p, W, H) {
+    const q = PS().stripQuad(p, quad, W, H, SG.M); if (!q) return null;
+    const sw = Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]), ow = Math.max(300, Math.min(1200, Math.round(sw * 3))), oh = Math.max(40, Math.round(ow * 0.05 / 0.34 * SG.H / SG.W));
+    let strip; try { strip = PS().warp(image, q, ow, oh); } catch { return null; }
+    const cv = document.createElement("canvas"); cv.width = ow; cv.height = oh; cv.getContext("2d").putImageData(new ImageData(strip.data, ow, oh), 0, 0);
+    const reads = []; let d = null;
+    for (const im of collectorImages({ x: 0, y: 0, w: ow, h: oh }, cv)) {
+      let text = ""; try { text = await readCollector(im); } catch { text = ""; }
+      reads.push(text); d = PS().decideNumber(p, reads, (id) => BY.has(id));
+      if (d && d.pick) break;
+    }
+    return d;   // a suggestion only after all three images: a later reading may disagree and cancel it
+  }
+  // What the check screen shows: the page and a margin around it (room to drag the corners), not the whole camera picture.
+  function pageView(pg) {
+    const xs = pg.quad.map((p) => p[0]), ys = pg.quad.map((p) => p[1]), W = pg.canvas.width, H = pg.canvas.height;
+    const mx = (Math.max(...xs) - Math.min(...xs)) * 0.08, my = (Math.max(...ys) - Math.min(...ys)) * 0.06;
+    const x = Math.max(0, Math.min(...xs) - mx), y = Math.max(0, Math.min(...ys) - my), w = Math.min(W, Math.max(...xs) + mx) - x, h = Math.min(H, Math.max(...ys) + my) - y;
+    const k = Math.min(1, 900 / w), c = document.createElement("canvas"); c.width = Math.round(w * k); c.height = Math.round(h * k);
+    c.getContext("2d").drawImage(pg.canvas, x, y, w, h, 0, 0, c.width, c.height);
+    pg.view = { x, y, w, h, canvas: c };
+  }
+  function showPage() {
+    scan.review = true;
+    const stage = $("scan").querySelector(".stage"); let box = $("pageReview");
+    if (!box) { box = document.createElement("div"); box.className = "review pagerev"; box.id = "pageReview"; box.setAttribute("data-testid", "page-review"); stage.appendChild(box); }
+    drawPage();
+  }
+  function closePage(msg) {
+    scan.pg = null; scan.review = false; $("pageReview")?.remove(); drawLast(); scanSay(msg || pageHint());
+  }
+  const pocketCrop = (pg, i, w = 120) => {   // the pocket as photographed (straightened), for comparing; made once per size
+    if (!pg.page) return "";
+    const key = `${i}:${w}`; pg.crops ||= new Map(); if (pg.crops.has(key)) return pg.crops.get(key);
+    const L = PS().LAYOUTS[scan.layout], cw = pg.page.width / L.cols, ch = pg.page.height / L.rows, c = document.createElement("canvas");
+    c.width = w; c.height = Math.round(w * ch / cw);
+    if (!pg.pageCanvas) { pg.pageCanvas = document.createElement("canvas"); pg.pageCanvas.width = pg.page.width; pg.pageCanvas.height = pg.page.height; pg.pageCanvas.getContext("2d").putImageData(new ImageData(pg.page.data, pg.page.width, pg.page.height), 0, 0); }
+    c.getContext("2d").drawImage(pg.pageCanvas, (i % L.cols) * cw, Math.floor(i / L.cols) * ch, cw, ch, 0, 0, c.width, c.height);
+    const url = c.toDataURL("image/jpeg", 0.8); pg.crops.set(key, url); return url;
+  };
+  // ---- Check screen ("Confira a página"). The photo is the way in: tap any pocket (on the photo or in the grid) and
+  // its editor opens. Pending pockets are walked one after another ("Resolver N posições" opens the first); each decision
+  // moves on to the next one; when none is left, "Continuar para revisão". Corners are dragged only in "Ajustar cantos"
+  // mode, so a finger on the photo scrolls the screen on Android.
+  const pendingIdx = (pg) => pg.pockets.map((p, i) => (p && PS().pending(p) ? i : -1)).filter((i) => i >= 0);
+  const nextPending = (pg, from, dir = 1) => { const list = pendingIdx(pg); if (!list.length) return null; const N = pg.pockets.length;
+    for (let k = 1; k <= N; k++) { const i = (from + dir * k + N * 2) % N; if (list.includes(i)) return i; } return null; };
+  const pkState = (p) => (p ? (p.skip ? "empty" : p.resolved && p.id ? "ok" : p.status) : "");
+  function openPocket(pg, i) { if (pg.busy || !pg.pockets[i]) return; pg.sheet = i; pg.find = null; drawPage(); window.INKWELL_TRACK?.("scan_page_pocket_open"); }
+  function settleAndNext(pg, i, msg) {   // after a decision on pocket i: next pending pocket, or back to the page
+    const n = nextPending(pg, i, 1);
+    if (n != null && n !== i) { pg.sheet = n; pg.find = null; pg.note = msg || ""; }
+    else { pg.sheet = null; pg.find = null; pg.note = pendingIdx(pg).length ? "" : P("Tudo resolvido. Confira e continue para a revisão.", "All settled. Check and continue to the review."); }
+    drawPage();
+    if (pg.sheet == null) $("pgAdd")?.focus();
+  }
+  function drawPage() {   // redraw time counted in the page's timings
+    const t = performance.now(); drawPageNow(); const pg = scan.pg; if (pg?.t) pg.t.ui = Math.round((pg.t.ui || 0) + performance.now() - t);
+  }
+  // Texts of the check screen, shared by the full draw and by patchPage() (the in-place update, #334).
+  const pkName = (p) => { const c = p?.id && BY.get(p.id); return c ? split(c.name)[0] : ""; };
+  const pkAria = (p, i) => `${P("Posição", "Pocket")} ${i + 1}: ${p ? (pkName(p) ? pkName(p) + " · " : "") + stTxt(pkState(p) || "unknown") : "…"}`;
+  const pkBadge = (pg, p, i) => { const s = pkState(p); return p && !pg.busy ? (s === "ok" ? "✓" : s === "empty" ? "–" : "?") : String(i + 1); };
+  const pkChip = (p) => { const c = p?.id && BY.get(p.id); return p ? `${stTxt(pkState(p))}${p.qty > 1 ? ` · ×${p.qty}` : ""}${p.foil && c ? " · foil" : ""}` : ""; };
+  const progressTxt = (pg, pend, done, N) => pg.busy ? pg.stage || P(`Reconhecendo ${Math.min(done + 1, N)} de ${N}…`, `Recognising ${Math.min(done + 1, N)} of ${N}…`) : pg.error ? P("Não deu para ler a foto.", "Couldn't read the photo.") : pend ? P(`${pend} a resolver`, `${pend} to settle`) : P("Tudo resolvido", "All settled");
+  const leadTxt = (pg, pend) => pg.busy ? P("Reconhecendo as cartas. Você já pode rolar a tela.", "Recognising the cards. You can scroll meanwhile.") : pg.adjust ? P("Arraste os 4 cantos até as bordas da página. Depois toque em Pronto.", "Drag the 4 corners to the page's edges, then tap Done.") : pend ? P("Toque numa carta da foto para conferir. As marcadas em âmbar ou vermelho precisam de você.", "Tap a card on the photo to check it. Amber or red ones need you.") : P("Toque numa carta da foto se quiser trocar alguma.", "Tap a card on the photo to change one.");
+  const addTxt = (pg, pend, list) => pg.busy ? P("Reconhecendo…", "Recognising…") : pend ? P(`Resolver ${pend === 1 ? "1 posição" : pend + " posições"}`, `Settle ${pend} pocket${pend === 1 ? "" : "s"}`) : pg.armDup ? P("Toque de novo para continuar mesmo assim", "Tap again to go on anyway") : P(`Continuar para revisão (${list.length === 1 ? "1 carta" : list.length + " cartas"})`, `Continue to the review (${list.length} card${list.length === 1 ? "" : "s"})`);
+  const addMoreHtml = () => `<button type="button" class="btn ghost small" id="pgAddMore" data-testid="page-add-more">${esc(P("Pôr na lista e fotografar outra", "Add and take another"))}</button>`;
+  const pkThumb = (pg, p, i) => { const c = p?.id && BY.get(p.id); return c ? thumb(c, "", p.foil) + "</span>" : p && pg.page ? `<img class="shot" src="${pocketCrop(pg, i, 90)}" alt="">` : `<span class="ph">${p ? (pkState(p) === "empty" ? "∅" : "?") : "…"}</span>`; };
+  // A reading of the collector number that settles a pocket (#334). Never the pocket the person has open: it waits until
+  // the editor leaves it, and the person's own choice always wins. The screen is updated in place, never redrawn: a full
+  // redraw replaced the element under a finger and the tap was lost.
+  function applyReading(pg, p, pick) {
+    if (p.resolved || p.skip || scan.pg !== pg) return;
+    if (pg.sheet != null && pg.pockets[pg.sheet] === p) { p.ocrPick = pick; return; }
+    p.id = pick; p.status = "ok"; p.ocr = true; delete p.ocrPick;
+    patchPage(pg);
+  }
+  function flushReadings(pg) {   // readings that waited for an editor to close
+    for (const p of pg.pockets) if (p?.ocrPick && !(pg.sheet != null && pg.pockets[pg.sheet] === p)) { if (!p.resolved && !p.skip) { p.id = p.ocrPick; p.status = "ok"; p.ocr = true; } delete p.ocrPick; }
+  }
+  // Text changed without replacing its node: WebKit drops the click when the text node under a pressed button is
+  // replaced (textContent), Chromium does not (measured 25/11).
+  const setText = (e, txt) => { if (!e) return; const n = e.firstChild; if (n && n.nodeType === 3 && !n.nextSibling) { if (n.nodeValue !== txt) n.nodeValue = txt; } else if (e.textContent !== txt) e.textContent = txt; };
+  function patchPage(pg) {
+    const box = $("pageReview"); if (!box || scan.pg !== pg || pg.busy || !box.querySelector("#pgPhoto")) return drawPage();
+    const t0 = performance.now();
+    const L = PS().LAYOUTS[scan.layout], N = L.rows * L.cols, pendList = pendingIdx(pg), pend = pendList.length, list = pend ? [] : PS().toList(pg.pockets);
+    pg.pockets.forEach((p, i) => {
+      const s = pkState(p), g = box.querySelector(`#pgPhoto [data-pk="${i}"]`);
+      if (g && g.dataset.st !== s) { g.dataset.st = s; g.setAttribute("aria-label", pkAria(p, i)); setText(g.querySelector("text"), pkBadge(pg, p, i)); }
+      const b = box.querySelector(`[data-pocket="${i}"]`);
+      if (b && (b.dataset.st !== s || b.dataset.card !== (p?.id || ""))) {
+        const same = b.dataset.card === (p?.id || "");
+        b.dataset.st = s; b.setAttribute("aria-label", pkAria(p, i));
+        setText(b.querySelector("b"), `${i + 1}. ${pkName(p) || (p ? stTxt(s) : "…")}`);
+        setText(b.querySelector(".chip"), pkChip(p));
+        if (!same) { const img = b.querySelector("img"), c = p?.id && BY.get(p.id), tmp = document.createElement("div"); tmp.innerHTML = pkThumb(pg, p, i);
+          const nimg = tmp.querySelector("img"); if (img && nimg && c) { img.src = nimg.src; img.alt = nimg.alt; } b.dataset.card = p?.id || ""; }
+      }
+    });
+    const set = (sel, txt) => setText(box.querySelector(sel), txt);
+    set("[data-testid=page-progress]", progressTxt(pg, pend, N, N));
+    set("[data-testid=page-lead]", leadTxt(pg, pend));
+    const add = $("pgAdd"); if (add) { set("#pgAdd", addTxt(pg, pend, list)); add.disabled = !pend && !list.length; }
+    if (!pend && list.length && !$("pgAddMore")) { const row = $("pgRetake")?.parentElement; row?.querySelector("[data-testid=page-ms]")?.remove(); row?.insertAdjacentHTML("beforeend", addMoreHtml()); $("pgAddMore")?.addEventListener("click", () => pg.addMore?.()); }
+    if (!pend) { pg.note = P("Tudo resolvido. Confira e continue para a revisão.", "All settled. Check and continue to the review.");
+      let n = box.querySelector("[data-testid=page-note]"); if (!n) { const f = box.querySelector("footer > .pg-note:not([data-testid])"); if (f) { f.className = "small pg-note pg-ok"; f.dataset.testid = "page-note"; n = f; } } setText(n, pg.note); }
+    // an editor open on another pocket: its "Pendência k de n" and the previous/next buttons
+    const sh = box.querySelector("#pgSheet");
+    if (sh) { const i = +sh.dataset.editPocket, k = pendList.indexOf(i), pr = sh.querySelector("[data-testid=pocket-progress]");
+      if (pr) setText(pr, pend ? (k >= 0 ? P(`Pendência ${k + 1} de ${pend}`, `Pending ${k + 1} of ${pend}`) : P(`${pend} pendente${pend > 1 ? "s" : ""}`, `${pend} pending`)) : "");
+      const np = nextPending(pg, i, -1), nn = nextPending(pg, i, 1);
+      const pv = $("pgsPrev"), nx = $("pgsNext"); if (pv) pv.disabled = !(np != null && np !== i); if (nx) nx.disabled = !(nn != null && nn !== i); }
+    pg.t.ui = Math.round((pg.t.ui || 0) + performance.now() - t0);
+  }
+  function drawPageNow() {
+    const pg = scan.pg, box = $("pageReview"); if (!pg || !box) return;
+    flushReadings(pg);
+    const L = PS().LAYOUTS[scan.layout], N = L.rows * L.cols, done = pg.pockets.filter(Boolean).length;
+    const pendList = pg.busy ? [] : pendingIdx(pg), pend = pg.busy ? N : pendList.length;
+    const list = pg.busy || pend ? [] : PS().toList(pg.pockets);
+    const quads = PS().cellQuads(L, pg.quad), V = pg.view, W = V.w;
+    const label = (p) => { const c = p?.id && BY.get(p.id); return c ? split(c.name)[0] : ""; };
+    // pockets that will not go on the list, always said out loud: a card read as "empty" must not vanish quietly
+    const out = pg.pockets.map((p, i) => p && (p.skip || (p.status === "empty" && !p.id)) ? { i, why: p.skip ? "skip" : "empty" } : null).filter(Boolean);
+    const fs = Math.round(W / 16);
+    // a redraw (a pocket recognised, a number read in the background) must not move the screen under the person's finger
+    const ae = document.activeElement, keep = { items: box.querySelector(".items")?.scrollTop || 0, sheet: box.querySelector("#pgSheet")?.scrollTop || 0, sheetOf: box.querySelector("#pgSheet")?.dataset.editPocket,
+      focus: box.contains(ae) && ae.id ? ae.id : null, sel: ae && ae.id === "pgFind" ? [ae.selectionStart, ae.selectionEnd] : null };
+    box.classList.toggle("adjusting", !!pg.adjust);
+    box.innerHTML = `<header><button type="button" class="btn icon" id="pgBack" aria-label="${esc(P("Refazer foto", "Retake"))}"><i class="ic i-chevron-left"></i></button>
+        <h2>${esc(P("Confira a página", "Check the page"))} <span class="beta">beta</span></h2><span class="small muted" data-testid="page-progress">${esc(progressTxt(pg, pend, done, N))}</span></header>
+      <div class="items">
+        ${pg.busy ? `<div class="pg-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${N}" aria-valuenow="${done}"><span></span></div>` : ""}
+        <p class="small pg-note pg-lead" data-testid="page-lead">${esc(leadTxt(pg, pend))}</p>
+        <div class="photo" id="pgPhoto"><div class="ratio"></div><svg viewBox="${V.x.toFixed(1)} ${V.y.toFixed(1)} ${V.w.toFixed(1)} ${V.h.toFixed(1)}" preserveAspectRatio="none">
+          ${quads.map((q, i) => { const p = pg.pockets[i], s = pkState(p), cx = q.reduce((a, b) => a + b[0], 0) / 4, cy = q.reduce((a, b) => a + b[1], 0) / 4;
+            return `<g class="pk" data-pk="${i}" data-st="${s}" role="button" tabindex="${pg.busy || pg.adjust || !p ? -1 : 0}" aria-label="${esc(pkAria(p, i))}">
+              <polygon points="${q.map((v) => v.map((n) => n.toFixed(1)).join(",")).join(" ")}"/>
+              <circle class="badge" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(fs * 0.75).toFixed(0)}"/><text x="${cx.toFixed(1)}" y="${(cy + fs * 0.32).toFixed(1)}" font-size="${fs}" text-anchor="middle">${pkBadge(pg, p, i)}</text></g>`; }).join("")}
+          ${pg.adjust ? pg.quad.map((p, k) => `<circle class="corner" data-corner="${k}" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${Math.round(W / 22)}"/>`).join("") : ""}
+        </svg></div>
+        ${pg.busy ? "" : `<div class="row between pg-tools"><button type="button" class="btn small" id="pgAdjust" data-testid="page-adjust" aria-pressed="${!!pg.adjust}">${esc(pg.adjust ? P("Pronto", "Done") : P("Ajustar cantos", "Adjust corners"))}</button>
+          <button type="button" class="btn small" id="pgRerun" data-testid="page-rerun" ${pg.moved && !pg.adjust ? "" : "hidden"}>${esc(P("Reconhecer de novo", "Recognise again"))}</button></div>`}
+        <div class="pockets" data-testid="page-pockets">${Array.from({ length: N }, (_, i) => {
+          const p = pg.pockets[i], c = p?.id && BY.get(p.id), s = pkState(p);
+          return `<button type="button" class="pocket${p?.skip ? " skip" : ""}" data-pocket="${i}" data-st="${s}" data-card="${esc(p?.id || "")}" ${p && !pg.busy ? "" : "disabled"} aria-label="${esc(pkAria(p, i))}">
+            ${pkThumb(pg, p, i)}
+            <b>${i + 1}. ${esc(c ? label(p) : p ? stTxt(s) : "…")}</b><span class="chip">${esc(pkChip(p))}</span></button>`; }).join("")}</div>
+      </div>
+      <footer>${pg.note ? `<p class="small pg-note pg-ok" data-testid="page-note">${esc(pg.note)}</p>` : `<p class="small muted pg-note">${Tx("Nothing will be saved until you confirm.")}</p>`}
+        ${pg.reading ? `<p class="small muted pg-note" data-testid="page-reading">${esc(P("Lendo o número das cartas… você já pode conferir.", "Reading the cards' numbers… you can check meanwhile."))}</p>` : ""}
+        ${!pg.busy && out.length ? `<p class="small pg-note pg-out" data-testid="page-out">${esc(outText(out))}</p>` : ""}
+        <button type="button" class="btn primary" id="pgAdd" data-testid="page-add" ${pg.busy || (!pend && !list.length) ? "disabled" : ""}>${esc(addTxt(pg, pend, list))}</button>
+        ${pg.armDup ? `<p class="small pg-note pg-dup" data-testid="page-dup">${esc(P("Estas mesmas cartas já foram para a lista na foto anterior.", "These same cards went on the list with the last photo."))}</p>` : ""}
+        <div class="row between"><button type="button" class="btn" id="pgRetake"><i class="ic i-camera"></i>${esc(P("Refazer foto", "Retake"))}</button>
+          ${!pg.busy && !pend && list.length ? addMoreHtml() : pg.t?.ready != null ? `<span class="small muted" data-testid="page-ms">${(pg.t.ready / 1000).toFixed(1)} s</span>` : ""}</div></footer>
+      ${pg.sheet != null && pg.pockets[pg.sheet] ? pocketSheet(pg, pg.sheet, pendList) : ""}`;
+    // the page's CSP allows no style="" in markup: sizes go through the DOM
+    box.querySelector("#pgPhoto .ratio").style.paddingTop = `${(100 * V.h / V.w).toFixed(3)}%`;
+    box.querySelector("[data-testid=page-pockets]").style.gridTemplateColumns = `repeat(${L.cols}, minmax(0, 1fr))`;
+    const bar = box.querySelector(".pg-bar span"); if (bar) bar.style.width = `${Math.round(100 * done / N)}%`;
+    $("pgBack").onclick = $("pgRetake").onclick = () => closePage();
+    box.querySelectorAll("[data-pocket]").forEach((b) => b.onclick = () => openPocket(pg, +b.dataset.pocket));
+    box.querySelectorAll("#pgPhoto [data-pk]").forEach((g) => {
+      g.onclick = () => { if (!pg.adjust) openPocket(pg, +g.dataset.pk); };
+      g.onkeydown = (e) => { if ((e.key === "Enter" || e.key === " ") && !pg.adjust) { e.preventDefault(); openPocket(pg, +g.dataset.pk); } };
+    });
+    $("pgAdjust")?.addEventListener("click", () => { pg.adjust = !pg.adjust; drawPage(); });
+    $("pgRerun")?.addEventListener("click", () => { pg.moved = false; runPage(); });
+    const addToList = () => {
+      const sig = PS().signature(pg.pockets);
+      if (sig === scan.pageSig && !pg.armDup) { pg.armDup = true; drawPage(); return null; }   // the same page twice in a row: ask once more
+      const items = PS().toList(pg.pockets);   // throws if a pocket is still pending: nothing doubtful goes in
+      for (const it of items) scan.added.push({ ...it, lang: scan.lang || addLangNow() });
+      scan.last = scan.added[scan.added.length - 1] || scan.last; scan.pageSig = sig;
+      window.INKWELL_TRACK?.("scan_page_added"); navigator.vibrate?.(40);
+      return items;
+    };
+    $("pgAdd").onclick = () => {
+      if (pg.busy) return;
+      const first = pendingIdx(pg); if (first.length) { openPocket(pg, first[0]); return; }   // "Resolver N posições": go to the first one
+      const items = addToList(); if (!items) return;
+      closePage(); showReview();   // straight to the usual review: still nothing saved until "Adicionar N cartas"
+    };
+    pg.addMore = () => {
+      const items = addToList(); if (!items) return;
+      closePage(P(`${items.length === 1 ? "1 carta foi" : items.length + " cartas foram"} para a lista. Fotografe a próxima página ou toque em Concluir.`, `${items.length} card${items.length === 1 ? "" : "s"} on the list. Take the next page or tap Done.`));
+    };
+    $("pgAddMore")?.addEventListener("click", () => pg.addMore());
+    pg.sheetFresh = pg.sheet != null && String(pg.sheet) !== keep.sheetOf;   // a pocket editor just opened (not a redraw)
+    wireSheet(pg, box);
+    wireCorners(pg, box);
+    box.querySelector(".items").scrollTop = keep.items;
+    const shEl = box.querySelector("#pgSheet"); if (shEl && !pg.sheetFresh) shEl.scrollTop = keep.sheet;
+    if (!pg.sheetFresh && keep.focus) { const f = $(keep.focus); if (f) { f.focus({ preventScroll: true }); if (keep.sel && f.setSelectionRange) f.setSelectionRange(...keep.sel); } }
+  }
+  function outText(out) {
+    const e = out.filter((o) => o.why === "empty").map((o) => o.i + 1), k = out.filter((o) => o.why === "skip").map((o) => o.i + 1);
+    const part = (list, one, many) => (list.length ? `${list.length === 1 ? one : many} (${list.join(", ")})` : "");
+    return P(`Ficam de fora: ${[part(e, "1 posição vazia", e.length + " posições vazias"), part(k, "1 deixada de fora", k.length + " deixadas de fora")].filter(Boolean).join(" · ")}. Se houver carta em alguma, toque nela para buscar.`,
+      `Left out: ${[part(e, "1 empty pocket", e.length + " empty pockets"), part(k, "1 left out", k.length + " left out")].filter(Boolean).join(" · ")}. If a card is there, tap the pocket to find it.`);
+  }
+  // Search in a pocket's editor. Every card that matches (it used to stop at 12: "Minnie Mouse" has 38 and the Enchanted
+  // ones never showed, 26/11), the cards the art pointed to first, then names that start with the words, newest set first.
+  // Also understands "encantada"/"enchanted", "épica", "icônica" and a collector number ("206", or "4/206" for set 4).
+  const FIND_PAGE = 24;
+  const RAR_TAG = { E: ["Encantada", "Enchanted"], EP: ["Épica", "Epic"], I: ["Icônica", "Iconic"], P: ["Promo", "Promo"] };
+  const RAR_WORDS = { encantada: "E", encantadas: "E", enchanted: "E", epica: "EP", epic: "EP", iconica: "I", iconic: "I", promo: "P" };
+  function findCards(q, p) {
+    const words = q.split(" ").filter(Boolean), rar = new Set(), nums = [], text = [];
+    for (const w of words) { if (RAR_WORDS[w]) rar.add(RAR_WORDS[w]); else if (/^\d{1,3}$/.test(w)) nums.push(w); else text.push(w); }
+    const fromArt = new Map([p?.id, ...(p?.group || []), ...(p?.top || []).map((t) => t.id)].filter(Boolean).map((id, k) => [id, k]));
+    const setNum = (c) => (/^LOR(\d+)$/.exec(c.set) || [])[1];
+    const hits = CARDS.filter((c) => text.every((w) => c.k.includes(w)) && (!rar.size || rar.has(c.rarity))
+      && nums.every((n) => String(parseInt(c.num, 10)) === String(+n) || setNum(c) === String(+n)));
+    const starts = (c) => (text.length && norm(c.name).startsWith(text.join(" ")) ? 0 : 1);
+    const rank = (c) => { const m = /^LOR(\d+)$/.exec(c.set); return m ? +m[1] : 0; };
+    return hits.sort((a, b) => (fromArt.get(a.id) ?? 99) - (fromArt.get(b.id) ?? 99) || starts(a) - starts(b) || rank(b) - rank(a) || (parseInt(a.num, 10) || 0) - (parseInt(b.num, 10) || 0));
+  }
+  window.__inkwellFindCards = (q) => findCards(norm(q), null).map((c) => c.id);   // tests
+  function pocketSheet(pg, i, pendList) {
+    const p = pg.pockets[i], N = pg.pockets.length, crop = pocketCrop(pg, i, 240), c = p.id && !p.skip ? BY.get(p.id) : null;
+    const isPend = PS().pending(p), k = pendList.indexOf(i);
+    // other printings of the same art first (the collector number tells them apart), then cards that only look alike
+    // "same art" only for a recognised card whose art group it is; for a pocket not recognised the group is the
+    // engine's rejected guess, so everything goes under "other possibilities" (seen on the live site, 24/11)
+    const ownGroup = !!p.id && (p.group || []).includes(p.id);
+    const same = ownGroup ? [...new Set(p.group)].filter((id) => BY.has(id) && id !== p.id).slice(0, 6) : [];
+    const alts = [...new Set([...(ownGroup ? [] : p.group || []), ...(p.top || []).map((t) => t.id)])].filter((id) => BY.has(id) && id !== p.id && !same.includes(id)).slice(0, 6 - Math.min(3, same.length));
+    const why = p.skip ? P("Esta posição está fora da lista.", "This pocket is left out.") : p.status === "choose" && !p.resolved ? P("A mesma arte existe em mais de uma impressão. Confira o número no canto da carta.", "This art exists in more than one printing. Check the number at the bottom of the card.")
+      : p.status === "check" && !p.resolved ? P("Parece ser esta. Confirme ou escolha outra.", "It looks like this one. Confirm or pick another.")
+      : p.status === "unknown" && !p.resolved ? P("Não reconhecemos esta carta. Busque pelo nome ou deixe de fora.", "We didn't recognise this card. Search by name or leave it out.")
+      : p.status === "empty" && !p.id ? P("Parece vazia. Se houver uma carta, busque pelo nome.", "It looks empty. If there's a card, search by name.")
+      : P("Reconhecida. Troque se não for esta.", "Recognised. Change it if it's not this one.");
+    const cardBtn = (id, attr) => { const x = BY.get(id); return `<button type="button" ${attr}="${esc(id)}">${thumb(x, "", false)}</span><span>${esc(split(x.name)[0])}</span><span class="muted">${esc(setName(x.set))} · nº ${esc(x.num)}</span></button>`; };
+    return `<div class="pg-sheet" id="pgSheet" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="pgSheetT" data-testid="pocket-edit" data-edit-pocket="${i}">
+      <div class="pgs-head"><button type="button" class="btn icon" id="pgsClose" aria-label="${esc(P("Voltar para a foto", "Back to the photo"))}"><i class="ic i-close"></i></button>
+        <h3 id="pgSheetT">${esc(P(`Posição ${i + 1} de ${N}`, `Pocket ${i + 1} of ${N}`))}</h3><span class="chip" data-st="${pkState(p)}">${esc(stTxt(pkState(p)))}</span></div>
+      ${pendList.length ? `<p class="small muted pgs-prog" data-testid="pocket-progress">${esc(k >= 0 ? P(`Pendência ${k + 1} de ${pendList.length}`, `Pending ${k + 1} of ${pendList.length}`) : P(`${pendList.length} pendente${pendList.length > 1 ? "s" : ""}`, `${pendList.length} pending`))}</p>` : ""}
+      <p class="small pgs-why">${esc(why)}</p>
+      <div class="pgs-compare">
+        <figure><img class="crop" src="${crop}" alt=""><figcaption class="small muted">${esc(P("Na sua foto", "In your photo"))}</figcaption></figure>
+        <figure>${c ? `${thumb(c, "", p.foil)}</span><figcaption class="small"><b data-testid="pocket-best">${esc(split(c.name)[0])}</b><br><span class="muted">${esc(split(c.name)[1] || "")}${split(c.name)[1] ? " · " : ""}${esc(setName(c.set))} · nº ${esc(c.num)}</span></figcaption>` : `<span class="ph">?</span><figcaption class="small muted">${esc(P("Sem sugestão", "No suggestion"))}</figcaption>`}</figure>
+      </div>
+      <div class="pgs-actions">
+        ${c ? `<button type="button" class="btn primary" id="pgsOk" data-testid="pocket-confirm">${esc(P("Confirmar esta carta", "Confirm this card"))}</button>` : p.status === "empty" && !p.id ? `<button type="button" class="btn primary" id="pgsEmpty" data-testid="pocket-empty-ok">${esc(P("Está vazia mesmo", "It is empty"))}</button>` : ""}
+        <button type="button" class="btn" id="pgsFind" data-testid="pocket-find" aria-expanded="${pg.find != null}">${esc(P("Buscar outra carta", "Search another card"))}</button>
+        ${p.status === "empty" && !p.id ? "" : `<button type="button" class="btn ghost" id="pgsSkip" data-testid="pocket-skip">${esc(p.skip ? P("Incluir de novo", "Include again") : P("Deixar de fora", "Leave out"))}</button>`}
+      </div>
+      ${pg.find != null ? `<div class="pgs-find"><label class="small">${esc(P("Nome da carta", "Card name"))}<input type="search" id="pgFind" data-testid="pocket-search" autocomplete="off" enterkeyhint="search" value="${esc(pg.find)}"></label><div class="cands" id="pgFound"></div></div>` : ""}
+      ${same.length ? `<div class="pgs-alts" data-testid="pocket-same"><p class="small muted">${esc(P("Mesma arte, outra impressão", "Same art, another printing"))}</p><div class="cands" role="group">${same.map((id) => cardBtn(id, "data-use")).join("")}</div></div>` : ""}
+      ${alts.length ? `<div class="pgs-alts" data-testid="pocket-alts"><p class="small muted">${esc(P("Outras possibilidades", "Other possibilities"))}</p><div class="cands" role="group">${alts.map((id) => cardBtn(id, "data-use")).join("")}</div></div>` : ""}
+      ${c ? `<div class="row between pe-row"><label class="row small pe-foil"><input type="checkbox" id="pgFoil" ${p.foil ? "checked" : ""}> Foil</label>
+        <div class="pe-qty"><button type="button" class="btn small" data-pq="-1" aria-label="${Tx("Remove one")}">−</button><output data-testid="pocket-qty">${p.skip ? 0 : p.qty}</output><button type="button" class="btn small" data-pq="1" aria-label="${Tx("Add one")}">+</button></div></div>` : ""}
+      <div class="row between pgs-nav">
+        <button type="button" class="btn small" id="pgsPrev" data-testid="pocket-prev" ${nextPending(pg, i, -1) != null && nextPending(pg, i, -1) !== i ? "" : "disabled"}>‹ ${esc(P("Pendência anterior", "Previous pending"))}</button>
+        <button type="button" class="btn small" id="pgsNext" data-testid="pocket-next" ${nextPending(pg, i, 1) != null && nextPending(pg, i, 1) !== i ? "" : "disabled"}>${esc(P("Próxima pendência", "Next pending"))} ›</button>
+      </div></div>`;
+  }
+  function wireSheet(pg, box) {
+    const ed = box.querySelector("#pgSheet"); if (!ed) return;
+    const i = +ed.dataset.editPocket, p = pg.pockets[i], name = (id) => split(BY.get(id).name)[0];
+    const use = (id) => { p.id = id; p.resolved = true; p.skip = false; if (p.qty < 1) p.qty = 1; window.INKWELL_TRACK?.("scan_page_fixed"); settleAndNext(pg, i, P(`Posição ${i + 1}: ${name(id)}.`, `Pocket ${i + 1}: ${name(id)}.`)); };
+    $("pgsClose").onclick = () => { pg.sheet = null; pg.find = null; drawPage(); box.querySelector(`#pgPhoto [data-pk="${i}"]`)?.focus(); };
+    $("pgsOk")?.addEventListener("click", () => use(p.id));
+    $("pgsEmpty")?.addEventListener("click", () => { p.resolved = true; settleAndNext(pg, i, P(`Posição ${i + 1}: vazia.`, `Pocket ${i + 1}: empty.`)); });
+    $("pgsSkip")?.addEventListener("click", () => {
+      if (p.skip) { p.skip = false; p.resolved = !!p.id && p.resolved; if (p.qty < 1) p.qty = 1; drawPage(); return; }
+      p.skip = true; p.resolved = true; settleAndNext(pg, i, P(`Posição ${i + 1}: fora da lista.`, `Pocket ${i + 1}: left out.`));
+    });
+    $("pgsFind").onclick = () => { pg.find = pg.find == null ? "" : null; drawPage(); $("pgFind")?.focus(); };
+    $("pgsPrev").onclick = () => { const n = nextPending(pg, i, -1); if (n != null) { pg.sheet = n; pg.find = null; drawPage(); } };
+    $("pgsNext").onclick = () => { const n = nextPending(pg, i, 1); if (n != null) { pg.sheet = n; pg.find = null; drawPage(); } };
+    ed.querySelectorAll(".pgs-alts [data-use]").forEach((b) => b.onclick = () => use(b.dataset.use));
+    const find = $("pgFind"), found = $("pgFound");
+    if (find) {
+      let shown = FIND_PAGE;
+      const search = (more) => {
+        const q = norm(find.value); pg.find = find.value; if (!more) shown = FIND_PAGE;
+        const hits = q.length < 2 ? [] : findCards(q, p), list = hits.slice(0, shown);
+        found.innerHTML = list.map((c) => `<button type="button" data-use="${esc(c.id)}">${thumb(c, "", false)}</span><span>${esc(split(c.name)[0])}</span><span class="muted">${esc(split(c.name)[1] || "")}</span><span class="muted">${esc(setName(c.set))} · nº ${esc(c.num)}${RAR_TAG[c.rarity] ? " · " + esc(P(...RAR_TAG[c.rarity])) : ""}</span></button>`).join("")
+          + (hits.length > shown ? `<button type="button" class="btn small" id="pgFindMore" data-testid="pocket-search-more">${esc(P(`Mostrar mais (${hits.length - shown})`, `Show more (${hits.length - shown})`))}</button>` : "")
+          || (q.length >= 2 ? `<p class="small muted">${esc(P("Nada encontrado.", "Nothing found."))}</p>` : "");
+        if (hits.length) found.insertAdjacentHTML("afterbegin", `<p class="small muted" data-testid="pocket-search-count" style="grid-column:1/-1;margin:0">${esc(P(hits.length === 1 ? "1 carta" : `${hits.length} cartas`, hits.length === 1 ? "1 card" : `${hits.length} cards`))}</p>`);
+        found.querySelectorAll("[data-use]").forEach((b) => b.onclick = () => use(b.dataset.use));
+        $("pgFindMore")?.addEventListener("click", () => { shown += FIND_PAGE; search(true); });
+      };
+      find.oninput = () => search(); if (find.value) search();
+    }
+    $("pgFoil")?.addEventListener("change", (e) => { p.foil = e.target.checked; drawPage(); });
+    ed.querySelectorAll("[data-pq]").forEach((b) => b.onclick = () => {
+      const q = Math.max(0, (p.skip ? 0 : p.qty) + +b.dataset.pq);
+      if (q === 0) { p.skip = true; p.resolved = true; } else { p.qty = q; p.skip = false; }
+      drawPage();
+    });
+    if (pg.sheetFresh) ed.focus?.({ preventScroll: true });
+  }
+  function wireCorners(pg, box) {   // "Ajustar cantos": drag a corner of the page; then "Reconhecer de novo"
+    const svg = box.querySelector("#pgPhoto svg"); if (!svg) return;
+    svg.parentElement.prepend(pg.view.canvas);
+    if (pg.busy || !pg.adjust) return;   // outside that mode a finger on the photo scrolls the screen (touch-action: pan-y)
+    let k = -1; const V = pg.view;
+    const at = (e) => { const r = svg.getBoundingClientRect(); return [V.x + (e.clientX - r.left) * V.w / r.width, V.y + (e.clientY - r.top) * V.h / r.height]; };
+    svg.onpointerdown = (e) => { const t = e.target.closest("[data-corner]"); if (!t) return; k = +t.dataset.corner; svg.setPointerCapture(e.pointerId); e.preventDefault(); };
+    svg.onpointermove = (e) => {
+      if (k < 0) return; const q = pg.quad.map((p) => p.slice()); q[k] = at(e);
+      if (!PS().validQuad(q)) return;
+      pg.quad = q; pg.moved = true; const L = PS().LAYOUTS[scan.layout], quads = PS().cellQuads(L, q);
+      svg.querySelectorAll("[data-pk] polygon").forEach((pl, i) => pl.setAttribute("points", quads[i].map((p) => p.map((v) => v.toFixed(1)).join(",")).join(" ")));
+      const c = svg.querySelector(`[data-corner="${k}"]`); c.setAttribute("cx", q[k][0].toFixed(1)); c.setAttribute("cy", q[k][1].toFixed(1));
+    };
+    svg.onpointerup = svg.onpointercancel = () => { if (k < 0) return; k = -1; pg.moved = true; };
+  }
+  window.__inkwellScanExp = () => scanExp();   // tests: the engine options in force (the glare filter must be off by default)
+  window.__inkwellScanPageState = () => (scan.pg ? { busy: !!scan.pg.busy, sheet: scan.pg.sheet ?? null, adjust: !!scan.pg.adjust, quad: scan.pg.quad, pockets: scan.pg.pockets.map((p) => p && { status: p.status, id: p.id, resolved: !!p.resolved, skip: !!p.skip, qty: p.qty, foil: !!p.foil, group: p.group || [] }) } : null);   // used by the browser test
+
   async function openScanner(from) {
     window.INKWELL_TRACK?.("scan_open");
-    const sh = $("scan"); scan.added = []; scan.last = null; scan.wait = false; scan.askOpen = false; scan.seen = null; scan.review = false; scan.saved = 0; scan.prev = null;
+    const sh = $("scan"); scan.added = []; scan.last = null; scan.wait = false; scan.askOpen = false; scan.seen = null; scan.review = false; scan.saved = 0; scan.prev = null; scan.pg = null; scan.pageSig = null;
     drawScan(); sh.showModal(); scanSay(Tx("Starting the camera…"));
     sh.addEventListener("close", () => { clearInterval(scan.timer); scan.stream?.getTracks().forEach((t) => t.stop()); scan.stream = null; sh.innerHTML = ""; sh.oncancel = null; flush(true); renderAll(); from?.focus?.(); if (scan.saved) toast(Tx("{n} added", { n: scan.saved })); }, { once: true });
-    sh.oncancel = (e) => { if (scan.added.length && !scan.review) { e.preventDefault(); showReview(); } };   // Esc / back with cards in the list: review first
+    sh.oncancel = (e) => {   // Esc / back: leave the page check first; with cards in the list, review first
+      if (scan.pg?.sheet != null) { e.preventDefault(); scan.pg.sheet = null; scan.pg.find = null; drawPage(); return; }   // the pocket editor first
+      if (scan.pg?.adjust) { e.preventDefault(); scan.pg.adjust = false; drawPage(); return; }
+      if (scan.pg) { e.preventDefault(); closePage(); return; }
+      if (scan.added.length && !scan.review) { e.preventDefault(); showReview(); } };
     try { await loadScan(); } catch { scanSay(Tx("Couldn't load the card scanner."), true); return; }
     try {
-      scan.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 3840 }, height: { ideal: 2160 } } });
+      scan.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 4032 }, height: { ideal: 3024 }, aspectRatio: { ideal: 4 / 3 } } });   // 4:3, the whole sensor, like the phone's photo mode
     } catch { scanSay(Tx("The camera didn't open. Allow camera access for this site and try again."), true); return; }
     if (!sh.open) { scan.stream.getTracks().forEach((t) => t.stop()); return; }
-    const v = $("scanVideo"); v.srcObject = scan.stream; await v.play().catch(() => {});
+    const v = $("scanVideo"); v.srcObject = scan.stream; v.addEventListener("loadedmetadata", placeGuide); v.addEventListener("resize", placeGuide); await v.play().catch(() => {}); placeGuide();
     const track = scan.stream.getVideoTracks()[0], caps = track?.getCapabilities?.() || {};
     if ((caps.focusMode || []).includes("continuous")) track.applyConstraints({ advanced: [{ focusMode: "continuous" }] }).catch(() => {});   // Android Chrome; iPhone focuses on its own
     if (caps.torch) { const b = $("scanTorch"); b.hidden = false; b.onclick = () => { scan.torch = !scan.torch; b.setAttribute("aria-pressed", String(scan.torch)); track.applyConstraints({ advanced: [{ torch: scan.torch }] }).catch(() => {}); }; }
-    scanSay(Tx("Point the camera at one card inside the frame."));
+    scanSay(scan.mode === "page" ? pageHint() : Tx("Point the camera at one card inside the frame."));
     scan.timer = setInterval(tick, 350);
     window.addEventListener("resize", () => sh.open && placeGuide(), { passive: true });
   }
@@ -1979,6 +2891,9 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
 })();
 </script>
 
+<script>/*@SCANENGINE_JS@*/</script>
+<script>/*@PAGESCAN_JS@*/</script>
+<script>/*@STILLCAPTURE_JS@*/</script>
 <script>/*@COLLIMPORT_JS@*/</script>
 <script>window.INKWELL_SHELL = {"page": "cards"};
 /*@SHELL_JS@*/</script>

@@ -57,6 +57,16 @@ button.fy-tile { border: 0; font: inherit; text-align: left; width: 100%; cursor
 .page.split.home3 { max-width: 1240px; grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: auto auto minmax(0, 1fr); grid-template-areas: "head head" "main left" "main side"; }
 .page.split.home3 > .page-head { grid-area: head; } .page.split.home3 > .home-main { grid-area: main; } .page.split.home3 > #left { grid-area: left; } .page.split.home3 > #aside { grid-area: side; }
 .home3 > #aside { display: grid; gap: var(--sp-3); }
+/* Worlds 2026 champion: first thing on Início until 20/12/2026 */
+.champ-banner { display: flex; gap: var(--sp-3); align-items: center; margin-bottom: var(--sp-4); padding: var(--sp-4); border-radius: var(--r-lg); text-decoration: none; color: #fff; box-shadow: var(--e2); position: relative; overflow: hidden;
+  background: radial-gradient(420px 220px at 90% -20%, rgba(246,219,149,.55), transparent 62%), radial-gradient(420px 240px at -10% 120%, rgba(167,126,224,.45), transparent 60%), linear-gradient(160deg, #2a1f08, #1b1840 55%, #13102a); }
+.champ-banner[hidden] { display: none; }
+.champ-banner .cb-trophy { font-size: 2.4rem; line-height: 1; flex: none; }
+.champ-banner .cb-txt { display: grid; gap: 2px; min-width: 0; }
+.champ-banner small { font-size: var(--fs-micro); font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #f6db95; }
+.champ-banner b { font: 800 clamp(1.25rem, 4.5vw, 1.6rem)/1.1 var(--display); }
+.champ-banner .cb-txt > span { font-size: var(--fs-small); color: #e3ddfb; }
+.champ-banner:hover { filter: brightness(1.06); }
 .page.split.home3 > aside { position: static; }
 #aside > .stack:empty { display: none; }
 .page.split.home3 > #aside, #aside .stack, #aside .panel, #aside .field { min-width: 0; }
@@ -215,6 +225,10 @@ body.out .page.split { display: block; }
   <aside id="left" class="home-left" aria-label="Meu Inkwell" hidden></aside>
   <div class="page-head"><div><h1 id="title">Início</h1><p class="sub" id="sub"></p></div></div>
   <div class="home-main">
+    <a class="champ-banner" id="champBanner" data-testid="worlds-champion" href="../worlds-2026/#agora" hidden>
+      <span class="cb-trophy" aria-hidden="true">🏆</span>
+      <span class="cb-txt"><small>Mundial de Disney Lorcana 2026</small><b>Parabéns, Jacob Frank! 🇦🇹</b><span>Campeão mundial com Circle of Life (Âmbar/Esmeralda). Veja o deck campeão →</span></span>
+    </a>
     <div id="keep" data-testid="home-continue"></div>
     <div id="forYou" data-testid="for-you"></div>
     <div id="composer" data-testid="composer"></div>
@@ -300,12 +314,14 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
     "Couldn't load the timeline.": "Não foi possível carregar a linha do tempo.", "Check your connection and try again.": "Confira a internet e tente de novo.", "Try again": "Tentar de novo",
     "Won": "Venceu", "Lost": "Perdeu", "against": "contra", "went first": "começou jogando", "went second": "começou comprando", "Confirm removal": "Confirmar remoção", "Confirm delete": "Confirmar exclusão",
     "My Inkwell": "Meu Inkwell", "Private profile": "Perfil privado", "Cards": "Cartas", "Decks": "Decks", "Friends  ": "Amigos",
-    "Continue": "Continuar", "Get started": "Comece por aqui", "Continue my deck": "Continuar meu deck", "Add my cards": "Cadastrar minhas cartas", "Then {d} shows only what you really lack.": "Assim {d} mostra só o que falta de verdade.", "your deck": "seu deck", "Import or build a deck": "Importar ou montar um deck", "See which of your cards it already uses.": "Veja quais das suas cartas ele já usa.", "{n} cards · see what's missing": "{n} cartas · ver o que falta",
+    "Continue": "Continuar", "Get started": "Comece por aqui", "Continue my deck": "Continuar meu deck", "Add my cards": "Cadastrar minhas cartas", "Then {d} shows only what you really lack.": "Assim {d} mostra só o que falta de verdade.", "your deck": "seu deck", "Import or build a deck": "Importar ou montar um deck", "See which of your cards it already uses.": "Veja quais das suas cartas ele já usa.", "{n} cards · see what's missing": "{n} cartas · ver o que falta", "{n} cards · {m} missing": "{n} cartas · faltam {m}", "{n} cards · complete": "{n} cartas · completo",
     "My collection": "Minha coleção", "{n} cards · scan more": "{n} cartas · escanear mais", "1 card · scan more": "1 carta · escanear mais", "Next event": "Próximo evento",
     "Add my collection": "Cadastrar minha coleção", "Scan your cards or import a list.": "Escaneie suas cartas ou importe uma lista.",
     "Import a deck": "Importar um deck", "Paste a list and see what you're missing.": "Cole uma lista e veja o que falta.",
     "Find a tournament": "Procurar campeonato", "Official events and tables near you.": "Eventos oficiais e mesas perto de você.",
     "Couldn't load this part of your home.": "Não deu para carregar esta parte do seu Início.", "Couldn't load your decks and collection.": "Não deu para carregar seus decks e sua coleção.",
+    "No internet connection. It will load by itself when the connection is back.": "Sem conexão com a internet. Carrega sozinho quando a conexão voltar.", "The connection failed.": "A conexão falhou.",
+    "Your session is no longer valid. Sign in again.": "Sua sessão não vale mais. Entre de novo.", "The server didn't answer ({n}).": "O servidor não respondeu ({n}).", "Unexpected error.": "Erro inesperado.", "Sign in": "Entrar",
     "See my profile": "Ver meu perfil", "Shortcuts": "Atalhos", "Deck builder": "Construtor de decks", "Scan cards": "Escanear cartas", "Lore counter": "Contador de lore",
     "Trades and loans ": "Trocas e empréstimos", "Prices and wishlist": "Preços e lista de desejos", "Games and stats": "Jogos e estatísticas",
     "A kind, safe space": "Espaço gentil e seguro", "Communities and recados are for members 18+. Be kind at the table and online; report what isn't.": "Comunidades e recados são para membros 18+. Gentileza na mesa e aqui; denuncie o que não for.",
@@ -699,6 +715,9 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
   }
   // ---------- Mesas & Ligas: next tables in my communities ----------
   const evWhen = (iso) => new Date(iso).toLocaleString(LOC, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  // Worlds 2026 champion banner: shown for two weeks after the final
+  try { if (Date.now() < Date.parse("2026-12-20T03:00:00Z")) document.getElementById("champBanner").hidden = false; } catch (e) { /* stays hidden */ }
+
   // ---------- Eventos (Play Hub) on Início: a place to type where you play, and the next events if we know it ----------
   const savedWhere = () => { try { const w = JSON.parse(localStorage.getItem("inkwell-events-where") || "null"); return w && Number.isFinite(+w.lat) ? w : null; } catch { return null; } };
   const evDay = (iso) => new Date(iso).toLocaleString(LOC, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -909,7 +928,15 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
   let homeData = null;
   // one request for my collection and decks per opening, shared by the card on the left and the post composer
   let colsP = null, colsFailed = false;
-  const myCols = () => (colsP ||= CLOUD.collections("profile,collection:data->collection,decks:data->decks").catch(() => { colsFailed = true; return []; }));
+  // What failed and why (CLOUD.why): shown in each error box, kept for the phone tests, and the reason the page
+  // reloads by itself when the internet comes back.
+  const FAIL = new Map(); window.__inkwellHomeFail = () => Object.fromEntries(FAIL);
+  const fail = (part, e) => { const k = CLOUD.why(e); FAIL.set(part, { why: k, status: e?.status || null }); console.info("[inkwell] início", part, k, e?.status || "", String(e?.message || e).slice(0, 120)); return k; };
+  const whyLine = (part) => { const f = FAIL.get(part); if (!f) return "";
+    const t = f.why === "offline" ? Tx("No internet connection. It will load by itself when the connection is back.") : f.why === "network" ? Tx("The connection failed.")
+      : f.why === "session" ? Tx("Your session is no longer valid. Sign in again.") : f.why === "server" ? Tx("The server didn't answer ({n}).", { n: f.status }) : Tx("Unexpected error.");
+    return `<span class="small muted" data-testid="home-why" data-why="${f.why}">${esc(t)}${f.why === "session" ? ` <a href="../entrar/?next=${encodeURIComponent(location.pathname)}">${Tx("Sign in")}</a>` : ""}</span>`; };
+  const myCols = () => (colsP ||= CLOUD.retrying(() => CLOUD.collections("profile,collection:data->collection,decks:data->decks")).then((r) => { FAIL.delete("cols"); return r; }).catch((e) => { colsFailed = true; fail("cols", e); return []; }));
   // ---------- phones: "Continue" ----------
   // Up to 760px the left and right columns are hidden (shortcuts, my numbers, events), so the phone home had nothing to
   // pick up from. This block shows at most three things, each one tap from where the person left off; nothing is
@@ -918,7 +945,7 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
     const el = $("keep"); if (!el || !me) return;
     const [cols, marks] = await Promise.all([myCols(), rpcS("my_event_marks").catch(() => [])]);
     if (colsFailed) {   // say so and offer to ask again: the block must not just vanish
-      el.innerHTML = `<section aria-labelledby="hKeep"><h2 id="hKeep">${Tx("Continue")}</h2><div class="panel home-retry" role="alert" data-testid="keep-error"><span>${Tx("Couldn't load your decks and collection.")}</span><button type="button" class="btn small" id="keepRetry">${Tx("Try again")}</button></div></section>`;
+      el.innerHTML = `<section aria-labelledby="hKeep"><h2 id="hKeep">${Tx("Continue")}</h2><div class="panel home-retry" role="alert" data-testid="keep-error"><span>${Tx("Couldn't load your decks and collection.")}</span>${whyLine("cols")}<button type="button" class="btn small" id="keepRetry">${Tx("Try again")}</button></div></section>`;
       $("keepRetry").onclick = (e) => { e.currentTarget.disabled = true; colsP = null; colsFailed = false; renderKeep(); };
       return;
     }
@@ -932,7 +959,19 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
     const ev = (Array.isArray(marks) ? marks : []).find((m) => m?.snap?.start && Date.parse(m.snap.start) > Date.now() - 6 * 3600e3);
     const tile = (href, ic, title, sub, id, next = false) => `<a class="fy-tile" href="${href}" data-testid="${id}"${next ? " data-next" : ""}><i class="ic i-${ic}"></i><span><b>${esc(title)}</b><span class="small muted" style="display:block">${esc(sub)}</span></span><i class="ic i-chevron-right"></i></a>`;
     const tiles = [];
-    if (deck) tiles.push(tile(`../decks/?deck=${enc(deck.id)}&tab=missing`, "decks", deck.name || Tx("Continue my deck"), Tx("{n} cards · see what's missing", { n: size(deck) }), "keep-deck"));
+    // copies still missing, the Decks rule: by card name across printings, counting every collection of mine
+    const lack = (d) => {
+      const key = (id) => String(IDXC.get(id)?.[1] || id).toLowerCase();
+      const own = new Map(); for (const c of cols || []) for (const [id, v] of Object.entries(c.collection || {})) own.set(key(id), (own.get(key(id)) || 0) + (+v?.n || 0) + (+v?.f || 0));
+      const need = new Map(); for (const [id, q] of Object.entries(d.cards)) need.set(key(id), (need.get(key(id)) || 0) + (+q || 0));
+      let n = 0; for (const [k, q] of need) n += Math.max(0, q - (own.get(k) || 0)); return n;
+    };
+    if (deck) {
+      const m = cards ? lack(deck) : null;
+      const sub = m === null ? Tx("{n} cards · see what's missing", { n: size(deck) })
+        : m ? Tx("{n} cards · {m} missing", { n: size(deck), m }) : Tx("{n} cards · complete", { n: size(deck) });
+      tiles.push(tile(`../decks/?deck=${enc(deck.id)}${m === 0 ? "" : "&tab=missing"}`, "decks", deck.name || Tx("Continue my deck"), sub, "keep-deck"));
+    }
     // the missing half: with a deck and no cards, "what's missing" counts every card; with cards and no deck, nothing uses them yet
     if (deck && !cards) tiles.push(tile("../colecao/", "camera", Tx("Add my cards"), Tx("Then {d} shows only what you really lack.", { d: deck.name || Tx("your deck") }), "keep-add-collection", true));
     if (cards && !deck) tiles.push(tile("../decks/?importar=1", "import", Tx("Import or build a deck"), Tx("See which of your cards it already uses."), "keep-add-deck", true));
@@ -991,11 +1030,11 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
   }
   // ---------- "Para você": what is waiting, and what your communities are saying (supabase/my_account.sql my_home) ----------
   async function renderForYou() {
-    let h = null, failed = false; try { h = await CLOUD.shared("rpc/my_home"); } catch { h = null; failed = true; }
+    let h = null, failed = false; try { h = await CLOUD.retrying(() => CLOUD.shared("rpc/my_home")); FAIL.delete("home"); } catch (e) { h = null; failed = true; fail("home", e); }
     const box = $("forYou"); if (!box) return;
     homeData = h; renderComms(h);
     if (failed) {
-      box.innerHTML = `<section class="panel home-retry" role="alert" data-testid="home-error"><span>${Tx("Couldn't load this part of your home.")}</span><button type="button" class="btn small" id="homeRetry">${Tx("Try again")}</button></section>`;
+      box.innerHTML = `<section class="panel home-retry" role="alert" data-testid="home-error"><span>${Tx("Couldn't load this part of your home.")}</span>${whyLine("home")}<button type="button" class="btn small" id="homeRetry">${Tx("Try again")}</button></section>`;
       $("homeRetry").onclick = () => go();
       return;
     }
@@ -1023,14 +1062,29 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
 
   const go = async () => {
     colsP = null; colsFailed = false;   // "Try again" asks again
-    renderForYou();
-    renderKeep();
-    renderEvents();
-    try { await loadPeople(); renderLeft(); await Promise.all([loadPosts(), loadSocial()]); renderSide(); renderComposer(); renderFeed();
+    FAIL.delete("feed");
+    const parts = [renderForYou(), renderKeep(), renderEvents()].map((p) => Promise.resolve(p).catch(() => {}));
+    try { await CLOUD.retrying(() => loadPeople()); renderLeft(); await CLOUD.retrying(() => Promise.all([loadPosts(), loadSocial()])); renderSide(); renderComposer(); renderFeed();
       if (!myDecks) myCols().then((r) => { myDecks = (r || []).flatMap((x) => (Array.isArray(x.decks) ? x.decks : [])).filter((d) => d?.cards && Object.keys(d.cards).length); renderComposer(); }).catch(() => {}); if (location.hash === "#amigos") { if (phone()) $("openFriends").click(); else $("findPeople")?.focus(); } }
-    catch { $("feed").innerHTML = `<div class="empty"><img src="../ui/assets/empty/error.svg" alt=""><b>${Tx("Couldn't load the timeline.")}</b><p>${Tx("Check your connection and try again.")}</p><button type="button" class="btn" id="retry"><i class="ic i-refresh"></i>${Tx("Try again")}</button></div>`; $("retry").onclick = go; }
+    catch (e) { fail("feed", e); $("feed").innerHTML = `<div class="empty" data-testid="feed-error"><img src="../ui/assets/empty/error.svg" alt=""><b>${Tx("Couldn't load the timeline.")}</b><p>${Tx("Check your connection and try again.")}</p>${whyLine("feed")}<button type="button" class="btn" id="retry"><i class="ic i-refresh"></i>${Tx("Try again")}</button></div>`; $("retry").onclick = go; }
+    await Promise.all(parts);   // every part has answered (or failed): watch() sees all failures
   };
-  go();
+  go().finally(() => setTimeout(watch, 0));
+  // Back online (airplane mode off, Wi-Fi back), or back to the app with something that had failed: load again by itself.
+  // The "online" event alone is not enough (an Android WebView may not send it, or the network takes a while after
+  // airplane mode): while a part failed for want of a connection, try again quietly at 5, 10, 20, then every 30 s.
+  let regoAt = 0, regoTimer = null, regoStep = 0;
+  const rego = () => { if (!FAIL.size || Date.now() - regoAt < 3000) return; regoAt = Date.now(); FAIL.clear(); go().finally(watch); };
+  function watch() {
+    clearTimeout(regoTimer); regoTimer = null;
+    const net = [...FAIL.values()].some((f) => f.why === "offline" || f.why === "network");
+    if (!net) { regoStep = 0; return; }
+    const wait = [5000, 10000, 20000][regoStep] || 30000; regoStep++;
+    regoTimer = setTimeout(() => { if (document.visibilityState !== "hidden") rego(); else watch(); }, wait);
+  }
+  window.__inkwellHomeWatch = () => watch();
+  addEventListener("online", () => { regoStep = 0; rego(); });
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && navigator.onLine !== false) rego(); });
   document.addEventListener("visibilitychange", async () => { if (document.visibilityState === "visible" && myProfile && !$("friendsSheet").open) { try { await loadPeople(); await loadPosts(); renderSide(); renderFeed(); } catch { /* keep what's shown */ } } });
 })();
 </script>

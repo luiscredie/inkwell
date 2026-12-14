@@ -150,18 +150,32 @@ test('scanner reads the collector line when two printings share the art', async 
   await expect.poll(() => deltas(calls).map((d) => d.card_id)).toEqual(['LOR9-7']);
 });
 
-test('scanner asks only when it cannot tell the printings apart', async ({ page }) => {
+test('scanner keeps a card whose printing it cannot tell, to be picked in the review (no question while scanning)', async ({ page }) => {
   const calls = await setup(page);
   await fakeCamera(page, { file: 'Under_the_Sea__LOR4-95.jpg', ocr: '' });
   await page.goto(BASE);
   await page.getByRole('button', { name: 'Escanear' }).click();
-  const pick = page.locator('[data-testid="scan-pick"]');
-  await expect(pick).toBeVisible({ timeout: 15000 });
-  await expect(pick.locator('[data-pick]')).toHaveCount(3);   // two printings + "Nenhuma destas"
-  await pick.locator('[data-pick="LOR9-97"]').click();
-  await expect(page.locator('[data-testid="scan-last"]')).toContainText('nº 97');
-  await confirmList(page, 1);
-  await expect.poll(() => deltas(calls).map((d) => d.card_id)).toEqual(['LOR9-97']);
+  await expect(page.getByTestId('scan-count')).toHaveText('1 na lista', { timeout: 15000 });   // not lost
+  await expect(page.locator('[data-testid="scan-pick"]')).toHaveCount(0);                     // nothing to tap now
+  await expect(page.locator('#scanSay')).toContainText('escolha a impressão na revisão');
+  await expect(page.getByTestId('scan-value-note')).toContainText('1 com impressão a escolher');
+  await page.getByRole('button', { name: 'Concluir' }).click();
+  const review = page.getByTestId('scan-review'), pend = review.getByTestId('scan-pending');
+  await expect(pend).toContainText('1 carta com impressão a escolher');
+  await expect(pend.locator('[data-choose]')).toHaveCount(2);
+  const add = review.locator('#revAdd');
+  await expect(add).toBeDisabled();
+  await expect(add).toHaveText('Escolha a impressão de 1 carta');
+  await page.waitForTimeout(600);
+  expect(deltas(calls)).toEqual([]);                                 // nothing saved while a printing is open
+  await pend.locator('[data-choose="LOR9-97"]').click();
+  await expect(review.getByTestId('scan-pending')).toHaveCount(0);
+  await expect(add).toHaveText('Adicionar 1 carta à coleção');
+  // foil fixed in the review
+  await review.locator('[data-rev] [data-rfoil]').click();
+  await expect(review.locator('[data-rev] [data-rfoil]')).toHaveAttribute('aria-pressed', 'true');
+  await add.click();
+  await expect.poll(() => deltas(calls).map((d) => `${d.card_id}:${d.foil}`)).toEqual(['LOR9-97:true']);
 });
 
 test('scanner explains a blocked camera', async ({ page }) => {
@@ -671,6 +685,19 @@ test('Liga Lorcana prices say so, per finish, with the day they were collected; 
   await expect(page.locator('[data-testid="card-prices"]')).not.toContainText('Liga');
 });
 
+test('a price from the Liga collection of August (set 2, promos) says Liga Lorcana with its day', async ({ page }) => {
+  await setup(page, { collection: { 'LOR10-10': { n: 1, f: 1 } } });
+  const file = JSON.parse(JSON.stringify(LIGA_FILE));
+  file.prices['LOR10-10'].fl = 7; file.prices['LOR10-10'].f = 8;
+  file.liga_archive_prices = { 'LOR10-10': { fl: 7, f: 8, fh: 9 } }; file.liga_archive_at = { 'LOR10-10': { foil: '2026-08-15T18:00:00Z' } };
+  await page.route('**/data/prices.json', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(file) }));
+  await page.goto(BASE);
+  await page.locator('[data-card="LOR10-10"]').first().click();
+  const prices = page.locator('[data-testid="card-prices"]');
+  await expect(prices).toContainText(/Normal R\$\s3,00 Liga Lorcana · 18 de nov/);
+  await expect(prices).toContainText(/Foil R\$\s7,00 Liga Lorcana · 15 de ago/);
+});
+
 test('a Liga price overwritten by a newer TCGplayer one is said to be TCGplayer (the label follows the value in use)', async ({ page }) => {
   await setup(page, { collection: { 'LOR10-10': { n: 1, f: 0 } } });
   const file = JSON.parse(JSON.stringify(LIGA_FILE)); file.prices['LOR10-10'] = { n: 2.5, nl: 2.5 };
@@ -1018,3 +1045,25 @@ for (const [value, shown] of [[24451.37, 'R$ 24.451'], [1234567.89, 'R$ 1.234.56
     });
   }
 }
+
+test('search: one letter filters nothing; the grid is drawn once after a pause in typing, and Enter or clearing applies at once', async ({ page }) => {
+  await setup(page, { collection: { 'LOR10-10': { n: 2, f: 0 }, 'LOR1-1': { n: 1, f: 0 } } });
+  await page.goto(BASE);
+  const grid = page.locator('#grid');
+  await expect(grid.locator('> *').first()).toBeVisible();
+  const all = await grid.locator('> *').count();
+  await page.evaluate(() => { window.__draws = 0; new MutationObserver(() => window.__draws++).observe(document.getElementById('app'), { childList: true }); });
+  const q = page.locator('#q');
+  await q.pressSequentially('a', { delay: 30 });
+  await page.waitForTimeout(450);
+  expect(await page.evaluate(() => window.__draws)).toBe(0);              // one letter: nothing redrawn
+  await expect(grid.locator('> *')).toHaveCount(all);
+  await q.pressSequentially('rielxyz', { delay: 40 });                  // fast typing: one redraw after the pause
+  await expect(page.locator('#grid')).toHaveCount(0);
+  await expect(page.locator('.empty')).toBeVisible();
+  expect(await page.evaluate(() => window.__draws)).toBe(1);
+  await expect(page.locator('#q')).toBeFocused();
+  await expect(page.locator('#q')).toHaveValue('arielxyz');
+  await page.locator('#q').fill('');                                    // clearing: right away
+  await expect(page.locator('#grid > *')).toHaveCount(all, { timeout: 200 });
+});

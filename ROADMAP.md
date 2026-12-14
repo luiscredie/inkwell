@@ -4,6 +4,10 @@ Atualizado em 2026-07-28. Raiz canônica de publicação: `site/`.
 Entrada canônica: `site/index.html`. `Inkwell.dc.html` é apenas um espelho
 byte a byte para desenvolvimento.
 
+**Direção competitiva de 26/11/2026 (plano aprovado; contrato P0 integrado em 30/11, coleta ainda não iniciada):**
+ver ao final o ciclo «Inteligência competitiva Core», que reconcilia M1.8,
+M1.9, M2.4, Match Center e Coach V4 sem substituir o histórico abaixo.
+
 ## M3V V5 — Match Center visual e coaching (DONE, code)
 
 O Match Center passa de histórico técnico para ciclo de melhoria do jogador,
@@ -2057,3 +2061,239 @@ Pendências conhecidas (sem duplicar as entradas já registradas em "Decks · Mo
   `main` (`50cf41f`), o que adiou o deploy até repetir o job. Localmente, o J1 passou 12/12 isolado
   e a suíte WebKit completa passou 85/85, o que indica falha sob carga e não defeito funcional.
   Prioridade: tratar a causa no #286 antes que os checks vermelhos virem rotina.
+
+## Ciclo de 24/11/2026 — Scanner 2.0 e Inkwell Mobile (prioridades do Conselho)
+
+O Inkwell Web continua sendo o produto principal até os apps serem validados. As frentes andam em branches e
+PRs separados; nenhuma altera banco, políticas de segurança ou o site publicado sem autorização.
+
+**Publicado no site em 24/11/2026** (autorização do Conselho após a 2ª rodada no Android real): Escanear página 3×3
+em **beta** (#324), scanner contínuo (#328) e o Início que diz por que não carregou e se recupera sozinho (#331).
+Em 25/11, a correção do rótulo "mesma arte" no editor de posição (#332). Smoke tests no site publicado nos dois dias.
+O app (#325) e a versão de testes integrada (#329) continuam fora da `main` neste ciclo.
+
+### Estágios (vale para as três frentes)
+
+| Estágio | Significa | Quem usa | Exige |
+|---|---|---|---|
+| **Protótipo** | Funciona em testes automatizados e em dados sintéticos ou emulação; arquitetura ainda pode mudar | Equipe | PR draft, testes Chromium/WebKit, evidências |
+| **Beta** | Medido em aparelhos e dados reais, com os critérios cumpridos; publicado para um grupo fechado | Testadores convidados | Medição real, revisão do Conselho, autorização de publicação |
+| **Beta público** | No site para todos, com o selo "beta" na tela; a precisão ainda não está comprovada com o conjunto completo de fotos reais | Todos | Autorização expressa do Conselho |
+| **Publicação** | Disponível a todos (site ou lojas) | Todos | Beta aprovado, autorização expressa; para as lojas, PI resolvida e builds assinados |
+
+Situação em 24/11 (fim do dia): **Escanear página em beta público; scanner contínuo publicado; Mobile em protótipo.**
+
+### Frente A — Scanner 2.0: página de fichário inteira (prioridade principal)
+
+| Etapa | Entrega | Situação | Critério de conclusão |
+|---|---|---|---|
+| A1 — Auditoria e arquitetura (#319) | `docs/scanner-2.0.md` | **Aprovada** pelo Conselho (24/11) | — |
+| A2 — "Escanear página" 3×3 (#320) | #324 (na `main`) | **Publicado em beta público (24/11)** | Fluxo completo, nada gravado antes da confirmação, Chromium e WebKit. Motor em 1 a 3 Web Workers, aquecidos ao escolher o modo. Bolsos vazios nunca excluídos em silêncio. Índice com 100% das cartas com imagem. Correção tocando na foto, pendências em sequência, rolagem no Android, OCR das reimpressões fora do caminho crítico, tempos por etapa. 2 rodadas no Android real; a 2ª aprovada pelo Conselho. |
+| A3 — Medição com fotos reais (#321) | `docs/scanner-2.0-avaliacao.md` + `tools/pagescan-annotate.html` | **Aberta: aguarda as fotos** | ≥ 30 páginas reais, de 3 aparelhos. Métricas separadas (automática, 1ª sugestão, alternativas, falsos positivos, carta tomada por vazio). Tempo em celulares reais. **Meta: 95% de identificação; falso positivo 0.** |
+
+Os resultados com imagens sintéticas (`docs/scanner-2.0.md`) servem para comparar versões do motor; **não** são
+desempenho do produto e não aparecem no site. A tela distingue reconhecimento automático (✓), sugestão a confirmar e
+correção manual; nada disso vira número público até A3.
+
+Para sair do beta: A3 cumprida (meta de 95% de identificação, falso positivo 0) e tempos medidos em celulares reais.
+Até lá o modo segue com o selo **beta** no site.
+
+Abertos depois da publicação (sem funcionalidade nova):
+- #333: intermitência do teste de página duplicada no WebKit do CI (instabilidade do teste ou defeito real).
+- #334: toque perdido quando a leitura dos números (OCR) atualiza a tela de conferência.
+
+### Frente A′ — Scanner contínuo: melhoria de experiência (#327, #328 — publicado em 24/11)
+
+Pedido do Conselho a partir do modo Single do Evolens. É **independente** do Escanear página. Traz faixa de
+miniaturas, contador e valor acumulado com avisos de preço, sem toques entre cartas, e mantém a confirmação final e a
+proteção contra duplicação. Medido com câmera falsa: 20/20 cartas com OCR simulado, 0 toques, 1,4 s por carta; 15/20
+sem OCR. Reimpressões que o OCR não decide ficam pendentes na revisão (a pessoa escolhe; "Adicionar" bloqueado até
+lá), e o foil se marca por linha na revisão. Usado no Android real nas duas rodadas. Falta: a sessão de 20 cartas
+medida em celular real.
+
+### Frente B — Inkwell Mobile: apps para App Store e Google Play (em paralelo)
+
+| Etapa | Entrega | Situação | Critério de conclusão |
+|---|---|---|---|
+| B1 — Auditoria técnica (#322) | `mobile/README.md`, `docs/mobile-dominios.md`, `docs/mobile-pi-lojas.md` | Protótipo técnico **aprovado** (24/11), não como arquitetura de publicação | — |
+| B2 — Primeiro app (#323) | PR draft #325; versão de testes #329 | Protótipo. APK de testes instalado no Android real (2 rodadas; a 2ª aprovada). App no simulador iOS. | Dev (site remoto) **só para desenvolvimento**. Release embarca o essencial (sem o catálogo de imagens). Falta iPhone real via TestFlight. Fica fora da `main`. |
+| B3 — Domínios, links e passkeys | `docs/mobile-dominios.md`, `docs/mobile-well-known/` | Arquivos preparados, **não publicados** | Publicar `assetlinks.json` e AASA (autorização), Associated Domains com a conta Apple, tratamento de `appUrlOpen`. Até lá, o app usa login por código. |
+| B4 — PI para as lojas | `docs/mobile-pi-lojas.md` | **Risco alto**; decisão do titular | Autorização documentada de Ravensburger/Disney (ou decisão de não enviar às lojas) antes de qualquer envio. |
+
+Para chegar a beta: APK de release instalado em Android real e TestFlight interno, com login, Coleção, Decks e
+scanner conferidos no aparelho. Para publicação: B4 resolvida, builds assinados, fichas de privacidade das lojas.
+
+## Situação em 26/11/2026 — Scanner A3: PRs integrados, validação real pendente
+
+**Origem da atualização:** relatório entregue pelo Claude ao titular, confrontado com o
+estado dos PRs no GitHub. A integração na main foi verificada; a afirmação de
+que cada deploy está servido no site real vem do relatório do Claude, não de
+uma nova medição independente nesta revisão. **Não declarar ganho de precisão.**
+
+### Encerramento das partes do #344
+
+| PR | Conteúdo | Situação verificada |
+|---|---|---|
+| #339 | Protocolo e relatório de avaliação A3 | Integrado na main (7fb96c6) |
+| #341 | Gestos e OCR do Escanear página | Integrado na main (e47eb89) |
+| #349 | Busca completa no editor do bolso | Integrado na main (cd4ef46) |
+| #350 | Número de colecionador e filtro experimental de reflexo | Integrado na main (cc9ad19) |
+| #351 | Captura fotográfica opt-in e medição A3 | Integrado na main (8599c76) |
+| #352 | Comparação vídeo × foto e roteiro de aparelho | Integrado na main (e52400d) |
+| #358 | Relatório A3 "não avaliável" sem o conjunto completo e real (a parte restante do #344) | Integrado na main (5082e55, 30/11) |
+| #356 | Teste de gestos: toque só depois que a rolagem do deslize para (#342) | Integrado na main (aec3c20, 30/11) |
+
+**Atualização 30/11:** os diffs foram comparados (#344, comentários de 27 e 29/11):
+não restou alteração exclusiva, e o #344 foi **fechado como substituído** pelos
+#349–#352 e #358. A separação dos PRs
+evitou misturar revisão, publicação e medição, e preservou o modo-padrão.
+
+**Deploy e CI:** o relatório do Claude registra checks obrigatórios e
+deploys aprovados e revisão do site após cada merge. A política de deploy
+recebeu correções adicionais por #348 (build e deploy em jobs separados) e
+#340 (deploy manual limitado a SHA da main validado, rollback com autorização
+independente). A observação anterior de aparente deploy antes dos checks
+foi **reconciliada por IDs de execução e SHA** (27/11): o rótulo de um run de
+deploy mostra o topo da main quando ele começou, e o commit publicado é o do
+log do build ("HEAD is now at"); todos os deploys conferidos publicaram commits
+aprovados. Desde o #355 (30/11), `tools/verify-published-deploy.sh` faz essa
+conferência a partir dos logs do run, inclusive as permissões por job.
+
+### Padrões de comportamento e evidência disponível
+
+- Sem parâmetros, o scanner usa quadro de vídeo; reflexo, captura fotográfica
+  e medição são experimentos **desligados**. As flags funcionam por aba.
+- `?medicao=a3` instrumenta vídeo e foto; `?captura=foto` seleciona a
+  foto quando o caminho estiver disponível e o alinhamento for válido.
+- Smoke no Chromium relatado pelo Claude: página sintética de nove posições,
+  seis reconhecimentos automáticos, uma sugestão, uma escolha de impressão e
+  um bolso vazio; zero falsos positivos na amostra artificial, cerca de 1,2 s.
+  **Essa bateria não mede acurácia real e não satisfaz o gate A3.**
+- Busca relatada: “minnie mouse” com 38 resultados, incluindo impressões que
+  eram cortadas pelo limite anterior; número de colecionador trata conflito
+  como sugestão em vez de sobrescrever uma identidade visual incerta.
+- O navegador sem login/câmera não cobriu a jornada completa de captura e
+  confirmação. Não inferir compatibilidade de todas as versões de iOS.
+
+### Próximo gate — A3 no iPhone real, sem modificar a coleção
+
+1. Testar captura normal, `?medicao=a3` e
+   `?medicao=a3&captura=foto` em abas novas, com conta e câmera;
+   registrar modelo/versão do iOS, luz, reflexo, foil, inclinação, falhas
+   de gesto/OCR, tempo e fallback, sem depender só de fotos sintéticas.
+2. Registrar manualmente a carta correta para cada uma das nove posições,
+   inclusive os bolsos vazios e as reimpressões, e comparar os resultados
+   do vídeo e da fotografia na mesma página.
+3. Atingir os critérios A3 já definidos em #321: pelo menos 30 páginas reais
+   de três aparelhos, taxa de identificação de 95% e nenhum falso positivo,
+   separando automático, primeira sugestão, correção manual e erro.
+4. **Não tocar em “Adicionar” durante a medição**; anotar e conferir o total
+   da coleção antes e depois. Armazenar JSONs/fotos de medição fora do GitHub
+   público, sem dados pessoais, coleção ou fotos no repositório.
+5. Produzir relatório por aparelho e condição; manter a opção fotográfica
+   desligada por padrão até evidência real suficiente e autorização.
+
+**Relação com outras frentes:** esta atualização é exclusivamente do
+Scanner 2.0. Não altera o escopo nem desbloqueia o ciclo **Inteligência
+competitiva Core** do PR #353, que depende de dados de torneios verificáveis.
+Nenhuma alteração de runtime, banco, coleções ou produção neste PR.
+
+## Ciclo de 26/11/2026 — Inteligência competitiva Core (plano, sem implementação)
+
+**Origem:** solicitação do titular em 26/11 e parecer **simulado** das seis
+perspectivas do Conselho de Coaches Lorcana (competidor, educador, designers de
+Lorcana e Magic, alto rendimento e estatística). Não constitui reunião real do
+Conselho nem aprovação de publicação. **Situação:** escopo e critérios
+documentados; cada implementação futura depende de PR separado, testes e
+revisão. Nenhuma mudança em produção é autorizada por este plano.
+
+**Objetivo:** transformar dados confiáveis do meta e do deck do jogador em
+orientações competitivas *explicáveis*, e testar hipóteses de alteração sem
+confundir popularidade, heurística, replay observado, vitória simulada e
+desempenho de torneio.
+
+**Formato deste ciclo:** Disney Lorcana **Core Constructed**, aplicando
+legalidade/rotação/banimentos vigentes **na data do evento e no formato
+selecionado**. Primeira referência de estudo: meta do Set 14, sem congelar o
+formato no Set 14 para atualizações futuras. **Fora do escopo:** Coconut,
+Infinity, multiplayer, novos modos de jogo e novo construtor independente.
+Nenhuma modalidade fora de Core deve receber selos de meta competitivo por
+inferência.
+
+### Reaproveitamento obrigatório
+
+- **M1.8 Meta Scout:** utilizar e validar o contrato opcional do artefato
+  site/data/meta-decks.json e seu manifesto; o estado histórico
+  SCOPED / blocked on data continua valendo até haver dados de torneio
+  verificáveis. Não inventar tier ou win rate com listas populares.
+- **M2.4 Meta-to-Collection Advisor + Decks:** manter posse, faltantes,
+  reimpressões, custos, wishlist e legalidade já existentes. Nunca criar ou
+  alterar decks automaticamente nem tratar substituto possuído como
+  equivalente competitivo sem evidência.
+- **M1.9 Player Academy e M2.5 Practice Loop:** aproveitar saúde do deck,
+  laboratório de mulligan, revisão guiada, caderno de confrontos e métricas
+  existentes; adicionar o contexto competitivo sem duplicar esses motores.
+- **Match Center / Coach Estratégico V4 (#309, ainda draft):** consumir
+  replays e decisões com perspectiva correta, distinguir linhas executadas,
+  alternativas **legais verificadas** e hipóteses humanas. Não usar conteúdo
+  da mão adversária oculta como se estivesse disponível ao jogador.
+
+### Etapas e ordem de implantação
+
+| Prioridade | Entrega | Incremento sobre o que já existe | Aceite verificável |
+|---|---|---|---|
+| **P0** | **Meta Scout competitivo** | Pipeline autorizado de resultados e decklists de torneios Core: arquétipo, lista canônica, evento, região, data, formato, colocação, registro, fonte, tamanho de amostra e origem. Classificar separadamente lista comprovada, lista popular e dado insuficiente. | Dataset datado/reproduzível com validação de schema, IDs, duplicatas, formato, rotação e manifesto (sha256 e bytes); tela exibe proveniência, amostra, data e ausências; nenhum scraping no navegador. |
+| **P1** | **Deck Fit competitivo e funções** | No analisador de Decks, mapear cartas por funções comprováveis: desenvolvimento, lore, compra/seleção, interação/remoção, proteção, recuperação, finalização. Mostrar curva, tintabilidade, redundância, respostas e lacunas, sem nota mágica. | Cada diagnóstico cita cartas/contagens e regra aplicada; adequação é heurística, não chance de vitória; casos sem dados exibem não avaliado; testes com reimpressões e cartas sem preço. |
+| **P1** | **Deck vs. referência do meta** | Comparação reversível do deck salvo com listas por arquétipo e data: inclusão/frequência nas amostras, cartas em comum, diferenças, curva, custos e faltantes. | Não modificar o deck sem ação explícita; mostrar origem e denominador da inclusão; separar frequência da eficácia; respeitar coleção e legalidade. |
+| **P2** | **Matchup Advisor + mulligan por confronto** | Para cada arquétipo com evidência suficiente, plano de jogo, ameaças, respostas, primeiros turnos e mãos iniciais; distinguir on the play/on the draw e Bo3 quando registrados. | Expor fundamento e grau de confiança; não classificar adversário apenas por cores; quando lista/mão não for conhecida, restringir recomendação à informação pública; comparar mãos sob o mesmo deck/seed. |
+| **P2** | **Coach e treino direcionado** | Integrar ao Match Center e Coach V4: decisões de tinta, quest, challenge, canto e remoção; preservar comeback, disruption, outs e recuperação como dimensões separadas. | Feedback "fiz X; alternativa Y" somente com legalidade/estado verificáveis; inconclusivo se faltarem logs; manter feedback humano provisório e não treinar diretamente com rótulos humanos. |
+| **P3** | **Otimizador competitivo experimental** | Estudar alterações de 1–4 slots e linhas de jogo no motor, com baseline pareado e mesma seed, política adversária, formato e ponto de partida. | Mostrar resultados por matchup, custo computacional, amostra, variabilidade, cobertura e limites do simulador; não recomendar alteração por um replay ou por score heurístico isolado. |
+
+### Contratos de dados, evidência e métricas
+
+1. **Hierarquia de evidência:** (a) resultado e decklist de torneio
+   identificáveis; (b) partidas/replays reais com cobertura conhecida;
+   (c) contrafactual executado pelo motor; (d) hipótese heurística/opinião
+   de coach. Toda tela informa categoria e data.
+2. **Meta:** participação por arquétipo exige numerador e denominador de
+   listas/eventos elegíveis; win rate exige jogos ou matches com resultados
+   atribuíveis e denominador explícito. Não inferir vantagem de matchup de
+   poucas partidas, listas populares, apenas cores ou ensaios sintéticos.
+   Informar recorte temporal, amostra e viés de cobertura.
+3. **Identidades e regras:** unificar artes/reimpressões por identidade
+   canônica da carta; preservar impressão, set, foil e preço para coleção.
+   Legalidade Core versionada por data, validando formato e banimentos.
+4. **Coach:** distinguir mão não vista, ação legal, ação observada,
+   ação desfeita, hipótese não simulada e resultado simulado. Comprar um out
+   não equivale a resposta jogável nem a vitória.
+5. **Fontes:** usar dados com acesso permitido e rastreabilidade; conferir
+   licença/termos antes de coleta e redistribuição. Dataset externo opcional,
+   versionado e não bloqueante. Sem leitura ou escrita de produção no piloto.
+6. **Qualidade:** isolamento por perfil, nenhuma alteração silenciosa da
+   coleção/decks/partidas, nenhuma revelação prematura da mão adversária,
+   interface PT/EN e verificação desktop/WebKit. Respeitar checks da main.
+
+### Marcos de validação e limites de execução
+
+- **Gate P0:** um lote rastreável de torneios Core validado por pipeline,
+  schema e legalidade antes da UI competitiva. Se faltar evidência, manter
+  listas populares com aviso explícito, sem títulos de melhores decks.
+- **Gate P1:** diagnóstico determinístico com revisão de casos reais de
+  tintabilidade, cartas redundantes, reimpressões e substituições legais
+  ou ilegais; os scores não prometem win rate.
+- **Gate P2:** planos e mulligans revisados em casos reais e alternativas
+  enumeradas pelo motor; hipóteses separadas de decisões verificadas.
+- **Gate P3:** piloto pequeno e pareado, seeds fixas e baseline imutável;
+  ampliar após validar o motor e observar sinais em posições independentes.
+  **Não reiniciar 100.000 Bo3 nem iniciar treinamentos pesados.**
+- **Governança:** PRs pequenos e separados (pipeline, Decks, Advisor, Coach,
+  otimizador). Submeter resultados a parecer **simulado** do Conselho antes
+  de propor merge; nenhuma publicação, deploy, alteração de banco ou merge
+  sem autorização explícita do titular.
+
+**Próximo passo (atualizado em 30/11):** o contrato e os testes do pipeline
+Core já estão na main (#365, cc7a614: `tools/meta-scout/contract.mjs`,
+`docs/meta-scout-contrato.md`), sem coleta e sem dados publicados. A próxima
+porta é a decisão do titular sobre as fontes permitidas e os limites
+provisórios; só depois disso auditar M1.8/M2.4 contra o contrato, iniciar a
+coleta e avançar frontend e Coach.

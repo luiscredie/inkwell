@@ -207,8 +207,28 @@ window.INKWELL_CLOUD = (() => {
     return r.json();
   }
 
+  // Why a call failed, in words a page can show (and a phone log can tell apart): no internet, a connection that
+  // dropped, a session that is no longer valid, the server, or something else.
+  function why(e) {
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return "offline";
+    if (e?.code === "auth" || e?.status === 401 || e?.status === 403 || e?.code === "permission") return "session";
+    if (e?.status >= 500) return "server";
+    if (e instanceof TypeError || (e && e.status == null && /fetch|network|load failed/i.test(String(e.message || e)))) return "network";
+    return "other";
+  }
+  // A read that may meet a phone's network still waking up (an app just opened, a WebView before the radio is ready):
+  // up to two more tries, 1 s and 3 s later, only for a dropped connection — never for a session or server answer.
+  async function retrying(fnc, waits = [1000, 3000]) {
+    for (let k = 0; ; k++) {
+      try { return await fnc(); } catch (e) {
+        if (k >= waits.length || why(e) !== "network") throw e;
+        await new Promise((ok) => setTimeout(ok, waits[k]));
+      }
+    }
+  }
+
   return {
-    api, shared, collections, fn, upload, signed, removeFiles,
+    api, shared, collections, fn, upload, signed, removeFiles, why, retrying,
     user: () => { sess = load(); return sess ? { id: sess.user?.id, email: sess.user?.email } : null; },
     status: () => { sess = load(); return sess ? { signedIn: true, email: sess.user?.email || "" } : { signedIn: false }; },
     async requestCode(email) {
@@ -669,7 +689,11 @@ window.INKWELL_CLOUD = (() => {
     if (!pr.usd_brl) return { liga: true, src: "Liga Lorcana", at: null };
     // the value pages use is the low one, else the middle one (nl ?? n; fl ?? f): Liga when it is the Liga's
     const use = (o) => o[ks[0]] ?? o[ks[1]] ?? null, l = pr.liga_prices?.[id], liga = !!l && use(l) != null && use(l) === use(p);
-    return liga ? { liga: true, src: "Liga Lorcana", at: pr.ligalorcana_last_valid_at?.[id]?.[foil ? "foil" : "normal"] || null } : { liga: false, src: "TCGplayer", at: null };
+    if (liga) return { liga: true, src: "Liga Lorcana", at: pr.ligalorcana_last_valid_at?.[id]?.[foil ? "foil" : "normal"] || null };
+    // the Liga's full collection of Aug 2026, for what the daily collection doesn't bring (set 2, promos): Liga, with its date
+    const a = pr.liga_archive_prices?.[id];
+    if (a && use(a) != null && use(a) === use(p)) return { liga: true, src: "Liga Lorcana", at: pr.liga_archive_at?.[id]?.[foil ? "foil" : "normal"] || null };
+    return { liga: false, src: "TCGplayer", at: null };
   };
   // how many cards carry a Liga price (0 for a TCGplayer-only file), and one short name for the sources of a whole file
   window.INKWELL_PRICE_LIGA_N = (pr) => (pr?.usd_brl ? Object.keys(pr.liga_prices || {}).length : 0);
@@ -710,6 +734,7 @@ window.INKWELL_CLOUD = (() => {
     ["communities", "../comunidades/", T("Comunidades", "Communities"), "users"],
     ["coach", "../coach/", T("Jogos", "Games"), "games"],
     ["events", "../eventos/", T("Eventos", "Events"), "calendar"],
+    ["meta", "../meta/", T("Meta", "Meta"), "chart"],   // Meta Scout: tournament evidence (shows "unavailable" until a source is authorized)
     ["trades", "../trades/", T("Trocas", "Trades"), "trades"],
     ["prices", "../precos/", T("Preços", "Prices"), "coins"],
   ];

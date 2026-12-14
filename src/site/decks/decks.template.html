@@ -215,6 +215,11 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
 .dtc-step b { min-width: 2ch; text-align: center; }
 .dtc-foot { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
 .dtc-foot .dtc-total { margin-right: auto; }
+/* Campo (Deck Fit): the kind of evidence shown (tournament / community / your deck), as on Meta */
+.fit-title { margin: 0 0 var(--sp-2); font-size: var(--fs-h3); }
+.fit-kinds { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: var(--sp-3); }
+.ev-tag { display: inline-flex; align-items: center; min-height: 22px; padding: 0 8px; border-radius: var(--r-pill); font-size: var(--fs-micro); font-weight: 700; background: var(--accent-soft); color: var(--accent-ink); }
+.ev-tag.local { background: var(--win-soft); color: var(--text); } .ev-tag.community { background: var(--surface-3); color: var(--text); }
 /* Visão geral do deck: the grid, numbers and curve are styled by deckview.js (shared with the shared-deck page) */
 .deck-ov { margin-top: var(--sp-5); }
 .deck-ov .hd { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
@@ -277,6 +282,21 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
     "updated {d}": "atualizado em {d}", "created {d}": "criado em {d}", "Edit list": "Editar lista", "Done": "Concluir", "More options": "Mais opções",
     "Cards": "Cartas", "In collection": "Na coleção", "Value": "Valor", "Wins": "Vitórias",
     "List": "Lista", "Analysis": "Análise", "Missing": "Faltando", "Games": "Jogos",
+    "Field": "Meta", "Compare with the meta": "Comparar com o meta", "Only the inks are known for this archetype: there is no finer classification into strategies.": "Deste arquétipo só se conhecem as tintas: não há classificação mais precisa em estratégias.", "Couldn't load the comparison.": "Não foi possível carregar a comparação.", "{a} of {b} lists": "{a} de {b} listas",
+    "Comparison with tournaments not available yet": "Comparação com torneios ainda indisponível",
+    "Inkwell only compares your deck with tournament lists from sources that allow it. The main source is being approved; until then this tab shows no tournament numbers or suggestions.": "O Inkwell só compara seu deck com listas de torneio de fontes que autorizam esse uso. A fonte principal está em aprovação; até lá, esta aba não mostra números nem sugestões de torneio.",
+    "What you can already see about this deck": "O que você já pode ver sobre este deck", "Local analysis of your deck and collection, done on this device, without tournament data:": "Análise do seu deck e da sua coleção, feita neste aparelho, sem dados de torneio:",
+    "Compares the cards in your deck with how often they appear in tournament lists of the same archetype. It is not a measure of cards played in matches, of a card's performance or of what wins.": "Compara as cartas do seu deck com a frequência delas em listas de torneio do mesmo arquétipo. Não mede cartas jogadas em partidas, nem o desempenho de uma carta, nem o que vence.",
+    "Fix the deck to compare it": "Corrija o deck para comparar", "Archetype": "Arquétipo", "Period": "Período", "lists": "listas", "events": "eventos", "Source": "Fonte", "Updated {d}": "Atualizado em {d}",
+    "No comparable archetype in the tournament data": "Nenhum arquétipo comparável nos dados de torneio", "No archetype with the same inks is close enough to this deck to compare.": "Nenhum arquétipo com as mesmas tintas é parecido o bastante com este deck para comparar.",
+    "Not enough tournament evidence for this archetype": "Evidência de torneio insuficiente para este arquétipo",
+    "in {p}% of the lists": "em {p}% das listas", "usually {n} copies": "normalmente {n} cópias", "you have {h}, {m} to get": "você tem {h}, faltam {m}", "you have enough": "você tem o suficiente",
+    "your deck: {n}": "seu deck: {n}", "field average: {a}": "média no campo: {a}", "unusual, not necessarily bad": "pouco usual, não necessariamente ruim",
+    "Your deck has {a} of the {b} cards that appear in at least 75% of these lists.": "Seu deck tem {a} das {b} cartas que aparecem em pelo menos 75% destas listas.",
+    "Common in these lists, not in your deck": "Comuns nestas listas, fora do seu deck", "Cards in at least 75% of the archetype's tournament lists.": "Cartas em pelo menos 75% das listas de torneio do arquétipo.", "None: your deck has all of them.": "Nenhuma: seu deck tem todas.",
+    "Different number of copies": "Número de cópias diferente", "Cards common in these lists where your deck differs from the average by 1.5 copies or more.": "Cartas comuns nestas listas em que seu deck difere da média em 1,5 cópia ou mais.", "No big differences.": "Nenhuma diferença grande.",
+    "Unusual in these lists": "Pouco usuais nestas listas", "Cards of your deck in at most 10% of the archetype's lists. Unusual is not the same as bad.": "Cartas do seu deck em no máximo 10% das listas do arquétipo. Pouco usual não é o mesmo que ruim.", "None.": "Nenhuma.",
+    "To have the common cards you lack: {n} copies still to get.": "Para ter as cartas comuns que faltam: ainda {n} cópias a conseguir.", "Sign in with a collection to see what you still need to get.": "Entre com uma coleção para ver o que ainda falta conseguir.",
     "Characters": "Personagens", "Songs": "Canções", "Actions": "Ações", "Items and locations": "Itens e locais", "Song": "Canção", "Action": "Ação", "Item": "Item", "Location": "Local", "Character": "Personagem",
     "missing {n}": "falta {n}", "cost {c}": "custo {c}", "inkable": "inkável",
     "This deck is empty.": "Este deck está vazio.", "Tap Edit list to add cards.": "Toque em Editar lista para pôr cartas.",
@@ -326,7 +346,7 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
     "No games with this deck yet": "Nenhum jogo com este deck ainda", "Games from duels.ink show up here when the list you played matches this deck.": "Os jogos do duels.ink aparecem aqui quando a lista que você jogou bate com este deck.",
     "Add a card": "Pôr carta", "Search a card to add": "Buscar carta para pôr", "Remove one": "Tirar uma", "Add one": "Pôr uma", "Saved": "Deck salvo", "Undo": "Desfazer",
     "Add deck to collection": "Adicionar deck à coleção", "Deck: {d} → {c}": "Deck: {d} → {c}", "What to add": "O que adicionar", "All the deck's cards": "Todas as cartas do deck", "Every copy in the list, added to the ones you already have. For a deck you bought or got.": "Todas as cópias da lista, somadas às que você já tem. Para um deck que você comprou ou ganhou.", "Only what's missing": "Só as que faltam", "Only what it takes to complete the deck; copies in your collections, in any art or finish, count (not collections shared with you).": "Só o necessário para completar o deck; contam as cópias das suas coleções, em qualquer arte ou acabamento (não as compartilhadas com você).", "These cards are added even if you already have the same copies.": "Estas cartas serão acrescentadas mesmo que você já tenha cópias iguais.", "You already have every card of this deck. Nothing to add.": "Você já tem todas as cartas deste deck. Não há nada a acrescentar.", "Not in the catalogue, left out: {c}": "Fora do catálogo, ficam de fora: {c}", "1 card to add": "1 carta a adicionar", "{n} cards to add": "{n} cartas a adicionar", "Adding…": "Adicionando…", "Confirm and add": "Confirmar e adicionar", "in the deck: {n}": "no deck: {n}", "you have: {n} normal · {f} foil": "você tem: {n} normal · {f} foil", "foil only": "só existe em foil", "Couldn't confirm the save. Reload the page and check the collection before trying again.": "Não foi possível confirmar a gravação. Recarregue a página e confira a coleção antes de tentar de novo.", "Couldn't save. Nothing was changed. Try again.": "Não foi possível salvar. Nada foi alterado. Tente de novo.", "Cards added to the collection.": "Cartas adicionadas à coleção.", "Couldn't undo: {c} changed after being added (here or on another device). Nothing was changed.": "Não foi possível desfazer: {c} mudou depois de adicionada (aqui ou em outro aparelho). Nada foi alterado.", "Couldn't undo: these cards changed after being added (here or on another device). Nothing was changed.": "Não foi possível desfazer: estas cartas mudaram depois de adicionadas (aqui ou em outro aparelho). Nada foi alterado.", "Undo isn't available right now. Nothing was changed; you can take the cards out in Coleção.": "O Desfazer não está disponível agora. Nada foi alterado; você pode retirar as cartas em Coleção.", "Couldn't undo. Nothing was changed. Check the collection before trying again.": "Não foi possível desfazer. Nada foi alterado. Confira a coleção antes de tentar de novo.", "This was already undone.": "Isso já foi desfeito.", "Adding a whole deck isn't available right now. Nothing was changed.": "Adicionar o deck inteiro não está disponível agora. Nada foi alterado.", "Undone: the cards added were taken out.": "Desfeito: as cartas adicionadas foram retiradas.", "Couldn't undo. Check the collection before trying again.": "Não foi possível desfazer. Confira a coleção antes de tentar de novo.",
-    "Couldn't save. Try again.": "Não foi possível salvar. Tente de novo.", "In your collection “{c}” · this printing": "Na sua coleção “{c}” · esta arte", "✨ Fairy Godmother": "✨ Fada Madrinha", "Previous art": "Arte anterior", "Next art": "Próxima arte", "Iconic": "Icônica", "Epic": "Épica", "Enchanted": "Encantada", "Promo": "Promo", "Legendary": "Lendária", "Super rare": "Super-rara", "Rare": "Rara", "Uncommon": "Incomum", "Common": "Comum", "You have {h} of {q}": "Você tem {h} de {q}", "You have them all": "Você tem todas", "Your deck with the most special art of each card": "Toque da Fada Madrinha: seu deck com a arte mais especial de cada carta", "Same cards and rules: only the art changes. The most expensive printing of each card, in foil — swipe a card (or use the arrows) to see its other arts.": "As mesmas cartas e regras: só a arte muda. A impressão mais cara de cada carta, em foil — passe a carta para o lado (ou use as setas) para ver as outras artes.", "This version": "Esta versão", "Your list": "Sua lista", "You already have": "Você já tem", "To complete": "Para completar", "Foil prices. Tap a card to see it large and add the copies you have.": "Preços de foil. Toque numa carta para ver grande e adicionar as cópias que você tem.", "Normal": "Normal", "Foil": "Foil", "One less": "Menos um", "One more": "Mais um", "In this deck: {n}": "No deck: {n}", "All your collections: {n} normal · {f} foil": "Somando todas as suas coleções: {n} normais · {f} foil", "Save to collection": "Salvar na coleção", "Collection updated": "Coleção atualizada", "Changes save right away.": "As mudanças salvam na hora.",
+    "Couldn't save. Try again.": "Não foi possível salvar. Tente de novo.", "Couldn't save. Your changes are still here, not saved yet.": "Não foi possível salvar. Suas alterações continuam aqui, ainda não salvas.", "Try again": "Tentar de novo", "Unsaved changes: they are on this device only.": "Alterações não salvas: estão só neste aparelho.", "This deck changed on another device after your unsaved changes. The screen shows the saved deck.": "Este deck mudou em outro aparelho depois das suas alterações não salvas. A tela mostra o deck salvo.", "Use my changes and save": "Usar as minhas e salvar", "This deck isn't in your account any more (deleted on another device?). Your unsaved changes are here.": "Este deck não está mais na sua conta (apagado em outro aparelho?). Suas alterações não salvas estão aqui.", "This deck was never saved. Your changes are only in this browser.": "Este deck ainda não foi salvo. Suas alterações estão só neste navegador.", "Save now": "Salvar agora", "Discard mine": "Descartar as minhas", "Discard changes": "Descartar alterações", "1 deck with unsaved changes": "1 deck com alterações não salvas", "{n} decks with unsaved changes": "{n} decks com alterações não salvas", "In your collection “{c}” · this printing": "Na sua coleção “{c}” · esta arte", "✨ Fairy Godmother": "✨ Fada Madrinha", "Previous art": "Arte anterior", "Next art": "Próxima arte", "Iconic": "Icônica", "Epic": "Épica", "Enchanted": "Encantada", "Promo": "Promo", "Legendary": "Lendária", "Super rare": "Super-rara", "Rare": "Rara", "Uncommon": "Incomum", "Common": "Comum", "You have {h} of {q}": "Você tem {h} de {q}", "You have them all": "Você tem todas", "Your deck with the most special art of each card": "Toque da Fada Madrinha: seu deck com a arte mais especial de cada carta", "Same cards and rules: only the art changes. The most expensive printing of each card, in foil — swipe a card (or use the arrows) to see its other arts.": "As mesmas cartas e regras: só a arte muda. A impressão mais cara de cada carta, em foil — passe a carta para o lado (ou use as setas) para ver as outras artes.", "This version": "Esta versão", "Your list": "Sua lista", "You already have": "Você já tem", "To complete": "Para completar", "Foil prices. Tap a card to see it large and add the copies you have.": "Preços de foil. Toque numa carta para ver grande e adicionar as cópias que você tem.", "Normal": "Normal", "Foil": "Foil", "One less": "Menos um", "One more": "Mais um", "In this deck: {n}": "No deck: {n}", "All your collections: {n} normal · {f} foil": "Somando todas as suas coleções: {n} normais · {f} foil", "Save to collection": "Salvar na coleção", "Collection updated": "Coleção atualizada", "Changes save right away.": "As mudanças salvam na hora.",
     // Montar (edit mode): the grid of cards
     "See the card": "Ver a carta", "not inkable": "não tintável", "you have {n}": "você tem {n}", "not in your collection": "não está na sua coleção",
     "Every ink, to look around. Only cards of the deck's inks can be added.": "Todas as tintas, para explorar. Só entram no deck as cartas das tintas dele.",
@@ -417,7 +437,7 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
     "Only the ones I have": "Só as que tenho", "More filters": "Mais filtros", "Set": "Coleção", "Any set": "Qualquer coleção", "Inkable or not": "Tintável ou não", "Inkable only": "Tintáveis", "Not inkable only": "Não tintáveis", "Items": "Itens", "Locations": "Locais",
     "Builder": "Montar deck", "My deck": "Meu deck", "Name or ability": "Nome ou habilidade", "Clear filters": "Limpar filtros", "Loading abilities…": "Carregando habilidades…",
     "None of your cards fit these filters.": "Nenhuma carta sua com esses filtros.", "Take an ink out first.": "Tire uma tinta antes de escolher outra.",
-    "Copy limit": "Limite de cópias", "Other ink": "Outra tinta", "Not in Core": "Fora do Core", "Ink limit": "Limite de tintas", "Type at least 2 letters.": "Digite pelo menos 2 letras.", "No card found.": "Nenhuma carta encontrada.",
+    "Copy limit": "Limite de cópias", "Other ink": "Outra tinta", "Not in Core": "Fora do Core", "Banned": "Banida", "{name} is banned in {f}.": "{name} está banida no formato {f}.", "Ink limit": "Limite de tintas", "Type at least 2 letters.": "Digite pelo menos 2 letras.", "No card found.": "Nenhuma carta encontrada.",
     "Deck name": "Nome do deck", "Inks": "Tintas", "Pick up to 2.": "Escolha até 2.", "Create deck": "Criar deck", "Save": "Salvar", "Cancel": "Cancelar", "Close": "Fechar",
     "Paste a list": "Cole a lista", "One card per line, like \"4 Stitch - Rock Star\". Lists from duels.ink, Dreamborn and Lorcanito work.": "Uma carta por linha, como \"4 Stitch - Rock Star\". Listas do duels.ink, Dreamborn e Lorcanito funcionam.",
     "{n} cards recognised": "{n} cartas reconhecidas", "Not recognised: {l}": "Não reconhecidas: {l}", "Import deck": "Importar deck", "Imported deck": "Deck importado",
@@ -481,8 +501,14 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
   // Core sets come from ../data/legality.json (the same file the Inkwell app reads); this list is only the fallback.
   let CORE_SETS = ["LOR9", "LOR10", "LOR11", "LOR12", "LOR13", "LOR14", "Q2", "DLPC2"];
   const MIN = 60, MAX_INKS = 2;
-  const copyLimit = (c) => (String(c?.name || "").replace(/\s*\(.*?\)\s*/g, "").trim().toLowerCase() === "dalmatian puppy - tail wagger" ? 99 : 4);
-  const legal = (c, fmt) => fmt === "infinity" || !fmt || printings(c).some((p) => CORE_SETS.includes(p.set));
+  // Bans and copy exceptions come from ../data/legality.json too (same fields the Inkwell app reads); these are the fallback.
+  let RULES = { core: { banned_full_names: ["my adventure book", "hiram flaversham - toymaker", "fortisphere"] }, infinity: { banned_full_names: ["hiram flaversham - toymaker"] } };
+  const COPY_FALLBACK = { "dalmatian puppy - tail wagger": 99, "microbots": 99 };   // their own text: "up to 99 copies" / "any number"
+  const baseName = (c) => String(c?.name || "").replace(/\s*\(.*?\)\s*/g, "").trim().toLowerCase();
+  const copyLimit = (c, fmt) => { const o = RULES[fmt || "core"]?.copy_limit_overrides || {}, k = baseName(c); return +o[k] || COPY_FALLBACK[k] || 4; };
+  const banned = (c, fmt) => { if (!fmt) return false; const r = RULES[fmt] || {}, k = baseName(c);
+    return (r.banned_card_ids || []).includes(c.id) || (r.banned_full_names || []).some((n) => String(n).toLowerCase() === k); };
+  const legal = (c, fmt) => !banned(c, fmt) && (fmt === "infinity" || !fmt || printings(c).some((p) => CORE_SETS.includes(p.set)));
   const kind = (c) => (c.song ? "song" : c.type === "Character" ? "char" : c.type === "Action" ? "action" : "item");
   const typeName = (c) => Tx(c.song ? "Song" : c.type || "");
   let PRICES = {}, pricesDate = null, priceSrc = "TCGplayer", PRICE_SOURCE = "", PRJ = null;   // PRJ: prices.json as loaded (null: unavailable)
@@ -698,7 +724,7 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
       CLOUD.api("listings?select=id,user_id,kind,card_id,qty,foil,price_brl&order=created_at.desc&limit=3000").catch(() => []),
       CLOUD.api("friendships?select=requester,addressee,status&status=eq.accepted").catch(() => []),
       CLOUD.api(`game_logs?select=game_id,played_at,summary,players:log->players&user_id=eq.${me.id}&order=played_at.desc&limit=400`).catch(() => { gamesOk = false; return []; }),
-      fetch("../data/legality.json").then((r) => (r.ok ? r.json() : null)).then((l) => { const ls = l?.formats?.core?.legal_sets; if (Array.isArray(ls) && ls.length) CORE_SETS = ls; }).catch(() => {}),
+      fetch("../data/legality.json").then((r) => (r.ok ? r.json() : null)).then((l) => { const ls = l?.formats?.core?.legal_sets; if (Array.isArray(ls) && ls.length) CORE_SETS = ls; if (l?.formats?.core && l?.formats?.infinity) RULES = l.formats; }).catch(() => {}),
     ]);
     profiles = (p || []).map((x) => ({ ...x, decks: Array.isArray(x.decks) ? x.decks.filter((d) => d && d.id) : [], collection: x.collection && typeof x.collection === "object" ? x.collection : {} }));
     PRJ = pr?.prices ? pr : null;
@@ -730,6 +756,7 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
       for (const [id, e] of Object.entries(src || {})) { const t = ALL_COLL[id] || (ALL_COLL[id] = { n: 0, f: 0 }); t.n += +e?.n || 0; t.f += +e?.f || 0; }
     try { profileName = localStorage.getItem("inkwell-trades-profile"); } catch { /* */ }
     if (!profiles.some((x) => x.profile === profileName)) profileName = profiles.slice().sort((a, b) => b.decks.length - a.decks.length || Object.keys(b.collection).length - Object.keys(a.collection).length)[0]?.profile || null;
+    unsReconcile();
   }
 
   // ---------- games: the duels.ink log carries the list each player used, so a game belongs to the deck whose list it matches ----------
@@ -779,9 +806,10 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
     for (const e of known) {
       const ci = inksOf(e.c);
       if (colors.length && ci.length && !ci.every((i) => colors.includes(i))) issues.push({ code: "OFF_COLOR", id: e.id, text: Tx("{name} is outside this deck's inks.", { name: e.c.name }) });
-      if (!legal(e.c, d.format)) issues.push({ code: "ROTATED", id: e.id, text: Tx("{name} is not legal in Core.", { name: e.c.name }) });
+      if (banned(e.c, d.format)) issues.push({ code: "BANNED", id: e.id, text: Tx("{name} is banned in {f}.", { name: e.c.name, f: fmtName(d.format) }) });
+      else if (!legal(e.c, d.format)) issues.push({ code: "ROTATED", id: e.id, text: Tx("{name} is not legal in Core.", { name: e.c.name }) });
     }
-    for (const { c, q } of byName.values()) { const m = copyLimit(c); if (q > m) issues.push({ code: "COPY_LIMIT", id: c.id, text: Tx("{name}: {n} copies (max {m}, counting reprints).", { name: split(c.name)[0], n: q, m }) }); }
+    for (const { c, q } of byName.values()) { const m = copyLimit(c, d.format); if (q > m) issues.push({ code: "COPY_LIMIT", id: c.id, text: Tx("{name}: {n} copies (max {m}, counting reprints).", { name: split(c.name)[0], n: q, m }) }); }
     if (used.size > MAX_INKS) issues.push({ code: "MAX_INKS", text: Tx("{n} inks (max {m}).", { n: used.size, m: MAX_INKS }) });
     const bad = new Set(issues.map((i) => i.id).filter(Boolean));
     const dg = deckGames(d), wins = dg.filter((g) => g.win).length;
@@ -924,7 +952,7 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
       : (a, b) => String(when(b)).localeCompare(String(when(a))));
     const ready = all.filter(({ m }) => m.legal && !m.missingN).length;
     const head = `<div class="page-head"><div><h1 id="title">${Tx("Decks")}</h1><p class="sub" id="sub">${esc([Tx(all.length === 1 ? "{n} deck" : "{n} decks", { n: all.length }), all.length ? Tx("{n} ready to play", { n: ready }) : ""].filter(Boolean).join(" · "))}</p></div>
-      <div class="actions"><button type="button" class="btn" id="import"><i class="ic i-import"></i>${Tx("Import")}</button><button type="button" class="btn primary" id="new"><i class="ic i-plus"></i>${Tx("New deck")}</button></div></div>`;
+      <div class="actions"><a class="btn" href="../sampler/" data-testid="decks-song-sampler">♪ Músicas</a><button type="button" class="btn" id="import"><i class="ic i-import"></i>${Tx("Import")}</button><button type="button" class="btn primary" id="new"><i class="ic i-plus"></i>${Tx("New deck")}</button></div></div>`;
     if (!all.length) {
       $("app").innerHTML = head + pendingNotice() + emptyBox("decks", Tx("No decks yet"), Tx("Start one from scratch or paste a list you already have."));
       wireHead(); return;
@@ -942,7 +970,7 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
       ${kinds ? `<div class="seg" role="group" aria-label="${Tx("Deck type")}" data-testid="kind-filter">${[["all", "All"], ["virtual", "Virtual"], ["physical", "Physical"]].map(([k, l]) => `<button type="button" data-dkind="${k}" aria-pressed="${view.kind === k}">${Tx(l)}</button>`).join("")}</div>` : ""}</span>
       ${metas.length > 1 ? `<label class="small svmeta">${Tx("Meta")} <select class="inline" id="metaF" data-testid="meta-filter"><option value="all">${Tx("All")}</option>${metas.map((x) => `<option value="${esc(x)}" ${view.meta === x ? "selected" : ""}>${esc(metaLabel(x))}</option>`).join("")}</select></label>` : ""}
       <select class="inline" id="sort" aria-label="${Tx("Sort")}">${[["recent", "Recently played"], ["wins", "Win rate"], ["name", "Name"]].map(([k, l]) => `<option value="${k}" ${view.sort === k ? "selected" : ""}>${Tx(l)}</option>`).join("")}</select></div>
-      ${prepPick()}${planNotice()}${pendingNotice()}
+      ${unsavedListNotice()}${prepPick()}${planNotice()}${pendingNotice()}
       ${shown.length ? `<div class="list" id="deckList" data-testid="deck-list">${shown.map(row).join("")}</div>` : emptyBox("search", Tx(view.meta !== "all" || view.kind !== "all" ? "No decks with these filters." : "No decks in this format."), "")}
       <div style="margin-top:var(--sp-4)">${priceNote()}</div>`;
     wireHead();
@@ -982,19 +1010,19 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
       $("back").onclick = (e) => { e.preventDefault(); go(null); };
       return;
     }
-    if (!["list", "analysis", "missing", "games", "plan", "gala"].includes(tab)) tab = "list";
+    if (!["list", "analysis", "fit", "missing", "games", "plan", "gala"].includes(tab)) tab = "list";
     try { if (me?.id) localStorage.setItem(`inkwell-last-deck:${me.id}`, d.id); localStorage.removeItem("inkwell-last-deck"); } catch { /* */ }   // Início > Continuar picks up this deck (per account)
     const m = measure(d), inks = deckInks(d, m);
     const keep = document.activeElement?.id, caret = document.activeElement?.selectionStart;
     const when = d.updated_at ? Tx("updated {d}", { d: dateFmt(d.updated_at) }) : d.created_at ? Tx("created {d}", { d: dateFmt(d.created_at) }) : "";
-    const tabs = [["list", "List"], ["analysis", "Analysis"], ["missing", "Missing", m.missingN], ["gala", GALA_TAB], ["games", "Games", 0], ["plan", "Plan"]];
+    const tabs = [["list", "List"], ["analysis", "Analysis"], ["fit", "Field"], ["missing", "Missing", m.missingN], ["gala", GALA_TAB], ["games", "Games", 0], ["plan", "Plan"]];
     $("app").innerHTML = `<div class="page-head"><div>${back}<h1 id="title">${esc(d.name)}</h1><p class="sub">${dots(inks)}${esc([fmtName(d.format), when].filter(Boolean).join(" · "))}</p>
         <label class="small deckmeta">${Tx("Meta")} <select class="inline" id="metaSel" data-testid="deck-meta">${(() => { const top = Math.max(14, ...CARDS.map((c) => setNo(c.set))), chosen = d.meta || localMeta[d.id] || "", auto = autoMeta(d);
           return `<option value="" ${chosen ? "" : "selected"}>${esc(auto ? Tx("Automatic ({s})", { s: metaLabel(auto) }) : Tx("No meta"))}</option>` + Array.from({ length: top }, (_, i) => `LOR${top - i}`).map((x) => `<option value="${x}" ${chosen === x ? "selected" : ""}>${esc(metaLabel(x))}</option>`).join(""); })()}</select></label></div>
         <div class="actions"><span class="more-wrap"><button type="button" class="btn icon" id="more" aria-haspopup="menu" aria-expanded="false" aria-label="${Tx("More options")}"><i class="ic i-more"></i></button></span>
-        <button type="button" class="btn" id="handBtn" data-testid="hand-open"><i class="ic i-cards"></i>${Tx("Test a hand")}</button>
+        <a class="btn" href="../sampler/?deck=${encodeURIComponent(d.id)}" data-testid="deck-song-sampler">♪ Músicas</a> <button type="button" class="btn" id="handBtn" data-testid="hand-open"><i class="ic i-cards"></i>${Tx("Test a hand")}</button>
         <button type="button" class="btn ${editing ? "" : "primary"}" id="edit" aria-pressed="${editing}"><i class="ic ${editing ? "i-check" : "i-edit"}"></i>${Tx(editing ? "Done" : "Edit list")}</button></div></div>
-      <div class="stats-row four" data-testid="deck-stats"><div class="stat"><b>${m.total}<small>/${MIN}</small></b><span>${Tx("Cards")}</span></div>
+      ${unsavedNotice(d)}<div class="stats-row four" data-testid="deck-stats"><div class="stat"><b>${m.total}<small>/${MIN}</small></b><span>${Tx("Cards")}</span></div>
         <div class="stat"><b>${m.inColl != null ? m.inColl + "%" : "—"}</b><span>${Tx("In collection")}</span></div>
         <div class="stat"><b class="money">${havePrices() ? moneySplit(m.value) : "—"}</b><span>${Tx("Value")}</span></div>
         <div class="stat"><b class="${m.wr != null && m.wr >= 50 ? "win" : ""}">${m.wr != null ? m.wr + "%" : "—"}</b><span>${Tx("Wins")}</span></div></div>
@@ -1003,9 +1031,15 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
       ${prepBox(d, m)}
       ${me && prof() && !prof().shared && m.known.length ? `<div class="row" style="margin-top:var(--sp-3)"><button type="button" class="btn" id="toColl" data-testid="deck-to-coll"><i class="ic i-plus"></i>${Tx("Add deck to collection")}</button></div>` : ""}
       <div class="tabs" role="tablist" style="margin-top:var(--sp-5)">${tabs.map(([k, l, n]) => `<button type="button" class="tab" role="tab" data-tab="${k}" aria-selected="${tab === k}">${Tx(l)}${n ? `<span class="count quiet">${n}</span>` : ""}</button>`).join("")}</div>
-      <div id="tabBody" role="tabpanel">${tab === "analysis" ? analysis(d, m) : tab === "missing" ? missingTab(d, m) : tab === "games" ? gamesTab(d, m) : tab === "plan" ? planTab(d) : tab === "gala" ? galaTab(d, m) : listTab(d, m)}</div>
+      <div id="tabBody" role="tabpanel">${tab === "analysis" ? analysis(d, m) : tab === "fit" ? fitTab() : tab === "missing" ? missingTab(d, m) : tab === "games" ? gamesTab(d, m) : tab === "plan" ? planTab(d) : tab === "gala" ? galaTab(d, m) : listTab(d, m)}</div>
       ${overview(d, m)}`;
     $("back").onclick = (e) => { e.preventDefault(); go(null); };
+    // Handoff is same-tab, short-lived and contains only the deck's card counts.
+    // It lets the Song page paint and pre-load a few embeds without another account round-trip.
+    $("app").querySelector('[data-testid="deck-song-sampler"]')?.addEventListener("click", () => {
+      try { sessionStorage.setItem("inkwell-sampler-deck-handoff-v1",
+        JSON.stringify({ id: d.id, name: d.name, cards: d.cards, at: Date.now() })); } catch {}
+    });
     $("toColl")?.addEventListener("click", (e) => openDeckToColl(d, e.currentTarget));
     $("app").querySelectorAll("[data-prep-tab]").forEach((b) => b.onclick = () => go(d.id, b.dataset.prepTab));
     $("app").querySelector("[data-prep-clear]")?.addEventListener("click", (e) => { setEvDeck(e.currentTarget.dataset.prepClear, null); render(); });
@@ -1024,6 +1058,73 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
     wireTab(d, m, tab);
     wireOverview(d, m);
     if (keep && $(keep)) { const el = $(keep); el.focus(); try { if (caret != null) el.setSelectionRange(caret, caret); } catch { /* */ } }
+  }
+
+  // ---------- Meta tab (Deck Fit, "Comparar com o meta"): this deck against the lists of its archetype in Core tournaments ----------
+  // The comparison runs here with tools/meta-scout/deck-fit.mjs (the same file, copied to site/meta-scout/), on the
+  // published Meta Scout artefact (site/data/meta-scout/meta-scout.json). Without an authorized source the tab says so
+  // and shows nothing that looks like tournament data. It never changes the deck.
+  let FIT_MODS = null, FIT_LEGAL = null;
+  const fitTab = () => `<div id="fitBox" data-testid="fit-box" aria-busy="true" aria-live="polite"><p class="quiet">${Tx("Loading…")}</p></div>`;
+  const fitKinds = (E, on) => `<div class="fit-kinds" data-testid="fit-kinds">${on.map((k) => `<span class="ev-tag ${k === "tournament" ? "" : k}" title="${esc(lang === "en" ? E[k].note_en : E[k].note_pt)}">${esc(lang === "en" ? E[k].en : E[k].pt)}</span>`).join("")}</div>`;
+  const fitPct = (f) => (f?.denominator ? Math.round((f.numerator / f.denominator) * 100) : 0);
+  const fitFrac = (f) => Tx("{a} of {b} lists", { a: f.numerator, b: f.denominator });
+  async function loadFit(d) {
+    const box = () => { const b = $("fitBox"); return b && $("app").dataset.fitDeck === d.id ? b : null; };
+    $("app").dataset.fitDeck = d.id;
+    try {
+      FIT_MODS = FIT_MODS || await Promise.all([import("../meta-scout/artifact.mjs"), import("../meta-scout/deck-fit.mjs")]);
+    } catch { const b = box(); if (b) { b.removeAttribute("aria-busy"); b.innerHTML = `<p class="notice err">${Tx("Couldn't load the comparison.")}</p>`; } return; }
+    const [M, F] = FIT_MODS;
+    let A = null;
+    try { const r = await fetch("../" + M.ARTIFACT_PATH, { cache: "no-cache" }); if (r.ok) A = await r.json(); } catch { /* unavailable */ }
+    const st = M.artifactStatus(A, { allowSynthetic: M.syntheticAllowed(window) });   // only a local test may show its own synthetic data
+    const b0 = box(); if (!b0) return;
+    if (!st.ok) { b0.removeAttribute("aria-busy"); b0.innerHTML = fitUnavailable(M.EVIDENCE, st.reason); wireFitLinks(d); return; }
+    try { FIT_LEGAL = FIT_LEGAL || await (await fetch("../data/legality.json")).json(); } catch { FIT_LEGAL = null; }
+    const cards = CARDS.map((c) => ({ card_id: c.id, name_en: c.name, ink_color: c.ink, set_code: c.set }));
+    const deck = { cards: Object.entries(d.cards || {}).filter(([, q]) => +q > 0).map(([card_id, q]) => ({ card_id, count: +q })) };
+    const p = prof(), coll = me && p && !p.shared && collHas() ? Object.fromEntries(Object.entries(p.collection || {}).map(([id, e]) => [id, (+e?.n || 0) + (+e?.f || 0)]).filter(([, n]) => n > 0)) : null;
+    const r = F.deckFit({ deck, collection: coll, profiles: A.profiles, cards, legality: FIT_LEGAL, asOf: A.as_of });
+    const b = box(); if (!b) return;
+    b.removeAttribute("aria-busy");
+    b.innerHTML = fitResult(M.EVIDENCE, A, r, !!coll, M);
+    wireFitLinks(d);
+  }
+  function wireFitLinks(d) { $("fitBox")?.querySelectorAll("[data-fit-go]").forEach((a) => a.onclick = (e) => { e.preventDefault(); go(d.id, a.dataset.fitGo, true); }); }
+  const fitTitle = () => `<h2 class="fit-title" data-testid="fit-title">${Tx("Compare with the meta")}</h2>`;
+  function fitUnavailable(E, reason) {
+    return `${fitTitle()}${fitKinds(E, ["tournament", "local"])}
+      <section class="notice ask" data-testid="fit-unavailable" data-reason="${esc(reason)}" role="status"><i class="ic i-info" aria-hidden="true"></i>
+        <span class="t"><b>${Tx("Comparison with tournaments not available yet")}</b>${Tx("Inkwell only compares your deck with tournament lists from sources that allow it. The main source is being approved; until then this tab shows no tournament numbers or suggestions.")}</span></section>
+      <section class="card inset stack" style="margin-top:var(--sp-4);padding:var(--sp-4);gap:var(--sp-2)" data-testid="fit-local">
+        <b>${Tx("What you can already see about this deck")}</b>
+        <p class="small quiet" style="margin:0">${Tx("Local analysis of your deck and collection, done on this device, without tournament data:")}</p>
+        <div class="row" style="gap:var(--sp-2)"><a class="btn small" href="#" data-fit-go="analysis">${Tx("Analysis")}</a><a class="btn small" href="#" data-fit-go="missing">${Tx("Missing")}</a></div>
+      </section>`;
+  }
+  function fitResult(E, A, r, withColl, M) {
+    const kinds = fitTitle() + fitKinds(E, ["tournament", "local"]);
+    const note = `<p class="small quiet" data-testid="fit-measure">${Tx("Compares the cards in your deck with how often they appear in tournament lists of the same archetype. It is not a measure of cards played in matches, of a card's performance or of what wins.")}</p>`;
+    if (r.status === "deck_invalido") return `${kinds}<section class="notice warn" data-testid="fit-deck-invalid" role="status"><i class="ic i-info" aria-hidden="true"></i><span class="t"><b>${Tx("Fix the deck to compare it")}</b>${r.issues.map(esc).join("<br>")}</span></section>`;
+    if (r.status === "perfil_invalido") return fitUnavailable(E, "profile");
+    const ev = r.evidence;
+    const lab = ev ? M.segmentLabel(r.profile || { archetype: ev.archetype, inks: (A.profiles.find((p) => p.archetype === ev.archetype) || {}).inks }, lang) : null;
+    const evid = ev ? `<p class="small" data-testid="fit-evidence">${Tx("Archetype")} <b>${esc(lab.text)}</b> · ${Tx("Period")} <b>${esc(dateFmt(ev.period.from))} – ${esc(dateFmt(ev.period.to))}</b> · <b>${ev.lists}</b> ${Tx("lists")} · <b>${ev.events}</b> ${Tx("events")} · ${Tx("Source")}: ${ev.sources.map((s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a>`).join(", ")} · ${Tx("Updated {d}", { d: dateFmt(ev.updated_at) })}</p>${lab.inksOnly ? `<p class="small quiet" data-testid="fit-inks-only">${Tx("Only the inks are known for this archetype: there is no finer classification into strategies.")}</p>` : ""}` : "";
+    if (r.status === "sem_arquetipo_comparavel") return `${kinds}<section class="notice ask" data-testid="fit-no-archetype" role="status"><i class="ic i-info" aria-hidden="true"></i><span class="t"><b>${Tx("No comparable archetype in the tournament data")}</b>${Tx("No archetype with the same inks is close enough to this deck to compare.")}</span></section>${note}`;
+    if (r.status === "evidencia_insuficiente") return `${kinds}${evid}<section class="notice warn" data-testid="fit-insufficient" role="status"><i class="ic i-info" aria-hidden="true"></i><span class="t"><b>${Tx("Not enough tournament evidence for this archetype")}</b>${r.reasons.map(esc).join("; ")}</span></section>${note}`;
+    const row = (x, extra) => `<div class="list-row flat two" data-card="${esc(x.card_id || x.card)}"><span class="t"><span>${esc(x.card)}</span><span class="meta">${extra}</span></span></div>`;
+    const missing = r.common_missing.map((x) => row(x, `${Tx("in {p}% of the lists", { p: fitPct(x.field_share) })} (${esc(fitFrac(x.field_share))}) · ${Tx("usually {n} copies", { n: x.typical_copies })}${withColl ? ` · ${x.to_acquire ? Tx("you have {h}, {m} to get", { h: x.owned, m: x.to_acquire }) : Tx("you have enough")}` : ""}`)).join("");
+    const copies = r.copies.map((x) => row(x, `${Tx("your deck: {n}", { n: x.in_deck })} · ${Tx("field average: {a}", { a: x.field_avg_copies.toLocaleString(lang === "en" ? "en" : "pt-BR", { maximumFractionDigits: 1 }) })} · ${esc(fitFrac(x.field_share))}`)).join("");
+    const unusual = r.unusual.map((x) => row(x, `${Tx("in {p}% of the lists", { p: fitPct(x.field_share) })} (${esc(fitFrac(x.field_share))}) · ${Tx("unusual, not necessarily bad")}`)).join("");
+    const sec = (id, title, expl, body, empty) => `<section class="stack" style="margin-top:var(--sp-4);gap:var(--sp-2)" data-testid="${id}"><h3 style="margin:0;font-size:var(--fs-body)">${title}</h3><p class="small quiet" style="margin:0">${expl}</p>${body || `<p class="small quiet" style="margin:0">${empty}</p>`}</section>`;
+    return `${kinds}${evid}
+      <p class="small" data-testid="fit-summary">${Tx("Your deck has {a} of the {b} cards that appear in at least 75% of these lists.", { a: r.summary.common_in_deck, b: r.summary.common_in_field })}</p>
+      ${sec("fit-missing", Tx("Common in these lists, not in your deck"), Tx("Cards in at least 75% of the archetype's tournament lists."), missing, Tx("None: your deck has all of them."))}
+      ${sec("fit-copies", Tx("Different number of copies"), Tx("Cards common in these lists where your deck differs from the average by 1.5 copies or more."), copies, Tx("No big differences."))}
+      ${sec("fit-unusual", Tx("Unusual in these lists"), Tx("Cards of your deck in at most 10% of the archetype's lists. Unusual is not the same as bad."), unusual, Tx("None."))}
+      ${withColl ? `<p class="small" data-testid="fit-acquire">${Tx("To have the common cards you lack: {n} copies still to get.", { n: r.to_acquire_total })}</p>` : `<p class="small quiet" data-testid="fit-no-coll">${Tx("Sign in with a collection to see what you still need to get.")}</p>`}
+      ${note}`;
   }
 
   // ---------- Visão geral do deck: the whole deck at a glance, and an image to share ----------
@@ -1375,8 +1476,9 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
     const colors = (d.colors || []).filter((x) => INKS.includes(x)), ci = inksOf(c);
     if (colors.length && ci.length && !ci.every((i) => colors.includes(i))) return Tx("Other ink");
     const used = new Set([...colors, ...m.inks, ...ci]); if (used.size > MAX_INKS) return Tx("Ink limit");
+    if (banned(c, d.format)) return Tx("Banned");
     if (!legal(c, d.format)) return Tx("Not in Core");
-    let n = 0; for (const e of m.known) if (e.c.key === c.key) n += e.q; if (n >= copyLimit(c)) return Tx("Copy limit");
+    let n = 0; for (const e of m.known) if (e.c.key === c.key) n += e.q; if (n >= copyLimit(c, d.format)) return Tx("Copy limit");
     return "";
   }
   // ---------- Montar (edit mode): the cards that fit the deck's inks, as a grid ----------
@@ -1466,11 +1568,12 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
     const sel = bInks(d, m), ci = inksOf(c);
     if (sel.length && !bFits(c, sel)) return Tx("Other ink");
     if (!sel.length && new Set([...m.inks, ...ci]).size > MAX_INKS) return Tx("Ink limit");
+    if (banned(c, d.format)) return Tx("Banned");
     if (!legal(c, d.format)) return Tx("Not in Core");
     return "";
   }
   function bTile(d, m, g) {
-    const c = bArt(d, g), [a, b] = split(c.name), q = bQty(d, g.key), lim = copyLimit(c), own = ownedMine(c), miss = Math.max(0, q - own), why = bWhy(c, d, m);
+    const c = bArt(d, g), [a, b] = split(c.name), q = bQty(d, g.key), lim = copyLimit(c, d.format), own = ownedMine(c), miss = Math.max(0, q - own), why = bWhy(c, d, m);
     return `<article class="bt${q ? " in" : ""}" data-bkey="${esc(g.key)}" data-testid="bt">
       <span class="thumb bt-img" data-card="${esc(c.id)}" data-ink="${(inksOf(c)[0] || "steel").toLowerCase()}">${c.img ? `<img src="${imgUrl(c)}" alt="${esc(c.name)}" loading="lazy" decoding="async" onerror="this.remove()">` : `<span class="bt-ph">${esc(c.name)}</span>`}</span>
       ${c.img ? `<button type="button" class="bt-zoom" data-bzoom aria-label="${esc(Tx("See the card") + " · " + a)}"><i class="ic i-eye"></i></button>` : ""}
@@ -1621,7 +1724,7 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
     } else el.querySelectorAll("[data-bkey]").forEach((t) => { const g = B.list?.find((x) => x.key === t.dataset.bkey); if (g) bTileNums(t, d, m, g); });
   }
   function bTileNums(t, d, m, g) {
-    const q = bQty(d, g.key), c = bPrint(d, g), lim = copyLimit(c), own = ownedMine(c), why = bWhy(c, d, m);
+    const q = bQty(d, g.key), c = bPrint(d, g), lim = copyLimit(c, d.format), own = ownedMine(c), why = bWhy(c, d, m);
     if (why && !q) { t.outerHTML = bTile(d, m, g); return; }
     const out = t.querySelector("[data-bn]"); if (!out) { t.outerHTML = bTile(d, m, g); return; }
     out.textContent = `${q}/${lim > 9 ? "∞" : lim}`; t.classList.toggle("in", q > 0);
@@ -1643,7 +1746,7 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
   }
   function bStep(key, delta) {
     const d = bDeck(), g = bPool().find((x) => x.key === key); if (!d || !g) return;
-    if (delta > 0) { const m = measure(d), c = bPrint(d, g); if (bWhy(c, d, m) || bQty(d, key) >= copyLimit(c)) return; setQty(d, c.id, 1); }
+    if (delta > 0) { const m = measure(d), c = bPrint(d, g); if (bWhy(c, d, m) || bQty(d, key) >= copyLimit(c, d.format)) return; setQty(d, c.id, 1); }
     else { const id = bInDeck(d, g)?.id; if (!id) return; setQty(d, id, -1); }
     bRedraw(false);
   }
@@ -2008,6 +2111,7 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
   }
 
   function wireTab(d, m, tab) {
+    if (tab === "fit") loadFit(d);
     if (tab === "list" && editing) bMount(d, m);
     if (tab === "list" && !editing) $("tabBody").querySelectorAll("[data-inkw]").forEach((b) => b.onclick = () => { inkwSet(d.id, b.dataset.inkw); render(); document.querySelector(`#tabBody [data-inkw="${b.dataset.inkw || ""}"]`)?.focus({ preventScroll: true }); });
     if (tab === "gala") wireGala();
@@ -2030,6 +2134,68 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
 
   // ---------- saving ----------
   let saveTimer = null, before = null, queue = Promise.resolve();
+  const EDIT = ["cards", "colors", "name", "format", "notes", "public"];
+  const editOf = (d) => Object.fromEntries(EDIT.filter((k) => d?.[k] !== undefined).map((k) => [k, JSON.parse(JSON.stringify(d[k]))]));
+  // #369: edits whose save failed, per deck, kept in this browser (per account) until saved or discarded.
+  // base: the deck's updated_at the edits were made on (null: never stored). On the next visit, if the stored deck
+  // changed since (another device) or is gone, nothing is applied by itself: the person chooses.
+  let UNSAVED = {}, STORED = new Map();   // STORED: deck id -> fields as last confirmed by the database
+  const UNS_KEY = () => `inkwell-deck-unsaved:${me?.id || ""}`;
+  const unsStore = () => { try { const keep = {}; for (const [id, u] of Object.entries(UNSAVED)) keep[id] = { profile: u.profile, fields: u.fields, base: u.base, at: u.at };
+    Object.keys(keep).length ? localStorage.setItem(UNS_KEY(), JSON.stringify(keep)) : localStorage.removeItem(UNS_KEY()); } catch { /* storage off: kept on this page only */ } };
+  function markUnsaved(d, p) {
+    const was = UNSAVED[d.id];
+    UNSAVED[d.id] = { profile: p.profile, fields: editOf(d), base: was ? was.base : d.updated_at || null, at: Date.now() };
+    unsStore();
+  }
+  // after loading: the edits left in this browser, against what the database has now
+  function unsReconcile() {
+    let kept = {}; try { kept = JSON.parse(localStorage.getItem(UNS_KEY()) || "{}") || {}; } catch { /* */ }
+    UNSAVED = {}; STORED = new Map();
+    for (const x of profiles) for (const d of x.decks) STORED.set(d.id, editOf(d));
+    for (const [id, u] of Object.entries(kept)) {
+      const pr = profiles.find((x) => x.profile === u?.profile); if (!pr || !u.fields || typeof u.fields !== "object") continue;
+      const d = pr.decks.find((x) => x.id === id);
+      if (!d) { pr.decks.push({ id, ...JSON.parse(JSON.stringify(u.fields)) }); UNSAVED[id] = { ...u, gone: true }; continue; }   // never stored, or deleted elsewhere
+      if ((d.updated_at || null) === (u.base || null)) { Object.assign(d, JSON.parse(JSON.stringify(u.fields))); UNSAVED[id] = { ...u }; }   // same stored deck: the edits are back on screen
+      else UNSAVED[id] = { ...u, conflict: true };   // changed on another device since: the screen shows what is stored
+    }
+    unsStore();
+  }
+  function unsDiscard(d) {
+    const u = UNSAVED[d.id]; if (!u) return;
+    delete UNSAVED[d.id]; unsStore();
+    if (u.conflict) return render();   // the screen already shows what is stored
+    const pr = profiles.find((x) => x.profile === u.profile), was = STORED.get(d.id);
+    if (!was) { if (pr) pr.decks = pr.decks.filter((x) => x.id !== d.id); return go(null); }
+    for (const k of EDIT) delete d[k];
+    Object.assign(d, JSON.parse(JSON.stringify(was)));
+    render();
+  }
+  function unsSave(d) {
+    const u = UNSAVED[d.id]; if (!u) return;
+    if (u.conflict) { Object.assign(d, JSON.parse(JSON.stringify(u.fields))); delete u.conflict; }
+    clearTimeout(saveTimer); render(); flush(d);
+  }
+  function unsavedNotice(d) {
+    const u = UNSAVED[d.id]; if (!u) return "";
+    const [msg, keep] = u.conflict ? ["This deck changed on another device after your unsaved changes. The screen shows the saved deck.", "Use my changes and save"]
+      : u.gone ? [u.base ? "This deck isn't in your account any more (deleted on another device?). Your unsaved changes are here." : "This deck was never saved. Your changes are only in this browser.", "Save now"]
+      : ["Unsaved changes: they are on this device only.", "Try again"];
+    return `<div class="notice warn" data-testid="unsaved-deck" style="margin-bottom:var(--sp-3)"><i class="ic i-alert"></i><span class="t"><b>${esc(Tx(msg))}</b></span>
+      <span class="actions"><button type="button" class="btn primary small" data-testid="unsaved-save" data-uns-save="${esc(d.id)}">${esc(Tx(keep))}</button><button type="button" class="btn ghost small" data-testid="unsaved-discard" data-uns-drop="${esc(d.id)}">${esc(Tx(u.conflict ? "Discard mine" : "Discard changes"))}</button></span></div>`;
+  }
+  function unsavedListNotice() {
+    const ds = decks().filter((d) => UNSAVED[d.id]); if (!ds.length) return "";
+    return `<div class="notice warn" data-testid="unsaved-list" style="margin-bottom:var(--sp-3)"><i class="ic i-alert"></i><span class="t"><b>${esc(Tx(ds.length === 1 ? "1 deck with unsaved changes" : "{n} decks with unsaved changes", { n: ds.length }))}</b>${esc(ds.map((d) => d.name).join(" · "))}</span></div>`;
+  }
+  document.addEventListener("click", (e) => {
+    const s = e.target.closest?.("[data-uns-save]"), x = e.target.closest?.("[data-uns-drop]"), id = (s || x)?.dataset[s ? "unsSave" : "unsDrop"];
+    const d = id && decks().find((y) => y.id === id); if (!d) return;
+    if (s) unsSave(d); else unsDiscard(d);
+  });
+  // leaving with edits whose save failed: they stay in this browser, but the browser still asks before closing
+  addEventListener("beforeunload", (e) => { if (Object.keys(UNSAVED).length) { e.preventDefault(); e.returnValue = ""; } });
   function setQty(d, id, delta) {
     if (!before) before = JSON.parse(JSON.stringify(d));
     const n = Math.max(0, Math.min(99, (+d.cards?.[id] || 0) + delta));
@@ -2040,13 +2206,24 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
     const p = prof(); if (!p) return Promise.resolve();
     const snap = before; before = null;
     const body = { id: d.id, name: d.name, format: d.format || "core", colors: (d.colors || []).length || inkOff(d.id) ? d.colors || [] : measure(d).inks.slice(0, 2), cards: d.cards || {}, notes: d.notes || "", ...(typeof d.public === "boolean" ? { public: d.public } : {}) };
+    // what the person had when this save left: an edit made while it is on its way must survive its answer
+    const sent = Object.fromEntries(EDIT.map((k) => [k, JSON.stringify(d[k])]));
     queue = queue.then(() => CLOUD.api("rpc/save_deck", { method: "POST", body: { p_profile: p.profile, p_deck: body } }))
       .then((saved) => {
-        if (saved && typeof saved === "object") Object.assign(d, saved);
+        let cleared = false;
+        if (saved && typeof saved === "object") {
+          // the answer describes the deck as sent; a field changed since keeps the newer value (its own save follows)
+          const newer = Object.fromEntries(EDIT.filter((k) => JSON.stringify(d[k]) !== sent[k]).map((k) => [k, d[k]]));
+          Object.assign(d, saved, newer);
+          STORED.set(d.id, editOf(saved));
+          if (!Object.keys(newer).length && UNSAVED[d.id]) { delete UNSAVED[d.id]; unsStore(); cleared = true; }   // what the screen shows is stored
+        }
+        if (cleared && !(!quiet && snap)) toast(Tx("Saved"));
         if (!quiet && snap) toast(Tx("Saved"), () => { Object.assign(d, { cards: snap.cards, colors: snap.colors, name: snap.name, format: snap.format }, typeof d.public === "boolean" ? { public: !!snap.public } : {}); flush(d, true); render(); });
         render();
       })
-      .catch(() => { if (snap) Object.assign(d, { cards: snap.cards, colors: snap.colors, name: snap.name, format: snap.format }, typeof d.public === "boolean" ? { public: !!snap.public } : {}); toast(Tx("Couldn't save. Try again."), null, true); render(); });
+      // #369: a failed save keeps the edits on screen and in this browser, marked as not saved, with "Tentar de novo"
+      .catch(() => { markUnsaved(d, p); toast(Tx("Couldn't save. Your changes are still here, not saved yet."), () => flush(d), true, 8000, { label: Tx("Try again"), icon: "i-refresh" }); render(); });
     return queue;
   }
 

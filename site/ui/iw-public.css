@@ -110,6 +110,7 @@
 .iw-dialog .iw-filters label { display: grid; gap: 4px; font-size: var(--fs-micro); color: var(--text-2); }
 .iw-dialog .iw-filters select { min-height: 44px; }
 .iw-dialog .iw-results { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--sp-4); }
+.iw-dialog .iw-results.iw-stale { opacity: .45; pointer-events: none; transition: opacity .12s; }
 .iw-dialog .iw-result { display: grid; gap: 6px; align-content: start; min-width: 0; }
 .iw-dialog .iw-result .meta { font-size: var(--fs-micro); color: var(--text-2); }
 .iw-dialog .iw-result .owned { font-size: var(--fs-micro); color: var(--win, #6fd3a3); font-weight: 700; }

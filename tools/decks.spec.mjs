@@ -411,6 +411,18 @@ test('signed out: paste a list and see the cards, the rules used and the price',
   expect(calls.filter((c) => c.method === 'POST')).toHaveLength(0);   // nothing is saved without an account
 });
 
+test('signed out: a banned card is flagged per format, and Microbots / Dalmatian Puppy may pass 4 copies', async ({ page }) => {
+  await publicSetup(page);
+  await page.goto(BASE);
+  await page.getByTestId('public-text').fill('2 My Adventure Book\n8 Microbots\n2 Hiram Flaversham - Toymaker');
+  await expect(page.getByTestId('public-issues')).toContainText('My Adventure Book está banida no formato Core');
+  await expect(page.getByTestId('public-issues')).not.toContainText('Microbots: 8');   // out of Core (set 6), but no copy limit
+  await page.getByRole('button', { name: 'Infinito' }).click();
+  await expect(page.getByTestId('public-issues')).toContainText('Hiram Flaversham - Toymaker está banida no formato Infinito');
+  await expect(page.getByTestId('public-issues')).not.toContainText('My Adventure Book');
+  await expect(page.getByTestId('public-issues')).not.toContainText('Microbots');
+});
+
 test('signed out: a line not recognised can be fixed by picking the card', async ({ page }) => {
   await publicSetup(page);
   await page.goto(BASE);
@@ -712,6 +724,9 @@ test('foil with no price of its own: "estimado com base no preço normal" in Fad
     delete data.prices?.['LOR14-20'];
     delete data.liga_prices?.['LOR14-20'];
     delete data.ligalorcana_last_valid_at?.['LOR14-20'];
+    // the Ariel promo pinned too (14/12/2026: a new Liga collection moved it from R$ 380 to R$ 399,90): normal only
+    data.prices['DLPC1-43-P3'] = { n: 380, nl: 380, nh: 380 };
+    for (const k of ['liga_prices', 'ligalorcana_last_valid_at', 'liga_archive_prices', 'liga_archive_at']) delete data[k]?.['DLPC1-43-P3'];
     await route.fulfill({ response, body: JSON.stringify(data) });
   });
   // DLPC1-43-P3 (Ariel promo): normal price only (R$ 380); Russell: unpriced fixture.

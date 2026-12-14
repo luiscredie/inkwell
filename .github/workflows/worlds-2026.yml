@@ -1,0 +1,70 @@
+name: Worlds 2026 — dados ao vivo
+
+# Coleta no Play Hub (API pública usada pela própria página do evento 1294131) o roster, as rodadas, os
+# pareamentos, os resultados e a classificação oficial do Mundial, e grava worlds-2026.json no branch
+# worlds-data (um único commit, sobrescrito). A página site/worlds-2026/ lê esse arquivo pelo
+# raw.githubusercontent.com e, sem ele, mostra a versão embutida com o horário real da coleta.
+#
+# Um job fica em laço por até ~5h45, coletando a cada 3 min (não depende do atraso do agendamento do GitHub).
+# O agendamento só relança o laço quando ele termina: a concorrência deixa no máximo um job ativo e um na fila.
+# Rodadas já fechadas e guardadas não são consultadas de novo, exceto a cada 10 ciclos (correções).
+# Janela: 4 a 7/12/2026 (UTC). Mesmo padrão do DLC Londres: não toca na main, sem deploy do site.
+on:
+  schedule:
+    - cron: '*/30 * 4-7 12 *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: worlds-2026
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - name: Janela do evento
+        id: window
+        run: |
+          d=$(date -u +%Y%m%d)
+          if [ "$d" -lt 20261204 ] || [ "$d" -gt 20261207 ]; then echo "run=false" >> "$GITHUB_OUTPUT"; echo "Fora da janela."; else echo "run=true" >> "$GITHUB_OUTPUT"; fi
+
+      - uses: actions/checkout@v5
+        if: steps.window.outputs.run == 'true'
+        with:
+          sparse-checkout: tools/worlds-2026
+
+      - uses: actions/setup-python@v7
+        if: steps.window.outputs.run == 'true'
+        with:
+          python-version: '3.12'
+
+      - name: Coletar em laço e publicar no branch worlds-data
+        if: steps.window.outputs.run == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -u
+          W="$RUNNER_TEMP/w"; mkdir -p "$W"
+          # dado anterior pela API (sem o atraso do CDN do raw)
+          gh api "repos/$REPO/contents/worlds-2026.json?ref=worlds-data" --jq .content 2>/dev/null | base64 -d > "$W/prev.json" || rm -f "$W/prev.json"
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898299+github-actions[bot]@users.noreply.github.com"
+          start=$(date +%s); i=0
+          while [ $(( $(date +%s) - start )) -lt 20400 ]; do
+            d=$(date -u +%Y%m%d); [ "$d" -gt 20261207 ] && break
+            flag="--light"; [ $(( i % 10 )) -eq 0 ] && flag=""
+            python tools/worlds-2026/worlds.py collect --prev "$W/prev.json" --out "$W/out.json" $flag || true
+            if [ -s "$W/out.json" ]; then
+              cp "$W/out.json" "$W/prev.json"
+              rm -rf "$W/repo"; mkdir "$W/repo"; cp "$W/out.json" "$W/repo/worlds-2026.json"
+              (cd "$W/repo" && git init -q -b worlds-data && git add worlds-2026.json \
+                && git commit -q -m "Worlds 2026: dados de $(date -u +%H:%M) UTC" \
+                && git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" worlds-data) || echo "push falhou; tenta no próximo ciclo"
+            fi
+            i=$((i + 1)); sleep 180
+          done

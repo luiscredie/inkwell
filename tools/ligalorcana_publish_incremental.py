@@ -2,8 +2,11 @@
 """Apply only verified, newly captured LigaLorcana finishes to Inkwell price data.
 
 Reads the Chrome collector's immutable snapshots; never removes prices for missing
-or incomplete cards, never publishes an incomplete edition, and never converts
-a missing offer into zero. Intended to run in a PR worktree, not on main.
+or incomplete cards, never converts a missing offer into zero. An edition is
+published only when complete, or (14/12/2026) when at most 1% of its cards are
+missing and every missing one is accounted for as failed or skipped by the
+collector: those cards keep their last valid price. Intended to run in a PR
+worktree, not on main.
 """
 from __future__ import annotations
 
@@ -69,7 +72,12 @@ def card_catalog(path):
     return {str(row.get("id") or row.get("card_id")): row for row in rows}
 
 
-def completed_editions(snapshot):
+# An edition of 100+ cards may miss at most 1% (14/12/2026: one card, Sleepy's Flute, held back all 222 of
+# Rise of the Floodborn; one skipped promo held back 229). Never for small editions, never unaccounted for.
+PARTIAL_SHARE = 0.01
+
+
+def completed_editions(snapshot, partial=None):
     grouped = defaultdict(list)
     for row in snapshot.get("records", []):
         grouped[str(row.get("code"))].append(row)
@@ -79,11 +87,19 @@ def completed_editions(snapshot):
         rows = grouped.get(code, [])
         unique = {(str(r.get("edition_id")), str(r.get("idcard")), str(r.get("num"))) for r in rows}
         pending = [p for p in snapshot.get("pending", []) if p.get("edition") == code]
-        basic_ok = (type(got) is int and got == len(rows) == len(unique)
-                    and len({str(r.get("num")) for r in rows}) == len(rows)
-                    and audit.get("failed_urls", 0) == 0
-                    and audit.get("skipped_urls", 0) == 0 and not pending)
+        failed, skipped = audit.get("failed_urls", 0) or 0, audit.get("skipped_urls", 0) or 0
+        nums = Counter(str(r.get("num")) for r in rows)
+        same_rows = type(got) is int and got == len(rows) == len(unique)
+        basic_ok = (same_rows and len(nums) == len(rows) and failed == 0 and skipped == 0 and not pending)
         queued_ok = type(expected) is int and expected > 0 and got == expected
+        # a few cards missing, each one reported failed or skipped by the collector: the rest is published
+        missing = expected - got if type(expected) is int and type(got) is int else -1
+        partial_ok = (same_rows and type(expected) is int and 0 < missing <= int(expected * PARTIAL_SHARE)
+                      and failed + skipped == missing and len(pending) <= missing)
+        # the Liga reuses a number for different cards in the Illumineer's Quest boxes (Q1 223, Q2 223/224):
+        # those numbers can't name one card, so they are left out; the rest of a complete edition goes on
+        dup = {n for n, k in nums.items() if k > 1}
+        dup_ok = (dup and same_rows and failed == 0 and skipped == 0 and not pending and queued_ok)
         legacy = LEGACY_CAPTURE.get(code)
         legacy_ok = (legacy is not None and expected is None
                      and audit.get("expected") is None and got == legacy[0]
@@ -95,6 +111,20 @@ def completed_editions(snapshot):
                              for r in rows))
         if basic_ok and (queued_ok or legacy_ok):
             result[code] = rows
+        elif partial_ok or dup_ok:
+            keep = [r for r in rows if str(r.get("num")) not in dup]
+            if partial_ok and dup:
+                keep = None
+            if keep:
+                result[code] = keep
+                if partial is not None:
+                    partial[code] = {"queued": expected, "captured": got, "missing": missing,
+                                     "left_out_numbers": sorted(dup, key=lambda n: (len(n), n)),
+                                     "pending_urls": [p.get("url") for p in pending]}
+            else:
+                excluded[code] = {"queued": expected, "captured": got, "records": len(rows),
+                                  "unique": len(unique), "failed": audit.get("failed_urls"),
+                                  "pending": len(pending)}
         else:
             excluded[code] = {"queued": expected, "captured": got, "records": len(rows),
                               "unique": len(unique), "failed": audit.get("failed_urls"),
@@ -116,7 +146,8 @@ def select_latest(source):
 
 def apply(source, catalog_path, prices_path, history_path, report_path):
     raw, filename = select_latest(source)
-    editions, excluded = completed_editions(raw)
+    partial = {}
+    editions, excluded = completed_editions(raw, partial)
     cards = card_catalog(catalog_path)
     prices = load(prices_path)
     old_liga = prices.get("liga_prices", {})
@@ -128,6 +159,7 @@ def apply(source, catalog_path, prices_path, history_path, report_path):
               "legacy_reconciled": [code for code in editions if code in LEGACY_CAPTURE
                                     and raw["editionAudit"][code].get("queued_urls") is None],
               "excluded_editions": excluded,
+              "partial_editions": partial,
               "accepted": {}, "rejected": [], "preserved": 0, "changed_cards": 0}
     current = Counter()
     updates = defaultdict(dict)
