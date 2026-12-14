@@ -1211,7 +1211,7 @@ table.stats td.n { text-align: right; }
         ${s.players > 1 ? toggle("sFlip", t().flip, "", s.flip) : ""}
       </div>
       <div class="list">
-        ${toggle("sAwake", t().awake, awake.line(), awake.enabled)}
+        ${toggle("sAwake", t().awake, awake.line(), awake.enabled)}${awake.ios ? `<p class="sub small" id="awakeDiag" data-testid="awake-diag">${awake.diag()}</p>` : ""}
         ${toggle("sDecks", t().decks, t().decksSub, s.decks)}
         ${s.decks ? toggle("sTour", t().tour, t().tourSub, s.tour) : ""}
         <button type="button" class="item" id="sLang"><span>${t().lang}</span><span>${t().langName}</span></button>
@@ -1483,13 +1483,23 @@ table.stats td.n { text-align: right; }
       if (ios) {
         let h = document.getElementById("awakeHint");
         const need = st.enabled && !st.left && !vidOn() && shown() && playing();
-        if (need && !h) { h = document.createElement("button"); h.type = "button"; h.id = "awakeHint"; h.dataset.testid = "awake-hint"; h.onclick = () => keepVideo(true); document.body.appendChild(h); }
+        if (need && !h) { h = document.createElement("button"); h.type = "button"; h.id = "awakeHint"; h.dataset.testid = "awake-hint"; h.onclick = () => { keepVideo(true); retryLock(); }; document.body.appendChild(h); }
         if (h) { h.textContent = t().awakeHint; h.hidden = !need; }
       }
+      const dg = $("awakeDiag"); if (dg) dg.textContent = diag();
       const sw = $("sAwake");
       if (sw) { sw.setAttribute("aria-checked", String(st.enabled)); const sm = sw.querySelector("small"); if (sm) sm.textContent = line(); }
     }
     const line = () => (!st.enabled ? t().awakeOff : ios && !vidOn() && shown() && playing() ? t().awakeTap : st.state === "on" || vidOn() ? t().awakeOn : ["refused", "lost", "unsupported"].includes(st.state) ? t().awakeNo : t().awakeIdle);
+    // what the iPhone actually does, for a screenshot when the screen still goes dark (13/12/2026: it did, after a touch)
+    const P2 = (pt, en) => (s.lang === "en" ? en : pt);
+    const iosVer = () => { const m = navigator.userAgent.match(/OS (\d+)[_.](\d+)/); return m ? `${m[1]}.${m[2]}` : "?"; };
+    const homeApp = () => !!(navigator.standalone || (window.matchMedia && matchMedia("(display-mode: standalone)").matches));
+    const diag = () => [`iOS ${iosVer()}`, homeApp() ? P2("app da Tela de Início", "Home Screen app") : "Safari",
+      `${P2("trava", "lock")}: ${!api ? P2("sem suporte", "not supported") : st.lock ? P2("ativa", "held") : st.state}`, `${P2("vídeo", "video")}: ${vidOn() ? P2("tocando", "playing") : P2("parado", "stopped")}`,
+      `${P2("pedidos", "requests")}: ${st.requests}`].join(" · ");
+    // a touch with no lock held asks again, inside the touch (some iPhones only grant it there), at most every 3 s
+    function retryLock() { if (!api || st.lock || st.pending || !wanted() || Date.now() - st.lastTry < 3000) return; set("idle"); sync(); }
     function toggle() {
       st.enabled = !st.enabled;
       try { localStorage.setItem(AWAKE_KEY, st.enabled ? "1" : "0"); } catch { /* not remembered */ }
@@ -1504,8 +1514,9 @@ table.stats td.n { text-align: right; }
     addEventListener("pageshow", (e) => { if (e.persisted) { st.left = false; sync(); } });
     // after a refusal or a release by the system, the person's next touch may ask once more (at most every 30 s)
     document.addEventListener("pointerdown", () => { if (ios && vid && vid.paused && st.enabled && !st.left && shown() && playing()) keepVideo(true);
+      if (ios) retryLock();
       if (["refused", "lost"].includes(st.state) && Date.now() - st.lastTry > 30000) { set("idle"); sync(); } }, { capture: true, passive: true });
-    return { sync, toggle, paint, line, get enabled() { return st.enabled; },
+    return { sync, toggle, paint, line, diag, ios, get enabled() { return st.enabled; },
       info: () => ({ state: st.state, enabled: st.enabled, held: !!st.lock, pending: !!st.pending, requests: st.requests, ios, video: vidOn() }) };
   })();
   awakeSync = awake.sync; awakePaint = awake.paint;
