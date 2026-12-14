@@ -14,6 +14,8 @@ jobs:
   android:
     name: android (${{ matrix.target }})
     runs-on: ubuntu-latest
+    permissions:
+      contents: write   # the dev APK goes to the "mobile-teste" pre-release (a link anyone can open, no login)
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -46,6 +48,15 @@ jobs:
         with:
           name: inkwell-debug-apk-${{ matrix.target }}
           path: mobile/android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Dev APK on the "mobile-teste" pre-release (fixed download link, no GitHub login)
+        if: matrix.target == 'dev'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/Inkwell-teste.apk"
+          # the pre-release is created once by hand (Releases > tag mobile-teste, pre-release); until then, only a note
+          gh release upload mobile-teste "$RUNNER_TEMP/Inkwell-teste.apk" --clobber --repo "$GITHUB_REPOSITORY" \
+            || echo "::warning::pré-release mobile-teste não existe ainda: APK só no artefato"
       - name: Enable KVM for the emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
