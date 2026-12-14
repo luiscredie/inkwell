@@ -27,6 +27,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PRICES = ROOT / "site" / "data" / "prices.json"
+LIGA_MAP = ROOT / "site" / "data" / "ligalorcana-price-map.v4.json"   # the full Liga collection of Aug 2026 (PR #248)
 HISTORY = ROOT / "site" / "data" / "price-history-tcg.json"   # index of the days kept
 HISTORY_DIR = ROOT / "site" / "data" / "price-history-tcg"
 RETRIES = 4       # tries per set when Lorcast cuts the answer or the connection drops
@@ -145,6 +146,31 @@ def liga_valid(entry, keys):
         return False
 
 
+def liga_archive(path=None):
+    """The full Liga collection of Aug 2026 (ligalorcana-price-map.v4.json), per card and finish: {cid: {nl, n, nh, fl, f,
+    fh}} and {cid: {normal, foil: when it was collected}}. Only printings matched to that exact card, with all three
+    values above zero. The daily collector never brought set 2 or most promos again (14/12/2026: 215 set-2 finishes)."""
+    path = Path(path or LIGA_MAP)
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}, {}
+    prices, at = {}, {}
+    for cid, card in (doc.get("prices") or {}).items():
+        for p in card.get("printings") or []:
+            if p.get("database_id") != cid or p.get("match_status") != "matched":
+                continue
+            for finish, keys in (("normal", ("nl", "n", "nh")), ("foil", ("fl", "f", "fh"))):
+                v = p.get(finish) or {}
+                e = {keys[0]: v.get("low"), keys[1]: v.get("average"), keys[2]: v.get("high")}
+                if not liga_valid(e, keys):
+                    continue
+                prices.setdefault(cid, {}).update({k: round(float(x), 2) for k, x in e.items()})
+                if p.get("checked_at"):
+                    at.setdefault(cid, {})[finish] = p["checked_at"]
+    return prices, at
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--rate", required=True, help="BRL per USD, or 'auto' for today's rate")
@@ -209,6 +235,22 @@ def main() -> int:
                     active_liga.add(cid)
             except (ValueError, TypeError):
                 pass
+    # A card/finish the daily Liga collection doesn't have: the Aug 2026 Liga collection, before TCGplayer (same rule: a
+    # Liga price however old). Kept apart (liga_archive_prices) so the published Liga data stays exactly the collector's.
+    arch, arch_at = liga_archive()
+    arch_used, arch_keep, arch_keep_at = 0, {}, {}
+    for cid, a_entry in arch.items():
+        if cid not in cards:
+            continue
+        dest = combined.setdefault(cid, {})
+        for finish, keys in (("normal", ("nl", "n", "nh")), ("foil", ("fl", "f", "fh"))):
+            if not liga_valid(a_entry, keys) or liga_valid(liga.get(cid) or {}, keys):
+                continue
+            dest.update({k: a_entry[k] for k in keys})
+            arch_keep.setdefault(cid, {}).update({k: a_entry[k] for k in keys})
+            if arch_at.get(cid, {}).get(finish):
+                arch_keep_at.setdefault(cid, {})[finish] = arch_at[cid][finish]
+            arch_used += 1
     doc = {
         "schema_version": old.get("schema_version", 2),
         "generated_at": datetime.now(timezone.utc).isoformat(),
@@ -216,15 +258,17 @@ def main() -> int:
         "currency": "BRL",
         "usd_brl": a.rate,
         "sources": {"tcgplayer": tcg, "ligalorcana_active": len(active_liga), "ligalorcana_used": len(liga_used),
-                    "tcgplayer_fallback_finishes": fallback_count},
+                    "tcgplayer_fallback_finishes": fallback_count, "ligalorcana_archive_finishes": arch_used},
         "liga_date": old.get("liga_date"),
         "liga_prices": dict(sorted(liga.items())),
         "ligalorcana_last_valid_at": ages,
+        "liga_archive_prices": dict(sorted(arch_keep.items())),
+        "liga_archive_at": arch_keep_at,
         "tcg_prices": dict(sorted(fresh.items())),
         "prices": dict(sorted(combined.items())),
     }
     PRICES.write_text(json.dumps(doc, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
-    print(f"{tcg} TCGplayer cards, {len(liga_used)} Liga cards ({len(active_liga)} recent), {fallback_count} fallback finishes")
+    print(f"{tcg} TCGplayer cards, {len(liga_used)} Liga cards ({len(active_liga)} recent), {arch_used} finishes from the Aug Liga collection, {fallback_count} fallback finishes")
     if a.history:
         print(f"price-history-tcg.json: {add_history(today_sp(), a.rate, fresh)} snapshots")
     return 0

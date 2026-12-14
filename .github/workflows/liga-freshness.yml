@@ -1,0 +1,37 @@
+name: Liga collection freshness
+
+# Issue #434: o coletor da Liga Lorcana (no PC do Luis) pode parar sem erro nenhum na publicacao. Uma vez por dia
+# este workflow le site/data/prices.json da main e, se a coleta mais nova tiver mais de 36 h, comenta no #434
+# (e reabre, se estiver fechado). So le e avisa: nunca mexe no coletor, nos checkpoints nem nos precos.
+on:
+  schedule:
+    - cron: "17 15 * * *"   # 12:17 em Sao Paulo, depois da janela da coleta da madrugada
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Newest Liga collection
+        id: fresh
+        run: python tools/liga_freshness.py --max-hours 36
+      - name: Warn on #434
+        if: steps.fresh.outputs.stale == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MSG: ${{ steps.fresh.outputs.message }}
+        run: |
+          state=$(gh issue view 434 --repo "$GITHUB_REPOSITORY" --json state --jq .state)
+          if [ "$state" = "CLOSED" ]; then gh issue reopen 434 --repo "$GITHUB_REPOSITORY"; fi
+          gh issue comment 434 --repo "$GITHUB_REPOSITORY" --body "Monitor automático ($(date -u +%Y-%m-%d)): coleta da Liga atrasada — ${MSG}. Preços da Liga continuam os últimos válidos; o TCGplayer só entra onde a Liga não tem preço."

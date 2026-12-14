@@ -3,6 +3,7 @@ import http.client
 import io
 import json
 import sys
+import tempfile
 import unittest
 import urllib.error
 from pathlib import Path
@@ -90,10 +91,37 @@ class LigaAlwaysPreferred(unittest.TestCase):
             pf = Path(d) / "prices.json"
             pf.write_text(json.dumps({"prices": {}, "liga_prices": liga(self.ids), "ligalorcana_last_valid_at": ages(self.ids)}), encoding="utf-8")
             with mock.patch.object(P, "PRICES", pf), mock.patch.object(P, "MIN_TCG", 1), \
+                    mock.patch.object(P, "LIGA_MAP", getattr(self, "liga_map", Path(d) / "no-map.json")), \
                     mock.patch.object(P, "load_set", lambda c, i: api if c == code else []), \
                     mock.patch.object(sys, "argv", ["x", "--rate", "5"]):
                 P.main()
             return json.loads(pf.read_text(encoding="utf-8"))
+
+    def test_aug_liga_collection_fills_what_the_daily_one_lacks(self):
+        old = "2026-10-01T10:00:00Z"
+        cards = json.loads((P.ROOT / "site" / "data" / "cards.json").read_text(encoding="utf-8-sig"))["cards"]
+        a, b, c = [x["card_id"] for x in cards if P.card_id(P.SETS[0], str(x.get("card_number") or "")) == x["card_id"]][:3]
+        arch = {"prices": {
+            a: {"printings": [{"database_id": a, "match_status": "matched", "checked_at": "2026-08-15T18:00:00Z",
+                               "normal": {"low": 1, "average": 2, "high": 3}, "foil": {"low": 7, "average": 8, "high": 9}}]},
+            b: {"printings": [{"database_id": b, "match_status": "matched", "checked_at": "2026-08-15T18:00:00Z",
+                               "normal": {"low": 0, "average": 2, "high": 3}}]},
+            c: {"printings": [{"database_id": "OTHER-1", "match_status": "matched", "normal": {"low": 5, "average": 5, "high": 5}}]}}}
+        with tempfile.TemporaryDirectory() as d:
+            mf = Path(d) / "map.json"; mf.write_text(json.dumps(arch), encoding="utf-8")
+            self.liga_map = mf
+            try:
+                out = self.run_main(lambda i: {i[0]: {"n": 30, "nl": 25, "nh": 40}}, lambda i: {i[0]: {"normal": old}})
+            finally:
+                del self.liga_map
+        pa, pb, pc = (out["prices"][x] for x in self.ids)
+        self.assertEqual((pa["nl"], pa["fl"]), (25, 7))         # daily Liga normal kept; Aug Liga foil before TCGplayer
+        self.assertEqual(pb["nl"], 10.0)                         # Aug Liga with a zero: TCGplayer
+        self.assertEqual(pc["nl"], 10.0)                         # another printing's price is never used
+        self.assertEqual(out["liga_archive_prices"], {a: {"fl": 7, "f": 8, "fh": 9}})
+        self.assertEqual(out["liga_archive_at"], {a: {"foil": "2026-08-15T18:00:00Z"}})
+        self.assertEqual(out["sources"]["ligalorcana_archive_finishes"], 1)
+        self.assertEqual(out["liga_prices"][a], {"n": 30, "nl": 25, "nh": 40})   # the collector's data untouched
 
     def test_old_liga_wins_zero_or_missing_falls_back(self):
         old = "2026-10-01T10:00:00Z"

@@ -474,7 +474,11 @@ window.INKWELL_CLOUD = (() => {
     if (!pr.usd_brl) return { liga: true, src: "Liga Lorcana", at: null };
     // the value pages use is the low one, else the middle one (nl ?? n; fl ?? f): Liga when it is the Liga's
     const use = (o) => o[ks[0]] ?? o[ks[1]] ?? null, l = pr.liga_prices?.[id], liga = !!l && use(l) != null && use(l) === use(p);
-    return liga ? { liga: true, src: "Liga Lorcana", at: pr.ligalorcana_last_valid_at?.[id]?.[foil ? "foil" : "normal"] || null } : { liga: false, src: "TCGplayer", at: null };
+    if (liga) return { liga: true, src: "Liga Lorcana", at: pr.ligalorcana_last_valid_at?.[id]?.[foil ? "foil" : "normal"] || null };
+    // the Liga's full collection of Aug 2026, for what the daily collection doesn't bring (set 2, promos): Liga, with its date
+    const a = pr.liga_archive_prices?.[id];
+    if (a && use(a) != null && use(a) === use(p)) return { liga: true, src: "Liga Lorcana", at: pr.liga_archive_at?.[id]?.[foil ? "foil" : "normal"] || null };
+    return { liga: false, src: "TCGplayer", at: null };
   };
   // how many cards carry a Liga price (0 for a TCGplayer-only file), and one short name for the sources of a whole file
   window.INKWELL_PRICE_LIGA_N = (pr) => (pr?.usd_brl ? Object.keys(pr.liga_prices || {}).length : 0);
