@@ -70,6 +70,10 @@ const img = photo(Q);
   const busy = { width: 40, height: 56, data: new Uint8ClampedArray(40 * 56 * 4) };
   let seed = 7; for (let i = 0; i < 40 * 56; i++) { seed = (seed * 1103515245 + 12345) >>> 0; const v = seed >>> 24; busy.data[i * 4] = v; busy.data[i * 4 + 1] = v; busy.data[i * 4 + 2] = 255 - v; busy.data[i * 4 + 3] = 255; }
   ok(PS.texture(busy).luma > PS.EMPTY_LUMA * 3, 'art is not empty');
+  // a real empty sleeve: some light and dark from reflections, almost no colour; a card has colour
+  ok(PS.classify(null, { luma: 17.9, chroma: 5.2 }) === 'empty', 'grey sleeve with reflections is empty');
+  ok(PS.classify({ confident: true, group: ['X'], score: 0.8 }, { luma: 17.9, chroma: 5.2 }) === 'ok', 'a sure card in a grey pocket stays a card');
+  ok(PS.classify(null, { luma: 28.6, chroma: 14.5 }) === 'unknown', 'the dullest real card is not empty');
   const c = PS.crop(busy, { x: 10, y: 10, w: 20, h: 28 }, 0.1, 30, 42);
   ok(c.width === 30 && c.height === 42 && c.data.length === 30 * 42 * 4, 'crop size');
   const edge = PS.crop(busy, { x: -5, y: -5, w: 20, h: 20 }, 0.5, 10, 10); ok(edge.data.every((v) => v >= 0 && v <= 255), 'crop outside the page repeats the edge');
