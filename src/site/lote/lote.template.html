@@ -135,7 +135,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:6px 4px;b
   // where the data and the OCR live: the site (../data/, tesseract from the CDN) or the beta bundle (same folder)
 const CARD_INDEX = /*@CARD_INDEX@*/;
   const MAX_STACKS = 6;   // the photo guide: up to 6 stacks, 3 columns × 2 rows
-  const CFG = /*@LOTE_CFG@*/ { data: "../data/", ocr: { script: "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" }, version: "dev" };
+  const CFG = /*@LOTE_CFG@*/ { data: "../data/", ocr: { script: "../ocr/tesseract.min.js", workerPath: "../ocr/worker.min.js", corePath: "../ocr/", langPath: "../ocr/" }, version: "dev" };
   const $ = (id) => document.getElementById(id), B = window.INKWELL_BATCH, SE = window.INKWELL_SCANENGINE, PS = window.INKWELL_PAGESCAN;
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const say = (t, err) => { $("status").textContent = t; $("status").className = err ? "err" : ""; }, prog = (f) => { $("prog").style.width = Math.round(f * 100) + "%"; };
@@ -167,7 +167,8 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
     if (ocrW) return ocrW;
     if (!CFG.ocr) throw new Error("OCR desligado nesta versão");
     if (!window.Tesseract) await new Promise((ok, no) => { const s = document.createElement("script"); s.src = CFG.ocr.script; s.onload = ok; s.onerror = () => no(new Error("OCR indisponível")); document.head.appendChild(s); });
-    const o = {}; if (CFG.ocr.workerPath) { o.workerPath = CFG.ocr.workerPath; o.corePath = CFG.ocr.corePath; o.langPath = CFG.ocr.langPath; o.workerBlobURL = false; }
+    const o = {}, abs = (u) => new URL(u, location.href).href;   // the worker resolves its paths from its own address
+    if (CFG.ocr.workerPath) { o.workerPath = abs(CFG.ocr.workerPath); o.corePath = abs(CFG.ocr.corePath); o.langPath = abs(CFG.ocr.langPath); o.workerBlobURL = false; }
     ocrW = await window.Tesseract.createWorker("eng", 1, o);
     return ocrW;
   }

@@ -5,14 +5,14 @@
 # code from anywhere else and data going anywhere else. Keep in step with the services the pages really use.
 CSP = "; ".join([
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net",   # cdn: the scanner's OCR (tesseract.js)
-    "worker-src 'self' blob: https://cdn.jsdelivr.net",
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-    "font-src 'self' data: https://fonts.gstatic.com",
+    "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:",   # wasm: the scanner's OCR (tesseract.js, served from ../ocr/)
+    "worker-src 'self' blob:",
+    "style-src 'self' 'unsafe-inline'",   # fonts served from ../ui/fonts/ (14/12/2026), no Google Fonts
+    "font-src 'self' data:",
     "img-src 'self' data: blob: https:",
     "media-src 'self' blob: mediastream:",
     "connect-src 'self' https://sorefaetiaebmjploanp.supabase.co wss://sorefaetiaebmjploanp.supabase.co"
-    " https://nominatim.openstreetmap.org https://viacep.com.br https://cdn.jsdelivr.net https://tessdata.projectnaptha.com",
+    " https://nominatim.openstreetmap.org https://viacep.com.br",
     "frame-src 'self' https://duels.ink",
     "object-src 'none'",
     "base-uri 'self'",
