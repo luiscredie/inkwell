@@ -851,7 +851,11 @@ table .cardcell small { display: block; color: var(--text-2); }
 .sections a .count { margin-left: 2px; }
 .more-list { display: grid; gap: 2px; }
 .more-list .menu-item[aria-current="page"] { background: var(--accent-soft); }
-@media (min-width: 761px) and (max-width: 1439px) { .appbar-in { gap: var(--sp-3); } .sections a { padding: 0 9px; } .sections a .ic { display: none; } .appbar .counter-btn span { display: none; } }
+/* The roomy menu (icons, wide padding) needs ~1320px and the bar is 1240px: from 1440px it overflowed the bar by ~40px
+   and, with a wider fallback font while the web font loads, past the screen (CI, 14/12/2026). Compact up to 1599px;
+   from 1600px the bar is wide enough for the roomy one. */
+@media (min-width: 761px) and (max-width: 1599px) { .appbar-in { gap: var(--sp-3); } .sections a { padding: 0 9px; } .sections a .ic { display: none; } .appbar .counter-btn span { display: none; } }
+@media (min-width: 1600px) { .appbar-in { max-width: 1380px; } }
 @media (min-width: 761px) and (max-width: 1099px) { .sections a { padding: 0 7px; font-size: var(--fs-small); } .appbar .end { gap: 0; } }
 /* wide screens keep the icons; the counter shows its icon only and links are a little tighter, so "Inkwell" is never cut */
 @media (min-width: 1440px) { .appbar .counter-btn span { display: none; } .sections a { padding: 0 10px; } .appbar-in { gap: var(--sp-3); } }
