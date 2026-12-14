@@ -3647,7 +3647,11 @@ self.onmessage = async (e) => {
     if (tex && tex.luma < EMPTY_LUMA) return "empty";
     if (looksEmpty(tex) && !(res && res.confident)) return "empty";
     if (!res) return "unknown";
-    if (res.confident) return res.group.length > 1 ? "choose" : "ok";
+    // A pocket is a well-placed card, so a little less is needed than the one-card scanner asks (14/12/2026): a match of
+    // 0.65 with a lead of 0.12 over the next card. Measured on Luis's 7 binder photos (62 cards) and 48 synthetic pages
+    // (418): no wrong card reached a lead above 0.065 with a match of 0.60 or more; this settles 7 + 5 more, none wrong.
+    const sure = res.confident || (!res.lumaOnly && res.score >= 0.65 && (res.gap ?? 0) >= 0.12);
+    if (sure) return res.group.length > 1 ? "choose" : "ok";
     if (res.score >= 0.55) return "check";
     return "unknown";
   }
