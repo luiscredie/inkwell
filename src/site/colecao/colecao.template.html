@@ -1883,15 +1883,24 @@ self.onmessage = async (e) => {
       w.postMessage({ ...msg, job });
     });
   }
+  // The page on the corners given, then with the grid corrected where the cards say the page sits elsewhere
+  // (PS().refinePage, 13/12/2026: a page a little off the frame lost its edge pockets). ?exp=nogrid: corners as given.
   async function scanPagePhoto(image, quad, layout = "3x3", onPocket, exp = scanExp()) {   // exp: the A3 measurement compares settings
     await loadScan();
+    const card = { W: SG.W, H: SG.H, M: SG.M }, t0 = performance.now(); let ms1 = null;
+    if (window.INKWELL_SCAN_EXP === "nogrid") return scanPockets(image, quad, layout, null, onPocket, exp);
+    const R = await PS().refinePage({ image, quad, layout, card, onPocket,
+      run: async (q, only) => { const r = await scanPockets(image, q, layout, only, only ? null : onPocket, exp); ms1 ||= r.ms; return r; } });
+    return { pockets: R.pockets, page: R.page, quad: R.quad, passes: R.passes, ms: { ...ms1, total: Math.round(performance.now() - t0), passes: R.passes } };
+  }
+  async function scanPockets(image, quad, layout, only, onPocket, exp) {   // only: the pocket numbers to read (null: all)
     const card = { W: SG.W, H: SG.H, M: SG.M }, pool = window.INKWELL_SCAN_NO_WORKER ? false : pageWorker();
     if (pool) {
-      const L = PS().LAYOUTS[layout], N = L.rows * L.cols, K = Math.min(pool.length, N), t0 = performance.now();
+      const L = PS().LAYOUTS[layout], N = L.rows * L.cols, list = only || Array.from({ length: N }, (_, i) => i), K = Math.min(pool.length, list.length), t0 = performance.now();
       const img = { width: image.width, height: image.height, data: image.data };
       const res = await Promise.all(pool.slice(0, K).map((w, k) => { sendIndex(w);
-        const only = Array.from({ length: N }, (_, i) => i).filter((i) => i % K === k);   // pockets k, k+K, …
-        return workerJob(w, { type: "page", image: img, quad, layout, card, exp, only, wantPage: k === 0 }, onPocket); })).catch(() => null);
+        const mine = list.filter((_, j) => j % K === k);   // pockets k, k+K, …
+        return workerJob(w, { type: "page", image: img, quad, layout, card, exp, only: mine, wantPage: k === 0 && !only }, onPocket); })).catch(() => null);
       if (res) {
         const pockets = res.flatMap((r) => r.pockets).sort((a, b) => a.i - b.i), wall = Math.round(performance.now() - t0);
         const warp = Math.max(...res.map((r) => r.ms.warp)), recognise = Math.max(...res.map((r) => r.ms.recognise));
@@ -1899,7 +1908,7 @@ self.onmessage = async (e) => {
       }
       pool.forEach((w) => w.terminate?.()); PW = false;   // a Worker failed: from now on, here
     }
-    return PS().scanPage({ image, quad, layout, identify: (img) => SE().identifyPocket(img, exp), card, onPocket, yieldFn: () => new Promise((ok) => setTimeout(ok, 0)) });
+    return PS().scanPage({ image, quad, layout, identify: (img) => SE().identifyPocket(img, exp), card, onPocket, only: only || undefined, yieldFn: () => new Promise((ok) => setTimeout(ok, 0)) });
   }
   // Entering "Página 3×3": start the Worker and give it the index before the photo, so the shot only does the work.
   function pageWarm() {
@@ -2462,7 +2471,9 @@ self.onmessage = async (e) => {
         if (!pg.drawSoon) { pg.drawSoon = true; requestAnimationFrame(() => { pg.drawSoon = false; if (scan.pg === pg && pg.busy) drawPage(); }); }   // pockets arriving together: one redraw
       });
       if (scan.pg !== pg) return;
-      pg.page = res.page; pg.ms = res.ms;
+      pg.page = res.page; pg.ms = res.ms; pg.crops = null; pg.pageCanvas = null;
+      if (res.quad && res.passes > 1) { pg.quad = res.quad; pg.t.passes = res.passes; }   // the grid where the cards are
+      for (const k of res.pockets) if (pg.pockets[k.i]) pg.pockets[k.i].quad = k.quad;     // each pocket's collector line is cut from its own corners
       pg.t.warmup = WARM_MS; pg.t.engine = res.ms.total; pg.t.warp = res.ms.warp; pg.t.recognise = res.ms.recognise; pg.t.worker = !!res.ms.worker; pg.t.workers = res.ms.workers || 0;
       pg.t.handoff = Math.max(0, Math.round(performance.now() - te) - res.ms.total);
     } catch { if (scan.pg === pg) pg.error = true; }
@@ -2504,7 +2515,7 @@ self.onmessage = async (e) => {
     const L = PS().LAYOUTS[scan.layout], W = L.cols * SG.W, H = L.rows * SG.H;
     for (const p of pg.pockets) {
       if (scan.pg !== pg || !needsReading(p)) continue;
-      const d = await decideByNumber(pg.image, pg.quad, p, W, H);
+      const d = await decideByNumber(pg.image, p.quad || pg.quad, p, W, H);
       if (!d || scan.pg !== pg || p.resolved || p.skip) continue;
       if (d.pick) { applyReading(pg, p, d.pick); continue; }
       if (pg.sheet != null && pg.pockets[pg.sheet] === p) continue;   // never under the person's finger

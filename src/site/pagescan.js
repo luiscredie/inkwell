@@ -150,6 +150,73 @@
     return [[s.x, s.y], [s.x + s.w, s.y], [s.x + s.w, s.y + s.h], [s.x, s.y + s.h]].map(([u, v]) => apply(Hm, u, v));
   }
 
+  // Where the cards really are (13/12/2026): a page is rarely lined up with the frame exactly, and a pocket cut a few
+  // percent off loses its card. The pockets recognised for sure say where their card sits; a card sits in the middle of
+  // its pocket, so their centres give the grid: an offset, a size and a slight turn, across and down (least squares,
+  // pulled towards the frame when few cards say anything). Returns the corrected corners, or null when the cards don't
+  // agree well enough or say nothing new. pockets: scanPage's; quad: the corners used; W × H: the straightened page.
+  function regrid(pockets, layout, quad, W, H, M) {
+    const L = typeof layout === "string" ? LAYOUTS[layout] : layout, pts = [], toUnit = homography(quad, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+    for (const p of pockets) {
+      // sure pockets; a likely one ("check", close match) only says where a card is, which is all this needs
+      if (!p.box || !p.cell || !(p.status === "ok" || p.status === "choose" || (p.status === "check" && p.score >= 0.62))) continue;
+      const c = p.cell, x0 = c.x - c.w * M, y0 = c.y - c.h * M, cw = c.w * (1 + 2 * M), ch = c.h * (1 + 2 * M);
+      let u = (x0 + (p.box.x + p.box.w / 2) * cw) / W, v = (y0 + (p.box.y + p.box.h / 2) * ch) / H;
+      if (p.quad && p.quad !== quad) { const [x, y] = apply(homography([[0, 0], [1, 0], [1, 1], [0, 1]], p.quad), u, v); [u, v] = apply(toUnit, x, y); }   // read on other corners
+      pts.push({ u, v, x: (p.c + 0.5) / L.cols, y: (p.r + 0.5) / L.rows });
+    }
+    if (pts.length < 2) return null;
+    // u = a + b·x + e·y and v = a' + b'·y + e'·x, with a weak pull towards the frame (a 0, b 1, e 0)
+    const fit = (val, main, cross) => {
+      const lam = 0.02, A = [[lam, 0, 0], [0, lam, 0], [0, 0, lam]], r = [0, lam, 0];
+      for (const q of pts) { const f = [1, q[main], q[cross]]; for (let i = 0; i < 3; i++) { r[i] += f[i] * q[val]; for (let j = 0; j < 3; j++) A[i][j] += f[i] * f[j]; } }
+      for (let i = 0; i < 3; i++) { let piv = i; for (let k = i + 1; k < 3; k++) if (Math.abs(A[k][i]) > Math.abs(A[piv][i])) piv = k;
+        [A[i], A[piv]] = [A[piv], A[i]]; [r[i], r[piv]] = [r[piv], r[i]];
+        for (let k = 0; k < 3; k++) if (k !== i) { const f = A[k][i] / A[i][i]; for (let j = i; j < 3; j++) A[k][j] -= f * A[i][j]; r[k] -= f * r[i]; } }
+      const c = r.map((x, i) => x / A[i][i]);
+      const rms = Math.sqrt(pts.reduce((s, q) => s + (q[val] - (c[0] + c[1] * q[main] + c[2] * q[cross])) ** 2, 0) / pts.length);
+      return { a: c[0], b: c[1], e: c[2], rms };
+    };
+    const X = fit("u", "x", "y"), Y = fit("v", "y", "x");
+    if ([X, Y].some((f) => f.b < 0.85 || f.b > 1.15 || Math.abs(f.e) > 0.08 || f.rms > 0.02)) return null;
+    const U = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([cu, cv]) => [X.a + X.b * cu + X.e * cv, Y.a + Y.b * cv + Y.e * cu]);
+    const moved = Math.max(...U.map(([u, v], i) => Math.hypot(u - [0, 1, 1, 0][i], v - [0, 0, 1, 1][i])));
+    const Hq = homography([[0, 0], [1, 0], [1, 1], [0, 1]], quad), q = U.map(([u, v]) => apply(Hq, u, v));
+    return validQuad(q) ? { quad: q, moved, n: pts.length } : null;
+  }
+
+  // The whole page with the grid corrected (13/12/2026). run(quad, only) recognises pockets on given corners (all of
+  // them when only is null) and returns { pockets, page }. First the corners given; then, while the pockets recognised
+  // place the grid elsewhere (regrid), only the pockets still needing the person are read again on the corrected
+  // corners, and a pocket keeps its better reading. When too little is recognised to say anything, the frame moved by
+  // about a third of a card in 8 directions is tried on 3 pockets first. Each pocket keeps the corners it was read on
+  // (p.quad: its collector line is cut from there). Returns { pockets, quad (the corrected corners), page, passes }.
+  const RANK = { ok: 4, choose: 3, check: 2, unknown: 1, empty: 0 };
+  async function refinePage({ image, quad, layout = "3x3", card, run, onPocket, maxPasses = 2, shift = 0.07 }) {
+    const L = LAYOUTS[layout], W = Math.round(L.cols * card.W), H = Math.round(L.rows * card.H);
+    const first = await run(quad, null), pockets = first.pockets.map((p) => ({ ...p, quad }));
+    let q = quad, passes = 1;
+    const sure = (p) => p.status === "ok" || p.status === "empty";
+    const weak = () => pockets.filter((p) => !sure(p)).map((p) => p.i);
+    const better = (a, b) => b.status !== "empty" && (RANK[a.status] > RANK[b.status] || (RANK[a.status] === RANK[b.status] && a.score > b.score + 0.02));
+    const take = (res, qq) => { for (const p of res.pockets) { const i = pockets.findIndex((x) => x.i === p.i); if (i >= 0 && better(p, pockets[i])) { pockets[i] = { ...p, quad: qq }; onPocket?.(pockets[i], p.i); } } };
+    const Hq = homography([[0, 0], [1, 0], [1, 1], [0, 1]], quad), moveBy = (du, dv) => [[0, 0], [1, 0], [1, 1], [0, 1]].map(([u, v]) => apply(Hq, u + du, v + dv));
+    if (shift && weak().length && pockets.filter((p) => p.status === "ok").length < 2 && !regrid(pockets, L, q, W, H, card.M)) {
+      const probe = [0, Math.floor(L.rows / 2) * L.cols + Math.floor(L.cols / 2), L.rows * L.cols - 1];
+      const mean = (ps) => ps.reduce((a, p) => a + (p.score || 0), 0) / ps.length;
+      const base = mean(pockets.filter((p) => probe.includes(p.i))); let best = null;
+      for (const du of [-shift, 0, shift]) for (const dv of [-shift, 0, shift]) { if (!du && !dv) continue;
+        const qq = moveBy(du, dv); if (!validQuad(qq)) continue;
+        const m = mean((await run(qq, probe)).pockets); if (!best || m > best.m) best = { m, qq }; }
+      if (best && best.m > base + 0.04) { take(await run(best.qq, weak()), best.qq); q = best.qq; passes++; }
+    }
+    for (let k = 0; k < maxPasses && weak().length; k++) {
+      const g = regrid(pockets, L, q, W, H, card.M); if (!g || g.moved < 0.012) break;
+      q = g.quad; take(await run(q, weak()), q); passes++;
+    }
+    return { pockets, quad: q, page: passes > 1 ? warp(image, q, W, H) : first.page, passes };
+  }
+
   // Default corners: the on-screen frame, in photo pixels.
   const frameQuad = (r) => [[r.x, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.h], [r.x, r.y + r.h]];
 
@@ -265,7 +332,7 @@
     return id === p.id ? { pick: id } : { suggest: id };
   }
 
-  const API = { LAYOUTS, homography, apply, validQuad, warp, cells, cellQuads, crop, texture, EMPTY_LUMA, classify, signature, frameQuad, stripQuad, scanPage, pending, toList,
+  const API = { LAYOUTS, homography, apply, validQuad, warp, regrid, refinePage, cells, cellQuads, crop, texture, EMPTY_LUMA, classify, signature, frameQuad, stripQuad, scanPage, pending, toList,
     collectorScores, pickByCollector, parseCollector, decideNumber };
   return API;
   }
