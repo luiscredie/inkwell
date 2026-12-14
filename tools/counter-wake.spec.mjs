@@ -262,7 +262,10 @@ test('iPhone: a silent looping video keeps the screen on with the lock, and stop
   await expect.poll(() => page.evaluate(() => window.__inkwellAwake().video)).toBe(false);
   await page.evaluate(() => window.__setVisible(true));
   await expect.poll(() => page.evaluate(() => window.__inkwellAwake().video)).toBe(true);
-  await openSettings(page); await awakeSwitch(page).click();
+  await openSettings(page);
+  await expect(page.getByTestId('awake-diag')).toContainText('iOS 18.1');   // what the phone does, for a screenshot
+  await expect(page.getByTestId('awake-diag')).toContainText(/(vídeo|video): (tocando|playing)/);
+  await awakeSwitch(page).click();
   await expect.poll(() => page.evaluate(() => window.__inkwellAwake().video)).toBe(false);
   await expect(v).toHaveCount(1);   // one video, reused
 });
