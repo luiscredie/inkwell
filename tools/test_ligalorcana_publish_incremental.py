@@ -34,6 +34,44 @@ class PublishSafetyTest(unittest.TestCase):
         self.assertNotIn("LOR10", accepted)
         self.assertIn("LOR10", excluded)
 
+    def test_large_edition_missing_one_accounted_card_is_published(self):
+        rows = [rec("LOR2", n, "Card %d" % n) for n in range(1, 223)]
+        snap = {"records": rows, "pending": [{"edition": "LOR2", "url": "u-34"}],
+                "editionAudit": {"LOR2": {"queued_urls": 223, "captured_urls": 222, "failed_urls": 1, "skipped_urls": 0}}}
+        partial = {}
+        accepted, excluded = completed_editions(snap, partial)
+        self.assertEqual(len(accepted["LOR2"]), 222)
+        self.assertEqual(partial["LOR2"]["missing"], 1)
+        self.assertEqual(partial["LOR2"]["pending_urls"], ["u-34"])
+        # a missing card the collector did not report: never
+        snap["editionAudit"]["LOR2"]["failed_urls"] = 0
+        accepted, excluded = completed_editions(snap)
+        self.assertIn("LOR2", excluded)
+        # more than 1% missing: never
+        snap["editionAudit"]["LOR2"].update(queued_urls=226, failed_urls=4)
+        snap["pending"] = []
+        accepted, excluded = completed_editions(snap)
+        self.assertIn("LOR2", excluded)
+
+    def test_small_edition_never_partial(self):
+        rows = [rec("Q1", n, "Card %d" % n) for n in range(1, 39)]
+        snap = {"records": rows, "pending": [],
+                "editionAudit": {"Q1": {"queued_urls": 39, "captured_urls": 38, "failed_urls": 1}}}
+        accepted, excluded = completed_editions(snap)
+        self.assertIn("Q1", excluded)
+
+    def test_reused_numbers_are_left_out_and_the_rest_published(self):
+        rows = [rec("Q2", n, "Card %d" % n) for n in range(1, 41)]
+        a, b = rec("Q2", 223, "Bolt - Superdog"), rec("Q2", 223, "Goofy - Groundbreaking Chef")
+        b["idcard"] = str(b.get("idcard", "")) + "9"
+        rows += [a, b]
+        snap = {"records": rows, "pending": [],
+                "editionAudit": {"Q2": {"queued_urls": 42, "captured_urls": 42, "failed_urls": 0}}}
+        partial = {}
+        accepted, excluded = completed_editions(snap, partial)
+        self.assertEqual(len(accepted["Q2"]), 40)
+        self.assertEqual(partial["Q2"]["left_out_numbers"], ["223"])
+
     def test_average_above_maximum_is_valid(self):
         row = rec("LOR10", 1, "Card A", normal=(89099, 98250, 97500))
         row["normal_status"] = "invalid_order"  # legacy collector
