@@ -30,6 +30,9 @@ import unicodedata
 import urllib.request
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from audit_inkable_tags import ink_tag  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[1]
 CARDS = ROOT / "site" / "data" / "cards.json"
 MANIFEST = ROOT / "site" / "lorcana-card-images" / "image_manifest.json"
@@ -115,6 +118,10 @@ def main() -> int:
             })
         else:   # the copied abilities carry the old id
             card["abilities"] = [{**ab, "ability_id": re.sub(r"^[^-]+-[^-]+", cid, ab.get("ability_id", ""))} for ab in base.get("abilities") or []]
+            # inkability from Lorcast, and the tag after it: a copied tag once said "uninkable" on 765 inkable printings (#293)
+            if "inkwell" in lc:
+                card["inkable"] = 1 if lc.get("inkwell") else 0
+            card["tags"] = ink_tag(card.get("tags"), bool(card.get("inkable")))
         if a.no_images or not img_url:   # no picture: the pages show the card without art
             card["image_file"] = ""; card["image_url"] = ""
         elif a.defer_images:

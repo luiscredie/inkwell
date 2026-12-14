@@ -40,6 +40,25 @@ class AuditInkableTags(unittest.TestCase):
                 a.main(["--cards", str(p), "--csv"])
             self.assertEqual(len(buf.getvalue().strip().splitlines()), 1 + 2)
 
+    def test_tag_follows_the_field(self):
+        self.assertEqual(a.ink_tag("character; evasive; uninkable", True), "character; evasive")
+        self.assertEqual(a.ink_tag("action", False), "action; uninkable")
+        self.assertEqual(a.ink_tag("character; uninkable", False), "character; uninkable")
+        self.assertEqual(a.ink_tag("character; uninkable-ish trait", True), "character; uninkable-ish trait")
+        self.assertEqual(a.ink_tag(None, False), "uninkable")
+
+    def test_fix_writes_only_the_disagreeing_tags_and_keeps_the_field(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "cards.json"
+            p.write_text(json.dumps({"cards": self.CARDS}), encoding="utf-8")
+            with redirect_stdout(io.StringIO()):
+                a.main(["--cards", str(p), "--fix"])
+            out = {c["card_id"]: c for c in json.loads(p.read_text(encoding="utf-8"))["cards"]}
+            self.assertEqual(out["LOR11-89"]["tags"], "character; evasive")
+            self.assertEqual(out["LOR11-89"]["inkable"], 1)
+            self.assertEqual(out["LOR12-86"]["tags"], "character; uninkable")
+            self.assertEqual(a.disagreements(list(out.values())), [])
+
 
 if __name__ == "__main__":
     unittest.main()
