@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#0b192c">
 <link rel="icon" href="../ink/icon-192.png">
 <link rel="apple-touch-icon" href="../ink/icon-192.png">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="../ui/tokens.css"><script>try{document.documentElement.dataset.theme=localStorage.getItem("inkwell-theme")==="noite"?"noite":"dia"}catch(e){document.documentElement.dataset.theme="dia"}</script>
+<link rel="stylesheet" href="../ui/tokens.css"><script>try{document.documentElement.dataset.theme=localStorage.getItem("inkwell-theme")==="noite"?"noite":"dia"}catch(e){document.documentElement.dataset.theme="dia"}</script>
 </head>
 <body>
 <script>window.INKWELL_CLOUD_CONFIG = {"url": "https://sorefaetiaebmjploanp.supabase.co", "key": "sb_publishable_RkAWW-ENz70CXA6_QV7aHw_MpfD7Gn2", "redirect": "../colecao/"};
@@ -1943,8 +1943,10 @@ self.onmessage = async (e) => {
     if (window.INKWELL_SCAN_OCR) return Promise.resolve();
     if (ocrReady) return ocrReady;
     ocrReady = (async () => {
-      if (!window.Tesseract) await new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
-      const w = await window.Tesseract.createWorker("eng"); await w.setParameters({ tessedit_pageseg_mode: "7", tessedit_char_whitelist: "0123456789/EN-. " });
+      // Tesseract.js 5.1.1 served by Inkwell itself (../ocr/, 14/12/2026): no CDN, works in the app, nothing to a third party
+      const abs = (u) => new URL(u, location.href).href;
+      if (!window.Tesseract) await new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = abs("../ocr/tesseract.min.js"); sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
+      const w = await window.Tesseract.createWorker("eng", 1, { workerPath: abs("../ocr/worker.min.js"), corePath: abs("../ocr/"), langPath: abs("../ocr/"), workerBlobURL: false }); await w.setParameters({ tessedit_pageseg_mode: "7", tessedit_char_whitelist: "0123456789/EN-. " });
       ocrWorker = w;
     })();
     ocrReady.catch(() => { ocrReady = null; });   // offline: try again next time

@@ -61,8 +61,13 @@ async function backend(page, { slow = 0 } = {}) {
 const shot = async (page, name) => { if (!process.env.SHOT_DIR) return; await page.screenshot({ path: `${process.env.SHOT_DIR}/${test.info().project.name}-${page.viewportSize().width}-${name}.png`, mask: [page.locator('#iwSiCode, #iwSiEmail, .acct-email, [data-testid="acct-email"]')] }); };
 // what the person sees must fit the screen: no sideways scroll
 async function fits(page) {
-  const o = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
-  expect(o.sw, 'no horizontal scroll').toBeLessThanOrEqual(o.cw + 1);
+  const o = await page.evaluate(() => {
+    const cw = document.documentElement.clientWidth;   // what sticks out, named in the failure (it can't be seen otherwise in CI)
+    const out = [...document.querySelectorAll('body *')].filter((e) => e.getBoundingClientRect().right > cw + 1).slice(0, 5)
+      .map((e) => `${e.tagName.toLowerCase()}${e.id ? '#' + e.id : ''}${e.className && typeof e.className === 'string' ? '.' + e.className.trim().split(/\s+/).join('.') : ''} right=${Math.round(e.getBoundingClientRect().right)}`);
+    return { sw: document.documentElement.scrollWidth, cw, out };
+  });
+  expect(o.sw, `no horizontal scroll (${o.out.join(' | ') || 'nothing named'})`).toBeLessThanOrEqual(o.cw + 1);
 }
 async function signInWithCode(page, { tooShort = true } = {}) {
   const sheet = page.locator('#iwSignSheet');
