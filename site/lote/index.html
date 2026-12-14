@@ -431,6 +431,11 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:6px 4px;b
   // Below this the middle of the pocket is flat: nothing in it. Measured on synthetic pages (tools/pagescan_synth.py):
   // empty pockets 0.7–0.9, cards 10+ even in a dim room. To be checked against real binder photos.
   const EMPTY_LUMA = 5;
+  // A real empty pocket is not flat (13/12/2026, Luis's binder): the sleeve's reflections give it some light and dark
+  // (luma 17.9) but almost no colour (chroma 5.2), while the 61 cards on the same photos had chroma 14.5 or more.
+  // So: flat, or grey with little going on. A sure recognition still wins over this (a black-and-white card).
+  const EMPTY_CHROMA = 9, EMPTY_GREY_LUMA = 22;
+  const looksEmpty = (tex) => !!tex && (tex.luma < EMPTY_LUMA || (tex.chroma < EMPTY_CHROMA && tex.luma < EMPTY_GREY_LUMA));
 
   // What to show for a pocket.
   //   ok      recognised and only one printing has this art: goes to the list as is (can still be changed)
@@ -440,6 +445,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:6px 4px;b
   //   empty   no card in the pocket
   function classify(res, tex) {
     if (tex && tex.luma < EMPTY_LUMA) return "empty";
+    if (looksEmpty(tex) && !(res && res.confident)) return "empty";
     if (!res) return "unknown";
     if (res.confident) return res.group.length > 1 ? "choose" : "ok";
     if (res.score >= 0.55) return "check";
@@ -543,7 +549,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:6px 4px;b
     for (const c of cells(L, W, H)) {
       if (only && !only.includes(c.i)) continue;
       const img = crop(page, c, card.M, oW, oH), tex = texture(crop(page, c, 0, 60, 84));
-      const res = tex.luma < EMPTY_LUMA ? null : identify(img);
+      const res = tex.luma < EMPTY_LUMA ? null : identify(img);   // a grey pocket is still read: a sure card wins
       const status = classify(res, tex);
       const p = { i: c.i, r: c.r, c: c.c, status, id: res && status !== "empty" && status !== "unknown" ? res.id : null, score: res ? res.score : 0, gap: res ? res.gap : 0,
         group: res ? res.group : [], top: res ? res.top || [] : [], tex: Math.round(tex.luma * 10) / 10, box: res ? res.box || null : null, cell: c, luma: !!(res && res.lumaOnly) };
@@ -644,7 +650,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:6px 4px;b
     return id === p.id ? { pick: id } : { suggest: id };
   }
 
-  const API = { LAYOUTS, homography, apply, validQuad, warp, regrid, refinePage, cells, cellQuads, crop, texture, EMPTY_LUMA, classify, signature, frameQuad, stripQuad, scanPage, pending, toList,
+  const API = { LAYOUTS, homography, apply, validQuad, warp, regrid, refinePage, cells, cellQuads, crop, texture, EMPTY_LUMA, looksEmpty, classify, signature, frameQuad, stripQuad, scanPage, pending, toList,
     collectorScores, pickByCollector, parseCollector, decideNumber };
   return API;
   }
