@@ -685,6 +685,19 @@ test('Liga Lorcana prices say so, per finish, with the day they were collected; 
   await expect(page.locator('[data-testid="card-prices"]')).not.toContainText('Liga');
 });
 
+test('a price from the Liga collection of August (set 2, promos) says Liga Lorcana with its day', async ({ page }) => {
+  await setup(page, { collection: { 'LOR10-10': { n: 1, f: 1 } } });
+  const file = JSON.parse(JSON.stringify(LIGA_FILE));
+  file.prices['LOR10-10'].fl = 7; file.prices['LOR10-10'].f = 8;
+  file.liga_archive_prices = { 'LOR10-10': { fl: 7, f: 8, fh: 9 } }; file.liga_archive_at = { 'LOR10-10': { foil: '2026-08-15T18:00:00Z' } };
+  await page.route('**/data/prices.json', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(file) }));
+  await page.goto(BASE);
+  await page.locator('[data-card="LOR10-10"]').first().click();
+  const prices = page.locator('[data-testid="card-prices"]');
+  await expect(prices).toContainText(/Normal R\$\s3,00 Liga Lorcana · 18 de nov/);
+  await expect(prices).toContainText(/Foil R\$\s7,00 Liga Lorcana · 15 de ago/);
+});
+
 test('a Liga price overwritten by a newer TCGplayer one is said to be TCGplayer (the label follows the value in use)', async ({ page }) => {
   await setup(page, { collection: { 'LOR10-10': { n: 1, f: 0 } } });
   const file = JSON.parse(JSON.stringify(LIGA_FILE)); file.prices['LOR10-10'] = { n: 2.5, nl: 2.5 };

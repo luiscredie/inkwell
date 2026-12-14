@@ -123,6 +123,8 @@ jobs:
           python -m unittest tools/test_ligalorcana_workflow.py -v
       - name: Daily-price fetch retry suite
         run: python -m unittest tools/test_prices_from_lorcast.py
+      - name: Liga collection freshness check
+        run: python -m unittest tools/test_liga_freshness.py
       - name: PT-BR translation suite
         run: python -m unittest tools/test_refine_cards_pt.py
       - name: Manifest refresh suite
