@@ -724,6 +724,9 @@ test('foil with no price of its own: "estimado com base no preço normal" in Fad
     delete data.prices?.['LOR14-20'];
     delete data.liga_prices?.['LOR14-20'];
     delete data.ligalorcana_last_valid_at?.['LOR14-20'];
+    // the Ariel promo pinned too (14/12/2026: a new Liga collection moved it from R$ 380 to R$ 399,90): normal only
+    data.prices['DLPC1-43-P3'] = { n: 380, nl: 380, nh: 380 };
+    for (const k of ['liga_prices', 'ligalorcana_last_valid_at', 'liga_archive_prices', 'liga_archive_at']) delete data[k]?.['DLPC1-43-P3'];
     await route.fulfill({ response, body: JSON.stringify(data) });
   });
   // DLPC1-43-P3 (Ariel promo): normal price only (R$ 380); Russell: unpriced fixture.
