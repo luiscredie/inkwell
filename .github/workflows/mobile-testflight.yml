@@ -1,0 +1,96 @@
+name: Inkwell iOS TestFlight
+# Builds the iOS app (release target: the app's own copy of the site), signs it and uploads it to TestFlight.
+# Signing is automatic, through the App Store Connect API key (team LFB9T5GEED, bundle br.com.inkwell.app).
+# Secrets (Settings > Secrets and variables > Actions):
+#   ASC_KEY_ID       Key ID of the "GitHub Actions" key
+#   ASC_ISSUER_ID    Issuer ID shown on Users and Access > Integrations
+#   ASC_PRIVATE_KEY  full text of AuthKey_<KEY_ID>.p8 (BEGIN to END lines)
+# Runs by hand (Actions > Inkwell iOS TestFlight > Run workflow) and on every push to the mobile branch that touches mobile/.
+on:
+  workflow_dispatch:
+  push:
+    branches: [ feat/mobile-capacitor ]
+    paths: [ 'mobile/**', '.github/workflows/mobile-testflight.yml' ]
+permissions:
+  contents: read
+concurrency:
+  group: mobile-testflight
+  cancel-in-progress: false
+jobs:
+  testflight:
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      INKWELL_TARGET: release
+      TEAM_ID: LFB9T5GEED
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      # build number grows with every run; the version shown in the store stays MARKETING_VERSION from the project
+      BUILD_NUMBER: ${{ github.run_number }}
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - name: Secrets present?
+        env:
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: |
+          missing=""
+          [ -n "$ASC_KEY_ID" ] || missing="$missing ASC_KEY_ID"
+          [ -n "$ASC_ISSUER_ID" ] || missing="$missing ASC_ISSUER_ID"
+          [ -n "$ASC_PRIVATE_KEY" ] || missing="$missing ASC_PRIVATE_KEY"
+          if [ -n "$missing" ]; then echo "::error::Faltam os secrets:$missing"; exit 1; fi
+        working-directory: .
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Xcode 26 or newer (App Store requires the iOS 26 SDK)
+        run: |
+          xcodebuild -version
+          major=$(xcodebuild -version | awk 'NR==1{split($2,v,"."); print v[1]}')
+          [ "$major" -ge 26 ] || { echo "::error::Xcode $major: a App Store exige Xcode 26+"; exit 1; }
+      - run: npm ci
+      - name: Release web bundle
+        run: node build-release.mjs
+      - run: npx cap sync ios
+      - name: API key file
+        env:
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: |
+          KEY_PATH="$RUNNER_TEMP/AuthKey_${ASC_KEY_ID}.p8"
+          printf '%s\n' "$ASC_PRIVATE_KEY" > "$KEY_PATH"
+          chmod 600 "$KEY_PATH"
+          echo "KEY_PATH=$KEY_PATH" >> "$GITHUB_ENV"
+      - name: Archive (signed, automatic provisioning)
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Inkwell.xcarchive" \
+            DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            archive | tail -n 40
+      - name: Export and upload to TestFlight
+        run: |
+          set -o pipefail
+          OPTS="$RUNNER_TEMP/ExportOptions.plist"
+          plutil -create xml1 "$OPTS"
+          plutil -insert method -string app-store-connect "$OPTS"
+          plutil -insert destination -string upload "$OPTS"
+          plutil -insert teamID -string "$TEAM_ID" "$OPTS"
+          plutil -insert signingStyle -string automatic "$OPTS"
+          plutil -insert manageAppVersionAndBuildNumber -bool NO "$OPTS"
+          plutil -insert uploadSymbols -bool YES "$OPTS"
+          cat "$OPTS"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Inkwell.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            | tail -n 40
+          echo "### Build $BUILD_NUMBER enviado ao App Store Connect" >> "$GITHUB_STEP_SUMMARY"
+          echo "Aparece em TestFlight depois do processamento da Apple (normalmente 5 a 30 min)." >> "$GITHUB_STEP_SUMMARY"
+      - name: Remove key file
+        if: always()
+        run: rm -f "$RUNNER_TEMP"/AuthKey_*.p8
