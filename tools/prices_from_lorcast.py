@@ -171,6 +171,24 @@ def liga_archive(path=None):
     return prices, at
 
 
+
+def liga_only_foils(combined, liga, archive):
+    """Luis, 14/12/2026: prices should be the Liga's, not TCGplayer's. A card the Liga prices (daily or the Aug 2026
+    collection) but with no foil price of its own (most promos: the Liga lists one printing) keeps no TCGplayer foil:
+    the pages then value a foil at the Liga normal price and say "estimado". Cards the Liga doesn't have at all keep
+    TCGplayer for both finishes. Returns how many TCGplayer foils were dropped."""
+    n_keys, f_keys = ("nl", "n", "nh"), ("fl", "f", "fh")
+    dropped = 0
+    for cid, dest in combined.items():
+        src = [x for x in (liga.get(cid), archive.get(cid)) if isinstance(x, dict)]
+        if not any(liga_valid(x, n_keys) for x in src) or any(liga_valid(x, f_keys) for x in src):
+            continue
+        if any(k in dest for k in f_keys):
+            for k in f_keys:
+                dest.pop(k, None)
+            dropped += 1
+    return dropped
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--rate", required=True, help="BRL per USD, or 'auto' for today's rate")
@@ -251,6 +269,7 @@ def main() -> int:
             if arch_at.get(cid, {}).get(finish):
                 arch_keep_at.setdefault(cid, {})[finish] = arch_at[cid][finish]
             arch_used += 1
+    liga_foils = liga_only_foils(combined, liga, arch_keep)
     doc = {
         "schema_version": old.get("schema_version", 2),
         "generated_at": datetime.now(timezone.utc).isoformat(),
@@ -258,7 +277,8 @@ def main() -> int:
         "currency": "BRL",
         "usd_brl": a.rate,
         "sources": {"tcgplayer": tcg, "ligalorcana_active": len(active_liga), "ligalorcana_used": len(liga_used),
-                    "tcgplayer_fallback_finishes": fallback_count, "ligalorcana_archive_finishes": arch_used},
+                    "tcgplayer_fallback_finishes": fallback_count, "ligalorcana_archive_finishes": arch_used,
+                    "tcgplayer_foils_dropped": liga_foils},
         "liga_date": old.get("liga_date"),
         "liga_prices": dict(sorted(liga.items())),
         "ligalorcana_last_valid_at": ages,

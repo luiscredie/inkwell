@@ -89,17 +89,24 @@ test('Coleção links its value to Preços', async ({ page }) => {
   await expect(page.getByRole('tab', { name: 'Valor da coleção' })).toHaveAttribute('aria-selected', 'true');
 });
 
-test('movers switch to the TCGplayer history once it has two days', async ({ page }) => {
+test('movers use the Liga Lorcana history only, even with a TCGplayer history; a card not read that day keeps its last Liga price', async ({ page }) => {
   await setup(page);
-  const day = (date, gurgi) => ({ date, usd_brl: 5, prices: { 'LOR10-10': [gurgi, null], 'LOR13-31': [4, 15] } });
-  await page.route('**/data/price-history-tcg.json', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ schema_version: 1, path: 'price-history-tcg/{date}.json', days: [{ date: '2026-10-21' }, { date: '2026-10-22' }] }) }));
-  await page.route('**/data/price-history-tcg/2026-10-21.json', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(day('2026-10-21', 1)) }));
-  await page.route('**/data/price-history-tcg/2026-10-22.json', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(day('2026-10-22', 2)) }));
+  let tcgAsked = false;
+  await page.route('**/data/price-history-tcg**', (r) => { tcgAsked = true; r.abort(); });
+  // 22/10: the collector read only Gurgi (1 → 2); Mulan (4 → 6 on 21/10) isn't read that day and keeps R$ 6
+  const series = [
+    { date: '2026-10-20', prices: { 'LOR10-10': { nl: 1, n: 1 }, 'LOR13-31': { nl: 4, n: 4 } } },
+    { date: '2026-10-21', prices: { 'LOR10-10': { nl: 1, n: 1 }, 'LOR13-31': { nl: 6, n: 6 } } },
+    { date: '2026-10-22', prices: { 'LOR10-10': { nl: 2, n: 2 } } },
+  ];
+  await page.route('**/data/price-history.json', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ schema_version: 1, series }) }));
   await page.goto(BASE);
   await page.locator('[data-period="latest"]').click();
   await expect(page.locator('[data-testid="gainers"] [data-mover="LOR10-10"]')).toBeVisible({ timeout: 15000 });
+  await expect(page.locator('[data-testid="gainers"] .list-row')).toHaveCount(1);   // Mulan didn't "drop" to nothing
   await expect(page.locator('[data-testid="losers"] .list-row')).toHaveCount(0);
-  await expect(page.locator('#app')).toContainText('Preços do TCGplayer, em reais pela cotação de cada dia.');
+  await expect(page.locator('#app')).toContainText('As altas e quedas vêm do histórico de preços da Liga Lorcana.');
+  expect(tcgAsked).toBe(false);
 });
 
 test('sources and dates: each source with its own date, and values are estimates', async ({ page }) => {
