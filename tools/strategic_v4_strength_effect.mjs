@@ -20,6 +20,9 @@ function independent(ability) {
         return ["Play", "Quest", "Turn End", "Turn Start", "Challenge"].includes(ability.trigger.event);
     if (ability.type === "Static" && ability.from?.length === 1 && ability.from[0] === "Hand")
         return ability.rule?.type === "Conditional" && ability.rule.then?.type === "Modify Cost";
+    if (ability.type === "Static" && ability.rule?.type === "Conditional" &&
+        ability.rule.then?.type === "Modify Cards" && ability.rule.then.modifier?.stat === "Lore")
+        return true; // Printed quest lore does not change the already-paid damage effect.
     if (ability.type === "Static" && ability.rule?.type === "Together")
         return ability.rule.rules.every(rule => rule.type === "Modify Cards" &&
             ((rule.modifier.loseKeyword === "Rush") ||
@@ -37,7 +40,7 @@ function model(row) {
         row.unmodified, "unsupported card state: " + row.fullName);
     const abilities = definition.abilities ?? [];
     check(Array.isArray(row.abilities) && Array.isArray(row.specialAbilities), "missing printed abilities");
-    const actual = abilities.map(a => a.type === "Keyword" ? [norm(a.keyword.name), a.keyword.amount ?? null] : [norm(a.name), null]);
+    const actual = abilities.map(a => a.type === "Keyword" ? [norm(a.keyword.name), a.keyword.amount ?? (a.keyword.name === "Shift" && a.keyword.cost?.length === 1 && a.keyword.cost[0].type === "Ink" ? a.keyword.cost[0].amount : null)] : [norm(a.name), null]);
     const printed = [...row.abilities.map(([name, value]) => [norm(name), value]),
         ...row.specialAbilities.map(name => [norm(name), null])];
     const ordered = rows => JSON.stringify(rows.map(JSON.stringify).sort());

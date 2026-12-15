@@ -52,9 +52,11 @@ def projection(state):
         player = state[side]
         players[side] = {"lore": player["lore"], "play": [
             public_card(card) for zone in ("field", "items") for card in player[zone]]}
+    challenge = state.get("activeChallenge")
+    animating = isinstance(challenge, dict) and challenge.get("phase") in {"flying-to-discard", "returning-exerted"}
     return {"seat": seat, "turn": state["turnNumber"], "players": players,
             "legal": list(prompt["validTargets"]), "source": source["instanceId"],
-            "other_pending": bool(state.get("opponentHasPendingPrompts") or state.get("activeChallenge"))}
+            "other_pending": bool(state.get("opponentHasPendingPrompts") or (challenge and not animating))}
 
 
 def retained_cases(game):
