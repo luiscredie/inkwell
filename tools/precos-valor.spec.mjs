@@ -1,5 +1,5 @@
-// Preços › Valor da coleção: "Valor agora" (today's prices, Liga Lorcana where recent, else TCGplayer) and the chart
-// (one history, TCGplayer) are two valuations; the page labels the last record, the highest one and why they differ.
+// Preços › Valor da coleção: "Valor agora" (today's prices, Liga Lorcana, else TCGplayer) and the chart
+// (the Liga Lorcana history only, since 14/12/2026) are two valuations; the page labels the last record, the highest one and why they differ.
 // Fixture prices and history, so every number below can be checked by hand. Chromium, and WebKit with PW_WEBKIT=1.
 import { test, expect } from '@playwright/test';
 
@@ -37,8 +37,9 @@ async function setup(page, { collection = COLL, prices = PRICES, days = DAYS } =
   });
   const json = (v) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(v) });
   await page.route('**/data/prices.json', (r) => r.fulfill(json(prices)));
-  await page.route('**/data/price-history-tcg.json', (r) => r.fulfill(json({ schema_version: 1, path: 'price-history-tcg/{date}.json', days: Object.keys(days).map((date) => ({ date })) })));
-  await page.route('**/data/price-history-tcg/*.json', (r) => { const date = r.request().url().match(/(\d{4}-\d\d-\d\d)\.json/)[1]; r.fulfill(json({ date, usd_brl: 5, prices: days[date] })); });
+  // the Liga Lorcana history (the only one the page uses since 14/12/2026), one snapshot per day
+  const series = Object.entries(days).map(([date, pm]) => ({ date, prices: Object.fromEntries(Object.entries(pm).map(([id, [n, f]]) => [id, { ...(n != null ? { n, nl: n } : {}), ...(f != null ? { f, fl: f } : {}) }])) }));
+  await page.route('**/data/price-history.json', (r) => r.fulfill(json({ schema_version: 1, source: 'LigaLorcana incremental', currency: 'BRL', series })));
 }
 const brl = (s) => s.replace(/\s/g, ' ');
 
@@ -60,17 +61,16 @@ test('Valor agora, last record, highest record and why they differ — each from
   // the difference (65 − 55 = 10) is explained as possible contributions, not as one cause
   const why = page.getByTestId('value-why');
   expect(brl(await why.locator('p').textContent())).toBe('O “Valor agora” fica R$ 10,00 acima do último registro (21 de nov.). O que pode contribuir para a diferença:');
-  await expect(why.locator('li')).toHaveText([
-    'preços da Liga Lorcana em 1 das 6 cópias com preço (o gráfico usa só preços do TCGplayer);',
+  await expect(why.locator('li')).toHaveText([   // the chart is Liga Lorcana history only (14/12/2026)
     /^datas diferentes: os preços atuais são de \d+ de \w+\.?, o último registro é de 21 de nov\.;$/,
-    '2 cartas sem preço do TCGplayer em alguma data, contadas pelo preço de hoje nessas datas.',
+    '2 cartas sem preço da Liga Lorcana em alguma data, contadas pelo preço de hoje nessas datas.',
   ]);
   await expect(page.getByTestId('value-chart')).toContainText('1 registro com menos da metade das cartas não aparece.');
   await expect(page.locator('svg.vchart')).toHaveAttribute('aria-label', /último registro R\$\s55,00; maior valor R\$\s57,00 em 20 de nov\./);
 });
 
-test('a card with no TCGplayer quote anywhere: its today price counts on every date, so it moves neither the line nor the gap', async ({ page }) => {
-  // F: priced only by Liga Lorcana (R$ 6), absent from tcg_prices and from every snapshot
+test('a card in no history snapshot: its today price counts on every date, so it moves neither the line nor the gap', async ({ page }) => {
+  // F: priced by Liga Lorcana today (R$ 6), absent from every snapshot
   const F = 'LOR10-14';
   const prices = { ...PRICES, liga_prices: { ...PRICES.liga_prices, [F]: { n: 6, nl: 6, nh: 6 } }, prices: { ...PRICES.prices, [F]: { n: 6, nl: 6, nh: 6 } } };
   await setup(page, { prices, collection: { ...COLL, [F]: { n: 1, f: 0 } } });
@@ -81,8 +81,7 @@ test('a card with no TCGplayer quote anywhere: its today price counts on every d
   await expect(page.getByTestId('value-stats')).toContainText('+32,6%');   // 46 → 61
   const why = page.getByTestId('value-why');
   await expect(why.locator('p')).toContainText(/R\$\s10,00 acima/);   // the same gap: F is on both sides
-  await expect(why.locator('li').nth(0)).toHaveText('preços da Liga Lorcana em 2 das 7 cópias com preço (o gráfico usa só preços do TCGplayer);');
-  await expect(why.locator('li').nth(2)).toHaveText('3 cartas sem preço do TCGplayer em alguma data, contadas pelo preço de hoje nessas datas.');
+  await expect(why.locator('li').nth(1)).toHaveText('3 cartas sem preço da Liga Lorcana em alguma data, contadas pelo preço de hoje nessas datas.');
 });
 
 test('same source today and in the chart: no difference to explain; the last record is also the highest', async ({ page }) => {
