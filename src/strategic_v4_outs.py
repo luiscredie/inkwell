@@ -56,10 +56,11 @@ def evaluate_strength(snapshot, context):
     target_id = context.get("target_instance_id")
     if not isinstance(target_id, str) or not target_id:
         raise ValueError("Strength context requires target_instance_id")
-    target = next((card for card in snapshot["opponent"]["field"]
-                   if card.get("instanceId") == target_id and visible_character(card)), None)
-    if target is None:
-        raise ValueError("Strength target is not a visible opposing character at this frame")
+    targets = [(side, card) for side in ("myPlayer", "opponent") for card in snapshot[side]["field"]
+               if card.get("instanceId") == target_id and visible_character(card)]
+    if len(targets) != 1:
+        raise ValueError("Strength requires a unique visible target character at this frame")
+    target_side, target = targets[0]
 
     for key in ("play_legal", "target_legal", "paying_ink_legal"):
         if context.get(key) is not None and type(context[key]) is not bool:
@@ -108,6 +109,7 @@ def evaluate_strength(snapshot, context):
     return {
         "engine": engine,
         "status_as_banishment": status,
+        "target_side": target_side,
         "play_legal": context.get("play_legal"),
         "target_legal": context.get("target_legal"),
         "resources": {"ready_ink": ink, **routes},

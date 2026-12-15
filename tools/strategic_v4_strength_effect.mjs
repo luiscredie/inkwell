@@ -1,0 +1,93 @@
+// Resolve only the already-paid Strength effect from a public Duels target prompt.
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const engine = await import(pathToFileURL(resolve(process.argv[2])).href);
+const strength = engine.getCard("Strength of a Raging Fire");
+if (!strength?.effect || typeof engine.startEffect !== "function") throw Error("incompatible Sparring engine");
+
+function check(condition, message) {
+    if (!condition) throw Error(message);
+}
+
+// Only admit abilities whose scope is known at this horizon. Unknown continuous,
+// replacement or triggered effects may consult omitted zones or require a decision.
+function independent(ability) {
+    if (ability.type === "Keyword")
+        return ["Ward", "Resist", "Singer", "Challenger", "Bodyguard", "Evasive", "Rush", "Shift"].includes(ability.keyword.name);
+    if (ability.type === "Triggered")
+        return ["Play", "Quest", "Turn End", "Turn Start", "Challenge"].includes(ability.trigger.event);
+    if (ability.type === "Static" && ability.from?.length === 1 && ability.from[0] === "Hand")
+        return ability.rule?.type === "Conditional" && ability.rule.then?.type === "Modify Cost";
+    if (ability.type === "Static" && ability.rule?.type === "Together")
+        return ability.rule.rules.every(rule => rule.type === "Modify Cards" &&
+            ((rule.modifier.loseKeyword === "Rush") ||
+             (rule.modifier.restriction === "Can't Gain Keyword" && rule.modifier.keyword === "Rush")));
+    return false;
+}
+
+const norm = name => String(name ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+function model(row) {
+    const definition = engine.getCard(row.fullName);
+    check(definition && definition.type === "Character" && row.type === "character",
+        "unsupported board card: " + row.fullName);
+    check(definition.willpower === row.willpower && Number.isSafeInteger(row.damage) && row.damage >= 0 &&
+        typeof row.exerted === "boolean" && typeof row.justPlayed === "boolean" &&
+        Array.isArray(row.appliedEffects) && row.appliedEffects.length === 0 &&
+        Array.isArray(row.cardsUnder) && row.cardsUnder.length === 0, "unsupported card state: " + row.fullName);
+    const abilities = definition.abilities ?? [];
+    check(Array.isArray(row.abilities) && Array.isArray(row.specialAbilities), "missing printed abilities");
+    const actual = abilities.map(a => a.type === "Keyword" ? [norm(a.keyword.name), a.keyword.amount ?? null] : [norm(a.name), null]);
+    const printed = [...row.abilities.map(a => [norm(a.ability), a.value ?? null]),
+        ...row.specialAbilities.map(a => [norm(a.name), null])];
+    const ordered = rows => JSON.stringify(rows.map(JSON.stringify).sort());
+    check(ordered(printed) === ordered(actual) && (printed.length || row.rulesText === ""),
+        "catalog ability mismatch: " + row.fullName);
+    check(abilities.every(independent), "ability outside immediate-effect scope: " + row.fullName);
+}
+
+function simulate(input) {
+    check(!input.other_pending && [1, 2].includes(input.seat), "overlapping prompt or challenge");
+    const ids = [], position = {turn: {number: input.turn, player: input.seat}, players: {}};
+    for (const [side, seat] of [["myPlayer", input.seat], ["opponent", 3 - input.seat]]) {
+        const actor = input.players[side];
+        // Required schema fields are empty in this bounded projection. No turn is played or drawn.
+        position.players[seat] = {lore: actor.lore, turnsTaken: 0, deck: [], hand: [], discard: [], inkwell: [],
+            play: actor.play.map(card => {
+                model(card);
+                check(card.instanceId && !ids.includes(card.instanceId), "invalid instance identity");
+                ids.push(card.instanceId);
+                return {card: {fullName: card.fullName, i: ids.length}, damage: card.damage,
+                    exerted: card.exerted, drying: card.justPlayed};
+            })};
+    }
+    check(input.source && !ids.includes(input.source), "invalid song identity");
+    const source = {card: {fullName: strength.fullName, i: ids.length + 1}, player: input.seat, kind: "Action"};
+    const targets = [...input.legal].sort();
+    check(targets.length > 1 && new Set(targets).size === targets.length, "missing distinct alternatives");
+    return targets.map(target => {
+        const resolution = engine.startEffect(structuredClone(position), strength.effect, source);
+        const request = resolution.request;
+        check(request?.type === "Choose Cards" && request.player === input.seat && request.min === 1 && request.max === 1,
+            "unexpected engine prompt");
+        const options = request.cards.map(card => ids[card.i - 1]).sort();
+        check(JSON.stringify(options) === JSON.stringify(targets), "Duels and Sparring legal targets differ");
+        const card = request.cards.find(c => ids[c.i - 1] === target);
+        resolution.submit({type: "Decision", answer: {type: "Choose Cards", cards: [card]}});
+        check(resolution.result && !resolution.request, "effect requires an unmodelled continuation");
+        const board = {};
+        for (const [side, seat] of [["myPlayer", input.seat], ["opponent", 3 - input.seat]]) {
+            const player = resolution.result.players[seat];
+            board[side] = {lore: player.lore, play: player.play.map(p =>
+                [ids[p.card.i - 1], p.damage ?? 0, !!p.exerted]).sort((a,b) => a[0].localeCompare(b[0]))};
+        }
+        return {target, board};
+    });
+}
+
+const cases = JSON.parse(readFileSync(0, "utf8"));
+console.log(JSON.stringify(cases.map(input => {
+    try { return {branches: simulate(input)}; }
+    catch (error) { return {status: "inconclusive", reason: error.message}; }
+})));
