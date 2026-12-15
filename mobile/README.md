@@ -129,3 +129,17 @@ Dois bugs que só apareceram na execução nativa, ambos já corrigidos:
 | Push nativo | ❌ | FCM/APNs, secrets e mudanças no servidor (aprovação). |
 
 Os testes nativos rodaram em emulador e simulador, não em aparelho real. Auditoria de código de 14/12 (o que mudou no site e o impacto no app): `docs/mobile-auditoria-2026-12.md`. Auditoria de domínios e links: `docs/mobile-dominios.md`. Avaliação de PI para as lojas: `docs/mobile-pi-lojas.md`.
+
+## Recursos do celular (plugins, 15/12/2026)
+
+O app usa cinco plugins oficiais (versões 8.x, iguais ao Capacitor 8.6.2): `@capacitor-community/keep-awake`, `@capacitor/haptics`, `@capacitor/filesystem`, `@capacitor/share` e `@capacitor/preferences`. As páginas os chamam por `src/site/native.js`, que só roda dentro do app (no site, nada muda):
+
+| No site | No app |
+|---|---|
+| Wake Lock e, no iPhone, vídeo silencioso (contador) | KeepAwake; sem vídeo |
+| `<a download>` | arquivo no cache do app e folha de compartilhar (salvar em Arquivos, Drive, enviar) |
+| `navigator.share` | Share (links e arquivos) |
+| `navigator.vibrate` | Haptics (o iPhone também vibra) |
+| Sessão, partida do contador, rascunho e decks não salvos só no `localStorage` | cópia em Preferences; volta se o iOS limpar o WebView |
+
+Como o app abre o site publicado, essa parte só vale depois que `native.js` estiver na `main` e publicado.
