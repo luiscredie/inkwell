@@ -10,7 +10,7 @@ import re
 import subprocess
 import sys
 import tempfile
-from zipfile import ZipFile, ZIP_DEFLATED
+from zipfile import ZipFile, ZIP_DEFLATED, BadZipFile
 
 def atomic(path, data, mode=0o600):
     with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as stream:
@@ -24,28 +24,45 @@ def atomic(path, data, mode=0o600):
     finally:
         temp.unlink(missing_ok=True)
 
-def export(root, dest):
+class SourceUnavailable(Exception):
+    pass
+
+def private_destination(dest):
     dest.mkdir(parents=True, exist_ok=True, mode=0o700)
-    if dest.stat().st_mode & 0o077:
+    if dest.is_symlink() or dest.stat().st_mode & 0o077:
         raise ValueError("Output must be a private directory")
+def export(root, dest):
+    gamelogs, observer = root/"gamelogs", root/"observer"
+    if any(p.is_symlink() or not p.is_dir() for p in (root, gamelogs, observer)):
+        raise SourceUnavailable("diretório Observer/Duels ausente, inacessível ou inválido")
+    private_destination(dest)
     with (dest/"lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         ledger = dest/"hashes.json"
         prior = json.loads(ledger.read_bytes()) if ledger.exists() else {}
         with tempfile.NamedTemporaryFile(dir=dest, suffix=".tmp") as buffer:
             manifest = {}
+            available = 0
+            unmatched = 0
             with ZipFile(buffer,"w",ZIP_DEFLATED) as archive:
-                for log in sorted((root/"gamelogs").glob("*.logs.gz")):
+                for log in sorted(gamelogs.glob("*.logs.gz")):
                     uid = log.name[:-8]
-                    if not re.fullmatch(r"[0-9a-fA-F-]{36}",uid): continue
-                    report = root/"observer"/(uid+".json")
-                    if log.is_symlink() or report.is_symlink() or not report.is_file(): continue
+                    if not re.fullmatch(r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}",uid): continue
+                    report = observer/(uid+".json")
+                    if log.is_symlink() or report.is_symlink() or not log.is_file() or not report.is_file():
+                        unmatched += 1
+                        continue
+                    available += 1
                     pair = {p.relative_to(root).as_posix():p.read_bytes() for p in (log,report)}
                     digests = {k:hashlib.sha256(v).hexdigest() for k,v in pair.items()}
                     if digests == prior.get(uid): continue
                     manifest[uid] = digests
                     for name,data in pair.items(): archive.writestr(name,data)
-                if not manifest: return 0
+                if not available:
+                    raise SourceUnavailable("nenhum par completo Observer/Duels")
+                result = {"status": "updated" if manifest else "unchanged", "updated": len(manifest),
+                          "available": available, "unmatched": unmatched}
+                if not manifest: return result
                 meta = json.dumps(manifest,sort_keys=True).encode()
                 archive.writestr("manifest.json",meta)
             buffer.flush()
@@ -53,28 +70,73 @@ def export(root, dest):
             final = dest/(hashlib.sha256(meta).hexdigest()+".zip")
             if not final.exists(): os.link(buffer.name,final)
             atomic(ledger,json.dumps({**prior,**manifest}).encode())
-            return len(manifest)
+            return result
+
+def verify_archives(dest):
+    ledger = json.loads((dest/"hashes.json").read_bytes())
+    found = set()
+    archives = sorted(dest.glob("*.zip"))
+    for path in archives:
+        if path.is_symlink() or path.stat().st_mode & 0o077:
+            raise ValueError("Unsafe archive")
+        with ZipFile(path) as archive:
+            meta = archive.read("manifest.json")
+            if hashlib.sha256(meta).hexdigest() != path.stem:
+                raise ValueError("Manifest mismatch")
+            expected = ["manifest.json"]
+            for uid, files in json.loads(meta).items():
+                if set(files) != {f"gamelogs/{uid}.logs.gz", f"observer/{uid}.json"}:
+                    raise ValueError("Unexpected pair")
+                for name, digest in files.items():
+                    expected.append(name)
+                    if hashlib.sha256(archive.read(name)).hexdigest() != digest:
+                        raise ValueError("Content mismatch")
+                if ledger.get(uid) == files:
+                    found.add(uid)
+            if sorted(archive.namelist()) != sorted(expected):
+                raise ValueError("Unexpected archive entry")
+    if not archives or found != set(ledger):
+        raise ValueError("Incomplete archive coverage")
+    return {"verified_archives": len(archives), "verified_pairs": len(found)}
 
 def install(entry, dest):
     # The existing scheduled entry names the daily archive. Never create a second task.
     entry = entry.resolve(strict=True)
     data = entry.read_bytes()
-    marker = "# Inkwell private incremental export v1"
+    marker = "# Inkwell private incremental export v2"
+    old = "# Inkwell private incremental export v1"
     body = data.decode("utf-8")
     script = dest/"export_daily.py"
+    old_block = (old+"\nif __name__ == '__main__':\n    import atexit, subprocess, sys\n"
+                 +"    atexit.register(subprocess.run, [sys.executable, "+repr(str(script))+"])\n")
     block = (marker+"\nif __name__ == '__main__':\n    import atexit, subprocess, sys\n"
-             +"    atexit.register(subprocess.run, [sys.executable, "+repr(str(script))+"])\n")
-    if marker not in body and "BEGIN Inkwell Sparring daily" not in body:
-        raise ValueError("Existing Sparring daily hook not found in this entry")
-    if marker in body and block not in body: raise ValueError("Different existing export hook")
-    atomic(script,Path(__file__).read_bytes())
-    if block in body: return
-    pos=body.index("# BEGIN Inkwell Sparring daily")
-    updated=body[:pos]+block+body[pos:]
+             +"    def _inkwell_p0_export():\n"
+             +"        try:\n"
+             +"            result = subprocess.run([sys.executable, "+repr(str(script))+"], check=False)\n"
+             +"            if result.returncode:\n"
+             +"                print('[Inkwell P0 export] FAILED:', result.returncode, file=sys.stderr, flush=True)\n"
+             +"        except OSError:\n"
+             +"            print('[Inkwell P0 export] FAILED TO START', file=sys.stderr, flush=True)\n"
+             +"    atexit.register(_inkwell_p0_export)\n")
+    if body.count(marker) > 1 or body.count(old) > 1 or (marker in body and old in body):
+        raise ValueError("Different existing export hook")
+    if marker in body:
+        if block not in body: raise ValueError("Different existing export hook")
+        atomic(script,Path(__file__).read_bytes())
+        return
+    if old in body:
+        if old_block not in body: raise ValueError("Different existing export hook")
+        updated=body.replace(old_block,block,1)
+    else:
+        if "# BEGIN Inkwell Sparring daily" not in body:
+            raise ValueError("Existing Sparring daily hook not found in this entry")
+        pos=body.index("# BEGIN Inkwell Sparring daily")
+        updated=body[:pos]+block+body[pos:]
     ast.parse(updated)
     backup=dest/("entry-"+hashlib.sha256(data).hexdigest()+".bak")
     if not backup.exists(): atomic(backup,data)
     if entry.read_bytes()!=data: raise ValueError("Entry changed")
+    atomic(script,Path(__file__).read_bytes())
     atomic(entry,updated.encode(),entry.stat().st_mode & 0o777)
 
 if __name__=="__main__":
@@ -83,5 +145,21 @@ if __name__=="__main__":
     args=p.parse_args()
     base=Path.home()/".local/share/inkwell-ai-lab"
     dest=base/"p0-private-export"
-    print("Updated pairs:",export(base/"duels",dest))
-    if args.connect_existing: install(args.connect_existing,dest)
+    try:
+        private_destination(dest)
+        result = export(base/"duels",dest)
+        if args.connect_existing:
+            result.update(verify_archives(dest))
+            install(args.connect_existing,dest)
+    except (SourceUnavailable, OSError, ValueError, SyntaxError, BadZipFile, KeyError) as exc:
+        # Only curated messages or exception classes; never raw replay data.
+        reason = str(exc) if isinstance(exc, SourceUnavailable) else type(exc).__name__
+        try:
+            private_destination(dest)
+            atomic(dest/"last-status.json",json.dumps({"status":"failed","reason":reason}).encode())
+        except (ValueError,OSError):
+            pass
+        print("[Inkwell P0 export] FAILED:",reason,file=sys.stderr,flush=True)
+        raise SystemExit(1)
+    atomic(dest/"last-status.json",json.dumps(result,sort_keys=True).encode())
+    print("[Inkwell P0 export]",json.dumps(result,sort_keys=True),flush=True)

@@ -36,7 +36,7 @@ def projection(state):
             or (prompt.get("minSelect"), prompt.get("maxSelect")) != (1, 1)
             or not source.get("instanceId") or source["instanceId"] != prompt.get("sourceCardInstanceId")):
         return None
-    fields = ("instanceId", "fullName", "type", "damage", "exerted", "justPlayed", "willpower")
+    fields = ("id", "rulesText", "instanceId", "fullName", "type", "damage", "exerted", "justPlayed", "willpower")
 
     def public_card(card):
         abilities, special = card.get("abilities"), card.get("specialAbilities")

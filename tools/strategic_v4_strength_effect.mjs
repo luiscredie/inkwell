@@ -23,6 +23,7 @@ function independent(ability) {
     if (ability.type === "Static" && ability.rule?.type === "Conditional" &&
         ability.rule.then?.type === "Modify Cards" && ability.rule.then.modifier?.stat === "Lore")
         return true; // Printed quest lore does not change the already-paid damage effect.
+    if (ability.type === "Static" && ability.rule?.modifier?.loseAbility?.name === "STONE BY DAY") return true;
     if (ability.type === "Static" && ability.rule?.type === "Together")
         return ability.rule.rules.every(rule => rule.type === "Modify Cards" &&
             ((rule.modifier.loseKeyword === "Rush") ||
@@ -32,6 +33,19 @@ function independent(ability) {
 
 const norm = name => String(name ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
 function model(row) {
+    // Two exact Duels printings absent from this bundle. The projection is valid only
+    // after payment: no item is being played or activated during target resolution.
+    if (!engine.getCard(row.fullName) && row.unmodified && typeof row.exerted === "boolean") {
+        if (row.id === "14-174" && row.fullName === "Kit Cloudkicker - Unpredictable Courier" &&
+            row.type === "character" && row.rulesText === "" && row.willpower === 2 &&
+            row.abilities?.length === 0 && row.specialAbilities?.length === 0 &&
+            Number.isSafeInteger(row.damage) && row.damage >= 0 && typeof row.justPlayed === "boolean")
+            return {fullName: row.fullName, type: "Character", names: ["Kit Cloudkicker"], colors: ["Steel"],
+                strength: 2, willpower: 2, lore: 1, cost: 1, subtypes: ["Dreamborn", "Ally"], abilities: []};
+        if (row.id === "14-31" && row.fullName === "Ancestral Guitar" && row.type === "item" &&
+            row.rulesText === "MUSICAL LEGACY When you play this item, draw a card.\n\nFROM THE HEART [EXERT], 1 [INKCOST] — Chosen character gains Singer and counts as having +2 cost to sing songs this turn.")
+            return {fullName: row.fullName, type: "Item", names: ["Ancestral Guitar"], colors: ["Amber"], cost: 2, abilities: []};
+    }
     const definition = engine.getCard(row.fullName);
     check(definition && definition.type === "Character" && row.type === "character",
         "unsupported board card: " + row.fullName);
@@ -51,13 +65,15 @@ function model(row) {
 
 function simulate(input) {
     check(!input.other_pending && [1, 2].includes(input.seat), "overlapping prompt or challenge");
+    const supported = new Map();
     const ids = [], position = {turn: {number: input.turn, player: input.seat}, players: {}};
     for (const [side, seat] of [["myPlayer", input.seat], ["opponent", 3 - input.seat]]) {
         const actor = input.players[side];
         // Required schema fields are empty in this bounded projection. No turn is played or drawn.
         position.players[seat] = {lore: actor.lore, turnsTaken: 0, deck: [], hand: [], discard: [], inkwell: [],
             play: actor.play.map(card => {
-                model(card);
+                const scoped = model(card);
+                if (scoped) supported.set(card.fullName, scoped);
                 check(card.instanceId && !ids.includes(card.instanceId), "invalid instance identity");
                 ids.push(card.instanceId);
                 return {card: {fullName: card.fullName, i: ids.length}, damage: card.damage,
@@ -69,7 +85,7 @@ function simulate(input) {
     const targets = [...input.legal].sort();
     check(targets.length > 1 && new Set(targets).size === targets.length, "missing distinct alternatives");
     return targets.map(target => {
-        const resolution = engine.startEffect(structuredClone(position), strength.effect, source);
+        const resolution = engine.startEffect(structuredClone(position), strength.effect, source, {card: name => supported.get(name) ?? engine.getCard(name)});
         const request = resolution.request;
         check(request?.type === "Choose Cards" && request.player === input.seat && request.min === 1 && request.max === 1,
             "unexpected engine prompt");
