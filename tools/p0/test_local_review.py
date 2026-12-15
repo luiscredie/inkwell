@@ -7,6 +7,17 @@ import unittest
 
 
 class LocalReview(unittest.TestCase):
+    def test_candidate_requires_same_opponent_and_retained_actions(self):
+        from local_review import matchup_candidate
+        played = lambda card: {"type":"CARD_PLAYED","player":2,"data":{"cardName":card}}
+        events = [played("Lilo & Stitch - Fun-Loving Friends"),played("Akood et Emuti")]
+        self.assertEqual(matchup_candidate({"your_player":1},events),"Lilo/Stitch Songs")
+        events[1]["player"]=1
+        self.assertIsNone(matchup_candidate({"your_player":1},events))
+        events[1]["player"]=2
+        events[1]["undone"]=True
+        self.assertIsNone(matchup_candidate({"your_player":1},events))
+
     def test_entrypoint_and_mismatched_report(self):
         fixture = TestExporter()
         fixture.setUp()
