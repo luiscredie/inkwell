@@ -29,6 +29,14 @@ class StrengthProjectionTests(unittest.TestCase):
         self.state["pendingPrompts"][0]["validTargets"].clear()
         self.assertEqual(original, before)
 
+    def test_face_down_stack_does_not_reveal_its_identity(self):
+        card = self.state["myPlayer"]["field"][0]
+        card["cardsUnder"] = [{"facedown": True, "fullName": "private A"}]
+        before = projection(self.state)
+        card["cardsUnder"][0]["fullName"] = "private B"
+        self.assertEqual(before, projection(self.state))
+        self.assertFalse(before["players"]["myPlayer"]["play"][0]["unmodified"])
+
     def test_reject_wrong_seat_or_source_instance(self):
         self.state["viewingAs"] = 1
         self.assertIsNone(projection(self.state))

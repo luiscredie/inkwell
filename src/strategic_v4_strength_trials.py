@@ -1,6 +1,5 @@
 """Compare targets of an already-paid Duels Strength prompt with the Sparring effect resolver."""
 import argparse
-from copy import deepcopy
 import hashlib
 import json
 from pathlib import Path
@@ -37,13 +36,22 @@ def projection(state):
             or (prompt.get("minSelect"), prompt.get("maxSelect")) != (1, 1)
             or not source.get("instanceId") or source["instanceId"] != prompt.get("sourceCardInstanceId")):
         return None
-    fields = ("instanceId", "fullName", "type", "damage", "exerted", "justPlayed", "willpower",
-              "rulesText", "abilities", "specialAbilities", "appliedEffects", "cardsUnder")
+    fields = ("instanceId", "fullName", "type", "damage", "exerted", "justPlayed", "willpower")
+
+    def public_card(card):
+        abilities, special = card.get("abilities"), card.get("specialAbilities")
+        return {**{key: card.get(key) for key in fields},
+                "vanilla": card.get("rulesText") == "",
+                "abilities": ([[a.get("ability"), a.get("value")] for a in abilities]
+                              if isinstance(abilities, list) else None),
+                "specialAbilities": ([a.get("name") for a in special] if isinstance(special, list) else None),
+                "unmodified": card.get("appliedEffects") == [] and card.get("cardsUnder") == []}
+
     players = {}
     for side in ("myPlayer", "opponent"):
         player = state[side]
         players[side] = {"lore": player["lore"], "play": [
-            {k: deepcopy(card.get(k)) for k in fields} for zone in ("field", "items") for card in player[zone]]}
+            public_card(card) for zone in ("field", "items") for card in player[zone]]}
     return {"seat": seat, "turn": state["turnNumber"], "players": players,
             "legal": list(prompt["validTargets"]), "source": source["instanceId"],
             "other_pending": bool(state.get("opponentHasPendingPrompts") or state.get("activeChallenge"))}
@@ -61,7 +69,8 @@ def retained_cases(game):
     for frame, state, entries in replay_frames(game):
         if (before and frame["seq"] not in invalid and frame.get("player") == before["seat"]
                 and frame["actionType"] == "RESPOND_TO_PROMPT"):
-            choice = strength_choice(entries)
+            strength_entries = [entry for entry in entries if entry.get("player") == before["seat"]]
+            choice = strength_choice(strength_entries)
             ids = choice.get("selectedInstanceIds", []) if choice else []
             if len(ids) == 1 and ids[0] in before["legal"]:
                 yield {"game": game["gameId"], "frame": frame["seq"], "before": before,

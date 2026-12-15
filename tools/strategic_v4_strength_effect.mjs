@@ -34,15 +34,14 @@ function model(row) {
         "unsupported board card: " + row.fullName);
     check(definition.willpower === row.willpower && Number.isSafeInteger(row.damage) && row.damage >= 0 &&
         typeof row.exerted === "boolean" && typeof row.justPlayed === "boolean" &&
-        Array.isArray(row.appliedEffects) && row.appliedEffects.length === 0 &&
-        Array.isArray(row.cardsUnder) && row.cardsUnder.length === 0, "unsupported card state: " + row.fullName);
+        row.unmodified, "unsupported card state: " + row.fullName);
     const abilities = definition.abilities ?? [];
     check(Array.isArray(row.abilities) && Array.isArray(row.specialAbilities), "missing printed abilities");
     const actual = abilities.map(a => a.type === "Keyword" ? [norm(a.keyword.name), a.keyword.amount ?? null] : [norm(a.name), null]);
-    const printed = [...row.abilities.map(a => [norm(a.ability), a.value ?? null]),
-        ...row.specialAbilities.map(a => [norm(a.name), null])];
+    const printed = [...row.abilities.map(([name, value]) => [norm(name), value]),
+        ...row.specialAbilities.map(name => [norm(name), null])];
     const ordered = rows => JSON.stringify(rows.map(JSON.stringify).sort());
-    check(ordered(printed) === ordered(actual) && (printed.length || row.rulesText === ""),
+    check(ordered(printed) === ordered(actual) && (printed.length || row.vanilla),
         "catalog ability mismatch: " + row.fullName);
     check(abilities.every(independent), "ability outside immediate-effect scope: " + row.fullName);
 }
