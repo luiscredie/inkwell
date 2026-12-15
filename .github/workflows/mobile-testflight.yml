@@ -18,7 +18,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   testflight:
-    runs-on: macos-26
+    # macos-15 (with Xcode 26 selected below): macos-26 never got a runner (capacity), run 49675413678
+    runs-on: macos-15
     timeout-minutes: 60
     env:
       INKWELL_TARGET: release
@@ -48,6 +49,8 @@ jobs:
           package-manager-cache: false
       - name: Xcode 26 or newer (App Store requires the iOS 26 SDK)
         run: |
+          X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1)
+          [ -n "$X" ] && sudo xcode-select -s "$X"
           xcodebuild -version
           major=$(xcodebuild -version | awk 'NR==1{split($2,v,"."); print v[1]}')
           [ "$major" -ge 26 ] || { echo "::error::Xcode $major: a App Store exige Xcode 26+"; exit 1; }
