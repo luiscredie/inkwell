@@ -2686,10 +2686,26 @@ self.onmessage = async (e) => {
     ctx.translate(outW / 2, outH / 2); ctx.rotate((-rot * Math.PI) / 180);
     const side = rot % 180 ? [outH, outW] : [outW, outH]; ctx.drawImage(v, rect.x, rect.y, rect.w, rect.h, -side[0] / 2, -side[1] / 2, side[0], side[1]); return cv;
   }
+  // A slower phone (an LG V30 felt it, 14/12/2026): the 12 MP picture (4032×3024, for the iPhone's whole view) is
+  // heavy to copy several times a second. When a reading takes over 220 ms three times in a row, the camera goes to
+  // 1920×1440 (still 4:3, the same view) while reading one card; Escanear página asks for the full picture again.
+  const CAM_FULL = { width: { ideal: 4032 }, height: { ideal: 3024 }, aspectRatio: { ideal: 4 / 3 } };
+  const CAM_LIGHT = { width: { ideal: 1920 }, height: { ideal: 1440 }, aspectRatio: { ideal: 4 / 3 } };
+  function camSize(light) {
+    const track = scan.stream?.getVideoTracks?.()[0]; if (!track || !!scan.light === light) return;
+    scan.light = light; track.applyConstraints(light ? CAM_LIGHT : CAM_FULL).then(() => placeGuide()).catch(() => { scan.light = !light; });
+    if (light) { try { localStorage.setItem("inkwell-scan-light", "1"); } catch { /* private mode */ } }   // this phone: light from the start next time
+    window.INKWELL_TRACK?.(light ? "scan_camera_light" : "scan_camera_full");
+  }
+  function lightenIfSlow(ms) {
+    scan.slowN = ms > 220 ? (scan.slowN || 0) + 1 : 0;
+    if (scan.slowN >= 3 && !scan.light && scan.mode !== "page") camSize(true);
+  }
   async function tick() {
     const v = $("scanVideo");
     if (scan.busy || scan.askOpen || scan.review || scan.mode === "page" || scan.standEdit || !v || !v.videoWidth || !SCAN) return;
     scan.busy = true;
+    const tStart = performance.now();
     try {
       const g = guideRect(), r = videoRect(g), m = SG.M;
       const wide = { x: r.x - r.w * m, y: r.y - r.h * m, w: r.w * (1 + 2 * m), h: r.h * (1 + 2 * m) };
@@ -2705,6 +2721,7 @@ self.onmessage = async (e) => {
       scan.prev = grey;
       const steady = motion < 30;   // hand tremor moves the picture ~1-4% between readings (diff 8-25); panning to the next card 10%+ (45+)
       const res = identify(cv.getContext("2d").getImageData(0, 0, cv.width, cv.height));
+      lightenIfSlow(performance.now() - tStart + (window.INKWELL_SCAN_EXTRA_MS || 0));   // test hook: a slower phone
       if (scan.wait) {   // after adding, wait until the card leaves the frame
         if (!(res.confident && res.group.includes(scan.last?.id))) { scan.misses++; if (scan.misses >= 2) { scan.wait = false; scan.misses = 0; scanSay(Tx("Point the camera at one card inside the frame.")); } }
         else scan.misses = 0;
@@ -2743,6 +2760,7 @@ self.onmessage = async (e) => {
   function setScanMode(m) {
     if (scan.mode === m) return;
     scan.mode = m; scan.seen = null; scan.seenN = 0; scan.wait = false;
+    if (m === "page" && scan.light) camSize(false);   // a page needs the whole picture
     const sh = $("scan");
     sh.querySelectorAll("[data-smode]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.smode === m)));
     if (scan.standEdit && m !== "stand") standEditEnd(false);
@@ -3296,7 +3314,9 @@ self.onmessage = async (e) => {
       if (scan.added.length && !scan.review) { e.preventDefault(); showReview(); } };
     try { await loadScan(); } catch { scanSay(Tx("Couldn't load the card scanner."), true); return; }
     try {
-      scan.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 4032 }, height: { ideal: 3024 }, aspectRatio: { ideal: 4 / 3 } } });   // 4:3, the whole sensor, like the phone's photo mode
+      let lightNow = false; try { lightNow = localStorage.getItem("inkwell-scan-light") === "1" && scan.mode !== "page"; } catch { /* */ }
+      scan.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, ...(lightNow ? CAM_LIGHT : CAM_FULL) } });   // 4:3, the whole sensor, like the phone's photo mode
+      scan.light = lightNow; scan.slowN = 0;
     } catch { scanSay(Tx("The camera didn't open. Allow camera access for this site and try again."), true); return; }
     if (!sh.open) { scan.stream.getTracks().forEach((t) => t.stop()); return; }
     const v = $("scanVideo"); v.srcObject = scan.stream; v.addEventListener("loadedmetadata", placeGuide); v.addEventListener("resize", placeGuide); await v.play().catch(() => {}); placeGuide();
