@@ -1126,6 +1126,13 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","sets":[{"code":"D100"
   // the label next to one price: "Liga Lorcana · 18 de nov." / "TCGplayer"
   window.INKWELL_PRICE_ORIGIN_LABEL = (pr, id, foil = false) => { const o = window.INKWELL_PRICE_ORIGIN(pr, id, foil); if (!o) return "";
     const at = Date.parse(o.at || ""); return o.src + (at ? " · " + new Date(at).toLocaleDateString(pt ? "pt-BR" : "en", { day: "numeric", month: "short" }) : ""); };
+  // A card the Liga Lorcana doesn't price at all (Luis, 15/12/2026): its price is "N/A", with the TCGplayer price below,
+  // smaller, for reference only. It never enters a total (prices.json leaves it out of "prices"; it stays in tcg_prices).
+  window.INKWELL_PRICE_TCG_ONLY = (pr, id, foil = false) => { const t = pr?.tcg_prices?.[id]; if (!t || pr?.prices?.[id]) return null;
+    const v = foil ? t.fl ?? t.f ?? t.nl ?? t.n : t.nl ?? t.n ?? t.fl ?? t.f; return typeof v === "number" && v > 0 ? v : null; };
+  window.INKWELL_PRICE_NA_HTML = (pr, id, foil = false) => { const v = window.INKWELL_PRICE_TCG_ONLY(pr, id, foil); if (v == null) return "";
+    const brl = v.toLocaleString(pt ? "pt-BR" : "en", { style: "currency", currency: "BRL" });
+    return `<span class="price-na" data-testid="price-na" title="${T("A Liga Lorcana não tem preço desta carta; o TCGplayer é só referência", "Liga Lorcana has no price for this card; TCGplayer is a reference only")}">N/A<small>TCGplayer ${brl}</small></span>`; };
   window.INKWELL_PRICE_NOTE = (pr) => {
     const at = Date.parse(pr?.generated_at || ""), ok = !!(pr && pr.prices && Object.keys(pr.prices).length && at);
     if (!ok) return { ok: false, stale: false, text: T("Preços indisponíveis no momento. Deck e coleção funcionam normalmente; os valores voltam quando a fonte responder.", "Prices are unavailable right now. Decks and collection work as usual; values come back when the source answers.") };

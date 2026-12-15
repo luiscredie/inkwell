@@ -1067,3 +1067,30 @@ test('search: one letter filters nothing; the grid is drawn once after a pause i
   await page.locator('#q').fill('');                                    // clearing: right away
   await expect(page.locator('#grid > *')).toHaveCount(all, { timeout: 200 });
 });
+
+// 15/12/2026 (Luis): a card the Liga Lorcana doesn't price shows "N/A", with the TCGplayer price below in smaller type,
+// and counts in no total. Phone and computer widths, nothing overflowing.
+for (const w of [320, 390, 1280]) test(`no Liga price: "N/A" with the TCGplayer price below, out of the value (${w}px)`, async ({ page }) => {
+  await page.setViewportSize({ width: w, height: 900 });
+  await setup(page, { collection: { 'D23C-3': { n: 2, f: 1 }, 'LOR10-10': { n: 1, f: 0 } } });
+  const prices = { schema_version: 2, generated_at: new Date().toISOString(), usd_brl: 5.7, liga_date: new Date().toISOString().slice(0, 10),
+    liga_prices: { 'LOR10-10': { n: 2, nl: 2, nh: 2 } }, tcg_prices: { 'D23C-3': { n: 312.4, nl: 312.4, nh: 312.4, f: 455.9, fl: 455.9, fh: 455.9 } },
+    prices: { 'LOR10-10': { n: 2, nl: 2, nh: 2 } } };
+  await page.route('**/data/prices.json', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(prices) }));
+  await page.goto(BASE);
+  await page.locator('[data-card="D23C-3"]').click();
+  const unit = page.getByTestId('card-unit');
+  await expect(unit.getByTestId('price-na')).toHaveText(/^N\/ATCGplayer R\$\s312,40$/);
+  const pr = page.getByTestId('card-prices');
+  await expect(pr.getByTestId('price-na').first()).toHaveText(/^N\/ATCGplayer R\$\s312,40$/);
+  await expect(pr.getByTestId('price-na').nth(1)).toHaveText(/^N\/ATCGplayer R\$\s455,90$/);
+  await expect(page.getByTestId('card-value')).toHaveText('sem preço');   // not counted
+  // "N/A" on top, the TCGplayer line below it and smaller
+  const [na, sm] = await unit.getByTestId('price-na').evaluate((e) => { const s = e.querySelector('small'), r = e.getBoundingClientRect(), q = s.getBoundingClientRect();
+    return [{ top: r.top, fs: parseFloat(getComputedStyle(e).fontSize) }, { top: q.top, fs: parseFloat(getComputedStyle(s).fontSize) }]; });
+  expect(sm.top).toBeGreaterThan(na.top); expect(sm.fs).toBeLessThan(na.fs);
+  const over = await page.evaluate(() => { const W = document.documentElement.clientWidth; return [...document.querySelectorAll('#cardSheet *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.right > W + 1; }).map((e) => e.className || e.tagName).slice(0, 5); });
+  expect(over).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  await page.locator('#cardSheet').screenshot({ path: `/tmp/na-colecao-${w}.png` }).catch(() => {});
+});

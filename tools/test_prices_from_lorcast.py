@@ -114,10 +114,12 @@ class LigaAlwaysPreferred(unittest.TestCase):
                 out = self.run_main(lambda i: {i[0]: {"n": 30, "nl": 25, "nh": 40}}, lambda i: {i[0]: {"normal": old}})
             finally:
                 del self.liga_map
-        pa, pb, pc = (out["prices"][x] for x in self.ids)
+        pa = out["prices"][self.ids[0]]
         self.assertEqual((pa["nl"], pa["fl"]), (25, 7))         # daily Liga normal kept; Aug Liga foil before TCGplayer
-        self.assertEqual(pb["nl"], 10.0)                         # Aug Liga with a zero: TCGplayer
-        self.assertEqual(pc["nl"], 10.0)                         # another printing's price is never used
+        # 15/12/2026: a card with no Liga price at all is "N/A" (out of prices), TCGplayer kept apart as a reference
+        self.assertNotIn(self.ids[1], out["prices"])             # Aug Liga with a zero: no Liga price
+        self.assertNotIn(self.ids[2], out["prices"])             # another printing's price is never used
+        self.assertEqual(out["tcg_prices"][self.ids[2]]["nl"], 10.0)
         self.assertEqual(out["liga_archive_prices"], {a: {"fl": 7, "f": 8, "fh": 9}})
         self.assertEqual(out["liga_archive_at"], {a: {"foil": "2026-08-15T18:00:00Z"}})
         self.assertEqual(out["sources"]["ligalorcana_archive_finishes"], 1)
@@ -129,11 +131,13 @@ class LigaAlwaysPreferred(unittest.TestCase):
             lambda i: {i[0]: {"n": 30, "nl": 25, "nh": 40, "f": 0, "fl": 0, "fh": 0},
                        i[1]: {"n": 12, "nl": 11, "nh": 13}},
             lambda i: {i[0]: {"normal": old, "foil": old}, i[1]: {"normal": old}})
-        a, b, c = (out["prices"][x] for x in self.ids)
+        a, b = (out["prices"][x] for x in self.ids[:2])
+        c = out["tcg_prices"][self.ids[2]]                      # 15/12/2026: no Liga at all -> "N/A", TCGplayer only as a reference
+        self.assertNotIn(self.ids[2], out["prices"])
         # 14/12/2026: a card the Liga prices keeps no TCGplayer foil (the page values a foil at the Liga normal, "estimado")
         self.assertEqual((a["nl"], a.get("fl")), (25, None))   # Liga normal 2 months old kept; Liga foil zero -> no TCGplayer foil
         self.assertEqual((b["nl"], b.get("fl")), (11, None))   # no Liga foil -> no TCGplayer foil
-        self.assertEqual((c["nl"], c["fl"]), (10.0, 20.0))    # no Liga at all -> TCGplayer
+        self.assertEqual((c["nl"], c["fl"]), (10.0, 20.0))    # kept in tcg_prices
         self.assertEqual(out["sources"]["ligalorcana_active"], 0)
         self.assertEqual(out["sources"]["ligalorcana_used"], 2)
 
@@ -151,3 +155,12 @@ class LigaOnlyFoils(unittest.TestCase):
         self.assertEqual(combined["A1"], {"nl": 9.0, "n": 9.0, "nh": 9.0})
         self.assertEqual(combined["R1"]["fl"], 30.0)
         self.assertEqual(combined["T1"]["fl"], 2.0)
+
+
+class TcgOnlyCards(unittest.TestCase):
+    def test_card_with_no_liga_price_leaves_prices(self):
+        combined = {"L1": {"nl": 5.0, "n": 5.0}, "A1": {"nl": 9.0, "n": 9.0}, "T1": {"nl": 1.0, "n": 1.0}, "Z1": {"nl": 3.0, "n": 3.0}}
+        liga = {"L1": {"nl": 5.0, "n": 5.0, "nh": 5.0}, "Z1": {"nl": 0, "n": 0, "nh": 0}}   # Z1: a zero Liga price is no price
+        arch = {"A1": {"nl": 9.0, "n": 9.0, "nh": 9.0}}
+        self.assertEqual(P.drop_tcg_only(combined, liga, arch), 2)
+        self.assertEqual(sorted(combined), ["A1", "L1"])

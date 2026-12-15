@@ -189,6 +189,18 @@ def liga_only_foils(combined, liga, archive):
             dropped += 1
     return dropped
 
+
+def drop_tcg_only(combined, liga, archive):
+    """Luis, 15/12/2026: a card the Liga Lorcana doesn't price at all shows "N/A", with the TCGplayer price below as a
+    reference, and counts in no total. So it leaves "prices"; its TCGplayer price stays in tcg_prices for that line.
+    Returns how many cards left."""
+    keys = (("nl", "n", "nh"), ("fl", "f", "fh"))
+    out = [cid for cid in combined
+           if not any(liga_valid(x, ks) for x in (liga.get(cid), archive.get(cid)) if isinstance(x, dict) for ks in keys)]
+    for cid in out:
+        del combined[cid]
+    return len(out)
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--rate", required=True, help="BRL per USD, or 'auto' for today's rate")
@@ -270,6 +282,7 @@ def main() -> int:
                 arch_keep_at.setdefault(cid, {})[finish] = arch_at[cid][finish]
             arch_used += 1
     liga_foils = liga_only_foils(combined, liga, arch_keep)
+    tcg_only = drop_tcg_only(combined, liga, arch_keep)
     doc = {
         "schema_version": old.get("schema_version", 2),
         "generated_at": datetime.now(timezone.utc).isoformat(),
@@ -278,7 +291,7 @@ def main() -> int:
         "usd_brl": a.rate,
         "sources": {"tcgplayer": tcg, "ligalorcana_active": len(active_liga), "ligalorcana_used": len(liga_used),
                     "tcgplayer_fallback_finishes": fallback_count, "ligalorcana_archive_finishes": arch_used,
-                    "tcgplayer_foils_dropped": liga_foils},
+                    "tcgplayer_foils_dropped": liga_foils, "tcgplayer_only_cards": tcg_only},
         "liga_date": old.get("liga_date"),
         "liga_prices": dict(sorted(liga.items())),
         "ligalorcana_last_valid_at": ages,
