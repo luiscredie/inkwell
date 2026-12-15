@@ -296,6 +296,33 @@ test('scanner: each card in the list has its language; the one chosen stays for 
   await expect.poll(() => calls.filter((c) => /rpc\/(apply_collection_delta|collection_change)$/.test(c.path)).flatMap((c) => c.body.p_delta)).toEqual([{ card_id: 'LOR14-1', qty: 1, foil: false, lang: 'ja' }]);
 });
 
+test('scanner: a camera that stays black (LG V30 at 4032×3024) goes down to a size that shows, remembered', async ({ page }) => {
+  await setup(page, { prefs: { card_lang_prompt: 'done' } });
+  await page.addInitScript(() => {
+    window.__asks = [];
+    navigator.mediaDevices.getUserMedia = async (c) => {
+      const w = c.video.width?.ideal ?? 0; window.__asks.push(w);
+      const cv = document.createElement('canvas'); cv.width = 640; cv.height = 480; const x = cv.getContext('2d');
+      setInterval(() => { x.fillStyle = w > 1280 ? '#000' : '#4a3426'; x.fillRect(0, 0, cv.width, cv.height); }, 60);   // black above 1280
+      return cv.captureStream(15);
+    };
+  });
+  await page.goto(BASE);
+  await page.getByRole('button', { name: 'Escanear' }).click();
+  await expect.poll(() => page.evaluate(() => window.__asks), { timeout: 15000 }).toEqual([4032, 1920, 1280]);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('inkwell-scan-cam'))).toBe('2');
+  await expect(page.locator('#scanVideo')).toBeVisible();
+  // a page doesn't ask for the size that went black
+  await page.locator('[data-smode="page"]').click();
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => window.__asks)).toEqual([4032, 1920, 1280]);
+  await page.keyboard.press('Escape');
+  await page.reload();
+  await page.evaluate(() => { window.__asks = []; });
+  await page.getByRole('button', { name: 'Escanear' }).click();
+  await expect.poll(() => page.evaluate(() => window.__asks)).toEqual([1280]);
+});
+
 test('scanner on a slow phone: the camera goes to 1920×1440 after three slow readings, remembered; a page asks for the full picture', async ({ page }) => {
   await setup(page, { prefs: { card_lang_prompt: 'done' } });
   await page.addInitScript(() => {

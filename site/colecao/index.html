@@ -2691,9 +2691,28 @@ self.onmessage = async (e) => {
   // 1920×1440 (still 4:3, the same view) while reading one card; Escanear página asks for the full picture again.
   const CAM_FULL = { width: { ideal: 4032 }, height: { ideal: 3024 }, aspectRatio: { ideal: 4 / 3 } };
   const CAM_LIGHT = { width: { ideal: 1920 }, height: { ideal: 1440 }, aspectRatio: { ideal: 4 / 3 } };
+  // Some Android phones (an LG V30, 14/12/2026) open the camera at 4032×3024 and show only black, in the site and in
+  // the app. So the camera goes down this ladder until a picture shows, and the phone remembers the step that worked.
+  const CAM_LEVELS = [CAM_FULL, CAM_LIGHT, { width: { ideal: 1280 }, height: { ideal: 960 }, aspectRatio: { ideal: 4 / 3 } }, {}];
+  const camLevelGet = () => { try { const n = +localStorage.getItem("inkwell-scan-cam"); return n > 0 && n < CAM_LEVELS.length ? n : 0; } catch { return 0; } };
+  function camLevelSet(n) { try { if (n > 0) localStorage.setItem("inkwell-scan-cam", String(n)); else localStorage.removeItem("inkwell-scan-cam"); } catch { /* private mode */ } }
+  function videoBlack(v) {   // no size yet, or a frame with nothing brighter than near-black (a real camera, even covered, has noise)
+    if (!v.videoWidth) return true;
+    try {
+      const c = document.createElement("canvas"); c.width = 16; c.height = 12; const x = c.getContext("2d", { willReadFrequently: true });
+      x.drawImage(v, 0, 0, 16, 12); const d = x.getImageData(0, 0, 16, 12).data; let max = 0;
+      for (let i = 0; i < d.length; i += 4) max = Math.max(max, d[i], d[i + 1], d[i + 2]);
+      return max < 8;
+    } catch { return false; }
+  }
+  async function waitPicture(v, ms = 2500) {   // true when the video shows something within ms
+    for (let t = 0; t < ms; t += 250) { if (!videoBlack(v)) return true; await new Promise((ok) => setTimeout(ok, 250)); }
+    return !videoBlack(v);
+  }
   function camSize(light) {
     const track = scan.stream?.getVideoTracks?.()[0]; if (!track || !!scan.light === light) return;
-    scan.light = light; track.applyConstraints(light ? CAM_LIGHT : CAM_FULL).then(() => placeGuide()).catch(() => { scan.light = !light; });
+    if (light && scan.camLevel > 0) return;   // already on a lighter step of the ladder
+    scan.light = light; track.applyConstraints(light ? CAM_LIGHT : CAM_LEVELS[scan.camLevel || 0]).then(() => placeGuide()).catch(() => { scan.light = !light; });
     if (light) { try { localStorage.setItem("inkwell-scan-light", "1"); } catch { /* private mode */ } }   // this phone: light from the start next time
     window.INKWELL_TRACK?.(light ? "scan_camera_light" : "scan_camera_full");
   }
@@ -3313,13 +3332,26 @@ self.onmessage = async (e) => {
       if (scan.pg) { e.preventDefault(); closePage(); return; }
       if (scan.added.length && !scan.review) { e.preventDefault(); showReview(); } };
     try { await loadScan(); } catch { scanSay(Tx("Couldn't load the card scanner."), true); return; }
-    try {
-      let lightNow = false; try { lightNow = localStorage.getItem("inkwell-scan-light") === "1" && scan.mode !== "page"; } catch { /* */ }
-      scan.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, ...(lightNow ? CAM_LIGHT : CAM_FULL) } });   // 4:3, the whole sensor, like the phone's photo mode
-      scan.light = lightNow; scan.slowN = 0;
-    } catch { scanSay(Tx("The camera didn't open. Allow camera access for this site and try again."), true); return; }
-    if (!sh.open) { scan.stream.getTracks().forEach((t) => t.stop()); return; }
-    const v = $("scanVideo"); v.srcObject = scan.stream; v.addEventListener("loadedmetadata", placeGuide); v.addEventListener("resize", placeGuide); await v.play().catch(() => {}); placeGuide();
+    const v = $("scanVideo"); v.addEventListener("loadedmetadata", placeGuide); v.addEventListener("resize", placeGuide);
+    let level = camLevelGet(), lightNow = false;
+    try { lightNow = level === 0 && localStorage.getItem("inkwell-scan-light") === "1" && scan.mode !== "page"; } catch { /* */ }
+    for (;;) {   // 4:3, the whole sensor, like the phone's photo mode; down the ladder while the picture stays black
+      try {
+        scan.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, ...(lightNow ? CAM_LIGHT : CAM_LEVELS[level]) } });
+      } catch (err) {
+        if (err?.name === "NotAllowedError" || err?.name === "SecurityError" || level >= CAM_LEVELS.length - 1) { scanSay(Tx("The camera didn't open. Allow camera access for this site and try again."), true); return; }
+        level++; lightNow = false; continue;   // a size the camera refuses (OverconstrainedError, NotReadableError): the next step
+      }
+      if (!sh.open) { scan.stream.getTracks().forEach((t) => t.stop()); return; }
+      v.srcObject = scan.stream; await v.play().catch(() => {}); placeGuide();
+      if (await waitPicture(v) || level >= CAM_LEVELS.length - 1) break;
+      if (!sh.open) { scan.stream.getTracks().forEach((t) => t.stop()); return; }
+      scanSay(P("A câmera ficou preta; tentando uma resolução menor…", "The camera stayed black; trying a lower resolution…"));
+      window.INKWELL_TRACK?.("scan_camera_black");
+      scan.stream.getTracks().forEach((t) => t.stop()); v.srcObject = null;
+      level++; lightNow = false;
+    }
+    scan.camLevel = level; camLevelSet(level); scan.light = lightNow || level > 0; scan.slowN = 0;
     const track = scan.stream.getVideoTracks()[0], caps = track?.getCapabilities?.() || {};
     if ((caps.focusMode || []).includes("continuous")) track.applyConstraints({ advanced: [{ focusMode: "continuous" }] }).catch(() => {});   // Android Chrome; iPhone focuses on its own
     if (caps.torch) { const b = $("scanTorch"); b.hidden = false; b.onclick = () => { scan.torch = !scan.torch; b.setAttribute("aria-pressed", String(scan.torch)); track.applyConstraints({ advanced: [{ torch: scan.torch }] }).catch(() => {}); }; }
