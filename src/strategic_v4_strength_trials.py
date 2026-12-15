@@ -73,9 +73,29 @@ def retained_cases(game):
             choice = strength_choice(strength_entries)
             ids = choice.get("selectedInstanceIds", []) if choice else []
             if len(ids) == 1 and ids[0] in before["legal"]:
+                locations = [zone for side in ("myPlayer", "opponent") for zone in ("field", "discard")
+                             for card in state[side][zone] if card.get("instanceId") == ids[0]]
                 yield {"game": game["gameId"], "frame": frame["seq"], "before": before,
-                       "selected": ids[0], "after": board_signature(state)}
+                       "selected": ids[0], "after": board_signature(state),
+                       "target_zone": locations[0] if len(locations) == 1 else None}
         before = projection(state)
+
+
+def tactical_options(case, trial):
+    """A conditional removal objective, gated on agreement with the action actually played."""
+    observed = next(branch for branch in trial["branches"] if branch["target"] == case["selected"])
+    board_match = observed["board"] == case["after"]
+    zone_match = observed["target_zone"] == case["target_zone"]
+    result = {"observed_board_matched": board_match, "observed_target_zone_matched": zone_match,
+              "status": "replay_mismatch", "immediate_removal_options": []}
+    if not board_match or not zone_match:
+        return result
+    enemy = {card["instanceId"]: card["fullName"] for card in case["before"]["players"]["opponent"]["play"]}
+    result["status"] = "paired_public_board"
+    result["immediate_removal_options"] = [
+        {"target": b["target"], "card": enemy[b["target"]], "chosen_in_replay": b["target"] == case["selected"]}
+        for b in trial["branches"] if b["target"] in enemy and b["target_zone"] == "discard"]
+    return result
 
 
 def compare(paths, engine, runner):
@@ -99,9 +119,7 @@ def compare(paths, engine, runner):
                "position_sha256": fingerprint(case["before"]), "selected": case["selected"],
                "ranking": "inconclusive", **trial}
         if "branches" in trial:
-            observed = next(branch for branch in trial["branches"] if branch["target"] == case["selected"])
-            row["observed_board_matched"] = observed["board"] == case["after"]
-            row["status"] = "paired_public_board" if row["observed_board_matched"] else "replay_mismatch"
+            row.update(tactical_options(case, trial))
         reviews.append(row)
     return {"schema": 1, "horizon": "immediate public board after resolving the paid Strength effect",
             "engine_sha256": hashlib.sha256(engine.read_bytes()).hexdigest(), "games": len(seen),

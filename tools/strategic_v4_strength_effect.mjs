@@ -81,7 +81,13 @@ function simulate(input) {
             board[side] = {lore: player.lore, play: player.play.map(p =>
                 [ids[p.card.i - 1], p.damage ?? 0, !!p.exerted]).sort((a,b) => a[0].localeCompare(b[0]))};
         }
-        return {target, board};
+        const owner = Object.values(position.players).find(player => player.play.some(p => p.card.i === card.i));
+        const ownerSeat = position.players[input.seat] === owner ? input.seat : 3 - input.seat;
+        const targetPlayer = resolution.result.players[ownerSeat];
+        const onBoard = targetPlayer.play.some(p => p.card.i === card.i);
+        const inDiscard = targetPlayer.discard.some(p => p.i === card.i);
+        check(onBoard !== inDiscard, "unresolved target destination");
+        return {target, board, target_zone: onBoard ? "field" : "discard"};
     });
 }
 

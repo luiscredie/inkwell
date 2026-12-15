@@ -1,7 +1,7 @@
 from copy import deepcopy
 import unittest
 
-from strategic_v4_strength_trials import projection
+from strategic_v4_strength_trials import projection, tactical_options
 
 
 class StrengthProjectionTests(unittest.TestCase):
@@ -43,3 +43,14 @@ class StrengthProjectionTests(unittest.TestCase):
         self.state["viewingAs"] = 2
         self.state["pendingPrompts"][0]["sourceCardInstanceId"] = "different"
         self.assertIsNone(projection(self.state))
+
+    def test_removal_advice_requires_observed_zone_and_excludes_friendly_targets(self):
+        case = {"selected": "v", "after": {}, "target_zone": "field",
+                "before": {"players": {"opponent": {"play": [{"instanceId": "e", "fullName": "Enemy"}]}}}}
+        trial = {"branches": [{"target": "v", "board": {}, "target_zone": "field"},
+                              {"target": "f", "board": {}, "target_zone": "discard"},
+                              {"target": "e", "board": {}, "target_zone": "discard"}]}
+        self.assertEqual([x["card"] for x in tactical_options(case, trial)["immediate_removal_options"]], ["Enemy"])
+        case["target_zone"] = "discard"
+        result = tactical_options(case, trial)
+        self.assertEqual((result["status"], result["immediate_removal_options"]), ("replay_mismatch", []))
