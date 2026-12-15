@@ -515,7 +515,7 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","sets":[{"code":"D100"
     const found = addQ.trim().length >= 2 ? CARDS.filter((c) => words.every((w) => c.k.includes(w))).slice(0, 20) : [];
     const row = (r) => { const [a, b] = split(r.c.name), hit = r.t != null && r.low != null && r.low <= r.t;
       return `<div class="list-row" data-wish="${esc(r.id)}">${thumb(r.c, "xs")}<span class="t"><span>${esc(a)}${b ? ` · ${esc(b)}` : ""}</span><span class="meta">${esc([setName(r.c.set), "nº " + r.c.num, owned(r.id) ? Tx("you have {n}", { n: owned(r.id) }) : ""].filter(Boolean).join(" · "))}</span>${hit ? `<span class="tag match" style="margin-top:4px;width:max-content">${Tx("buy now")}</span>` : ""}</span>
-        <span class="trail" style="gap:4px"><span class="pair"><span class="money">${r.now != null ? esc(money(r.now)) : Tx("no price")}</span>${r.br != null ? `<a class="small br" data-testid="wish-br" href="${esc(brUrl(r.id))}" target="_blank" rel="noopener" title="${esc(Tx("Lowest listing on MYP Cards"))}">MYP ${esc(money(r.br))}</a>` : ""}</span>
+        <span class="trail" style="gap:4px"><span class="pair"><span class="money">${r.now != null ? esc(money(r.now)) : window.INKWELL_PRICE_NA_HTML?.(PRJ, r.id) || Tx("no price")}</span>${r.br != null ? `<a class="small br" data-testid="wish-br" href="${esc(brUrl(r.id))}" target="_blank" rel="noopener" title="${esc(Tx("Lowest listing on MYP Cards"))}">MYP ${esc(money(r.br))}</a>` : ""}</span>
           <span class="target"><input inputmode="decimal" class="input" data-target="${esc(r.id)}" value="${r.t != null ? esc(r.t.toLocaleString(LOC, { minimumFractionDigits: 2 })) : ""}" placeholder="${Tx("Target")} R$" aria-label="${esc(Tx("Target price for {c}", { c: a }))}"></span>${starBtn(r.id)}</span></div>`; };
     return `<div class="stats-row three" data-testid="wish-stats"><div class="stat"><b>${rows.length}</b><span>${esc(Tx("{n} cards", { n: "" }).trim() || Tx("Cards"))}</span></div>
         <div class="stat"><b class="${hits ? "win" : ""}">${hits}</b><span>${esc(Tx("{n} at or below your target", { n: "" }).trim())}</span></div><div class="stat"><b class="money">${moneySplit(total)}</b><span>${Tx("Total now")}</span></div></div>
@@ -701,6 +701,13 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","sets":[{"code":"D100"
   // the label next to one price: "Liga Lorcana · 18 de nov." / "TCGplayer"
   window.INKWELL_PRICE_ORIGIN_LABEL = (pr, id, foil = false) => { const o = window.INKWELL_PRICE_ORIGIN(pr, id, foil); if (!o) return "";
     const at = Date.parse(o.at || ""); return o.src + (at ? " · " + new Date(at).toLocaleDateString(pt ? "pt-BR" : "en", { day: "numeric", month: "short" }) : ""); };
+  // A card the Liga Lorcana doesn't price at all (Luis, 15/12/2026): its price is "N/A", with the TCGplayer price below,
+  // smaller, for reference only. It never enters a total (prices.json leaves it out of "prices"; it stays in tcg_prices).
+  window.INKWELL_PRICE_TCG_ONLY = (pr, id, foil = false) => { const t = pr?.tcg_prices?.[id]; if (!t || pr?.prices?.[id]) return null;
+    const v = foil ? t.fl ?? t.f ?? t.nl ?? t.n : t.nl ?? t.n ?? t.fl ?? t.f; return typeof v === "number" && v > 0 ? v : null; };
+  window.INKWELL_PRICE_NA_HTML = (pr, id, foil = false) => { const v = window.INKWELL_PRICE_TCG_ONLY(pr, id, foil); if (v == null) return "";
+    const brl = v.toLocaleString(pt ? "pt-BR" : "en", { style: "currency", currency: "BRL" });
+    return `<span class="price-na" data-testid="price-na" title="${T("A Liga Lorcana não tem preço desta carta; o TCGplayer é só referência", "Liga Lorcana has no price for this card; TCGplayer is a reference only")}">N/A<small>TCGplayer ${brl}</small></span>`; };
   window.INKWELL_PRICE_NOTE = (pr) => {
     const at = Date.parse(pr?.generated_at || ""), ok = !!(pr && pr.prices && Object.keys(pr.prices).length && at);
     if (!ok) return { ok: false, stale: false, text: T("Preços indisponíveis no momento. Deck e coleção funcionam normalmente; os valores voltam quando a fonte responder.", "Prices are unavailable right now. Decks and collection work as usual; values come back when the source answers.") };

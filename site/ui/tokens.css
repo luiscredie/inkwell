@@ -206,6 +206,11 @@ img, svg { display: block; max-width: 100%; }
 .money.value { color: var(--money); font-weight: 700; }
 .good, .win { color: var(--win); } .bad, .loss { color: var(--loss); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* "N/A" (no Liga Lorcana price) with the TCGplayer price below, smaller; takes the alignment of where it sits */
+.price-na { display: inline-grid; line-height: 1.05; vertical-align: baseline; }
+.price-pair + .price-pair { margin-top: 4px; }
+.price-na small { font-size: max(0.68em, 11px); font-weight: 500; letter-spacing: 0; color: var(--muted, inherit); white-space: nowrap; opacity: 0.85; }
+.hero-num .price-na small { font-size: 12px; margin-top: 4px; }
 .hero-num { font-size: var(--fs-hero); font-weight: 800; line-height: 1; letter-spacing: -0.03em; font-stretch: var(--stretch-num); font-variant-numeric: tabular-nums; }
 .display { font-size: var(--fs-display); font-weight: 800; line-height: 1.1; letter-spacing: -0.025em; font-stretch: var(--stretch-num); font-variant-numeric: tabular-nums; }
 .dot-sep::before { content: "·"; margin: 0 6px; color: var(--text-3); }
