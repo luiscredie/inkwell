@@ -36,10 +36,19 @@ def export(root, dest):
     if any(p.is_symlink() or not p.is_dir() for p in (root, gamelogs, observer)):
         raise SourceUnavailable("diretório Observer/Duels ausente, inacessível ou inválido")
     private_destination(dest)
+    for internal in ("lock", "hashes.json"):
+        if (dest/internal).is_symlink():
+            raise ValueError("Unsafe export metadata")
     with (dest/"lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         ledger = dest/"hashes.json"
         prior = json.loads(ledger.read_bytes()) if ledger.exists() else {}
+        covered = set()
+        for path in dest.glob("*.zip"):
+            manifest = read_manifest(path)
+            covered.update(uid for uid, files in manifest.items() if prior.get(uid) == files)
+        missing = set(prior) - covered
+        prior = {uid: files for uid, files in prior.items() if uid in covered}
         with tempfile.NamedTemporaryFile(dir=dest, suffix=".tmp") as buffer:
             manifest = {}
             available = 0
@@ -56,8 +65,11 @@ def export(root, dest):
                     pair = {p.relative_to(root).as_posix():p.read_bytes() for p in (log,report)}
                     digests = {k:hashlib.sha256(v).hexdigest() for k,v in pair.items()}
                     if digests == prior.get(uid): continue
+                    missing.discard(uid)
                     manifest[uid] = digests
                     for name,data in pair.items(): archive.writestr(name,data)
+                if missing:
+                    raise SourceUnavailable("arquivo e original indisponíveis para recuperação")
                 if not available:
                     raise SourceUnavailable("nenhum par completo Observer/Duels")
                 result = {"status": "updated" if manifest else "unchanged", "updated": len(manifest),
@@ -72,29 +84,38 @@ def export(root, dest):
             atomic(ledger,json.dumps({**prior,**manifest}).encode())
             return result
 
+def read_manifest(path):
+    if path.is_symlink() or path.stat().st_mode & 0o077:
+        raise ValueError("Unsafe archive")
+    with ZipFile(path) as archive:
+        meta = archive.read("manifest.json")
+        if hashlib.sha256(meta).hexdigest() != path.stem:
+            raise ValueError("Manifest mismatch")
+        manifest = json.loads(meta)
+        expected = ["manifest.json"]
+        for uid, files in manifest.items():
+            if set(files) != {f"gamelogs/{uid}.logs.gz", f"observer/{uid}.json"}:
+                raise ValueError("Unexpected pair")
+            for name, digest in files.items():
+                expected.append(name)
+                with archive.open(name) as stream:
+                    h = hashlib.sha256()
+                    for chunk in iter(lambda: stream.read(1024*1024), b""):
+                        h.update(chunk)
+                if h.hexdigest() != digest:
+                    raise ValueError("Content mismatch")
+        if sorted(archive.namelist()) != sorted(expected):
+            raise ValueError("Unexpected archive entry")
+    return manifest
+
 def verify_archives(dest):
     ledger = json.loads((dest/"hashes.json").read_bytes())
     found = set()
     archives = sorted(dest.glob("*.zip"))
     for path in archives:
-        if path.is_symlink() or path.stat().st_mode & 0o077:
-            raise ValueError("Unsafe archive")
-        with ZipFile(path) as archive:
-            meta = archive.read("manifest.json")
-            if hashlib.sha256(meta).hexdigest() != path.stem:
-                raise ValueError("Manifest mismatch")
-            expected = ["manifest.json"]
-            for uid, files in json.loads(meta).items():
-                if set(files) != {f"gamelogs/{uid}.logs.gz", f"observer/{uid}.json"}:
-                    raise ValueError("Unexpected pair")
-                for name, digest in files.items():
-                    expected.append(name)
-                    if hashlib.sha256(archive.read(name)).hexdigest() != digest:
-                        raise ValueError("Content mismatch")
-                if ledger.get(uid) == files:
-                    found.add(uid)
-            if sorted(archive.namelist()) != sorted(expected):
-                raise ValueError("Unexpected archive entry")
+        for uid, files in read_manifest(path).items():
+            if ledger.get(uid) == files:
+                found.add(uid)
     if not archives or found != set(ledger):
         raise ValueError("Incomplete archive coverage")
     return {"verified_archives": len(archives), "verified_pairs": len(found)}

@@ -87,6 +87,20 @@ class TestExporter(unittest.TestCase):
     self.assertEqual(self.cli('--connect-existing',self.entry).returncode,0)
     self.assertEqual(self.entry.read_bytes(),installed)
     self.assertIn(before,[p.read_bytes() for p in self.dest.glob('entry-*.bak')])
+ def test_missing_archive_recovers_from_original(self):
+    self.pair()
+    self.assertEqual(self.cli().returncode,0)
+    archive,=self.dest.glob("*.zip")
+    archive.unlink()
+    self.assertEqual(self.cli("--connect-existing",self.entry).returncode,0)
+    self.assertTrue(archive.is_file())
+    self.assertEqual(self.status()["verified_pairs"],1)
+ def test_private_metadata_symlink_is_refused(self):
+    self.pair()
+    self.dest.mkdir(parents=True,mode=0o700)
+    (self.dest/"lock").symlink_to(self.entry)
+    self.assertEqual(self.cli().returncode,1)
+    self.assertEqual(self.entry.read_bytes(),self.original)
  def test_corrupt_archive_fails_validation(self):
     self.pair()
     self.assertEqual(self.cli().returncode,0)

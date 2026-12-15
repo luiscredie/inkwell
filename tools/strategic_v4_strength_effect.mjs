@@ -43,6 +43,7 @@ function model(row) {
             return {fullName: row.fullName, type: "Character", names: ["Kit Cloudkicker"], colors: ["Steel"],
                 strength: 2, willpower: 2, lore: 1, cost: 1, subtypes: ["Dreamborn", "Ally"], abilities: []};
         if (row.id === "14-31" && row.fullName === "Ancestral Guitar" && row.type === "item" &&
+            row.abilities?.length === 0 && JSON.stringify(row.specialAbilities) === JSON.stringify(["MUSICAL LEGACY", "FROM THE HEART"]) &&
             row.rulesText === "MUSICAL LEGACY When you play this item, draw a card.\n\nFROM THE HEART [EXERT], 1 [INKCOST] — Chosen character gains Singer and counts as having +2 cost to sing songs this turn.")
             return {fullName: row.fullName, type: "Item", names: ["Ancestral Guitar"], colors: ["Amber"], cost: 2, abilities: []};
     }

@@ -97,7 +97,9 @@ jobs:
       - name: Strategic Coach V4 replay, outs and Observer tests
         run: python -m unittest discover -s src -p 'test_strategic_v4_*.py' -v
       - name: Private export regression
-        run: python tools/p0/test_exporter.py
+        run: |
+          python tools/p0/test_exporter.py
+          python tools/p0/test_local_review.py
       - name: Release validator fixtures
         run: python -m unittest tools/test_validate_release.py
       - name: Card-art validator fixtures

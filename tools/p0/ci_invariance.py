@@ -22,13 +22,15 @@ with tempfile.TemporaryDirectory() as temp:
             const variant=Number(process.env.CASE_WORLD);
             if(variant>=0) {
                 state=structuredClone(state);
-                const p=state.players[state.turn.player===1?2:1];
-                const zone=variant%2===0?p.hand:p.deck;
-                const first=zone[0];
-                const options=p.deck.map((card,i)=>({card,i})).filter(x=>x.card.fullName!==first.fullName);
+                const p=state.players[variant>=16?state.turn.player:(state.turn.player===1?2:1)];
+                const zone=variant<16&&variant%2===0?p.hand:p.deck;
+                // Preserve the mandatory draw before the action window.
+                const slot=variant>=16?1:0;
+                const first=zone[slot];
+                const options=p.deck.map((card,i)=>({card,i})).filter(x=>x.card.fullName!==first.fullName && (variant<16 || (x.i>1 && x.i<p.deck.length-1)));
                 if(!options.length) throw Error('no distinct hidden replacement');
                 const pick=options[Math.floor(variant/2)%options.length].i;
-                [zone[0],p.deck[pick]]=[p.deck[pick],zone[0]];
+                [zone[slot],p.deck[pick]]=[p.deck[pick],zone[slot]];
             }
         }
 """+old))
@@ -53,7 +55,7 @@ with tempfile.TemporaryDirectory() as temp:
         data=json.loads(output.read_text());assert isinstance(data,list)
         return args,data
     with concurrent.futures.ThreadPoolExecutor(3) as pool:
-        results=dict(pool.map(case,((s,t,w) for s in (1,2,3) for t in (3,4) for w in range(-1,16))))
+        results=dict(pool.map(case,((s,t,w) for s in (1,2,3) for t in (3,4) for w in range(-1,24))))
     failures=[k for k,v in results.items() if v!=results[k[0],k[1],-1]]
-    print(f"96 hidden variants, {len(failures)} violations",flush=True)
+    print(f"144 hidden variants, {len(failures)} violations",flush=True)
     if failures:raise SystemExit(str(failures))
