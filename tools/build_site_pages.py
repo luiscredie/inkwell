@@ -10,6 +10,7 @@ Each page template (src/site/<dir>/<dir>.template.html) holds the page's markup,
 Three markers are filled in at build time, so shared code lives in one place:
   /*@CLOUD_JS@*/    src/site/cloud.js   sign-in and REST calls (one session for the whole site)
   /*@SHELL_JS@*/    src/site/shell.js   top bar, tab bar, account menu, sign-in sheet
+  /*@NATIVE_JS@*/   src/site/native.js  Inkwell Mobile only: the phone's own features (opens shell.js; also in the counter)
   /*@DECKVIEW_JS@*/ src/site/deckview.js  a deck as cards (Decks > Visão geral, a shared deck on Perfil)
   /*@PICKER_JS@*/   src/site/cardpicker.js   showcase card picker (search, filters, finish, zoom)
   /*@AIPROMPT_JS@*/ src/site/aiprompt.js     Jogos: a game as a prompt for the player's own AI
@@ -136,6 +137,7 @@ def render(name: str, catalog: dict) -> str:
     html = re.sub(r"/\*@APP_STATIC:(\w+)@\*/", lambda m: app_static(m.group(1)), html)
     html = html.replace("/*@CLOUD_JS@*/", (SRC / "cloud.js").read_text(encoding="utf-8"))
     html = html.replace("/*@SHELL_JS@*/", (SRC / "shell.js").read_text(encoding="utf-8"))
+    html = html.replace("/*@NATIVE_JS@*/", (SRC / "native.js").read_text(encoding="utf-8"))   # after the shell: it opens with this marker
     html = html.replace("/*@PICKER_JS@*/", (SRC / "cardpicker.js").read_text(encoding="utf-8"))
     html = html.replace("/*@AIPROMPT_JS@*/", (SRC / "aiprompt.js").read_text(encoding="utf-8"))
     html = html.replace("/*@COLLIMPORT_JS@*/", (SRC / "collimport.js").read_text(encoding="utf-8"))
@@ -151,7 +153,7 @@ def render(name: str, catalog: dict) -> str:
     html = html.replace('version: "dev"', 'version: "beta"')   # Escanear lote: the footer says "Versão beta" on the site
     if PAGES[name]:
         html = html.replace("/*@CARD_INDEX@*/", json.dumps(PAGES[name](catalog), ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/"))
-    for marker in ("/*@CLOUD_JS@*/", "/*@SHELL_JS@*/", "/*@PICKER_JS@*/", "/*@AIPROMPT_JS@*/", "/*@COLLIMPORT_JS@*/", "/*@PAGESCAN_JS@*/", "/*@SCANENGINE_JS@*/", "/*@STILLCAPTURE_JS@*/", "/*@CARDLANG_JS@*/", "/*@DECKVIEW_JS@*/", "/*@HANDLAB_JS@*/", "/*@OPENING_JS@*/", "/*@THREAT_JS@*/", "/*@BATCHSCAN_JS@*/", "/*@CARD_INDEX@*/"):
+    for marker in ("/*@CLOUD_JS@*/", "/*@SHELL_JS@*/", "/*@NATIVE_JS@*/", "/*@PICKER_JS@*/", "/*@AIPROMPT_JS@*/", "/*@COLLIMPORT_JS@*/", "/*@PAGESCAN_JS@*/", "/*@SCANENGINE_JS@*/", "/*@STILLCAPTURE_JS@*/", "/*@CARDLANG_JS@*/", "/*@DECKVIEW_JS@*/", "/*@HANDLAB_JS@*/", "/*@OPENING_JS@*/", "/*@THREAT_JS@*/", "/*@BATCHSCAN_JS@*/", "/*@CARD_INDEX@*/"):
         if marker in html:
             raise SystemExit(f"{name}: marker {marker} left unfilled")
     return site_html.hide_img_from_preloader(html)

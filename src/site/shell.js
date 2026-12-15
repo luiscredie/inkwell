@@ -1,3 +1,4 @@
+/*@NATIVE_JS@*/
 /* Inkwell site shell (design v2, Noite): app bar, phone tab bar, account menu and the one sign-in sheet.
    Markup and classes follow packages/ui/tokens.css (§4 Shell, §11 Sheet); see DESIGN-CHANGES.md.
    Pages set window.INKWELL_SHELL = { page: "feed" | "cards" | "decks" | "coach" | "trades" } and may call:
