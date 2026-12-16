@@ -51,13 +51,11 @@
 	<false/>
 	<key>UIRequiredDeviceCapabilities</key>
 	<array>
-		<string>armv7</string>
+		<string>arm64</string>
 	</array>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
-		<string>UIInterfaceOrientationLandscapeLeft</string>
-		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>UISupportedInterfaceOrientations~ipad</key>
 	<array>
@@ -67,7 +65,13 @@
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
-	<true/>
+	<false/>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>O Inkwell salva nas suas Fotos as imagens que você pedir, como a imagem de um deck.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>O Inkwell usa sua localização só para mostrar eventos perto de você. Ela fica no aparelho, a menos que você salve um lugar na sua conta.</string>
+	<key>UIStatusBarStyle</key>
+	<string>UIStatusBarStyleLightContent</string>
 	<key>NSCameraUsageDescription</key>
 	<string>O Inkwell usa a câmera para escanear suas cartas e páginas do fichário. As fotos ficam no aparelho.</string>
 	<key>WKAppBoundDomains</key>
