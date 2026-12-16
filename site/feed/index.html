@@ -148,11 +148,25 @@ window.INKWELL_CLOUD = (() => {
   // passkey for it. The app's own plugin (mobile/ios/App/App/SceneDelegate.swift, InkwellPasskey) asks iOS directly:
   // the app is tied to inkwell.com.br (Associated Domains + site/.well-known/apple-app-site-association), so the passkey
   // is the same one the site uses. It takes and returns the WebAuthn JSON (base64url), as Supabase sends and expects.
-  const nativePk = () => {
+  // The pages load no @capacitor/core, so window.Capacitor is only the native bridge: Capacitor.registerPlugin may not be
+  // there (16/12: the app fell back to the WebView's WebAuthn and iOS answered "origin not authorized", error 18). The
+  // plugin is reached like native.js reaches the others (Capacitor.Plugins), or straight through nativePromise.
+  const nativeIOS = () => {
     const C = window.Capacitor;
-    if (!C || typeof C.isNativePlatform !== "function" || !C.isNativePlatform() || C.getPlatform?.() !== "ios") return null;
-    if (!nativePk.p && typeof C.registerPlugin === "function") nativePk.p = C.registerPlugin("InkwellPasskey");
-    return nativePk.p || null;
+    if (!C || typeof C.isNativePlatform !== "function" || !C.isNativePlatform()) return false;
+    const pf = typeof C.getPlatform === "function" ? C.getPlatform() : C.platform;
+    return pf ? pf === "ios" : /iP(hone|ad|od)/.test(navigator.userAgent);
+  };
+  const nativePk = () => {
+    if (!nativeIOS()) return null;
+    if (nativePk.p) return nativePk.p;
+    const C = window.Capacitor, P = C.Plugins && C.Plugins.InkwellPasskey;
+    if (P && typeof P.create === "function") nativePk.p = P;
+    else if (typeof C.nativePromise === "function") nativePk.p = { create: (o) => C.nativePromise("InkwellPasskey", "create", o), get: (o) => C.nativePromise("InkwellPasskey", "get", o) };
+    else if (typeof C.registerPlugin === "function") nativePk.p = C.registerPlugin("InkwellPasskey");
+    // in the iPhone app the WebView's own WebAuthn can never work (the page is not on inkwell.com.br): say so plainly
+    else nativePk.p = { create: () => Promise.reject(Object.assign(new Error("native passkey bridge missing"), { code: "no_bridge" })), get: () => Promise.reject(Object.assign(new Error("native passkey bridge missing"), { code: "no_bridge" })) };
+    return nativePk.p;
   };
   const nativeCancel = (e) => /cancel/i.test(String(e?.code || "") + String(e?.message || ""));
   function pkJSON(c) {   // the credential as JSON (WebAuthn level 3 toJSON, or by hand for older browsers)
