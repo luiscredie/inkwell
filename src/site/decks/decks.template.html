@@ -538,7 +538,12 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
   const ligaPrintUrl = (c) => { const i = c.id.indexOf("-"); if (i < 0 || /^D23C-/.test(c.id)) return ligaUrl(c);   /* D23C: not in the Liga's catalog */ const ed = c.id.slice(0, i), num = c.id.slice(i + 1);
     return "https://www.ligalorcana.com.br/?card=" + encodeURIComponent(`${c.name}(${num})`).replace(/[()'!*]/g, (ch) => "%" + ch.charCodeAt(0).toString(16).toUpperCase()).replace(/%20/g, "+") + "&ed=" + encodeURIComponent(ed) + "&num=" + encodeURIComponent(num) + "&view=cards%2Fcard"; };
   // price: the market price of one copy; when given, the row says what those copies cost (a card with no price says nothing, never R$ 0)
-  const buyLinks = (c, n, exact = false, price = null) => `<div class="buy-row" data-testid="buy-links"><span class="small"><b>${esc(Tx(n === 1 ? "Buy 1 copy" : "Buy {n} copies", { n }))}</b>${price != null && havePrices() ? ` <span data-testid="buy-cost">· <span class="money">${esc(Tx("about {v}", { v: money(price * n) }))}</span></span>` : ""} <span class="muted">· ${esc(Tx("Stores open in a new tab"))}</span></span>
+  // Partner store stock (cloud.js INKWELL_STOCK): asked the first time a buy row is drawn, the page redrawn when it comes
+  let stockAsked = false;
+  const stockHtml = (c) => { const S = window.INKWELL_STOCK; if (!S) return "";
+    if (!stockAsked) { stockAsked = true; S.load().then((x) => { if (x.stores().length) render(); }); }
+    return S.html(c); };
+  const buyLinks = (c, n, exact = false, price = null) => `<div class="buy-row" data-testid="buy-links">${stockHtml(c)}<span class="small"><b>${esc(Tx(n === 1 ? "Buy 1 copy" : "Buy {n} copies", { n }))}</b>${price != null && havePrices() ? ` <span data-testid="buy-cost">· <span class="money">${esc(Tx("about {v}", { v: money(price * n) }))}</span></span>` : ""} <span class="muted">· ${esc(Tx("Stores open in a new tab"))}</span></span>
     <span class="buy-btns">${PARTNER ? `<a class="btn small primary" href="${esc(partnerUrl(c))}" target="_blank" rel="noopener noreferrer sponsored" data-testid="buy-partner">${esc(PARTNER.name)}<i class="ic i-external"></i></a>` : ""}<a class="btn small" href="${esc(exact ? ligaPrintUrl(c) : ligaUrl(c))}" target="_blank" rel="noopener noreferrer" data-testid="buy-liga">Liga Lorcana<i class="ic i-external"></i></a><a class="btn small" href="${esc(tcgUrl(c))}" target="_blank" rel="noopener noreferrer" data-testid="buy-tcg">TCGplayer<i class="ic i-external"></i></a></span></div>`;
   const ligaUrl = (c) => "https://www.ligalorcana.com.br/?view=cards%2Fcard&card=" + encodeURIComponent(c.name).replace(/%20/g, "+") + "&tipo=1";
 

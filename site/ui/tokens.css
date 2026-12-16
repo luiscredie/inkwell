@@ -948,3 +948,11 @@ html { padding-top: env(safe-area-inset-top, 0px); }
 html::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top, 0px); background: #0b192c; z-index: 100; pointer-events: none; }
 html[data-theme="noite"]::before { background: #13102a; }
 .appbar { top: env(safe-area-inset-top, 0px); }
+
+/* Partner store stock (cloud.js INKWELL_STOCK): "Tem na Tuzzy · 3 em estoque", above Liga Lorcana and TCGplayer */
+.stock-btn { display: flex; width: 100%; justify-content: space-between; align-items: center; gap: var(--sp-2); min-height: 48px; text-align: left; white-space: normal; }
+.stock-btn .stock-q { font-weight: 500; opacity: .9; }
+.stock-btn + .stock-btn { margin-top: var(--sp-2); }
+.buy-row > .stock-btn { margin-bottom: var(--sp-1); }
+.stock-buy { margin: var(--sp-3) 0 0; }
+.wish-stock { padding: 0 var(--sp-2) var(--sp-2); }

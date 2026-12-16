@@ -45,6 +45,48 @@ if (window.INKWELL_PRICES_BR === undefined) window.INKWELL_PRICES_BR = false;
 // The partner store (sponsor) that goes first in every "buy" row (Decks: Faltando, Fada Madrinha). None yet.
 // Set it like this: { name: "Loja X", search: "https://lojax.com.br/busca?q={q}" } — {q} becomes the card's name.
 if (window.INKWELL_PARTNER_STORE === undefined) window.INKWELL_PARTNER_STORE = null;
+// Partner store stock (supabase/partner_stock.sql), the first one is Tuzzy: how many copies the store has of a card,
+// no price. Loaded once per tab (kept 30 min), only when a page asks. A page calls INKWELL_STOCK.load().then(redraw)
+// and puts INKWELL_STOCK.html(card) first in its buy row: nothing while loading, nothing when no store has the card.
+window.INKWELL_STOCK = (() => {
+  const KEY = "inkwell-partner-stock", by = new Map(); let p = null, stores = [];
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const pt = () => { try { return localStorage.getItem("inkwell-lang") !== "en"; } catch { return true; } };
+  function build(list) {
+    stores = Array.isArray(list) ? list : []; by.clear();
+    for (const st of stores) for (const [id, foil, qty, url] of st.items || []) {
+      const k = by.get(id) || by.set(id, new Map()).get(id), e = k.get(st.slug) || { st, n: 0, f: 0, url: null };
+      e[foil ? "f" : "n"] += qty; if (url && (!e.url || !foil)) e.url = url; k.set(st.slug, e);
+    }
+    return api;
+  }
+  function load() {
+    if (p) return p;
+    p = (async () => {
+      try { const c = JSON.parse(sessionStorage.getItem(KEY) || "null"); if (c && Date.now() - c.at < 30 * 60e3) return build(c.v); } catch { /* storage off */ }
+      let v = [];
+      try { v = await window.INKWELL_CLOUD.api("rpc/partner_stock", { method: "POST", body: {}, anon: true, read: true }) || []; } catch { p = null; return build([]); }
+      try { sessionStorage.setItem(KEY, JSON.stringify({ at: Date.now(), v })); } catch { /* storage off */ }
+      return build(v);
+    })();
+    return p;
+  }
+  // where the button goes: the row's own link, else the store's card link pattern, else the store's site
+  const linkOf = (e, c) => { if (e.url) return e.url; const i = String(c.id).indexOf("-"), set = c.set ?? String(c.id).slice(0, i), num = c.num ?? String(c.id).slice(i + 1);
+    const t = e.st.card_url; if (t) return t.replace(/\{(name|set|num|id)\}/g, (_, k) => encodeURIComponent({ name: String(c.name || "").replace(/\s+·\s+/, " - "), set, num, id: c.id }[k]));
+    return e.st.site_url || null; };
+  const get = (id) => [...(by.get(id)?.values() || [])].filter((e) => e.n + e.f > 0);
+  // c: { id, name } (set and num optional). One button per store that has it, ready for a buy row.
+  function html(c) {
+    return get(c.id).map((e) => {
+      const href = linkOf(e, c); if (!href || !/^https:\/\//.test(href)) return "";
+      const q = [e.n ? (pt() ? `${e.n} em estoque` : `${e.n} in stock`) : "", e.f ? `${e.f} foil` : ""].filter(Boolean).join(" + ");
+      return `<a class="btn primary stock-btn" href="${esc(href)}" target="_blank" rel="noopener noreferrer" data-testid="stock-btn" data-store="${esc(e.st.slug)}"><span><b>${esc(pt() ? `Tem na ${e.st.name}` : `In stock at ${e.st.name}`)}</b> <span class="stock-q">· ${esc(q)}</span></span><i class="ic i-external"></i></a>`;
+    }).join("");
+  }
+  const api = { load, get, html, stores: () => stores, has: (id) => get(id).length > 0 };
+  return api;
+})();
 // A link someone will open elsewhere (invite, profile, deck, shared collection, community, table): on the site it is the
 // page's own address; inside the iPhone app the page lives at capacitor://localhost, which opens nowhere else, so the
 // link points at the same page on inkwell.com.br.

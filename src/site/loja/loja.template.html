@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Estoque da loja · Inkwell</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b192c">
+<link rel="icon" href="../ink/icon-192.png">
+<link rel="apple-touch-icon" href="../ink/icon-192.png">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}</style>
+<link rel="stylesheet" href="../ui/tokens.css"><script>try{document.documentElement.dataset.theme=localStorage.getItem("inkwell-theme")==="noite"?"noite":"dia"}catch(e){document.documentElement.dataset.theme="dia"}</script>
+</head>
+<body>
+<script>window.INKWELL_CLOUD_CONFIG = {"url": "https://sorefaetiaebmjploanp.supabase.co", "key": "sb_publishable_RkAWW-ENz70CXA6_QV7aHw_MpfD7Gn2", "redirect": "../loja/"};
+/*@CLOUD_JS@*/</script>
+<style>
+/* layout only — components come from ../ui/tokens.css */
+.lj-sec { display: grid; gap: var(--sp-3); padding: var(--sp-4); margin: 0 0 var(--sp-4); }
+.lj-sec h2 { margin: 0; font-size: var(--fs-h3); }
+.lj-sec textarea { width: 100%; min-height: 140px; font-family: var(--mono, ui-monospace, monospace); font-size: var(--fs-small); }
+.lj-sec label { display: grid; gap: 4px; font-size: var(--fs-small); font-weight: 600; }
+.lj-sec input[type=url], .lj-sec input[type=email], .lj-sec input[type=number] { min-height: 44px; }
+.lj-row { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
+.lj-stats { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); font-size: var(--fs-small); }
+.lj-stats b { font-size: var(--fs-h3); display: block; }
+.lj-list { margin: 0; padding-left: 1.2em; font-size: var(--fs-small); display: grid; gap: 2px; max-height: 240px; overflow: auto; }
+.lj-ok { color: var(--win); } .lj-bad { color: var(--loss); }
+code.lj-ex { display: block; white-space: pre; overflow-x: auto; padding: var(--sp-2); background: var(--surface-2); border-radius: var(--r-md); font-size: var(--fs-micro); }
+</style>
+
+<main class="page" id="page">
+  <div class="page-head"><div><h1>Estoque da loja</h1><p class="sub" id="sub">Lojas parceiras: o estoque aparece como “Tem na loja” nas cartas que os jogadores procuram.</p></div></div>
+  <div id="app" aria-live="polite"></div>
+</main>
+
+<script>
+const CARD_INDEX = /*@CARD_INDEX@*/;
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const CLOUD = window.INKWELL_CLOUD, me = CLOUD?.user();
+  const dateFmt = (iso) => new Date(iso).toLocaleString("pt-BR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
+  // ---------- catalogue: every way a spreadsheet may name a card ----------
+  const norm = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[’`´]/g, "'")
+    .replace(/\s*[·–—|]\s*/g, " - ").replace(/\s*-\s*/g, " - ").replace(/\s+/g, " ").trim();
+  const CARDS = CARD_INDEX.cards.map(([id, name, , , , rarity, set, num]) => ({ id, name, rarity, set, num: String(num ?? "") }));
+  const BYID = new Map(CARDS.map((c) => [c.id.toLowerCase(), c]));
+  const BYNAME = new Map(); for (const c of CARDS) { const k = norm(c.name.replace(/\s*\(alternate art\)\s*$/i, ""));   // Enchanted: "Hades - King of Olympus (Alternate Art)"
+    (BYNAME.get(k) || BYNAME.set(k, []).get(k)).push(c); }
+  const BYSETNUM = new Map(CARDS.map((c) => [`${c.set}|${c.num}`.toLowerCase(), c]));
+  // a set as a spreadsheet writes it: LOR1, 1, "The First Chapter", "Primeiro Capítulo", "Set 1"
+  const SETKEY = new Map();
+  for (const s of CARD_INDEX.sets || []) {
+    SETKEY.set(norm(s.code), s.code); if (s.name_en) SETKEY.set(norm(s.name_en), s.code); if (s.name_pt) SETKEY.set(norm(s.name_pt), s.code);
+    const m = /^LOR(\d+)$/.exec(s.code); if (m) { SETKEY.set(m[1], s.code); SETKEY.set(`set ${m[1]}`, s.code); SETKEY.set(`colecao ${m[1]}`, s.code); }
+  }
+  const setOf = (v) => SETKEY.get(norm(v)) || SETKEY.get(norm(v).replace(/^0+/, "")) || null;
+
+  // ---------- spreadsheet: CSV, TSV (pasted from Excel / Google Sheets) or ";" ----------
+  function parse(text) {
+    const first = text.split(/\r?\n/, 1)[0] || "";
+    const d = first.includes("\t") ? "\t" : (first.split(";").length > first.split(",").length ? ";" : ",");
+    const rows = []; let row = [], cell = "", q = false;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (q) { if (ch === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (ch === '"') q = false; else cell += ch; continue; }
+      if (ch === '"' && cell === "") q = true;
+      else if (ch === d) { row.push(cell); cell = ""; }
+      else if (ch === "\n" || ch === "\r") { if (ch === "\r" && text[i + 1] === "\n") i++; row.push(cell); rows.push(row); row = []; cell = ""; }
+      else cell += ch;
+    }
+    if (cell !== "" || row.length) { row.push(cell); rows.push(row); }
+    return rows.filter((r) => r.some((x) => String(x).trim() !== ""));
+  }
+  const COLS = {
+    id: ["id", "card id", "card_id", "codigo inkwell", "codigo da carta"],
+    set: ["colecao", "set", "edicao", "expansao", "set code", "colecao/set"],
+    num: ["numero", "num", "no", "nº", "n", "#", "card number", "collector number", "numero da carta"],
+    name: ["nome", "name", "carta", "card", "produto", "titulo", "nome da carta", "card name"],
+    foil: ["foil", "acabamento", "variante", "variant", "finish", "versao", "tipo", "extras", "condicao especial"],
+    qty: ["quantidade", "qtd", "qtde", "qty", "quantity", "estoque", "stock", "saldo"],
+    url: ["link", "url", "pagina", "link da carta", "link do produto"],
+  };
+  const headerMap = (h) => { const m = {}; h.forEach((x, i) => { const k = norm(x).replace(/[.:]/g, ""); for (const [f, names] of Object.entries(COLS)) if (m[f] == null && names.includes(k)) m[f] = i; }); return m; };
+  const isFoil = (v) => /^(sim|s|yes|y|x|true|1|foil|cold ?foil|brilhante)$/.test(norm(v)) || /foil/.test(norm(v));
+  const isEnch = (v) => /enchant|encant/.test(norm(v));
+
+  // one line of the spreadsheet → { card, foil, qty, url } or a reason it was not recognised
+  function match(r, m) {
+    const g = (f) => (m[f] != null ? String(r[m[f]] ?? "").trim() : "");
+    const qty = Math.floor(Number(g("qty").replace(",", ".")) || 0);
+    const variant = g("foil"), ench = isEnch(variant) || isEnch(g("name")), foil = !ench && isFoil(variant);
+    let card = null, why = "";
+    if (g("id")) card = BYID.get(g("id").toLowerCase()) || null;
+    if (!card && g("set") && g("num")) { const s = setOf(g("set")), n = g("num").split("/")[0].replace(/^0+(?=\d)/, "").trim(); if (s) card = BYSETNUM.get(`${s}|${n}`.toLowerCase()) || null; }
+    if (!card && g("name")) {
+      let list = BYNAME.get(norm(g("name").replace(/\s*\((enchanted|encantad[ao]|foil)\)\s*/ig, " ")).trim()) || [];
+      const s = g("set") ? setOf(g("set")) : null; if (s) list = list.filter((c) => c.set === s);
+      if (ench) list = list.filter((c) => c.rarity === "E"); else if (list.some((c) => c.rarity !== "E")) list = list.filter((c) => c.rarity !== "E");
+      if (list.length > 1) { const main = list.filter((c) => /^LOR\d+$/.test(c.set)); if (main.length === 1) list = main; }
+      if (list.length === 1) card = list[0]; else if (list.length > 1) why = `mais de uma versão (${list.map((c) => c.id).join(", ")}): informe coleção e número`;
+    }
+    if (!card && !why) why = "carta não encontrada no catálogo";
+    if (card && qty <= 0) return { skip: true };
+    const url = /^https:\/\//.test(g("url")) ? g("url") : null;
+    return card ? { card, foil, qty, url } : { why, text: [g("name"), g("set"), g("num"), g("id")].filter(Boolean).join(" · ") || r.join(" ") };
+  }
+
+  let stores = [], cur = null, preview = null, msg = "";
+  async function load() {
+    $("app").innerHTML = `<p class="quiet" aria-busy="true">Carregando…</p>`;
+    try { stores = await CLOUD.api("rpc/my_partner_stores", { method: "POST", body: {} }) || []; } catch (e) { stores = []; msg = CLOUD.why(e) === "session" ? "" : "Não foi possível carregar. Tente de novo."; }
+    cur = stores.find((s) => s.slug === (cur?.slug || new URLSearchParams(location.search).get("loja"))) || stores[0] || null;
+    render();
+  }
+
+  function render() {
+    if (!me) { $("app").innerHTML = `<section class="card lj-sec"><h2>Entre com a conta da loja</h2><p class="small">Use o e-mail da conta Inkwell que gerencia a loja.</p><div class="lj-row"><button type="button" class="btn primary" id="signIn">Entrar</button></div></section>`; $("signIn").onclick = () => window.INKWELL_SIGNIN?.(); return; }
+    if (!stores.length) { $("app").innerHTML = `<section class="card lj-sec" data-testid="no-store"><h2>Nenhuma loja nesta conta</h2><p class="small">${esc(msg || `Esta conta (${me.email}) não gerencia nenhuma loja parceira. Peça para o Inkwell adicionar o seu e-mail.`)}</p></section>`; return; }
+    const s = cur, fresh = s.updated_at && Date.now() - new Date(s.updated_at) < s.stale_days * 864e5;
+    const linkOk = !!(s.card_url || s.site_url);
+    $("app").innerHTML = `
+      ${stores.length > 1 ? `<div class="lj-row" style="margin-bottom:var(--sp-3)"><select id="pick">${stores.map((x) => `<option value="${esc(x.slug)}"${x.slug === s.slug ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</select></div>` : ""}
+      <section class="card lj-sec" data-testid="store-status">
+        <h2>${esc(s.name)}</h2>
+        <p class="small" style="margin:0">${s.updated_at ? `Último estoque: <b>${s.count.toLocaleString("pt-BR")} cartas</b>, enviado em ${esc(dateFmt(s.updated_at))}. ` : "Nenhum estoque enviado ainda. "}
+          ${!s.active ? `<b class="lj-bad">Fora do ar</b> (a loja está escondida no Inkwell).` : !s.updated_at ? "" : fresh ? `<span class="lj-ok">Aparecendo no Inkwell</span> até ${esc(new Date(new Date(s.updated_at).getTime() + s.stale_days * 864e5).toLocaleDateString("pt-BR"))}; envie de novo antes disso.` : `<b class="lj-bad">Vencido</b>: envie o estoque de novo para voltar a aparecer.`}
+          ${s.active && !linkOk ? ` <b class="lj-bad">Falta o link da loja</b> (abaixo): sem ele, o botão não tem para onde levar.` : ""}</p>
+      </section>
+      <section class="card lj-sec" data-testid="upload">
+        <h2>Atualizar o estoque</h2>
+        <p class="small" style="margin:0">Envie a planilha inteira: ela <b>substitui</b> o estoque anterior. Só quantidade, sem preço. Aceita arquivo <b>.csv</b> ou colar direto do Excel / Google Sheets (selecione as células, copie e cole abaixo). A primeira linha precisa ter os nomes das colunas.</p>
+        <details><summary class="small">Colunas que o Inkwell entende</summary>
+          <p class="small">Para achar a carta: <b>Coleção</b> + <b>Número</b> (o melhor), ou <b>Nome</b> (“Rapunzel - Gifted with Healing”). Também: <b>Quantidade</b> (obrigatória), <b>Foil</b> (sim/não, ou “Enchanted”) e <b>Link</b> (a página da carta na loja, opcional).</p>
+          <code class="lj-ex">Coleção;Número;Nome;Foil;Quantidade;Link
+1;18;Rapunzel - Gifted with Healing;não;3;https://…
+1;18;Rapunzel - Gifted with Healing;sim;1;
+LOR1;205;Hades - King of Olympus;Enchanted;1;</code></details>
+        <div class="lj-row"><label class="btn" style="display:inline-flex">Escolher arquivo .csv<input type="file" id="file" accept=".csv,.tsv,.txt,text/csv,text/plain" hidden data-testid="file"></label></div>
+        <label>Ou cole aqui<textarea id="paste" data-testid="paste" placeholder="Coleção	Número	Nome	Foil	Quantidade"></textarea></label>
+        <div class="lj-row"><button type="button" class="btn" id="check" data-testid="check">Conferir</button></div>
+        <div id="prev" data-testid="preview"></div>
+      </section>
+      <section class="card lj-sec" data-testid="settings">
+        <h2>Para onde o botão leva</h2>
+        <label>Site da loja<input type="url" id="site" placeholder="https://" value="${esc(s.site_url || "")}"></label>
+        <label>Link de cada carta (opcional)<input type="url" id="cardUrl" placeholder="https://loja.com.br/busca?q={name}" value="${esc(s.card_url || "")}">
+          <span class="small quiet" style="font-weight:400">Use {name}, {set}, {num} ou {id} no lugar da carta. Uma coluna Link na planilha tem preferência; sem nada disso, o botão abre o site da loja.</span></label>
+        <label>Por quantos dias o estoque vale<input type="number" id="stale" min="1" max="90" value="${s.stale_days}"></label>
+        <label class="lj-row" style="font-weight:400"><input type="checkbox" id="active" ${s.active ? "checked" : ""}> Mostrar a loja no Inkwell</label>
+        <div class="lj-row"><button type="button" class="btn" id="saveSet" data-testid="save-settings">Salvar</button><span class="small" id="setMsg"></span></div>
+      </section>
+      <section class="card lj-sec" data-testid="managers">
+        <h2>Quem pode atualizar</h2>
+        <ul class="lj-list">${(s.managers || []).map((e) => `<li>${esc(e)} <button type="button" class="btn ghost small" data-rm="${esc(e)}">Tirar</button></li>`).join("") || "<li>Só os administradores do Inkwell.</li>"}</ul>
+        <div class="lj-row"><input type="email" id="mgr" placeholder="e-mail da conta Inkwell" style="flex:1;min-width:200px"><button type="button" class="btn" id="addMgr">Adicionar</button></div>
+        <span class="small" id="mgrMsg"></span>
+      </section>`;
+    $("pick")?.addEventListener("change", (e) => { cur = stores.find((x) => x.slug === e.target.value); preview = null; render(); });
+    $("file").onchange = async (e) => { const f = e.target.files[0]; if (!f) return; if (/\.xlsx?$/i.test(f.name)) { showPrev(`<p class="small lj-bad">Arquivo do Excel: salve como CSV (Arquivo › Salvar como › CSV) ou copie as células e cole aqui.</p>`); return; } $("paste").value = await f.text(); check(); };
+    $("check").onclick = check;
+    $("saveSet").onclick = saveSettings;
+    $("addMgr").onclick = () => manager($("mgr").value, true);
+    document.querySelectorAll("[data-rm]").forEach((b) => b.onclick = () => manager(b.dataset.rm, false));
+  }
+  const showPrev = (h) => { $("prev").innerHTML = h; };
+
+  function check() {
+    const rows = parse($("paste").value || "");
+    if (rows.length < 2) return showPrev(`<p class="small lj-bad">Cole a planilha com a linha dos nomes das colunas e pelo menos uma carta.</p>`);
+    const m = headerMap(rows[0]);
+    if (m.qty == null) return showPrev(`<p class="small lj-bad">Não achei a coluna de quantidade. Chame-a de “Quantidade”.</p>`);
+    if (m.id == null && m.name == null && !(m.set != null && m.num != null)) return showPrev(`<p class="small lj-bad">Não achei como identificar a carta: use “Coleção” e “Número”, ou “Nome”.</p>`);
+    const items = new Map(), bad = []; let lines = 0, zero = 0;
+    for (const r of rows.slice(1)) {
+      lines++; const x = match(r, m);
+      if (x.skip) { zero++; continue; }
+      if (!x.card) { bad.push(x); continue; }
+      const k = `${x.card.id}|${x.foil}`, e = items.get(k) || { card_id: x.card.id, foil: x.foil, qty: 0, url: null, name: x.card.name };
+      e.qty += x.qty; e.url = e.url || x.url; items.set(k, e);
+    }
+    preview = [...items.values()];
+    const copies = preview.reduce((t, x) => t + x.qty, 0);
+    showPrev(`<div class="lj-stats" data-testid="preview-stats"><span><b class="lj-ok">${preview.length}</b>cartas reconhecidas</span><span><b>${copies.toLocaleString("pt-BR")}</b>cópias</span><span><b class="${bad.length ? "lj-bad" : ""}">${bad.length}</b>linhas não reconhecidas</span>${zero ? `<span><b>${zero}</b>com quantidade 0 (ignoradas)</span>` : ""}</div>
+      ${bad.length ? `<details ${bad.length < 15 ? "open" : ""}><summary class="small">Não reconhecidas (ficam de fora)</summary><ul class="lj-list" data-testid="bad">${bad.slice(0, 300).map((b) => `<li><b>${esc(b.text)}</b>: ${esc(b.why)}</li>`).join("")}</ul></details>` : ""}
+      ${preview.length ? `<div class="lj-row"><button type="button" class="btn primary" id="send" data-testid="send">Enviar ${preview.length} cartas (substitui o estoque)</button></div>` : ""}`);
+    $("send")?.addEventListener("click", send);
+  }
+
+  async function send() {
+    const b = $("send"); b.disabled = true; b.textContent = "Enviando…";
+    try {
+      const n = await CLOUD.api("rpc/partner_stock_replace", { method: "POST", body: { p_store: cur.slug, p_items: preview.map(({ card_id, foil, qty, url }) => ({ card_id, foil, qty, url })) } });
+      try { sessionStorage.removeItem("inkwell-partner-stock"); } catch { /* */ }
+      preview = null; await load();
+      showPrev(`<p class="notice ok" data-testid="sent"><i class="ic i-check"></i><span class="t">Estoque atualizado: ${Number(n).toLocaleString("pt-BR")} cartas.</span></p>`);
+    } catch (e) { b.disabled = false; b.textContent = "Tentar de novo"; showPrev($("prev").innerHTML + `<p class="small lj-bad">Não foi possível enviar (${esc(e.why || CLOUD.why(e))}).</p>`); }
+  }
+
+  async function saveSettings() {
+    const site = $("site").value.trim(), card = $("cardUrl").value.trim(), bad = [site, card].some((u) => u && !/^https:\/\/\S+$/.test(u));
+    if (bad) { $("setMsg").textContent = "Os links precisam começar com https://"; return; }
+    try { await CLOUD.api("rpc/partner_store_settings", { method: "POST", body: { p_store: cur.slug, p_site_url: site, p_card_url: card, p_active: $("active").checked, p_stale_days: Math.min(90, Math.max(1, +$("stale").value || 14)) } });
+      try { sessionStorage.removeItem("inkwell-partner-stock"); } catch { /* */ }
+      await load(); $("setMsg").textContent = "Salvo."; } catch (e) { $("setMsg").textContent = "Não foi possível salvar."; }
+  }
+  async function manager(email, add) {
+    if (!/^\S+@\S+\.\S+$/.test(String(email).trim())) { $("mgrMsg").textContent = "Digite um e-mail."; return; }
+    try { const r = await CLOUD.api("rpc/partner_store_manager", { method: "POST", body: { p_store: cur.slug, p_email: email.trim(), p_add: add } });
+      if (r === "no_account") { $("mgrMsg").textContent = "Não há conta Inkwell com este e-mail. A pessoa precisa entrar no Inkwell uma vez antes."; return; }
+      await load(); } catch { $("mgrMsg").textContent = "Não foi possível alterar."; }
+  }
+
+  window.INKWELL_LOJA_TEST = { parse, headerMap, match };   // the page's own tests
+  if (me) load(); else render();
+})();
+</script>
+<script>window.INKWELL_SHELL = {"page": "loja"};
+/*@SHELL_JS@*/</script>
+</body>
+</html>
