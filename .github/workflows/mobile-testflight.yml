@@ -63,8 +63,16 @@ jobs:
           ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
         run: |
           KEY_PATH="$RUNNER_TEMP/AuthKey_${ASC_KEY_ID}.p8"
-          printf '%s\n' "$ASC_PRIVATE_KEY" > "$KEY_PATH"
+          # rebuild a clean PEM whatever the paste did (CRLF, lost line breaks, spaces, quotes, missing markers)
+          BODY=$(printf '%s' "$ASC_PRIVATE_KEY" | tr -d '\r"' \
+            | sed -e 's/-----BEGIN [A-Z ]*-----//g' -e 's/-----END [A-Z ]*-----//g' | tr -d ' \n\t')
+          { echo "-----BEGIN PRIVATE KEY-----"; printf '%s\n' "$BODY" | fold -w 64; echo "-----END PRIVATE KEY-----"; } > "$KEY_PATH"
           chmod 600 "$KEY_PATH"
+          # diagnostics without printing the key: a P-256 .p8 body is about 184 base64 characters
+          echo "key body: ${#BODY} chars"
+          if ! printf '%s' "$BODY" | base64 -D > /dev/null 2>&1; then echo "::error::ASC_PRIVATE_KEY não é base64 válido: confira se colou o .p8 inteiro"; exit 1; fi
+          openssl pkey -in "$KEY_PATH" -noout 2>/dev/null \
+            || { echo "::error::ASC_PRIVATE_KEY não é uma chave válida (${#BODY} caracteres): cole de novo o conteúdo inteiro do .p8"; exit 1; }
           echo "KEY_PATH=$KEY_PATH" >> "$GITHUB_ENV"
       - name: Archive (signed, automatic provisioning)
         run: |
