@@ -1806,6 +1806,18 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","sets":[{"code":"D100"
     });
   }
   document.addEventListener("click", (e) => { if (menu && !menu.contains(e.target) && !opener?.contains(e.target)) closeMenu(); });
+  // Touch: while a menu is open the page behind does not scroll. A drag inside the menu scrolls the menu; past its top or
+  // end (or outside it) the drag is stopped, so the page (and the top bar holding the menu) does not move or bounce.
+  // overflow:hidden on html/body would break the sticky top bar, and iOS chains the scroll even with overscroll-behavior.
+  let touchY = 0;
+  document.addEventListener("touchstart", (e) => { if (menu) touchY = e.touches[0]?.clientY ?? 0; }, { passive: true });
+  document.addEventListener("touchmove", (e) => {
+    if (!menu || e.touches.length !== 1) return;
+    const y = e.touches[0].clientY, dy = y - touchY; touchY = y;
+    if (!menu.contains(e.target)) { e.preventDefault(); return; }
+    const atTop = menu.scrollTop <= 0, atEnd = menu.scrollTop + menu.clientHeight >= menu.scrollHeight - 1;
+    if ((dy > 0 && atTop) || (dy < 0 && atEnd)) e.preventDefault();
+  }, { passive: false });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") closeMenu();
     if (menu && (e.key === "ArrowDown" || e.key === "ArrowUp")) {

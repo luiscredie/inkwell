@@ -159,6 +159,8 @@ jobs:
             test -f "_site/$f" || { echo "faltando: _site/$f"; exit 1; }
           done
           grep -q "feed" _site/index.html
+          # iOS passkeys in the app (webcredentials): must be served as is, no redirect
+          python -c "import json;assert 'LFB9T5GEED.br.com.inkwell.app' in json.load(open('_site/.well-known/apple-app-site-association'))['webcredentials']['apps']"
           grep -q "unregister" _site/sw.js
           grep -q "unregister" _site/sim/sw.js
           for f in support.js match-center-engine.js manifest.webmanifest data-manifest.json users sim/game.js data/ligalorcana-prices.json card-catalog-master.json; do
