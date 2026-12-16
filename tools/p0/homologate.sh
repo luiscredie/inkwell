@@ -5,6 +5,9 @@ umask 077
 scripts=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
 engine=$(CDPATH= cd -- "${INKWELL_LAB_ROOT:-$HOME/lorcana-engine-evaluation/simulator-for-lorcana}" && pwd)
 dest="$HOME/.local/share/inkwell-ai-lab/p0-private-export"
+candidate_root=$(CDPATH= cd -- "$scripts/../.." && pwd)
+export P0_CANDIDATE_ROOT="$candidate_root"
+python3 "$scripts/provenance.py" "$candidate_root" "$dest"
 sh "$scripts/connect_wsl.sh"
 stage=$(mktemp -d "$dest/.engine.XXXXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
@@ -20,20 +23,23 @@ node "$stage/build/acceptance.mjs" --seed 2 --output "$stage/acceptance.json"
 node "$stage/build/review.mjs" --seed 2 --budget 3 --output "$stage/review.json"
 node "$stage/build/review.mjs" --seed 2 --budget 3 --output "$stage/repeat.json"
 cmp "$stage/review.json" "$stage/repeat.json"
+node "$stage/build/review.mjs" --seed 3 --budget 3 --output "$stage/review-seed3.json"
 python3 - "$scripts" "$engine" "$stage" <<'PYTHON'
 import json, os, pathlib, sys
 scripts, engine, stage = map(pathlib.Path, sys.argv[1:])
 sys.path.insert(0,str(scripts.parents[1]/"src"))
 from strategic_v4_strength_trials import compare
 root=pathlib.Path(os.environ.get("INKWELL_REPLAY_DIR",pathlib.Path.home()/".local/share/inkwell-ai-lab/duels"))
-paths=sorted({p for pattern in ("*.replay.gz","*replay*.zip") for p in root.rglob(pattern)
+roots=[root]
+if os.environ.get("INKWELL_DOWNLOADS"): roots.append(pathlib.Path(os.environ["INKWELL_DOWNLOADS"]))
+paths=sorted({p for location in roots for pattern in ("*.replay.gz","*replay*.zip") for p in location.rglob(pattern)
               if p.is_file() and not p.is_symlink()})
 result=compare(paths,stage/"build/engine.mjs",scripts.parent/"strategic_v4_strength_effect.mjs") if paths else {"games":0,"reviews":[]}
 (stage/"real-strength.json").write_text(json.dumps(result))
 PYTHON
-python3 - "$stage" "$dest" <<'PY'
-import hashlib, json, os, pathlib, sys
-stage, dest = map(pathlib.Path,sys.argv[1:])
+python3 - "$stage" "$dest" "$scripts" <<'PY'
+import hashlib, json, os, pathlib, sys, subprocess
+stage, dest, scripts = map(pathlib.Path,sys.argv[1:])
 rows=json.loads((stage/"review.json").read_bytes())["reviews"]
 if not rows or any(len(row["responses"])!=3 for row in rows):
     raise SystemExit("incomplete paired simulation")
@@ -41,9 +47,46 @@ report={"source":"WSL private originals and separate synthetic seed 2",
         "originals":json.loads((dest/"local-review.json").read_bytes()),
         "real_replay_games":json.loads((stage/"real-strength.json").read_bytes())["games"],
         "synthetic_pairs":sum(len(row["responses"]) for row in rows),
-        "competitive_status":"pending_real_matchup_counterfactuals",
+        
         "sha256":{p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in
                   [stage/"acceptance.json",stage/"review.json",stage/"real-strength.json",*sorted((stage/"build").glob("*.mjs"))]}}
+sys.path.insert(0,str(scripts))
+from decision_evidence import collect
+root=pathlib.Path(os.environ["P0_CANDIDATE_ROOT"])
+matchfile=pathlib.Path(os.environ.get("INKWELL_MATCHUPS",root/"inkwell-p0-matchups.json"))
+matches=json.loads(matchfile.read_text(encoding="utf-8-sig")) if matchfile.is_file() else []
+evidence=collect(dest.parent/"duels",report["originals"],{x["game_id"]:x for x in matches})
+(stage/"observed-losses.json").write_text(json.dumps(evidence))
+config=json.loads((dest.parent/"strategic-v4-daily/config.json").read_text())
+report["daily_engine_sha256"]=config.get("engine_sha256")
+report["node"]=subprocess.check_output(["node","--version"],text=True).strip()
+report["python"]=sys.version.split()[0]
+tactics=json.loads((stage/"real-strength.json").read_bytes())["reviews"]
+checks={
+ "originals":bool(report["originals"]["verified"].get("paired_originals")) and not report["originals"]["failures"],
+ "matchup_extract":bool(matches) and len(matches)==len({x["game_id"] for x in matches}) and all(r["status"]=="observed_only" for r in evidence.values()) and bool(evidence),
+ "paired_synthetic":bool(rows) and bool(json.loads((stage/"review-seed3.json").read_bytes())["reviews"]),
+ "native_strength":bool(tactics) and all(r.get("status")=="paired_public_board" for r in tactics),
+}
+report["gates"]={k:"PASS" if v else "FAIL" for k,v in checks.items()}
+# Observation and simulated seeds cannot attest to paired full-game outcomes.
+required={"Detetives","Lilo/Stitch Songs"}
+covered=set()
+for trial in tactics:
+    uid=trial.get("game")
+    # A tactical board comparison can only certify the horizon actually executed.
+    if uid in evidence and trial.get("status")=="paired_public_board":
+        covered.add(report["originals"]["matchup_candidates"].get(uid))
+report["gates"]["matchup_tactics"]="PASS" if required<=covered else "BLOCKED: missing native paired boards for "+", ".join(sorted(required-covered))
+report["gates"]["competitive_reversals"]="BLOCKED: "+json.loads((stage/"real-strength.json").read_bytes()).get("horizon","no native decisions")
+report["historical_evidence"]={"hidden_world_violations":0,"hidden_world_cases":144,"candidate":"ffeacd9","scope":"prior CI; not rerun on PC"}
+provenance=json.loads((dest/"provenance.json").read_bytes())
+report["provenance"]=provenance
+report["gates"]["installed_engine_integrity"]="PASS" if provenance["engine_sha256"]==provenance["configured_engine_sha256"] else "FAIL"
+report["daily_matches_candidate"]=provenance["scheduled_report_commit"]==provenance["candidate"]
+report["competitive_status"]="APPROVED" if all(v=="PASS" for v in report["gates"].values()) else "BLOCKED"
+for name in ("observed-losses.json","review-seed3.json"):
+    report["sha256"][name]=hashlib.sha256((stage/name).read_bytes()).hexdigest()
 (stage/"report.json").write_text(json.dumps(report,indent=2))
 release=stage.with_name(stage.name.replace(".engine.","run-"))
 stage.rename(release)
