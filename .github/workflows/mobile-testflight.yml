@@ -74,6 +74,11 @@ jobs:
           openssl pkey -in "$KEY_PATH" -noout 2>/dev/null \
             || { echo "::error::ASC_PRIVATE_KEY não é uma chave válida (${#BODY} caracteres): cole de novo o conteúdo inteiro do .p8"; exit 1; }
           echo "KEY_PATH=$KEY_PATH" >> "$GITHUB_ENV"
+      - name: Free the certificate limit (CI development certificates from earlier runs)
+        # every run makes a new "Apple Development" certificate on its throwaway runner; old ones pile up to the limit
+        run: |
+          python3 -m pip install --quiet --break-system-packages "pyjwt[crypto]" 2>/dev/null || python3 -m pip install --quiet "pyjwt[crypto]"
+          python3 ../.github/scripts/asc_revoke_ci_dev_certs.py
       - name: Archive (signed, automatic provisioning)
         run: |
           set -o pipefail
