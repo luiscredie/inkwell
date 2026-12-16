@@ -3,7 +3,7 @@ import { defineConfig, devices } from '@playwright/test';
 const chromium = { launchOptions: process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {} };
 export default defineConfig({
   testDir: 'tools',
-  testMatch: /(sweep|smoke|home|journeys|decks|trades|colecao|colecao-langs|precos|perfil|comunidades|coach|comecar|login|counter|counter-wake|eventos|security|overview|sharedeck|deckbuilder|precos-valor|handlab|coach-inks|coach-opening|coach-threat|no-double-tap-zoom|pagescan-bench|pagescan|pagescan-a3|scan-session|scan-review-scroll|meta-scout-ui|lote-beta|song-sampler|counter-songs)\.spec\.mjs/,
+  testMatch: /(sweep|smoke|native-app|home|journeys|decks|trades|colecao|colecao-langs|precos|perfil|comunidades|coach|comecar|login|counter|counter-wake|eventos|security|overview|sharedeck|deckbuilder|precos-valor|handlab|coach-inks|coach-opening|coach-threat|no-double-tap-zoom|pagescan-bench|pagescan|pagescan-a3|scan-session|scan-review-scroll|meta-scout-ui|lote-beta|song-sampler|counter-songs)\.spec\.mjs/,
   timeout: 30000,
   use: {
     baseURL: process.env.INKWELL_URL || 'http://localhost:8080/index.html',

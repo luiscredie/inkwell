@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#0b192c">
 <link rel="icon" href="../ink/icon-192.png">
 <link rel="apple-touch-icon" href="../ink/icon-192.png">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="../ui/tokens.css"><script>try{document.documentElement.dataset.theme=localStorage.getItem("inkwell-theme")==="noite"?"noite":"dia"}catch(e){document.documentElement.dataset.theme="dia"}</script>
+<link rel="stylesheet" href="../ui/tokens.css"><script>try{document.documentElement.dataset.theme=localStorage.getItem("inkwell-theme")==="noite"?"noite":"dia"}catch(e){document.documentElement.dataset.theme="dia"}</script>
 </head>
 <body>
 <script>window.INKWELL_CLOUD_CONFIG = {"url": "https://sorefaetiaebmjploanp.supabase.co", "key": "sb_publishable_RkAWW-ENz70CXA6_QV7aHw_MpfD7Gn2", "redirect": "../precos/"};
@@ -72,14 +72,14 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
     "Collection value by date, {a} to {b}: last record {v}; highest {m} on {d}.": "Valor da coleção por data, de {a} a {b}: último registro {v}; maior valor {m} em {d}.",
     "Last record · {d}": "Último registro · {d}", "Highest in the chart · {d}": "Maior valor no gráfico · {d}", "First record · {d}": "Primeiro registro · {d}",
             "Liga Lorcana for {l}, TCGplayer for {t}.": "Liga Lorcana em {l}, TCGplayer em {t}.", "1 copy": "1 cópia", "{n} copies": "{n} cópias", "Liga Lorcana prices.": "preços da Liga Lorcana.", "TCGplayer prices.": "preços do TCGplayer.", "Value now: {s}": "Valor agora: {s}",
-    "In the chart ({n} records)": "No gráfico ({n} registros)", "Value by date · {s} prices": "Valor por data · preços do {s}",
-    "1 card has no price on some dates and counts at today's {s} price there.": "1 carta não tem preço em algumas datas e conta pelo preço de hoje do {s} nelas.", "{n} cards have no price on some dates and count at today's {s} price there.": "{n} cartas não têm preço em algumas datas e contam pelo preço de hoje do {s} nelas.",
+    "In the chart ({n} records)": "No gráfico ({n} registros)", "Value by date · {s} prices": "Valor por data · preços da {s}",
+    "1 card has no price on some dates and counts at today's {s} price there.": "1 carta não tem preço em algumas datas e conta pelo preço de hoje da {s} nelas.", "{n} cards have no price on some dates and count at today's {s} price there.": "{n} cartas não têm preço em algumas datas e contam pelo preço de hoje da {s} nelas.",
     "1 record covering less than half the cards is not shown.": "1 registro com menos da metade das cartas não aparece.", "{n} records covering less than half the cards are not shown.": "{n} registros com menos da metade das cartas não aparecem.",
     "“Value now” is {v} above the last record ({d}).": "O “Valor agora” fica {v} acima do último registro ({d}).", "“Value now” is {v} below the last record ({d}).": "O “Valor agora” fica {v} abaixo do último registro ({d}).",
     "What can add to the difference:": "O que pode contribuir para a diferença:", "The two are different valuations of the same cards.": "São duas avaliações diferentes das mesmas cartas.",
     "Liga Lorcana prices for {l} of the {t} priced copies (the chart uses {s} prices only);": "preços da Liga Lorcana em {l} das {t} cópias com preço (o gráfico usa só preços do {s});",
     "different dates: today's prices are from {a}, the last record from {b};": "datas diferentes: os preços atuais são de {a}, o último registro é de {b};",
-    "1 card with no {s} price on some date, counted at today's price there.": "1 carta sem preço do {s} em alguma data, contada pelo preço de hoje nessa data.", "{n} cards with no {s} price on some date, counted at today's price there.": "{n} cartas sem preço do {s} em alguma data, contadas pelo preço de hoje nessas datas.",
+    "1 card with no {s} price on some date, counted at today's price there.": "1 carta sem preço da {s} em alguma data, contada pelo preço de hoje nessa data.", "{n} cards with no {s} price on some date, counted at today's price there.": "{n} cartas sem preço da {s} em alguma data, contadas pelo preço de hoje nessas datas.",
     "Value now": "Valor agora", "+ 1 card with no price (not in the value)": "+ 1 carta sem preço (fora do valor)", "+ {n} cards with no price (not in the value)": "+ {n} cartas sem preço (fora do valor)", "Includes 1 foil at an estimated price (no foil price; the normal price is used)": "Inclui 1 foil com preço estimado (sem cotação foil; usamos o preço normal)", "Includes {n} foils at an estimated price (no foil price; the normal price is used)": "Inclui {n} foil com preço estimado (sem cotação foil; usamos o preço normal)", "(estimated)": "(estimado)", "Cards": "Cartas", "Change over {n} snapshots": "Variação em {n} registros", "Most valuable cards": "Cartas mais valiosas",
     "Value by date, with today's collection at each date's prices.": "Valor por data, com a coleção de hoje nos preços de cada data.",
     "Sign in to see prices for your cards": "Entre para ver os preços das suas cartas", "Use your e-mail. We e-mail you a code, no password.": "Use seu e-mail. Mandamos um código por e-mail, sem senha.", "Sign in": "Entrar",
@@ -145,23 +145,14 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
   let historyLoading = null;
   function loadHistory() {
     if (HISTORY || historyLoading) return historyLoading;
-    // With TCGplayer prices, use the TCGplayer history (one file per day, tools/prices_from_lorcast.py --history) once it
-    // has two days; before that, and with Liga prices, the Liga Lorcana history.
-    const liga = () => fetch("../data/price-history.json").then((r) => (r.ok ? r.json() : null)).then((h) => (h?.series || []).filter((s) => s && s.date));
-    const tcg = async () => {
-      if (!usdBrl) return null;
-      const idx = await fetch(window.INKWELL_TCG_HISTORY_URL || "../data/price-history-tcg.json").then((r) => (r.ok ? r.json() : null)).catch(() => null);
-      const days = (idx?.days || []).map((d) => d.date).filter(Boolean);
-      if (days.length < 2) return null;
-      const base = new URL(window.INKWELL_TCG_HISTORY_URL || "../data/price-history-tcg.json", location.href);
-      const snaps = await Promise.all(days.map((d) => fetch(new URL(idx.path.replace("{date}", d), base)).then((r) => (r.ok ? r.json() : null)).catch(() => null)));
-      const series = snaps.filter((x) => x?.date && x.prices).map((x) => { const prices = {};
-        for (const id in x.prices) { const [n, f] = x.prices[id]; const e = {}; if (n != null) e.n = n; if (f != null) e.f = f; prices[id] = e; }
-        return { date: x.date, prices }; });
-      return series.length >= 2 ? series : null;
-    };
-    historyLoading = tcg().catch(() => null).then(async (t) => { histTcg = !!t; return t || liga(); })
-      .then((series) => { HISTORY = series.sort((a, b) => (a.date < b.date ? -1 : 1)); render(); }).catch(() => { HISTORY = []; render(); });
+    // Rises, drops and the value chart: the Liga Lorcana price history only (Luis, 14/12/2026: "variações de preços,
+    // preços de coleção e tudo mais deveria ser Liga Lorcana e não TCGplayer"). The collector reads some days only part
+    // of the cards, so each date carries every card's last Liga price up to that day: a card not read that day keeps
+    // the price it had, and a change is always the Liga's own.
+    historyLoading = fetch("../data/price-history.json").then((r) => (r.ok ? r.json() : null))
+      .then((h) => { const days = (h?.series || []).filter((s) => s && s.date && s.prices).sort((a, b) => (a.date < b.date ? -1 : 1));
+        const run = {}; HISTORY = days.map((d) => { Object.assign(run, d.prices); return { date: d.date, prices: { ...run } }; }); render(); })
+      .catch(() => { HISTORY = []; render(); });
     return historyLoading;
   }
 
@@ -212,7 +203,7 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
     if (!M) return head + emptyBox("search", Tx("Not enough price history for this period."), "");
     const g = pick(M.gainers), l = pick(M.losers);
     if (!g.length && !l.length) return head + emptyBox("search", Tx("No changes in this period."), "");
-    return `${head}<p class="small muted" style="margin:0 0 var(--sp-3)">${esc(Tx("{a} to {b}", { a: dateFmt(M.from), b: dateFmt(M.to) }))}${usdBrl ? ` · ${esc(Tx(histTcg ? "TCGplayer prices, in reais at each day's dollar rate." : "Rises and drops come from the Liga Lorcana price history."))}` : ""}</p>
+    return `${head}<p class="small muted" style="margin:0 0 var(--sp-3)">${esc(Tx("{a} to {b}", { a: dateFmt(M.from), b: dateFmt(M.to) }))} · ${esc(Tx("Rises and drops come from the Liga Lorcana price history."))}</p>
       <div class="grid2"><section><div class="group-head"><h3>${Tx("Biggest rises")}</h3></div><div class="list" data-testid="gainers">${g.map(row).join("")}</div></section>
       <section><div class="group-head"><h3>${Tx("Biggest drops")}</h3></div><div class="list" data-testid="losers">${l.map(row).join("")}</div></section></div>`;
   }
@@ -227,7 +218,7 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
     const found = addQ.trim().length >= 2 ? CARDS.filter((c) => words.every((w) => c.k.includes(w))).slice(0, 20) : [];
     const row = (r) => { const [a, b] = split(r.c.name), hit = r.t != null && r.low != null && r.low <= r.t;
       return `<div class="list-row" data-wish="${esc(r.id)}">${thumb(r.c, "xs")}<span class="t"><span>${esc(a)}${b ? ` · ${esc(b)}` : ""}</span><span class="meta">${esc([setName(r.c.set), "nº " + r.c.num, owned(r.id) ? Tx("you have {n}", { n: owned(r.id) }) : ""].filter(Boolean).join(" · "))}</span>${hit ? `<span class="tag match" style="margin-top:4px;width:max-content">${Tx("buy now")}</span>` : ""}</span>
-        <span class="trail" style="gap:4px"><span class="pair"><span class="money">${r.now != null ? esc(money(r.now)) : Tx("no price")}</span>${r.br != null ? `<a class="small br" data-testid="wish-br" href="${esc(brUrl(r.id))}" target="_blank" rel="noopener" title="${esc(Tx("Lowest listing on MYP Cards"))}">MYP ${esc(money(r.br))}</a>` : ""}</span>
+        <span class="trail" style="gap:4px"><span class="pair"><span class="money">${r.now != null ? esc(money(r.now)) : window.INKWELL_PRICE_NA_HTML?.(PRJ, r.id) || Tx("no price")}</span>${r.br != null ? `<a class="small br" data-testid="wish-br" href="${esc(brUrl(r.id))}" target="_blank" rel="noopener" title="${esc(Tx("Lowest listing on MYP Cards"))}">MYP ${esc(money(r.br))}</a>` : ""}</span>
           <span class="target"><input inputmode="decimal" class="input" data-target="${esc(r.id)}" value="${r.t != null ? esc(r.t.toLocaleString(LOC, { minimumFractionDigits: 2 })) : ""}" placeholder="${Tx("Target")} R$" aria-label="${esc(Tx("Target price for {c}", { c: a }))}"></span>${starBtn(r.id)}</span></div>`; };
     return `<div class="stats-row three" data-testid="wish-stats"><div class="stat"><b>${rows.length}</b><span>${esc(Tx("{n} cards", { n: "" }).trim() || Tx("Cards"))}</span></div>
         <div class="stat"><b class="${hits ? "win" : ""}">${hits}</b><span>${esc(Tx("{n} at or below your target", { n: "" }).trim())}</span></div><div class="stat"><b class="money">${moneySplit(total)}</b><span>${Tx("Total now")}</span></div></div>
@@ -282,7 +273,7 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
     }
     // why "Valor agora" and the chart's last record differ (sources; cards with no history), only when they do
     const copies = (n) => (n === 1 ? Tx("1 copy") : Tx("{n} copies", { n: n.toLocaleString(LOC) }));
-    const src = histTcg ? "TCGplayer" : "Liga Lorcana", gap = last ? Math.round((now - last.v) * 100) / 100 : 0;
+    const src = "Liga Lorcana", gap = last ? Math.round((now - last.v) * 100) / 100 : 0;
     // what can make "Valor agora" differ from the last record — said as possible contributions, never as the one cause:
     // Liga Lorcana prices today (the chart is TCGplayer only), a different date for today's prices and the last
     // record, and cards with no price of the chart's source on some date (counted at today's price there)
