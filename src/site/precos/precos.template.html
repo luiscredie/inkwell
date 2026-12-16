@@ -209,6 +209,7 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
   }
 
   let addQ = "";
+  let stockAsked = false;   // partner store stock (cloud.js INKWELL_STOCK), asked when the wishlist first shows
   function wishTab() {
     if (!me) return signInBox();
     const ids = Object.keys(wish()).filter((id) => BY.has(id));
@@ -216,10 +217,11 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
     const hits = rows.filter((r) => r.t != null && r.low != null && r.low <= r.t).length, total = rows.reduce((s, r) => s + (r.now || 0), 0);
     const words = norm(addQ).split(" ").filter(Boolean);
     const found = addQ.trim().length >= 2 ? CARDS.filter((c) => words.every((w) => c.k.includes(w))).slice(0, 20) : [];
-    const row = (r) => { const [a, b] = split(r.c.name), hit = r.t != null && r.low != null && r.low <= r.t;
+    if (rows.length && window.INKWELL_STOCK && !stockAsked) { stockAsked = true; window.INKWELL_STOCK.load().then((S) => { if (S.stores().length && v.tab === "wish") render(); }); }
+    const row = (r) => { const [a, b] = split(r.c.name), hit = r.t != null && r.low != null && r.low <= r.t, sk = window.INKWELL_STOCK?.html({ id: r.id, name: r.c.name, set: r.c.set, num: r.c.num }) || "";
       return `<div class="list-row" data-wish="${esc(r.id)}">${thumb(r.c, "xs")}<span class="t"><span>${esc(a)}${b ? ` · ${esc(b)}` : ""}</span><span class="meta">${esc([setName(r.c.set), "nº " + r.c.num, owned(r.id) ? Tx("you have {n}", { n: owned(r.id) }) : ""].filter(Boolean).join(" · "))}</span>${hit ? `<span class="tag match" style="margin-top:4px;width:max-content">${Tx("buy now")}</span>` : ""}</span>
         <span class="trail" style="gap:4px"><span class="pair"><span class="money">${r.now != null ? esc(money(r.now)) : window.INKWELL_PRICE_NA_HTML?.(PRJ, r.id) || Tx("no price")}</span>${r.br != null ? `<a class="small br" data-testid="wish-br" href="${esc(brUrl(r.id))}" target="_blank" rel="noopener" title="${esc(Tx("Lowest listing on MYP Cards"))}">MYP ${esc(money(r.br))}</a>` : ""}</span>
-          <span class="target"><input inputmode="decimal" class="input" data-target="${esc(r.id)}" value="${r.t != null ? esc(r.t.toLocaleString(LOC, { minimumFractionDigits: 2 })) : ""}" placeholder="${Tx("Target")} R$" aria-label="${esc(Tx("Target price for {c}", { c: a }))}"></span>${starBtn(r.id)}</span></div>`; };
+          <span class="target"><input inputmode="decimal" class="input" data-target="${esc(r.id)}" value="${r.t != null ? esc(r.t.toLocaleString(LOC, { minimumFractionDigits: 2 })) : ""}" placeholder="${Tx("Target")} R$" aria-label="${esc(Tx("Target price for {c}", { c: a }))}"></span>${starBtn(r.id)}</span></div>${sk ? `<div class="wish-stock" data-testid="wish-stock">${sk}</div>` : ""}`; };
     return `<div class="stats-row three" data-testid="wish-stats"><div class="stat"><b>${rows.length}</b><span>${esc(Tx("{n} cards", { n: "" }).trim() || Tx("Cards"))}</span></div>
         <div class="stat"><b class="${hits ? "win" : ""}">${hits}</b><span>${esc(Tx("{n} at or below your target", { n: "" }).trim())}</span></div><div class="stat"><b class="money">${moneySplit(total)}</b><span>${Tx("Total now")}</span></div></div>
       ${BR && rows.length ? `<p class="small faint" style="margin:var(--sp-2) 0 0">${esc(Tx("Buy now uses the lower of TCGplayer and MYP Cards."))}</p>` : ""}

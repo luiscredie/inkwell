@@ -1380,3 +1380,33 @@ test('Faltando: only copies actually offered count — a friend with 1 free of 4
   const sums = await plan.locator('[data-testid^="plan-"] b').allInnerTexts();
   expect(sums.map((t) => +t.match(/\d+/)[0]).reduce((a, b) => a + b, 0)).toBe(10);
 });
+
+// Partner store stock (supabase/partner_stock.sql): "Tem na Tuzzy" goes first in the buy row, above Liga Lorcana and TCGplayer,
+// only for a card the store has; its link is the row's own, else the store's card pattern, else its site
+test('Tem na Tuzzy: the partner store button leads the buy row when the store has the card', async ({ page }) => {
+  await setup(page);
+  let asked = 0;
+  await page.route('**/rest/v1/rpc/partner_stock', (route) => { asked++; route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([
+    { slug: 'tuzzy', name: 'Tuzzy Cards', site_url: 'https://tuzzy.example', card_url: 'https://tuzzy.example/busca?q={name}', updated_at: '2026-12-16T10:00:00Z',
+      items: [['LOR10-1', 0, 3, null], ['LOR10-1', 1, 1, null], ['LOR10-2', 0, 5, 'https://tuzzy.example/p/outra']] }]) }); });
+  await page.goto(BASE + '?deck=deck-a&tab=missing');
+  const buy = page.locator('[data-miss="LOR10-1"]').getByTestId('buy-links');
+  const btn = buy.getByTestId('stock-btn');
+  await expect(btn).toHaveText(/Tem na Tuzzy Cards · 3 em estoque \+ 1 foil/);
+  await expect(btn).toHaveAttribute('href', /^https:\/\/tuzzy\.example\/busca\?q=Baloo/);
+  await expect(btn).toHaveAttribute('target', '_blank');
+  await expect(btn).toHaveClass(/primary/);
+  // first in the row, wider than the other stores
+  const [b, l] = [await btn.boundingBox(), await buy.getByTestId('buy-liga').boundingBox()];
+  expect(b.y).toBeLessThan(l.y);
+  expect(b.width).toBeGreaterThan(l.width);
+  expect(asked).toBe(1);
+  if (process.env.STOCK_SHOT) { await buy.scrollIntoViewIfNeeded(); await page.locator('[data-miss="LOR10-1"]').screenshot({ path: process.env.STOCK_SHOT }); }
+});
+
+test('Tem na Tuzzy: nothing when no store has stock', async ({ page }) => {
+  await setup(page);
+  await page.goto(BASE + '?deck=deck-a&tab=missing');
+  await expect(page.locator('[data-miss="LOR10-1"]').getByTestId('buy-liga')).toBeVisible();
+  await expect(page.getByTestId('stock-btn')).toHaveCount(0);
+});

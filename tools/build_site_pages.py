@@ -89,6 +89,7 @@ PAGES = {   # site dir -> card index it embeds
     "counter": None,   # the Lore Counter (offline app); its sw.js and manifest are plain files next to it
     "lote": lote_index,   # Escanear lote (beta): many copies of several cards in one photo; a preview, nothing is saved
     "meta": None,
+    "loja": site_index,   # Estoque da loja: a partner store uploads its stock (supabase/partner_stock.sql); matches names, sets, numbers
     "sampler": None,   # Músicas: Song cards of my decks with the official YouTube player (sampler.js, sampler.css next to it)      # Meta Scout: Most Played Cards from authorized tournament data (site/data/meta-scout/), or "unavailable"
 }
 
