@@ -995,7 +995,8 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
     $("pkAdd").onclick = async (ev) => {
       const b = ev.currentTarget; b.setAttribute("aria-busy", "true"); b.disabled = true;
       try { await CLOUD.passkeyRegister(); window.INKWELL_TRACK?.("passkey_created"); try { localStorage.setItem("inkwell-passkey-offer", "yes"); } catch { /* */ } drawPasskeys(Tx("Passkey created. Next time, tap “Sign in with a passkey”.")); }
-      catch (err) { b.removeAttribute("aria-busy"); b.disabled = false; drawPasskeys(err?.name === "NotAllowedError" ? Tx("Cancelled.") : err?.name === "InvalidStateError" ? Tx("This device already has a passkey for your account.") : Tx("Couldn't create it now. Try again.")); }
+      catch (err) { b.removeAttribute("aria-busy"); b.disabled = false; drawPasskeys(err?.name === "NotAllowedError" || err?.code === "cancelled" ? Tx("Cancelled.") : err?.name === "InvalidStateError" ? Tx("This device already has a passkey for your account.")
+        : Tx("Couldn't create it now. Try again.") + (window.INKWELL_NATIVE ? ` (${String(err?.code || err?.status || "")} ${String(err?.message || err || "").slice(0, 160)})` : "")); }   // the app: the iPhone's reason, to diagnose
     };
     el.querySelectorAll("[data-pkdel]").forEach((b) => b.onclick = async () => {
       if (b.dataset.c !== "1") { b.dataset.c = "1"; b.textContent = Tx("Tap again to delete"); return; }

@@ -815,6 +815,37 @@ window.INKWELL_CLOUD = (() => {
       if (!once) location.reload();   // at most once per session: never a loop
     }).catch(quiet);
   }
+
+  // 5. YouTube (Músicas, the counter's song pads): YouTube refuses to play inside a page that isn't on http(s)
+  //    ("error 153", seen on the iPhone 16/12). In the app the video plays inside site/player/ on inkwell.com.br:
+  //    a plain embed for Músicas, or a player driven by messages for the pads (same calls as YT.Player).
+  const YT_PAGE = "https://inkwell.com.br/player/", YT_ORIGIN = "https://inkwell.com.br";
+  window.INKWELL_YT_URL = (id, start, end) => `${YT_PAGE}?v=${encodeURIComponent(id)}&start=${Math.floor(+start || 0)}${end ? `&end=${Math.ceil(+end)}` : ""}`;
+  window.INKWELL_YT_BRIDGE = (hostId, opts = {}) => {
+    const host = document.getElementById(hostId); if (!host) return null;
+    const f = document.createElement("iframe");
+    f.id = hostId; f.title = "YouTube"; f.src = `${YT_PAGE}?bridge=1`; f.allow = "autoplay; encrypted-media; picture-in-picture";
+    f.referrerPolicy = "strict-origin-when-cross-origin"; f.style.cssText = "width:100%;height:100%;border:0;display:block";
+    host.replaceWith(f);
+    let ready = false, state = -1, time = 0; const queue = [];
+    const send = (cmd, args) => { const m = { inkwell: "yt", cmd, args }; if (ready) f.contentWindow?.postMessage(m, YT_ORIGIN); else queue.push(m); };
+    const api = {
+      loadVideoById: (o) => send("loadVideoById", o), cueVideoById: (o) => send("cueVideoById", o), seekTo: (sec, ahead) => send("seekTo", [sec, ahead]),
+      playVideo: () => send("playVideo"), pauseVideo: () => send("pauseVideo"), stopVideo: () => send("stopVideo"),
+      mute: () => send("mute"), unMute: () => send("unMute"), setVolume: (v) => send("setVolume", v),
+      getPlayerState: () => state, getCurrentTime: () => time,
+      destroy: () => { removeEventListener("message", onMsg); f.remove(); },
+    };
+    const onMsg = (e) => {
+      if (e.origin !== YT_ORIGIN || e.source !== f.contentWindow || e.data?.inkwell !== "yt") return;
+      const d = e.data;
+      if (d.event === "ready") { ready = true; for (const m of queue.splice(0)) f.contentWindow.postMessage(m, YT_ORIGIN); opts.events?.onReady?.({ target: api }); }
+      else if (d.event === "state") { state = d.state; time = +d.time || time; opts.events?.onStateChange?.({ data: d.state, target: api }); }
+      else if (d.event === "time") time = +d.time || time;
+    };
+    addEventListener("message", onMsg);
+    return api;
+  };
 })();
 
 /* Inkwell site shell (design v2, Noite): app bar, phone tab bar, account menu and the one sign-in sheet.
@@ -1274,7 +1305,7 @@ window.INKWELL_CLOUD = (() => {
     $("iwPkYes").onclick = async (ev) => {
       const b = ev.currentTarget; b.setAttribute("aria-busy", "true"); b.disabled = true;
       try { await CLOUD.passkeyRegister(); window.INKWELL_TRACK("passkey_created"); done("yes"); }
-      catch (err) { b.removeAttribute("aria-busy"); b.disabled = false; $("iwSiMsg").textContent = err?.name === "NotAllowedError" ? T("Cancelado. Você pode criar depois em Perfil.", "Cancelled. You can create one later in Profile.") : T("Não foi possível criar agora. Você pode tentar depois em Perfil.", "Couldn't create it now. You can try later in Profile."); }
+      catch (err) { b.removeAttribute("aria-busy"); b.disabled = false; $("iwSiMsg").textContent = err?.name === "NotAllowedError" ? T("Cancelado. Você pode criar depois em Perfil.", "Cancelled. You can create one later in Profile.") : T("Não foi possível criar agora. Você pode tentar depois em Perfil.", "Couldn't create it now. You can try later in Profile.") + (window.INKWELL_NATIVE && err?.name !== "NotAllowedError" ? ` (${String(err?.code || err?.status || "")} ${String(err?.message || err || "").slice(0, 160)})` : ""); }
     };
     return true;
   }
