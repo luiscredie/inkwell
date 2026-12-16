@@ -131,6 +131,10 @@ window.INKWELL_NO_STORE_MSG = "Your games appear here after you sign in.";
     "No games here yet. Games show up when they are imported from duels.ink.": "Nenhum jogo aqui ainda. Os jogos aparecem quando vêm do duels.ink.",
     "No games here yet. Games show up when they are imported from duels.ink or added below from the Table Logger.": "Nenhum jogo aqui ainda. Os jogos aparecem quando vêm do duels.ink ou do Contador de lore.",
     "No games match this filter.": "Nenhum jogo com este filtro.",
+    "Hide this deck": "Esconder este deck", "Merge with…": "Juntar com…", "Merge with another deck": "Juntar com outro deck",
+    "Includes {list}": "Inclui {list}", "Separate": "Separar", "Show {n} more": "Mostrar mais {n}",
+    "{n} hidden decks": "{n} decks escondidos", "1 hidden deck": "1 deck escondido", "Show": "Mostrar", "Hide again": "Esconder de novo",
+    "Show it again": "Mostrar de novo", "Hidden": "Escondido", "Open all": "Abrir todos", "Close all": "Fechar todos",
     "on the play": "começou jogando", "on the draw": "começou comprando", "first player not recorded": "sem registro de quem começou",
     ", public": ", público",
     "won on the play ({n} games)": "vitórias começando ({n} jogos)",
@@ -1080,6 +1084,14 @@ details.bo3[open] > .game:last-child { margin-bottom: var(--sp-2); }
   -webkit-mask: url(../ui/assets/icons/chevron-right.svg) center/contain no-repeat; mask: url(../ui/assets/icons/chevron-right.svg) center/contain no-repeat; transition: transform var(--t-med) var(--ease); }
 .deckgrp[open] > summary .nm::before { transform: rotate(90deg); }
 .deckgrp > summary .rec { color: var(--text-2); font-size: var(--fs-small); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.deckgrp { border-bottom: 1px solid var(--line, rgba(127,127,127,.18)); padding-bottom: var(--sp-1); }
+.deckgrp.hid > summary { opacity: .7; }
+.deckgrp .grpacts { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; padding: 0 2px; }
+.deckgrp .grpacts { padding-top: var(--sp-1); }
+.deckgrp .grpacts select { min-height: 36px; width: auto; max-width: 100%; flex: 0 1 auto; }
+.deckgrp .more { justify-self: start; min-height: 44px; }
+.hidline { all: unset; cursor: pointer; display: block; padding: var(--sp-3) 2px; color: var(--text-2); font-size: var(--fs-small); min-height: 24px; }
+.hidline:focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
 details.add { background: var(--surface-1); border-radius: var(--r-lg); padding: var(--sp-3) var(--sp-4); box-shadow: var(--e1); }
 details.add > summary { cursor: pointer; font-weight: 600; min-height: 36px; display: flex; align-items: center; }
 details.add[open] { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-2); }
@@ -1365,8 +1377,15 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","cards":[["D100-18","M
   let deckNotice = null;
   let showingStats = false, oppFilter = null;
   const GROUP_KEY = "inkwell-coach-group-by-deck";
-  let byDeck = true, closedDecks = new Set();
+  let byDeck = true;
   try { byDeck = localStorage.getItem(GROUP_KEY) !== "date"; } catch { /* storage off */ }
+  // Decks in Jogos (16/12): every deck starts closed; the player can hide a deck or merge versions of a deck into one.
+  // Kept on this device (localStorage); open: decks the player opened, hidden: names, merge: {deck: deck it joins}.
+  const DECKS_KEY = "inkwell-coach-decks";
+  let dk = { open: [], hidden: [], merge: {} }, showHidden = false;
+  try { dk = { ...dk, ...JSON.parse(localStorage.getItem(DECKS_KEY) || "{}") }; } catch { /* storage off */ }
+  const dkSave = () => { try { localStorage.setItem(DECKS_KEY, JSON.stringify(dk)); } catch { /* storage off */ } };
+  const PAGE = 20; const shownIn = new Map();   // deck → how many entries shown (20 more per tap)
   const sv = { format: "core", source: "all", days: 0, deck: "all", queue: "all", version: "all", perDay: 30, openVer: null };   // stats view filters            // {key, text, open}: survives the re-render that follows a save
 
   // ---------- list ----------
@@ -1429,7 +1448,7 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","cards":[["D100-18","M
         <span class="trail"><span class="score">${esc(s.my_lore)}–${esc(s.opp_lore)}</span><small class="${won ? "win" : "loss"}">${Tx(won ? "Win" : "Loss")}</small></span></button>`;
     };
     // a match shows once, where its newest game is, with its games inside (opened when one of them is open)
-    const units = (list, grouped) => { const seen = new Set(); return list.map((g) => {
+    const unitList = (list, grouped) => { const seen = new Set(); return list.map((g) => {
       const id = g.doc.match_id; if (!id) return row(g, grouped); if (seen.has(id)) return ""; seen.add(id);
       const games = list.filter((x) => x.doc.match_id === id).sort((a, b) => String(a.doc.played_at).localeCompare(String(b.doc.played_at))), m = matchRec(id), s = summaryOf(games[0]);
       const state = m.win ? Tx("Win") : m.lost ? Tx("Loss") : Tx("Incomplete");
@@ -1437,22 +1456,47 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","cards":[["D100-18","M
         <span class="t"><span><b>Bo3</b> ${Tx("vs")} ${esc(s.opp_deck === "Unknown" || !s.opp_deck ? Tx("Unknown") : s.opp_deck)}${games[0].doc.opp_name ? ` <span class="muted">· ${esc(games[0].doc.opp_name)}</span>` : ""}</span>
           <span class="meta">${esc(Tx(m.total && m.n < m.total ? "{n} of {t} games here" : "{n} games", { n: m.n, t: m.total }))} · ${esc(fmtDate(games.at(-1).doc.played_at))}</span></span>
         <span class="trail"><span class="score" data-testid="match-score">${m.w}–${m.l}</span><small class="${m.win ? "win" : m.lost ? "loss" : ""}">${state}</small></span></summary>
-        ${games.map((x) => row(x, grouped)).join("")}</details>`; }).join(""); };
+        ${games.map((x) => row(x, grouped)).join("")}</details>`; }).filter(Boolean); };
+    const units = (list, grouped) => unitList(list, grouped).join("");
     const grouped = byDeck && !db?.isCommunity;
     if (!shown.length) $("games").innerHTML = `<p class="empty">${Tx("No games match this filter.")}</p>`;
     else if (!grouped) $("games").innerHTML = units(shown, false);
     else {
-      // One section per deck I played, most recently played deck first; each with its record.
-      const decks = new Map();
-      for (const g of shown) { const k = deckOf(g); if (!decks.has(k)) decks.set(k, []); decks.get(k).push(g); }
-      $("games").innerHTML = [...decks].map(([name, list]) => {
-        const w = list.filter((g) => summaryOf(g).result === "win").length, s0 = summaryOf(list[0]);
-        const open = !closedDecks.has(name) || list.some((g) => g.key === current);
-        return `<details class="deckgrp" data-deck="${esc(name)}" ${open ? "open" : ""}><summary>${inkDots(s0.my_inks || name)}<span class="nm">${esc(name)}</span>
+      // One section per deck I played (merged versions together), most recently played first, each with its record.
+      // Closed until opened; 20 entries at a time; hidden decks at the end, behind one line.
+      const root = (n) => { let r = n; for (let i = 0; i < 8 && dk.merge[r]; i++) r = dk.merge[r]; return r; };
+      const decks = new Map(), members = new Map();
+      for (const g of shown) { const own = deckOf(g), k = root(own); if (!decks.has(k)) { decks.set(k, []); members.set(k, new Set()); } decks.get(k).push(g); members.get(k).add(own); }
+      const allNames = [...new Set(all.map(deckOf))];
+      const one = ([name, list]) => {
+        const w = list.filter((g) => summaryOf(g).result === "win").length, s0 = summaryOf(list[0]), hid = dk.hidden.includes(name);
+        const open = decks.size === 1 || dk.open.includes(name) || list.some((g) => g.key === current);   // one deck: nothing to tidy
+        const parts = [...members.get(name)].filter((x) => x !== name);
+        const entries = unitList(list, true);
+        const n = Math.max(PAGE, shownIn.get(name) || 0), more = entries.length - n;
+        const others = allNames.filter((x) => root(x) !== name).sort((a, b) => a.localeCompare(b, LOC));
+        return `<details class="deckgrp${hid ? " hid" : ""}" data-deck="${esc(name)}" ${open ? "open" : ""}><summary>${inkDots(s0.my_inks || name)}<span class="nm">${esc(name)}</span>
           <span class="rec">${esc(Tx("{w}–{l} · {p}%", { w, l: list.length - w, p: Math.round(100 * w / list.length) }))}</span></summary>
-          ${units(list, true)}</details>`;
-      }).join("");
-      $("games").querySelectorAll(".deckgrp").forEach((d) => d.addEventListener("toggle", () => { d.open ? closedDecks.delete(d.dataset.deck) : closedDecks.add(d.dataset.deck); }));
+          ${entries.slice(0, n).join("")}
+          ${more > 0 ? `<button type="button" class="btn ghost more" data-more="${esc(name)}" data-testid="deck-more">${esc(Tx("Show {n} more", { n: Math.min(PAGE, more) }))}</button>` : ""}
+          <div class="grpacts" data-testid="deck-actions">
+            ${parts.length ? `<span class="small muted">${esc(Tx("Includes {list}", { list: parts.join(", ") }))}</span>${parts.map((x) => `<button type="button" class="btn ghost small" data-split="${esc(x)}">${esc(Tx("Separate"))}: ${esc(x)}</button>`).join("")}` : ""}
+            ${isOwner ? `<button type="button" class="btn ghost small" data-hide="${esc(name)}" data-testid="deck-hide">${esc(Tx(hid ? "Show it again" : "Hide this deck"))}</button>
+            ${others.length ? `<select class="sm" data-merge="${esc(name)}" data-testid="deck-merge" aria-label="${esc(Tx("Merge with another deck"))}"><option value="">${esc(Tx("Merge with…"))}</option>${others.map((x) => `<option>${esc(x)}</option>`).join("")}</select>` : ""}` : ""}
+          </div>
+          </details>`;
+      };
+      const vis = [...decks].filter(([k]) => !dk.hidden.includes(k)), hidden = [...decks].filter(([k]) => dk.hidden.includes(k));
+      $("games").innerHTML = vis.map(one).join("") + (hidden.length ? `<button type="button" class="hidline" id="hidToggle" data-testid="hidden-decks" aria-expanded="${showHidden}">${esc(Tx(hidden.length === 1 ? "1 hidden deck" : "{n} hidden decks", { n: hidden.length }))} · ${esc(Tx(showHidden ? "Hide again" : "Show"))}</button>${showHidden ? hidden.map(one).join("") : ""}` : "");
+      const G = $("games");
+      G.querySelectorAll(".deckgrp").forEach((d) => d.addEventListener("toggle", () => {
+        const k = d.dataset.deck; dk.open = dk.open.filter((x) => x !== k); if (d.open) dk.open.push(k); dkSave(); }));
+      G.querySelectorAll("[data-more]").forEach((b) => b.onclick = () => { const k = b.dataset.more; shownIn.set(k, Math.max(PAGE, shownIn.get(k) || 0) + PAGE); renderList(); });
+      G.querySelectorAll("[data-hide]").forEach((b) => b.onclick = () => { const k = b.dataset.hide; dk.hidden = dk.hidden.includes(k) ? dk.hidden.filter((x) => x !== k) : [...dk.hidden, k]; dkSave(); renderList(); });
+      G.querySelectorAll("[data-merge]").forEach((sel) => sel.onchange = () => { const from = sel.dataset.merge, to = sel.value; if (!to) return;
+        dk.merge[from] = root(to); if (!dk.open.includes(root(to)) && dk.open.includes(from)) dk.open.push(root(to)); dkSave(); renderList(); });
+      G.querySelectorAll("[data-split]").forEach((b) => b.onclick = () => { delete dk.merge[b.dataset.split]; for (const [a, t] of Object.entries(dk.merge)) if (t === b.dataset.split) delete dk.merge[a]; dkSave(); renderList(); });
+      $("hidToggle")?.addEventListener("click", () => { showHidden = !showHidden; renderList(); });
     }
     if (isOwner && all.some((g) => g.doc.in_match && !g.doc.match_id))
       $("games").insertAdjacentHTML("beforeend", `<p class="small muted" data-testid="bo3-hint" style="margin:var(--sp-3) 2px 0">${Tx("Older duels.ink best-of-3 games show one by one. To group them, import each match's match.json (from the duels.ink export ZIP) in Add games.")}</p>`);
