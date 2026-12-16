@@ -176,8 +176,9 @@
       frame.referrerPolicy = "strict-origin-when-cross-origin";
       frame.allow = "autoplay; encrypted-media; picture-in-picture";
       frame.allowFullscreen = true;
-      frame.src = "https://www.youtube-nocookie.com/embed/" + v.youtube_id +
-        "?controls=1&playsinline=1&rel=0&start=" + start + "&end=" + end;
+      // the app: the same excerpt inside site/player/ on inkwell.com.br (native.js; YouTube error 153 otherwise)
+      frame.src = window.INKWELL_YT_URL ? window.INKWELL_YT_URL(v.youtube_id, start, end)
+        : "https://www.youtube-nocookie.com/embed/" + v.youtube_id + "?controls=1&playsinline=1&rel=0&start=" + start + "&end=" + end;
       const panel = el("div", "native-video"); panel.append(frame);
       media.append(img, panel); item.append(media);
     }

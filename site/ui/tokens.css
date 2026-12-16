@@ -317,7 +317,7 @@ img, svg { display: block; max-width: 100%; }
 .menu .seg { margin: 0 var(--sp-2) var(--sp-2); }
 .menu .seg.block { width: auto; }   /* 100% plus the side margins went past the menu edge */
 .menu .seg button[aria-pressed="true"] { background: var(--surface-1); color: var(--text); box-shadow: 0 0 0 1px var(--line-strong), 0 1px 2px rgba(0,0,0,.12); }
-@media (max-width: 760px) { .menu { position: fixed; left: var(--sp-2); right: var(--sp-2); top: calc(var(--bar-h) + var(--sp-2) + env(safe-area-inset-top, 0px)); width: auto; } }
+@media (max-width: 760px) { .menu { position: fixed; left: var(--sp-2); right: var(--sp-2); top: calc(var(--bar-h) + var(--sp-2)); width: auto; } }   /* relative to the app bar (its backdrop-filter makes it the menu's box), which already sits below the iPhone clock */
 @keyframes iw-pop { from { opacity: 0; transform: translateY(-4px) scale(.98); } to { opacity: 1; transform: none; } }
 
 /* ---------- 5. Botões ---------- */
