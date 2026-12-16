@@ -1069,7 +1069,7 @@ table.mt tr.noinks > td { border-top: 1px dashed var(--line-strong); }
 .game .trail .score { font-weight: 800; font-size: 1.0625rem; letter-spacing: -0.01em; font-stretch: var(--stretch-num); }
 .game .trail small { font-size: var(--fs-micro); font-weight: 600; }
 .game .meta .ic { width: 14px; height: 14px; vertical-align: -2px; }
-.deckgrp { display: grid; gap: var(--sp-2); }
+.deckgrp { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-2); }   /* the column never grows past the screen (the "Juntar com…" list holds long deck names) */
 details.bo3 { border-radius: var(--r-md); box-shadow: inset 0 0 0 1px var(--line); margin: 4px 0; }
 details.bo3 > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-3); min-height: 52px; }
 details.bo3 > summary::-webkit-details-marker { display: none; }
@@ -1091,7 +1091,7 @@ details.bo3[open] > .game:last-child { margin-bottom: var(--sp-2); }
 .deckgrp.hid > summary { opacity: .7; }
 .deckgrp .grpacts { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; padding: 0 2px; }
 .deckgrp .grpacts { padding-top: var(--sp-1); }
-.deckgrp .grpacts select { min-height: 36px; width: auto; max-width: 100%; flex: 0 1 auto; }
+.deckgrp .grpacts select { min-height: 36px; width: 14rem; max-width: 100%; min-width: 0; flex: 0 1 auto; text-overflow: ellipsis; }
 .deckgrp .more { justify-self: start; min-height: 44px; }
 .hidline { all: unset; cursor: pointer; display: block; padding: var(--sp-3) 2px; color: var(--text-2); font-size: var(--fs-small); min-height: 24px; }
 .hidline:focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
