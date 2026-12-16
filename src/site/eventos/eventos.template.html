@@ -237,7 +237,7 @@
     document.body.append(a); a.click(); a.remove();
   }
   async function share(e) {
-    const link = e.kind === "table" ? new URL(`../comunidades/?c=${encodeURIComponent(e.slug)}#mesas`, location.href).href : e.url;
+    const link = e.kind === "table" ? (window.INKWELL_PUBLIC_URL || ((u) => new URL(u, location.href).href))(`../comunidades/?c=${encodeURIComponent(e.slug)}#mesas`) : e.url;
     const text = `${e.name} · ${new Date(e.start).toLocaleString(LOC, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}${e.store?.name ? " · " + e.store.name : ""}`;
     try { if (navigator.share) { await navigator.share({ title: e.name, text, url: link }); return; } } catch { return; }
     try { await navigator.clipboard.writeText(`${text}\n${link}`); toast(T("Link copiado.", "Link copied.")); } catch { prompt("", link); }
