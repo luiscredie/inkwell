@@ -238,7 +238,7 @@ window.INKWELL_NO_STORE_MSG = "Your games appear here after you sign in.";
     " Account: {name}.": " Conta: {name}.",
     "Connect my duels.ink": "Conectar meu duels.ink", "duels.ink": "duels.ink",
     "On duels.ink: menu ☰ → Account → API Tokens. Create a token with expiry “No expiry” (it only reads your games) and paste it here. Your games arrive here as private games, every 30 minutes.": "No duels.ink: menu ☰ → Account → API Tokens. Crie um token com validade “No expiry” (ele só lê seus jogos) e cole aqui. Seus jogos chegam aqui como privados, a cada 30 minutos.",
-    "duels.ink token": "Token do duels.ink", "Connect": "Conectar", "Sync now": "Sincronizar agora", "Change token": "Trocar token", "Disconnect": "Desconectar", "Confirm disconnect": "Confirmar",
+    "duels.ink token": "Token do duels.ink", "Connect with duels.ink": "Conectar com duels.ink", "Opens duels.ink: approve Inkwell there (read only: your profile, games and replays) and come back. No token to copy.": "Abre o duels.ink: aprove o Inkwell lá (só leitura: seu perfil, partidas e replays) e volte. Sem token para copiar.", "Or paste a token (advanced)": "Ou cole um token (avançado)", "Opening duels.ink…": "Abrindo o duels.ink…", "duels.ink connected. The first games arrive in about a minute.": "duels.ink conectado. As primeiras partidas chegam em cerca de um minuto.", "Connection cancelled on duels.ink.": "Conexão cancelada no duels.ink.", "The connection took too long. Try again.": "A conexão demorou demais. Tente de novo.", "Couldn't finish the connection with duels.ink. Try again.": "Não deu para terminar a conexão com o duels.ink. Tente de novo.", "Connected with duels.ink until {date}.": "Conectado com o duels.ink até {date}.", "Connect again": "Conectar de novo", "Connect": "Conectar", "Sync now": "Sincronizar agora", "Change token": "Trocar token", "Disconnect": "Desconectar", "Confirm disconnect": "Confirmar",
     "That token doesn't look right: it has 96 letters and numbers.": "Esse token não parece certo: ele tem 96 letras e números.",
     "Connected. The first games arrive in about a minute.": "Conectado. Os primeiros jogos chegam em cerca de um minuto.",
     "Checking duels.ink…": "Verificando o duels.ink…", "Couldn't connect now. Try again later.": "Não foi possível conectar agora. Tente mais tarde.",
@@ -396,6 +396,7 @@ window.INKWELL_NO_STORE_MSG = "Your games appear here after you sign in.";
       n = await CLOUD.api(`game_notes?owner_id=eq.${enc(player)}&select=id,owner_id,game_id,author,author_name,anchor,body,created_at&order=created_at&limit=5000`);
     }
     duelsSync = sync?.[0] || null;
+    duelsLink = duelsSync?.enabled ? await CLOUD.api("rpc/my_duels_link", { method: "POST", body: {} }).catch(() => null) : null;   // how it was connected, until when
     groups = player === me.id ? (await CLOUD.api(`friend_groups?owner_id=eq.${me.id}&select=id,name&order=name`).catch(() => [])) || [] : [];
     coachGroups = player === me.id ? (await CLOUD.api(`coach_groups?owner_id=eq.${me.id}&select=id,name,emails&order=name`).catch(() => [])) || [] : [];
     rows = g || []; noteRows = n || []; links = l || [];
@@ -562,20 +563,38 @@ window.INKWELL_NO_STORE_MSG = "Your games appear here after you sign in.";
   }
 
   // My own duels.ink: connect with a token (supabase/duels_tokens.sql), sync now, change the token, disconnect.
-  let duelsEditing = false, duelsMsg = "";
+  let duelsEditing = false, duelsMsg = "", duelsLink = null;
+  // "Conectar com duels.ink" (supabase/duels_connect.sql + functions/duels-oauth-callback): duels.ink's own approval
+  // page instead of a pasted token. Back from it: ?duels=ok | cancelado | expirou | erro. The app opens it in Safari and
+  // finds the connection when it comes back to the front.
+  { const r = new URLSearchParams(location.search).get("duels");
+    const m = { ok: "duels.ink connected. The first games arrive in about a minute.", cancelado: "Connection cancelled on duels.ink.", expirou: "The connection took too long. Try again.", erro: "Couldn't finish the connection with duels.ink. Try again." }[r || ""];
+    if (m) { duelsMsg = Tx(m); history.replaceState(history.state, "", location.pathname); }
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && window.INKWELL_NATIVE) reload().catch(() => {}); }); }
   function duelsBox() {
     const on = !!duelsSync?.enabled;
+    const connect = `<button type="button" class="btn small primary" id="duelsConnect" data-testid="duels-connect">${Tx("Connect with duels.ink")}</button>
+        <span class="small muted">${Tx("Opens duels.ink: approve Inkwell there (read only: your profile, games and replays) and come back. No token to copy.")}</span>`;
     const form = `<span class="small muted">${Tx("On duels.ink: menu ☰ → Account → API Tokens. Create a token with expiry “No expiry” (it only reads your games) and paste it here. Your games arrive here as private games, every 30 minutes.")}</span>
         <div class="row2"><input id="duelsTok" type="password" autocomplete="off" spellcheck="false" maxlength="200" placeholder="${Tx("duels.ink token")}" aria-label="${Tx("duels.ink token")}"><button type="button" class="btn small" id="duelsSave">${Tx("Connect")}</button></div>`;
     return `<details class="coaches" id="duelsBox" ${duelsEditing || duelsMsg || duelsSync?.ok === false ? "open" : ""}><summary>${on ? Tx("duels.ink") : Tx("Connect my duels.ink")}</summary>
         ${on ? `<span class="small" id="duelsSync" style="display:block">${syncLine(duelsSync)}</span>
         <span class="small"><button type="button" class="linkbtn" id="duelsNow">${Tx("Sync now")}</button> · <button type="button" class="linkbtn" id="duelsEdit">${Tx("Change token")}</button> · <button type="button" class="linkbtn" id="duelsOff">${Tx("Disconnect")}</button></span>` : ""}
-        ${!on || duelsEditing ? form : ""}
+        ${on && duelsLink?.kind === "oauth" && duelsLink.expires_at ? `<span class="small muted" style="display:block">${esc(Tx("Connected with duels.ink until {date}.", { date: new Date(duelsLink.expires_at).toLocaleDateString(LOC) }))}</span>` : ""}
+        ${!on || duelsEditing ? `${connect}<details class="small"><summary>${Tx("Or paste a token (advanced)")}</summary>${form}</details>` : ""}
         <span class="small" id="duelsMsg" aria-live="polite">${esc(duelsMsg)}</span></details>`;
   }
   function duelsWire() {
     const say = (t) => { duelsMsg = t; const m = document.getElementById("duelsMsg"); if (m) m.textContent = t; };
     const later = () => { for (const ms of [20000, 60000, 120000]) setTimeout(() => reload().catch(() => {}), ms); };
+    document.getElementById("duelsConnect")?.addEventListener("click", async (e) => {
+      e.target.disabled = true; say(Tx("Opening duels.ink…"));
+      try {
+        const url = await CLOUD.api("rpc/duels_connect_start", { method: "POST", body: { p_app: !!window.INKWELL_NATIVE } });
+        if (typeof url !== "string" || !url.startsWith("https://duels.ink/oauth/authorize?")) throw new Error("bad url");
+        if (window.INKWELL_NATIVE) { window.open(url, "_blank"); e.target.disabled = false; } else location.href = url;
+      } catch { e.target.disabled = false; say(Tx("Couldn't connect now. Try again later.")); }
+    });
     document.getElementById("duelsEdit")?.addEventListener("click", () => { duelsEditing = true; panels(); document.getElementById("duelsTok")?.focus(); });
     document.getElementById("duelsSave")?.addEventListener("click", async (e) => {
       const t = document.getElementById("duelsTok").value.trim();
