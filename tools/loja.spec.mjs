@@ -43,7 +43,7 @@ test('Loja: set + number, name, Enchanted and foil lines become cards; the rest 
   await expect(page.getByTestId('bad')).toContainText('Carta Que Não Existe: carta não encontrada no catálogo');
   await page.getByTestId('send').click();
   await expect(page.getByTestId('sent')).toContainText('Estoque atualizado: 4 cartas.');
-  const items = sent[0].p_items.sort((a, b) => (a.card_id + a.foil).localeCompare(b.card_id + b.foil));
+  const items = [...sent[0].p_items].sort((a, b) => `${a.card_id}|${+a.foil}` < `${b.card_id}|${+b.foil}` ? -1 : 1);
   expect(sent[0].p_store).toBe('tuzzy');
   expect(items).toEqual([
     { card_id: 'LOR1-1', foil: false, qty: 2, url: null },
