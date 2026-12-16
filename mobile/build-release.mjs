@@ -20,7 +20,7 @@ const HERE = path.dirname(new URL(import.meta.url).pathname);
 const SITE = path.resolve(HERE, '../site');
 const OUT = path.resolve(HERE, 'build/release');
 const REMOTE = 'https://inkwell.com.br/';
-const SKIP_DIRS = new Set(['lorcana-card-images', 'ai-lab', '3d-demo', 'sim', 'coach-hub', 'dlc-londres']);   // none is linked from the app's pages
+const SKIP_DIRS = new Set(['lorcana-card-images', 'ai-lab', '3d-demo', 'sim', 'coach-hub', 'dlc-londres', 'sobre', 'worlds-2026']);   // none is linked from the app's pages (sobre and worlds-2026: site pages, auditoria 16/12 C3)
 const DATA_IN = ['cards.json', 'card-text.json', 'legality.json', 'meta-archetypes.json', 'scan-index.json', 'scan-index.bin'];
 const DATA_REMOTE = ['prices.json', 'prices-br.json', 'price-history.json', 'price-history-tcg.json'];
 
@@ -52,6 +52,13 @@ const fixDirs = (h) => h.replace(DIR_LINK, (_, a, b, c) => { dirLinks++; return 
 // rewrite the copied pages
 const unknown = new Set();
 let pages = 0;
+// scripts that build card image addresses themselves (sampler.js): the images are on inkwell.com.br, not in the app
+let scripts = 0;
+for (const f of fs.readdirSync(OUT, { recursive: true })) {
+  if (!/\.m?js$/.test(f)) continue;
+  const p = path.join(OUT, f), j = fs.readFileSync(p, 'utf8');
+  if (j.includes('../lorcana-card-images/')) { fs.writeFileSync(p, j.replaceAll('../lorcana-card-images/', `${REMOTE}lorcana-card-images/`)); scripts++; }
+}
 for (const f of fs.readdirSync(OUT, { recursive: true })) {
   if (!f.endsWith('.html')) continue;
   const p = path.join(OUT, f);
@@ -72,4 +79,4 @@ let commit = 'unknown';
 try { commit = execSync('git rev-parse --short HEAD', { cwd: SITE }).toString().trim(); } catch {}
 const meta = { built_at: new Date().toISOString(), site_commit: commit, files, bytes, rewritten_pages: pages, page_links_to_index_html: dirLinks, remote: REMOTE, data_bundled: DATA_IN, data_remote: DATA_REMOTE, skipped: [...SKIP_DIRS] };
 fs.writeFileSync(path.join(OUT, 'app-build.json'), JSON.stringify(meta, null, 1));
-console.log(`release bundle: ${files} files, ${(bytes / 1048576).toFixed(1)} MB, ${pages} pages rewritten, ${dirLinks} page links -> index.html, site ${commit} -> ${path.relative(process.cwd(), OUT)}`);
+console.log(`release bundle: ${files} files, ${(bytes / 1048576).toFixed(1)} MB, ${pages} pages + ${scripts} scripts rewritten, ${dirLinks} page links -> index.html, site ${commit} -> ${path.relative(process.cwd(), OUT)}`);
