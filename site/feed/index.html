@@ -1448,7 +1448,8 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","sets":[{"code":"D100"
       { id: "play-duels", t: P2("Conecte o duels.ink (opcional)", "Connect duels.ink (optional)"),
         d: P2("Suas partidas online chegam sozinhas, como privadas, a cada 30 minutos.", "Your online games arrive by themselves, as private games, every 30 minutes."),
         acts: [[P2("Conectar meu duels.ink", "Connect my duels.ink"), "../coach/?acao=duels", true]],
-        help: [P2("Como criar o token", "How to create the token"), [P2("No duels.ink, entre na sua conta e abra as configurações.", "On duels.ink, sign in and open your account settings."), P2("Crie um token de API. Ele só lê as suas partidas.", "Create an API token. It only reads your games."), P2("Aqui, em Jogos, cole o token em \"Conectar meu duels.ink\".", "Here, in Games, paste the token into \"Connect my duels.ink\"."), P2("Pode trocar ou desconectar quando quiser.", "You can change it or disconnect at any time.")]] },
+        help: [P2("Como criar o token", "How to create the token"), [P2("No duels.ink, abra o menu ☰ (canto de cima) e toque em Account.", "On duels.ink, open the ☰ menu (top corner) and tap Account."), P2("Desça até API Tokens. Em New token, dê um nome, por exemplo Inkwell (1).", "Scroll to API Tokens. Under New token, give it a name, e.g. Inkwell (1)."), P2("Troque \"1 day\" por \"No expiry\" (2). Com 1 day, a conexão para no dia seguinte.", "Change \"1 day\" to \"No expiry\" (2). With 1 day, the connection stops the next day."), P2("Toque em Create (3) e copie o token que aparece.", "Tap Create (3) and copy the token that appears."), P2("Aqui, em Jogos, cole o token em \"Conectar meu duels.ink\". Ele só lê as suas partidas, e dá para desconectar quando quiser.", "Here, in Games, paste the token into \"Connect my duels.ink\". It only reads your games, and you can disconnect at any time.")],
+          `\u003Cimg src="../ui/assets/duels-api-token.png" width="312" height="320" loading="lazy" alt="${esc(P2("Quadro API Tokens do duels.ink: 1 nome do token, 2 validade (escolha No expiry), 3 botão Create", "duels.ink API Tokens box: 1 token name, 2 expiry (choose No expiry), 3 Create button"))}" style="display:block;max-width:100%;height:auto;margin-top:var(--sp-2);border-radius:var(--r-md)">`] },
       { id: "play-counter", t: P2("Jogou na mesa? Use o contador", "Played at the table? Use the counter"),
         d: P2("Conta o lore, o tempo e o placar da melhor de 3. A partida fica salva nos seus jogos.", "Keeps lore, time and the best-of-3 score. The game is saved to your games."),
         acts: [[P2("Abrir o contador", "Open the counter"), "../counter/", true]] },
@@ -1464,7 +1465,7 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","sets":[{"code":"D100"
     const isDone = (s) => !!(st.done || {})[s.id] || !!(s.auto && x && s.auto(x));
     if (list.length && list.every(isDone)) { el.innerHTML = rest; return false; }   // finished: back to the usual Início
     const pick = (k, t, d) => `<button type="button" class="fs-path" data-fs-path="${k}" aria-pressed="${st.path === k}"><b>${esc(t)}</b><span class="small muted">${esc(d)}</span></button>`;
-    const helpBox = (h) => (h ? `<details><summary>${esc(h[0])}</summary><ol>${h[1].map((l) => `<li>${esc(l)}</li>`).join("")}</ol></details>` : "");
+    const helpBox = (h) => (h ? `<details><summary>${esc(h[0])}</summary><ol>${h[1].map((l) => `<li>${esc(l)}</li>`).join("")}</ol>${h[2] || ""}</details>` : "");   // h[2]: a picture (our own markup)
     const step = (s) => `<li class="fs-step${isDone(s) ? " done" : ""}" data-testid="fs-${s.id}"><div><div class="fs-t">${esc(s.t)}</div><div class="small muted">${esc(s.d)}</div>
         <div class="fs-acts">${s.acts.map(([l, h, main]) => `<a class="btn small${main ? " primary" : ""}" href="${h}" data-fs-go="${s.id}">${esc(l)}</a>`).join("")}</div>${helpBox(s.help)}${helpBox(s.help2)}</div></li>`;
     const n = list.filter(isDone).length;
@@ -2183,6 +2184,7 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","sets":[{"code":"D100"
         <label class="field">${T("Código do e-mail", "Code from the e-mail")}
           <input id="iwSiCode" class="otp-one" inputmode="numeric" autocomplete="one-time-code" spellcheck="false" autocapitalize="off" maxlength="40" aria-describedby="iwSiHint iwSiMsg"></label>
         <span class="hint" id="iwSiHint">${T("Copie ou digite o código inteiro do e-mail mais recente. Confira o spam.", "Copy or type the whole code from the latest e-mail. Check spam too.")}</span>
+        ${navigator.clipboard?.readText ? `<button type="button" class="btn small" id="iwSiPaste" data-testid="otp-paste"><i class="ic i-import"></i>${T("Colar código", "Paste code")}</button>` : ""}
         <p class="small" id="iwSiMsg" role="alert">${esc(msg)}</p>
         <div class="row between small"><button type="button" class="linkbtn" id="iwSiBack">${T("Trocar e-mail", "Change e-mail")}</button><button type="button" class="linkbtn" id="iwSiAgain"></button></div>
       </form></div>
@@ -2204,6 +2206,15 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","sets":[{"code":"D100"
       const n = digits().length, whole = before < 2 && n >= OTP_MIN && n <= OTP_MAX && !/[^\d\s-]/.test(box.value);
       before = n; sync();
       if (whole && !go.disabled) $("iwSiForm").requestSubmit();
+    });
+    // "Colar código": copy the code in the e-mail (Gmail, Outlook…), come back and tap. The phone asks once to allow the
+    // paste; the code alone is taken out of whatever was copied, and a whole code signs in by itself.
+    $("iwSiPaste")?.addEventListener("click", async () => {
+      let t = "";
+      try { t = await navigator.clipboard.readText(); } catch { say(T("Não deu para colar. Toque no campo e cole.", "Couldn't paste. Tap the field and paste.")); box.focus(); return; }
+      const code = (String(t).match(new RegExp(`\\b\\d{${OTP_MIN},${OTP_MAX}}\\b`)) || [])[0];
+      if (!code) { say(T("Não achei um código no que foi copiado. Copie só o número do e-mail.", "No code in what was copied. Copy just the number from the e-mail.")); box.focus(); return; }
+      box.value = code; before = 0; box.dispatchEvent(new Event("input", { bubbles: true }));
     });
     // resend, after the provider's minimum wait between e-mails
     const again = $("iwSiAgain");

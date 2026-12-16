@@ -1404,6 +1404,7 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","sets":[{"code":"D100"
         <label class="field">${T("Código do e-mail", "Code from the e-mail")}
           <input id="iwSiCode" class="otp-one" inputmode="numeric" autocomplete="one-time-code" spellcheck="false" autocapitalize="off" maxlength="40" aria-describedby="iwSiHint iwSiMsg"></label>
         <span class="hint" id="iwSiHint">${T("Copie ou digite o código inteiro do e-mail mais recente. Confira o spam.", "Copy or type the whole code from the latest e-mail. Check spam too.")}</span>
+        ${navigator.clipboard?.readText ? `<button type="button" class="btn small" id="iwSiPaste" data-testid="otp-paste"><i class="ic i-import"></i>${T("Colar código", "Paste code")}</button>` : ""}
         <p class="small" id="iwSiMsg" role="alert">${esc(msg)}</p>
         <div class="row between small"><button type="button" class="linkbtn" id="iwSiBack">${T("Trocar e-mail", "Change e-mail")}</button><button type="button" class="linkbtn" id="iwSiAgain"></button></div>
       </form></div>
@@ -1425,6 +1426,15 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","sets":[{"code":"D100"
       const n = digits().length, whole = before < 2 && n >= OTP_MIN && n <= OTP_MAX && !/[^\d\s-]/.test(box.value);
       before = n; sync();
       if (whole && !go.disabled) $("iwSiForm").requestSubmit();
+    });
+    // "Colar código": copy the code in the e-mail (Gmail, Outlook…), come back and tap. The phone asks once to allow the
+    // paste; the code alone is taken out of whatever was copied, and a whole code signs in by itself.
+    $("iwSiPaste")?.addEventListener("click", async () => {
+      let t = "";
+      try { t = await navigator.clipboard.readText(); } catch { say(T("Não deu para colar. Toque no campo e cole.", "Couldn't paste. Tap the field and paste.")); box.focus(); return; }
+      const code = (String(t).match(new RegExp(`\\b\\d{${OTP_MIN},${OTP_MAX}}\\b`)) || [])[0];
+      if (!code) { say(T("Não achei um código no que foi copiado. Copie só o número do e-mail.", "No code in what was copied. Copy just the number from the e-mail.")); box.focus(); return; }
+      box.value = code; before = 0; box.dispatchEvent(new Event("input", { bubbles: true }));
     });
     // resend, after the provider's minimum wait between e-mails
     const again = $("iwSiAgain");
