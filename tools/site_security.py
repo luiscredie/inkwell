@@ -30,7 +30,7 @@ HEAD_SECURITY = (f'<meta http-equiv="Content-Security-Policy" content="{CSP}">\n
 
 # Músicas (sampler) plays the official YouTube player: only that page may load its script and frames.
 YOUTUBE = {"script-src": " https://www.youtube.com https://s.ytimg.com",
-           "frame-src": " https://www.youtube.com https://www.youtube-nocookie.com"}
+           "frame-src": " https://www.youtube.com https://www.youtube-nocookie.com https://inkwell.com.br"}   # inkwell.com.br/player/: the app's YouTube (native.js)
 PAGE_CSP = {page: "; ".join(p + YOUTUBE.get(p.split(" ", 1)[0], "") for p in CSP.split("; ")) for page in ("sampler", "counter")}   # Músicas and the Lore Counter's song pads
 # Lore Counter on iPhone: the silent looping video that keeps the screen on is a data: URL (works offline, no file).
 PAGE_CSP["counter"] = PAGE_CSP["counter"].replace("media-src 'self' blob: mediastream:", "media-src 'self' blob: mediastream: data:", 1)

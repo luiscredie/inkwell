@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; style-src 'unsafe-inline'; img-src https: data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Inkwell · player</title>
+<style>html, body { margin: 0; height: 100%; background: #000; } #p, iframe { display: block; width: 100%; height: 100%; border: 0; }</style>
+</head>
+<body>
+<div id="p"></div>
+<script>
+// The YouTube player for the Inkwell app. YouTube refuses to play inside a page that isn't on http(s) ("error 153":
+// the app's pages live at capacitor://localhost), so the app shows this page, which is on inkwell.com.br, and the
+// video plays inside it. Two ways (src/site/native.js):
+//   ?v=ID&start=S&end=E   a plain embed of that excerpt (Músicas on the phone: tap ▶ in the video)
+//   ?bridge=1             the IFrame API, driven by messages from the app (the Lore Counter's song pads)
+// Only the app and the site may drive it; it takes only player commands. Not linked from anywhere else.
+(() => {
+  "use strict";
+  const q = new URLSearchParams(location.search);
+  const okId = (s) => /^[A-Za-z0-9_-]{11}$/.test(s || "");
+  const num = (s) => Math.max(0, Math.floor(+s || 0));
+  if (!q.has("bridge")) {
+    const id = q.get("v"); if (!okId(id)) return;
+    const f = document.createElement("iframe");
+    f.title = "YouTube"; f.allow = "autoplay; encrypted-media; picture-in-picture"; f.allowFullscreen = true;
+    f.referrerPolicy = "strict-origin-when-cross-origin";
+    f.src = `https://www.youtube-nocookie.com/embed/${id}?controls=1&playsinline=1&rel=0&start=${num(q.get("start"))}${q.get("end") ? `&end=${num(q.get("end"))}` : ""}`;
+    document.getElementById("p").replaceWith(f);
+    return;
+  }
+  const PARENTS = ["capacitor://localhost", "https://localhost", "http://localhost", "https://inkwell.com.br"];
+  const ALLOWED = new Set(["loadVideoById", "cueVideoById", "seekTo", "playVideo", "pauseVideo", "stopVideo", "mute", "unMute", "setVolume"]);
+  let yt = null, parentOrigin = null;
+  const post = (m) => { const msg = { inkwell: "yt", ...m }; for (const o of parentOrigin ? [parentOrigin] : PARENTS) try { parent.postMessage(msg, o); } catch { /* an origin this browser can't name (capacitor:) */ } };
+  addEventListener("message", (e) => {
+    if (e.source !== parent || !PARENTS.includes(e.origin) || e.data?.inkwell !== "yt") return;
+    parentOrigin = e.origin;
+    const { cmd, args } = e.data;
+    if (!yt || !ALLOWED.has(cmd) || typeof yt[cmd] !== "function") return;
+    if (cmd === "loadVideoById" || cmd === "cueVideoById") { if (!okId(args?.videoId)) return; yt[cmd]({ videoId: args.videoId, startSeconds: +args.startSeconds || 0, ...(args.endSeconds ? { endSeconds: +args.endSeconds } : {}) }); return; }
+    if (Array.isArray(args)) yt[cmd](...args); else if (args === undefined) yt[cmd](); else yt[cmd](args);
+  });
+  window.onYouTubeIframeAPIReady = () => {
+    yt = new YT.Player("p", { host: "https://www.youtube-nocookie.com", width: "100%", height: "100%",
+      playerVars: { playsinline: 1, controls: 1, rel: 0 },
+      events: {
+        onReady: () => post({ event: "ready" }),
+        onStateChange: (e) => post({ event: "state", state: e.data, time: yt.getCurrentTime?.() || 0 }),
+      } });
+    setInterval(() => { if (yt?.getPlayerState?.() === 1) post({ event: "time", time: yt.getCurrentTime() }); }, 500);
+  };
+  const s = document.createElement("script"); s.src = "https://www.youtube.com/iframe_api"; document.head.append(s);
+})();
+</script>
+</body>
+</html>
