@@ -451,20 +451,25 @@ test('Decks in Jogos: closed when there are several, 20 at a time, hide and merg
   const errors = []; page.on('pageerror', (e) => errors.push(e.message));
   const mk = (i, deck) => ({ user_id: ME, game_id: `d${i}`, source: 'lore_counter', played_at: new Date(Date.UTC(2026, 10, 1, 12) + i * 3600e3).toISOString(), visibility: 'private', created_at: '2026-11-01T12:00:00Z',
     summary: { result: i % 2 ? 'win' : 'loss', my_deck: deck, opp_deck: 'Amber/Steel', my_inks: 'Emerald/Steel', opp_inks: 'Amber/Steel', my_lore: 20, opp_lore: 10, went_first: true } });
-  const rows = [...Array(45)].map((_, i) => mk(i, 'Emerald/Steel')).concat([mk(50, 'Emerald/Steel v2'), mk(51, 'Ruby/Sapphire')]);
+  const LONG = 'Emerald/Steel Bounce Control with Ursula and Hades for the Worlds 2026 meta (version from the store championship)';
+  const rows = [...Array(45)].map((_, i) => mk(i, 'Emerald/Steel')).concat([mk(50, 'Emerald/Steel v2'), mk(51, 'Ruby/Sapphire'), mk(52, LONG)]);
   await jogos(page, rows);
   const grp = (n) => page.locator(`.deckgrp[data-deck="${n}"]`);
-  await expect(page.locator('.deckgrp')).toHaveCount(3);
+  await expect(page.locator('.deckgrp')).toHaveCount(4);
   await expect(page.locator('.deckgrp[open]')).toHaveCount(0);
   await grp('Emerald/Steel').locator('summary').click();
   await expect(grp('Emerald/Steel').locator('.game')).toHaveCount(20);
+  // a long deck name in "Juntar com…" must not push the page sideways (16/12, iPhone)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+  const box = await grp('Emerald/Steel').locator('.game').first().boundingBox();
+  expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize().width + 1);
   await grp('Emerald/Steel').getByTestId('deck-more').click();
   await expect(grp('Emerald/Steel').locator('.game')).toHaveCount(40);
   await expect(grp('Emerald/Steel').getByTestId('deck-more')).toHaveText('Mostrar mais 5');
   // merge v2 into the main deck: one group, 46 games, with a way back
   await grp('Emerald/Steel v2').locator('summary').click();
   await grp('Emerald/Steel v2').getByTestId('deck-merge').selectOption('Emerald/Steel');
-  await expect(page.locator('.deckgrp')).toHaveCount(2);
+  await expect(page.locator('.deckgrp')).toHaveCount(3);
   await expect(grp('Emerald/Steel').locator('summary .rec')).toContainText('22–24');
   await expect(grp('Emerald/Steel').getByTestId('deck-actions')).toContainText('Inclui Emerald/Steel v2');
   if (process.env.DECKS_SHOT) { await grp('Emerald/Steel').getByTestId('deck-actions').scrollIntoViewIfNeeded(); await page.screenshot({ path: process.env.DECKS_SHOT }); }
@@ -476,11 +481,11 @@ test('Decks in Jogos: closed when there are several, 20 at a time, hide and merg
   // after a reload: the open deck stays open, the merge and the hidden deck stay
   await page.reload();
   await expect(grp('Emerald/Steel')).toHaveAttribute('open', '');
-  await expect(page.locator('.deckgrp')).toHaveCount(1);
+  await expect(page.locator('.deckgrp')).toHaveCount(2);
   await page.getByTestId('hidden-decks').click();
   await expect(grp('Ruby/Sapphire').getByTestId('deck-hide')).toHaveText('Mostrar de novo');
   await grp('Emerald/Steel').getByRole('button', { name: /Separar/ }).click();
-  await expect(page.locator('.deckgrp')).toHaveCount(3);
+  await expect(page.locator('.deckgrp')).toHaveCount(4);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
   expect(errors).toEqual([]);
 });
