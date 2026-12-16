@@ -91,7 +91,7 @@
     ["meta", "../meta/", T("Meta", "Meta"), "chart"],   // Meta Scout: tournament evidence (shows "unavailable" until a source is authorized)
     ["trades", "../trades/", T("Trocas", "Trades"), "trades"],
     ["prices", "../precos/", T("Preços", "Prices"), "coins"],
-  ];
+  ].filter(([k]) => !(window.INKWELL_NATIVE && k === "meta"));   // the app hides Meta until it has tournament data (auditoria 16/12, C2)
   const TABS = ["feed", "cards", "decks", "communities"];
   const MORE = NAV.filter(([k]) => !TABS.includes(k));
   let theme = "dia"; try { theme = localStorage.getItem("inkwell-theme") === "noite" ? "noite" : "dia"; } catch { /* */ }
@@ -186,7 +186,7 @@
     if (!myInvite) { const p = await CLOUD.api("rpc/my_profile", { method: "POST", body: {} }).catch(() => null); if (p?.invite_code) myInvite = { code: p.invite_code, handle: p.handle, pub: !!p.is_public }; }
     const done = (t) => { if (!btn) return; const old = btn.innerHTML; btn.innerHTML = `<i class="ic i-check"></i>${t}`; setTimeout(() => { btn.innerHTML = old; }, 2500); };
     if (!myInvite?.code) { done(T("Não deu, tente de novo", "Couldn't, try again")); return; }
-    const url = new URL(`../perfil/?convite=${encodeURIComponent(myInvite.code)}${myInvite.handle && myInvite.pub ? `&u=${encodeURIComponent(myInvite.handle)}` : ""}`, location.href).href;
+    const url = (window.INKWELL_PUBLIC_URL || ((u) => new URL(u, location.href).href))(`../perfil/?convite=${encodeURIComponent(myInvite.code)}${myInvite.handle && myInvite.pub ? `&u=${encodeURIComponent(myInvite.handle)}` : ""}`);
     const text = T("Vem para o Inkwell! Coleção, decks, trocas e eventos de Lorcana num lugar só. É grátis. Entrando por este link, a gente já fica amigo:",
       "Join me on Inkwell! Lorcana collection, decks, trades and events in one place. It's free. Sign up through this link and we're friends right away:");
     try { if (navigator.share) { await navigator.share({ title: "Inkwell", text, url }); return; } } catch (e) { if (e?.name === "AbortError") return; }
@@ -349,7 +349,21 @@
       e.preventDefault();
       email = $("iwSiEmail").value.trim();
       if (!/^\S+@\S+\.\S+$/.test(email)) { $("iwSiMsg").textContent = T("Digite seu e-mail.", "Enter your e-mail."); return; }
-      const b = $("iwSiSend"); b.setAttribute("aria-busy", "true"); b.disabled = true;
+      const b = $("iwSiSend");
+      // the App Store review account: password instead of a code (cloud.js reviewEmail)
+      if (CLOUD.reviewEmail && email.toLowerCase() === CLOUD.reviewEmail) {
+        let pw = $("iwSiPass");
+        if (!pw) {
+          $("iwSiEmail").closest("label").insertAdjacentHTML("afterend", `<label class="field">${T("Senha", "Password")}<input id="iwSiPass" type="password" autocomplete="current-password" required></label>`);
+          b.textContent = T("Entrar", "Sign in"); $("iwSiPass").focus(); return;
+        }
+        if (!pw.value) { pw.focus(); return; }
+        b.setAttribute("aria-busy", "true"); b.disabled = true;
+        try { await CLOUD.signInPassword(email, pw.value); location.reload(); }
+        catch { b.removeAttribute("aria-busy"); b.disabled = false; $("iwSiMsg").textContent = T("E-mail ou senha incorretos.", "Wrong e-mail or password."); }
+        return;
+      }
+      b.setAttribute("aria-busy", "true"); b.disabled = true;
       try { await CLOUD.requestCode(email); sentAt = Date.now(); window.INKWELL_TRACK("signup_started"); stepCode(); }
       catch { b.removeAttribute("aria-busy"); b.disabled = false; $("iwSiMsg").textContent = T("Não foi possível enviar o e-mail. Confira o endereço e a internet.", "Couldn't send the e-mail. Check the address and your connection."); }
     });
@@ -549,6 +563,7 @@
     // state(): "on" | "off" | "denied" | "ios" (needs the Home Screen app) | "unsupported"; on()/off() throw on failure
     async function pushSub() { try { return await (await navigator.serviceWorker.getRegistration("../push/"))?.pushManager.getSubscription() || null; } catch { return null; } }
     async function pushState() {
+      if (window.INKWELL_NATIVE) return "app";   // the iPhone app: web push does not exist there; native notices come later
       if (iosBrowser) return "ios";
       if (!pushOk) return "unsupported";
       if (Notification.permission === "denied") return "denied";
@@ -573,6 +588,7 @@
     const PUSH_TEXT = {
       ios: () => T("Para receber avisos no iPhone: toque em Compartilhar → Adicionar à Tela de Início, abra o Inkwell por lá e ative aqui.", "To get notices on iPhone: Share → Add to Home Screen, open Inkwell from there and turn them on here."),
       unsupported: () => T("Este navegador não recebe avisos.", "This browser can't receive notices."),
+      app: () => T("No app, os avisos no celular chegam numa próxima versão. Por enquanto eles aparecem no sino.", "In the app, phone notices come in a later version. For now they show in the bell."),
       denied: () => T("Os avisos estão bloqueados nas configurações do navegador para este site.", "Notices are blocked for this site in the browser settings."),
     };
     async function drawPush() {

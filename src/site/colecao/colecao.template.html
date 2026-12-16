@@ -1582,7 +1582,7 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
       $("invEdit")?.addEventListener("change", (e) => { linkEdit = e.target.checked; });
       $("mkLink")?.addEventListener("click", async () => {
         try { const code = await CLOUD.api("rpc/create_share_invite", { method: "POST", body: { p_profile: m.profile, p_can_edit: linkEdit } });
-          link = new URL(`./?compartilhar=${encodeURIComponent(code)}`, location.href).href; msg = ""; draw(); $("linkSend")?.focus(); }
+          link = (window.INKWELL_PUBLIC_URL || ((u) => new URL(u, location.href).href))(`./?compartilhar=${encodeURIComponent(code)}`); msg = ""; draw(); $("linkSend")?.focus(); }
         catch (e) { say(/too_many/.test(why(e)) ? P("Muitos convites hoje. Tente amanhã.", "Too many invites today. Try tomorrow.") : Tx("Couldn't save. Try again.")); }
       });
       $("linkCopy")?.addEventListener("click", async () => { try { await navigator.clipboard.writeText(link); say(P("Link copiado.", "Link copied.")); } catch { $("linkTxt").select(); } });

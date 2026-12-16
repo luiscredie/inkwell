@@ -29,6 +29,14 @@ if (window.INKWELL_PRICES_BR === undefined) window.INKWELL_PRICES_BR = false;
 // The partner store (sponsor) that goes first in every "buy" row (Decks: Faltando, Fada Madrinha). None yet.
 // Set it like this: { name: "Loja X", search: "https://lojax.com.br/busca?q={q}" } — {q} becomes the card's name.
 if (window.INKWELL_PARTNER_STORE === undefined) window.INKWELL_PARTNER_STORE = null;
+// A link someone will open elsewhere (invite, profile, deck, shared collection, community, table): on the site it is the
+// page's own address; inside the iPhone app the page lives at capacitor://localhost, which opens nowhere else, so the
+// link points at the same page on inkwell.com.br.
+window.INKWELL_PUBLIC_URL = (u) => {
+  const a = new URL(u, location.href);
+  if (/^https?:$/.test(location.protocol)) return a.href;
+  return `https://inkwell.com.br${a.pathname.replace(/index\.html$/, "")}${a.search}${a.hash}`;
+};
 window.INKWELL_CLOUD = (() => {
   const cfg = window.INKWELL_CLOUD_CONFIG || {};
   if (!cfg.url || !cfg.key) return null;
@@ -225,6 +233,15 @@ window.INKWELL_CLOUD = (() => {
     async verify(email, code) {
       const r = await fetch(`${cfg.url}/auth/v1/verify`, { method: "POST", headers: headers(), body: JSON.stringify({ type: "email", email, token: String(code).replace(/\s/g, "") }) });
       if (!r.ok) throw Object.assign(new Error(`verify ${r.status}`), { status: r.status });
+      store(session(await r.json()));
+    },
+    // App Store review only. Apple's reviewer can't read an inbox, so this one account (an alias of the project's
+    // own e-mail) signs in with a password; the shell asks for it only when this address is typed. Every other address
+    // keeps the e-mail code. The password is set by Luis in Supabase, never in the code.
+    reviewEmail: "inkwell.lorcana+revisao@gmail.com",
+    async signInPassword(email, password) {
+      const r = await fetch(`${cfg.url}/auth/v1/token?grant_type=password`, { method: "POST", headers: headers(), body: JSON.stringify({ email, password }) });
+      if (!r.ok) throw Object.assign(new Error(`password ${r.status}`), { status: r.status });
       store(session(await r.json()));
     },
     // The e-mail's own link to /entrar/?h=<token hash>: signs in only when the person presses the button there,

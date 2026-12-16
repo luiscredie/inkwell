@@ -492,7 +492,7 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
     });
     if (location.hash === "#mesas" && !wireOne.jumped) { wireOne.jumped = true; $("mesas")?.scrollIntoView({ block: "start" }); }
     $("manage")?.addEventListener("click", openManage);
-    $("share")?.addEventListener("click", async () => { const u = location.href.replace(/#.*$/, ""); try { if (navigator.share) { await navigator.share({ title: c.name, url: u }); return; } } catch { return; } try { await navigator.clipboard.writeText(u); toast(Tx("Link copied")); } catch { /* */ } });
+    $("share")?.addEventListener("click", async () => { const u = (window.INKWELL_PUBLIC_URL || ((u) => new URL(u, location.href).href))(location.href.replace(/#.*$/, "")); try { if (navigator.share) { await navigator.share({ title: c.name, url: u }); return; } } catch { return; } try { await navigator.clipboard.writeText(u); toast(Tx("Link copied")); } catch { /* */ } });
     $("compose")?.addEventListener("submit", (e) => { e.preventDefault(); const t = $("body"), body = t.value.trim(); if (!body) { t.focus(); return; } act(() => rpc("post_in_community", { p_slug: c.slug, p_body: body })); });
     document.querySelectorAll("[data-pa]").forEach((b) => b.onclick = () => {
       const id = b.closest("[data-post]").dataset.post, a = b.dataset.pa;
