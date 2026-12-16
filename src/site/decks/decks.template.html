@@ -1195,7 +1195,7 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
       // the featured deck has no address of its own on the profile (a QR code to "the featured deck" would open
       // another deck once the featured one changes): no QR code for it until decks have their own address
       if (!anchor) return { why: mp.featured_deck === d.id ? "featured" : "private" };
-      return { url: new URL(`../perfil/?u=${encodeURIComponent(pp.handle)}#${encodeURIComponent(anchor)}`, location.href).href, handle: pp.handle };
+      return { url: (window.INKWELL_PUBLIC_URL || ((u) => new URL(u, location.href).href))(`../perfil/?u=${encodeURIComponent(pp.handle)}#${encodeURIComponent(anchor)}`), handle: pp.handle };
     } catch { return { why: "offline" }; }
   }
   // what the image shows, and nothing else (no collection, no prices, no account)
@@ -1241,7 +1241,7 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
     return out.length > lines ? [...out.slice(0, lines - 1), out.slice(lines - 1).join(" ")] : out;
   }
   const loadImg = (src) => new Promise((res) => { if (!src) return res(null); const im = new Image(); const t = setTimeout(() => res(null), 12000);
-    im.onload = () => { clearTimeout(t); res(im.naturalWidth ? im : null); }; im.onerror = () => { clearTimeout(t); res(null); }; im.decoding = "async"; im.src = src; });
+    im.onload = () => { clearTimeout(t); res(im.naturalWidth ? im : null); }; im.onerror = () => { clearTimeout(t); res(null); }; im.decoding = "async"; im.crossOrigin = "anonymous"; im.src = src; });   // the app loads the cards from inkwell.com.br: without CORS the canvas could not be exported
   let qrLib = null;
   const loadQr = () => (window.qrcode ? Promise.resolve(window.qrcode) : (qrLib ||= new Promise((res, rej) => {
     const s = document.createElement("script"); s.src = "../ui/vendor/qrcode-generator-1.4.4.js";

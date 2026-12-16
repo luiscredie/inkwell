@@ -219,7 +219,7 @@ img, svg { display: block; max-width: 100%; }
 .page { max-width: var(--page-max); margin: 0 auto; padding: var(--sp-4) var(--sp-4) var(--sp-12); }
 .page.split { display: grid; grid-template-columns: minmax(0,1fr) 300px; gap: var(--sp-6); align-items: start; }
 .page.split > .page-head { grid-column: 1 / -1; }
-.page.split > aside { position: sticky; top: calc(var(--bar-h) + var(--sp-4)); display: grid; gap: var(--sp-3); }
+.page.split > aside { position: sticky; top: calc(var(--bar-h) + var(--sp-4) + env(safe-area-inset-top, 0px)); display: grid; gap: var(--sp-3); }
 .page.narrow > * { max-width: var(--form-max); }
 /* lista/detalhe (Jogos): duas colunas com rolagem independente */
 .page.ld { display: grid; grid-template-columns: 320px minmax(0,1fr); gap: var(--sp-6); align-items: start; }
@@ -317,7 +317,7 @@ img, svg { display: block; max-width: 100%; }
 .menu .seg { margin: 0 var(--sp-2) var(--sp-2); }
 .menu .seg.block { width: auto; }   /* 100% plus the side margins went past the menu edge */
 .menu .seg button[aria-pressed="true"] { background: var(--surface-1); color: var(--text); box-shadow: 0 0 0 1px var(--line-strong), 0 1px 2px rgba(0,0,0,.12); }
-@media (max-width: 760px) { .menu { position: fixed; left: var(--sp-2); right: var(--sp-2); top: calc(var(--bar-h) + var(--sp-2)); width: auto; } }
+@media (max-width: 760px) { .menu { position: fixed; left: var(--sp-2); right: var(--sp-2); top: calc(var(--bar-h) + var(--sp-2) + env(safe-area-inset-top, 0px)); width: auto; } }
 @keyframes iw-pop { from { opacity: 0; transform: translateY(-4px) scale(.98); } to { opacity: 1; transform: none; } }
 
 /* ---------- 5. Botões ---------- */
@@ -676,7 +676,7 @@ table .cardcell small { display: block; color: var(--text-2); }
 
 /* ---------- 15. Domínio ---------- */
 /* barra de ferramentas fixa (Coleção, Mural) */
-.toolbar { position: sticky; top: var(--bar-h); z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin: 0 calc(-1 * var(--sp-4)) var(--sp-3); padding: var(--sp-3) var(--sp-4);
+.toolbar { position: sticky; top: calc(var(--bar-h) + env(safe-area-inset-top, 0px)); z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin: 0 calc(-1 * var(--sp-4)) var(--sp-3); padding: var(--sp-3) var(--sp-4);
   background: linear-gradient(var(--bg) 78%, rgba(19,16,42,0)); }
 .toolbar .sep { width: 1px; height: 24px; background: var(--line); margin: 0 var(--sp-1); }
 .toolbar .end { margin-left: auto; display: flex; gap: var(--sp-2); align-items: center; }
@@ -920,7 +920,7 @@ dialog.iw-zoom-card [data-zclose] { position: fixed; top: calc(env(safe-area-ins
    page, which pushed the menu under the top bar (name and e-mail hidden) and left "Sair" out of reach. */
 @media (max-width: 760px) {
   .menu.acct-menu, .menu.notif, .menu.find-menu { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
-    bottom: auto; max-height: calc(100dvh - var(--bar-h) - var(--tabbar-h) - env(safe-area-inset-bottom, 0px) - 2 * var(--sp-2)); }
+    bottom: auto; max-height: calc(100dvh - var(--bar-h) - var(--tabbar-h) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 2 * var(--sp-2)); }
 }
 .menu.notif .menu-item { align-items: flex-start; white-space: normal; line-height: 1.35; }
 .menu.notif .menu-item.unread { background: var(--accent-soft); }
@@ -940,3 +940,11 @@ dialog.iw-zoom-card [data-zclose] { position: fixed; top: calc(env(safe-area-ins
 .menu.find-menu .av.sm { width: 32px; height: 32px; flex: 0 0 32px; font-size: .85rem; display: grid; place-items: center; }
 /* iPhone zooms the page into any field under 16px when it gets focus; on touch screens fields use 16px */
 @media (pointer: coarse) { input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select { font-size: max(16px, 1em); } }
+
+/* iPhone clock area (the app, or the site opened from the Home Screen; 0 in a normal browser): the strip under the
+   clock is painted the colour of the bar, and the bar stops under it instead of scrolling behind the clock.
+   Before, the strip showed the page's white background over the dark bar (auditoria 16/12, T9). */
+html { padding-top: env(safe-area-inset-top, 0px); }
+html::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top, 0px); background: #0b192c; z-index: 100; pointer-events: none; }
+html[data-theme="noite"]::before { background: #13102a; }
+.appbar { top: env(safe-area-inset-top, 0px); }
