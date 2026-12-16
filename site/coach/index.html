@@ -240,7 +240,7 @@ window.INKWELL_NO_STORE_MSG = "Your games appear here after you sign in.";
     " Games that end after a check arrive on the next one, around {next}.": " Jogos terminados depois de uma verificação chegam na seguinte, por volta de {next}.",
     " Account: {name}.": " Conta: {name}.",
     "Connect my duels.ink": "Conectar meu duels.ink", "duels.ink": "duels.ink",
-    "On duels.ink, create an API token in your account settings (it only reads your games) and paste it here. Your games arrive here as private games, every 30 minutes.": "No duels.ink, crie um token de API nas configurações da sua conta (ele só lê seus jogos) e cole aqui. Seus jogos chegam aqui como privados, a cada 30 minutos.",
+    "On duels.ink: menu ☰ → Account → API Tokens. Create a token with expiry “No expiry” (it only reads your games) and paste it here. Your games arrive here as private games, every 30 minutes.": "No duels.ink: menu ☰ → Account → API Tokens. Crie um token com validade “No expiry” (ele só lê seus jogos) e cole aqui. Seus jogos chegam aqui como privados, a cada 30 minutos.",
     "duels.ink token": "Token do duels.ink", "Connect": "Conectar", "Sync now": "Sincronizar agora", "Change token": "Trocar token", "Disconnect": "Desconectar", "Confirm disconnect": "Confirmar",
     "That token doesn't look right: it has 96 letters and numbers.": "Esse token não parece certo: ele tem 96 letras e números.",
     "Connected. The first games arrive in about a minute.": "Conectado. Os primeiros jogos chegam em cerca de um minuto.",
@@ -857,7 +857,7 @@ window.INKWELL_CLOUD = (() => {
   let duelsEditing = false, duelsMsg = "";
   function duelsBox() {
     const on = !!duelsSync?.enabled;
-    const form = `<span class="small muted">${Tx("On duels.ink, create an API token in your account settings (it only reads your games) and paste it here. Your games arrive here as private games, every 30 minutes.")}</span>
+    const form = `<span class="small muted">${Tx("On duels.ink: menu ☰ → Account → API Tokens. Create a token with expiry “No expiry” (it only reads your games) and paste it here. Your games arrive here as private games, every 30 minutes.")}</span>
         <div class="row2"><input id="duelsTok" type="password" autocomplete="off" spellcheck="false" maxlength="200" placeholder="${Tx("duels.ink token")}" aria-label="${Tx("duels.ink token")}"><button type="button" class="btn small" id="duelsSave">${Tx("Connect")}</button></div>`;
     return `<details class="coaches" id="duelsBox" ${duelsEditing || duelsMsg || duelsSync?.ok === false ? "open" : ""}><summary>${on ? Tx("duels.ink") : Tx("Connect my duels.ink")}</summary>
         ${on ? `<span class="small" id="duelsSync" style="display:block">${syncLine(duelsSync)}</span>
