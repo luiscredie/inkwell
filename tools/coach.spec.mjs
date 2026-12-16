@@ -402,7 +402,7 @@ async function jogos(page, rows, width = 390) {
     return json(path.startsWith('rpc/') ? null : []);
   });
   await page.goto(url('coach/'));
-  await expect(page.locator('.game[data-k]').first()).toBeVisible();
+  await expect(page.locator('#games .deckgrp, #games .game[data-k]').first()).toBeVisible();   // decks start closed when there are several
 }
 const NO_INK_ROW = { user_id: ME, game_id: 'c9', source: 'lore_counter', played_at: '2026-11-01T20:00:00Z', visibility: 'private', created_at: '2026-11-01T20:00:00Z',
   summary: { result: 'loss', my_deck: 'Physical game', opp_deck: 'Unknown', my_inks: '', opp_inks: '', my_lore: 12, opp_lore: 20, went_first: null } };
@@ -445,6 +445,44 @@ test('Jogos at 320, 768, 860 and 1280px: Nova partida visible, no sideways scrol
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
     if (process.env.JOGOS_EVIDENCE) await page.screenshot({ path: `docs/evidencias/jogos/${w}-jogos.png` });
   }
+});
+
+test('Decks in Jogos: closed when there are several, 20 at a time, hide and merge kept on the device', async ({ page }) => {
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  const mk = (i, deck) => ({ user_id: ME, game_id: `d${i}`, source: 'lore_counter', played_at: new Date(Date.UTC(2026, 10, 1, 12) + i * 3600e3).toISOString(), visibility: 'private', created_at: '2026-11-01T12:00:00Z',
+    summary: { result: i % 2 ? 'win' : 'loss', my_deck: deck, opp_deck: 'Amber/Steel', my_inks: 'Emerald/Steel', opp_inks: 'Amber/Steel', my_lore: 20, opp_lore: 10, went_first: true } });
+  const rows = [...Array(45)].map((_, i) => mk(i, 'Emerald/Steel')).concat([mk(50, 'Emerald/Steel v2'), mk(51, 'Ruby/Sapphire')]);
+  await jogos(page, rows);
+  const grp = (n) => page.locator(`.deckgrp[data-deck="${n}"]`);
+  await expect(page.locator('.deckgrp')).toHaveCount(3);
+  await expect(page.locator('.deckgrp[open]')).toHaveCount(0);
+  await grp('Emerald/Steel').locator('summary').click();
+  await expect(grp('Emerald/Steel').locator('.game')).toHaveCount(20);
+  await grp('Emerald/Steel').getByTestId('deck-more').click();
+  await expect(grp('Emerald/Steel').locator('.game')).toHaveCount(40);
+  await expect(grp('Emerald/Steel').getByTestId('deck-more')).toHaveText('Mostrar mais 5');
+  // merge v2 into the main deck: one group, 46 games, with a way back
+  await grp('Emerald/Steel v2').locator('summary').click();
+  await grp('Emerald/Steel v2').getByTestId('deck-merge').selectOption('Emerald/Steel');
+  await expect(page.locator('.deckgrp')).toHaveCount(2);
+  await expect(grp('Emerald/Steel').locator('summary .rec')).toContainText('22–24');
+  await expect(grp('Emerald/Steel').getByTestId('deck-actions')).toContainText('Inclui Emerald/Steel v2');
+  if (process.env.DECKS_SHOT) { await grp('Emerald/Steel').getByTestId('deck-actions').scrollIntoViewIfNeeded(); await page.screenshot({ path: process.env.DECKS_SHOT }); }
+  // hide Ruby/Sapphire: out of the list, behind one line
+  await grp('Ruby/Sapphire').locator('summary').click();
+  await grp('Ruby/Sapphire').getByTestId('deck-hide').click();
+  await expect(page.getByTestId('hidden-decks')).toHaveText('1 deck escondido · Mostrar');
+  await expect(grp('Ruby/Sapphire')).toHaveCount(0);
+  // after a reload: the open deck stays open, the merge and the hidden deck stay
+  await page.reload();
+  await expect(grp('Emerald/Steel')).toHaveAttribute('open', '');
+  await expect(page.locator('.deckgrp')).toHaveCount(1);
+  await page.getByTestId('hidden-decks').click();
+  await expect(grp('Ruby/Sapphire').getByTestId('deck-hide')).toHaveText('Mostrar de novo');
+  await grp('Emerald/Steel').getByRole('button', { name: /Separar/ }).click();
+  await expect(page.locator('.deckgrp')).toHaveCount(3);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+  expect(errors).toEqual([]);
 });
 
 test('R24 stats: a game without inks counts in the totals and shows as "Tintas não informadas" by ink combination', async ({ page }) => {
