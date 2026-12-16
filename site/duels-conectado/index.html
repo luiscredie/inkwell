@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Inkwell · duels.ink</title>
+<style>
+  html, body { margin: 0; min-height: 100%; background: #0b192c; color: #fff; font: 17px/1.45 -apple-system, system-ui, sans-serif; }
+  main { max-width: 420px; margin: 0 auto; padding: calc(env(safe-area-inset-top, 0px) + 48px) 24px 48px; text-align: center; }
+  img { width: 72px; height: 72px; }
+  h1 { font-size: 1.5rem; margin: 20px 0 8px; }
+  p { color: #c9d4e6; margin: 0 0 16px; }
+  a { display: inline-block; margin-top: 8px; padding: 12px 20px; border-radius: 999px; background: #e2c35a; color: #1c1503; font-weight: 700; text-decoration: none; }
+</style>
+</head>
+<body>
+<main>
+  <img src="../ink/icon-192.png" alt="Inkwell">
+  <h1 id="t">duels.ink conectado</h1>
+  <p id="d">Pode voltar ao app Inkwell. As primeiras partidas chegam em cerca de um minuto.</p>
+  <p class="small">Se estiver no computador, abra Jogos no Inkwell.</p>
+  <a href="../coach/">Abrir Jogos no site</a>
+</main>
+<script>
+// Where Safari lands after "Conectar com duels.ink" in the iPhone app (supabase/functions/duels-oauth-callback).
+(function () {
+  var r = new URLSearchParams(location.search).get("duels");
+  var m = { cancelado: ["Conexão cancelada", "Nada foi conectado. Volte ao app Inkwell e tente de novo quando quiser."],
+            erro: ["Não deu para conectar", "Volte ao app Inkwell e tente de novo em Jogos."] }[r];
+  if (m) { document.getElementById("t").textContent = m[0]; document.getElementById("d").textContent = m[1]; }
+})();
+</script>
+</body>
+</html>
