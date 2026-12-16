@@ -596,6 +596,9 @@ table.stats td.n { text-align: right; }
         bb.querySelectorAll("[data-bank]").forEach((b) => b.onclick = () => { bank = +b.dataset.bank; paintBank(); });
       };
       layout(); onResize = layout;
+      const padEvents = { onStateChange: (e) => { if (e.data === 0 && playing) stop(); if (e.data === 1) $("padsNow")?.querySelector(".hint")?.remove(); } };
+      // the app: the player runs on inkwell.com.br (native.js, YouTube error 153 otherwise)
+      if (window.INKWELL_YT_BRIDGE) { if (!$("pads").hidden && $("padsYT")) yt = window.INKWELL_YT_BRIDGE("padsYT", { events: padEvents }); return; }
       try { await loadYT(); } catch { return; }
       if ($("pads").hidden || !$("padsYT")) return;
       yt = new YT.Player("padsYT", { width: 200, height: 200, playerVars: { playsinline: 1, controls: 1, rel: 0, origin: location.origin },
