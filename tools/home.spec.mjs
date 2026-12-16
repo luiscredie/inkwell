@@ -94,13 +94,14 @@ test('phone, the deck tile opens that deck on Faltando', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Âmbar Aço');
 });
 
-test('phone, empty account: three first steps and no blank page', async ({ page }) => {
+test('phone, empty account: Primeiros passos (collector and player paths) and no blank page', async ({ page }) => {
   const errors = await open(page, { width: 320 });
   const keep = page.getByTestId('home-continue');
-  await expect(keep.getByRole('heading', { name: 'Comece por aqui' })).toBeVisible();
-  await expect(keep.getByTestId('first-collection')).toHaveAttribute('href', '../colecao/');
-  await expect(keep.getByTestId('first-deck')).toHaveAttribute('href', '../decks/?importar=1');
-  await expect(keep.getByTestId('first-event')).toHaveAttribute('href', '../eventos/');
+  await expect(keep.getByRole('heading', { name: 'Entrei no Inkwell, e agora?' })).toBeVisible();
+  await keep.getByRole('button', { name: /Os dois/ }).click();
+  await expect(keep.getByTestId('fs-col-have').getByRole('link', { name: 'Importar ou colar lista' })).toHaveAttribute('href', '../colecao/?acao=importar');
+  await expect(keep.getByTestId('fs-play-decks').getByRole('link', { name: 'Importar deck' })).toHaveAttribute('href', '../decks/?importar=1');
+  await expect(keep.getByTestId('fs-play-duels').getByRole('link')).toHaveAttribute('href', '../coach/?acao=duels');
   await expect(keep.getByTestId('keep-deck')).toHaveCount(0);
   expect(await noSideScroll(page)).toBeLessThanOrEqual(1);
   expect(errors).toEqual([]);
@@ -157,11 +158,12 @@ test('cards and no deck: "Importar ou montar um deck" opens the import sheet in 
   await expect(page.locator('#iName')).toBeVisible();          // the paste sheet is open
 });
 
-test('empty account on the desktop: the first steps show too', async ({ page }) => {
+test('empty account on the desktop: Primeiros passos show too', async ({ page }) => {
   await open(page, { width: 1280 });
   const keep = page.getByTestId('home-continue');
-  await expect(keep.getByRole('heading', { name: 'Comece por aqui' })).toBeVisible();
-  for (const id of ['first-collection', 'first-deck', 'first-event']) await expect(keep.getByTestId(id)).toBeVisible();
+  await expect(keep.getByRole('heading', { name: 'Entrei no Inkwell, e agora?' })).toBeVisible();
+  await keep.getByRole('button', { name: /Coleciono/ }).click();
+  for (const id of ['fs-col-have', 'fs-col-boost', 'fs-col-value']) await expect(keep.getByTestId(id)).toBeVisible();
   expect(await noSideScroll(page)).toBeLessThanOrEqual(1);
   await shot(page, '1280-conta-vazia');
 });

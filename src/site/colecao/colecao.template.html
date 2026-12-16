@@ -1294,6 +1294,11 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
     return PAGES;
   }
   const binderOn = () => new URLSearchParams(location.search).get("conferir") === "1";
+  // Primeiros passos (Início): ?acao=importar | escanear opens that sheet once the page has drawn its buttons
+  { const acao = new URLSearchParams(location.search).get("acao");
+    if (acao === "importar" || acao === "escanear") { let n = 0; const iv = setInterval(() => {
+      const b = acao === "importar" ? ($("openImport") || document.querySelector("[data-empty-import]")) : ($("openScan") || document.querySelector("[data-empty-scan]"));
+      if (b) { clearInterval(iv); history.replaceState(history.state, "", location.pathname); b.click(); } else if (++n > 60) clearInterval(iv); }, 250); } }
   function setBinder(on) { history.pushState(null, "", location.pathname + (on ? "?conferir=1" : "")); renderAll(); window.scrollTo(0, 0); }
   window.addEventListener("popstate", () => renderAll());
   function renderBinder() {

@@ -21,3 +21,6 @@ a3-relatorio*.json
 
 # Meta Scout pipeline output (tools/meta-scout/ingest.mjs): local only, never published by hand
 build/meta-scout/
+
+# app release bundle (node mobile/build-release.mjs): generated, never committed
+mobile/build/

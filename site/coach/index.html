@@ -2343,6 +2343,10 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","cards":[["D100-18","M
     }, () => { $("games").innerHTML = `<p class="empty">${Tx("Couldn't load games. Reload the page to try again.")}</p>`; });
     listen("games"); listen("public_games");
     // Opened from the home feed: ?game=<id> opens that game once it's loaded.
+    // Primeiros passos (Início): ?acao=duels opens "Conectar meu duels.ink" with the cursor in the token field
+    if (new URLSearchParams(location.search).get("acao") === "duels") { let n = 0; const iv = setInterval(() => {
+      const box = document.getElementById("duelsBox"); if (!box && ++n < 60) return; clearInterval(iv); if (!box) return;
+      try { duelsEditing = true; } catch { /* not in this scope */ } box.open = true; box.scrollIntoView({ block: "center" }); document.getElementById("duelsTok")?.focus(); }, 250); }
     const wanted = new URLSearchParams(location.search).get("game");
     if (wanted) { const tryOpen = () => { if (games.has(wanted)) { openGame(wanted); return true; } return false; }; let n = 0; const iv = setInterval(() => { if (tryOpen() || ++n > 40) clearInterval(iv); }, 250); }
     for (const coll of ["notes", "public_notes"]) {

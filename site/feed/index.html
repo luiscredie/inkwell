@@ -335,6 +335,24 @@ window.INKWELL_CLOUD = (() => {
 /* signed in: "Para você" */
 .fy { display: grid; gap: var(--sp-3); margin-bottom: var(--sp-5); }
 .fy-row { display: grid; gap: var(--sp-3); grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+/* Primeiros passos ("Entrei no Inkwell, e agora?"): two paths, collector and player */
+.fs { display: grid; gap: var(--sp-3); padding: var(--sp-4); border-radius: var(--r-lg); background: var(--surface-1); box-shadow: var(--e1); margin-bottom: var(--sp-4); }
+.fs-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--sp-2); }
+.fs-head h2 { margin: 0; }
+.fs-paths { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--sp-2); }
+.fs-path { display: grid; gap: 4px; padding: var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-2); text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.fs-path[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
+.fs-path b { font-size: 1rem; }
+.fs-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); counter-reset: fs; }
+.fs-step { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: var(--sp-3); padding: var(--sp-3); border-radius: var(--r-md); background: var(--surface-2); }
+.fs-step::before { counter-increment: fs; content: counter(fs); display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--surface-3); font-weight: 700; }
+.fs-step.done::before { content: "✓"; background: var(--accent); color: var(--on-accent, #1c1503); }
+.fs-step.done .fs-t { color: var(--text-2); }
+.fs-t { font-weight: 700; }
+.fs-acts { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-2); }
+.fs-step details { margin-top: var(--sp-2); }
+.fs-step details summary { cursor: pointer; color: var(--text-2); font-size: var(--fs-small); }
+.fs-step details ol { margin: var(--sp-2) 0 0; padding-left: 1.2em; display: grid; gap: 4px; font-size: var(--fs-small); }
 .fy-tile { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--sp-3); align-items: center; padding: var(--sp-3) var(--sp-4); border-radius: var(--r-lg); background: var(--surface-2); color: inherit; text-decoration: none; box-shadow: var(--e1); }
 .fy-tile:hover { box-shadow: var(--e2); }
 button.fy-tile { border: 0; font: inherit; text-align: left; width: 100%; cursor: pointer; }
@@ -1360,8 +1378,72 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","sets":[{"code":"D100"
       }).catch(() => {});
   }
 
+  // ---------- Primeiros passos: "Entrei no Inkwell, e agora?" (proposta do Luis, 16/12/2026; doc da auditoria) ----------
+  // Two paths, collector and player, made of what the site already does. Steps with data behind them tick by themselves
+  // (cards, decks); the others tick when opened. Choice and ticks stay on this device; "Esconder" hides it for good.
+  const P2 = (pt, en) => (lang === "en" ? en : pt);
+  const FS_KEY = () => `inkwell-steps:${me?.id || "guest"}`;
+  const fsGet = () => { try { return JSON.parse(localStorage.getItem(FS_KEY()) || "{}") || {}; } catch { return {}; } };
+  const fsSet = (o) => { try { localStorage.setItem(FS_KEY(), JSON.stringify(o)); } catch { /* private mode */ } };
+  const FS_STEPS = {
+    col: [
+      { id: "col-have", t: P2("Já tem coleção? Traga para cá", "Already have a collection? Bring it here"),
+        d: P2("Importe de outro app, cole uma lista (uma carta por linha) ou escaneie as páginas do fichário.", "Import from another app, paste a list (one card per line) or scan your binder pages."),
+        acts: [[P2("Importar ou colar lista", "Import or paste a list"), "../colecao/?acao=importar", true], [P2("Escanear o fichário", "Scan my binder"), "../colecao/?acao=escanear"]],
+        help: [P2("Como exportar do Dreamborn", "How to export from Dreamborn"), [P2("No dreamborn.ink, abra a sua coleção e exporte em CSV.", "On dreamborn.ink, open your collection and export it as CSV."), P2("Aqui, toque em \"Importar ou colar lista\" e escolha o arquivo.", "Here, tap \"Import or paste a list\" and pick the file."), P2("O Inkwell reconhece o formato sozinho e mostra o que não encontrou.", "Inkwell recognises the format and shows anything it couldn't place.")]],
+        help2: [P2("Como exportar da Liga Lorcana", "How to export from Liga Lorcana"), [P2("Na Liga Lorcana, abra a sua coleção e exporte a planilha (CSV).", "On Liga Lorcana, open your collection and export the spreadsheet (CSV)."), P2("Aqui, toque em \"Importar ou colar lista\" e escolha o arquivo.", "Here, tap \"Import or paste a list\" and pick the file.")]],
+        auto: (x) => x.cards > 0 },
+      { id: "col-boost", t: P2("Comprei meus primeiros boosters", "I bought my first boosters"),
+        d: P2("Escaneie as cartas novas: uma por vez, ou várias pilhas numa foto.", "Scan your new cards: one at a time, or several stacks in one photo."),
+        acts: [[P2("Escanear cartas", "Scan cards"), "../colecao/?acao=escanear", true], [P2("Escanear lote", "Scan a batch"), "../lote/"]] },
+      { id: "col-value", t: P2("Veja quanto vale e o que falta", "See what it's worth and what's missing"),
+        d: P2("Valor pela Liga Lorcana e as cartas que faltam em cada coleção.", "Value by Liga Lorcana and the cards missing from each set."),
+        acts: [[P2("Abrir minha coleção", "Open my collection"), "../colecao/", true], [P2("Preços", "Prices"), "../precos/"]] },
+    ],
+    play: [
+      { id: "play-decks", t: P2("Importe seus decks", "Import your decks"),
+        d: P2("Cole a lista copiada do Dreamborn, do duels.ink ou de outro site. O deck é validado na hora.", "Paste the list copied from Dreamborn, duels.ink or another site. The deck is checked right away."),
+        acts: [[P2("Importar deck", "Import a deck"), "../decks/?importar=1", true]],
+        help: [P2("Onde copiar a lista", "Where to copy the list"), [P2("Dreamborn: abra o deck e use a opção de exportar ou copiar a lista em texto.", "Dreamborn: open the deck and use the option to export or copy the list as text."), P2("duels.ink: abra o deck e copie a lista.", "duels.ink: open the deck and copy the list."), P2("Aqui, toque em \"Importar deck\" e cole.", "Here, tap \"Import a deck\" and paste.")]],
+        auto: (x) => x.decks > 0 },
+      { id: "play-duels", t: P2("Conecte o duels.ink (opcional)", "Connect duels.ink (optional)"),
+        d: P2("Suas partidas online chegam sozinhas, como privadas, a cada 30 minutos.", "Your online games arrive by themselves, as private games, every 30 minutes."),
+        acts: [[P2("Conectar meu duels.ink", "Connect my duels.ink"), "../coach/?acao=duels", true]],
+        help: [P2("Como criar o token", "How to create the token"), [P2("No duels.ink, entre na sua conta e abra as configurações.", "On duels.ink, sign in and open your account settings."), P2("Crie um token de API. Ele só lê as suas partidas.", "Create an API token. It only reads your games."), P2("Aqui, em Jogos, cole o token em \"Conectar meu duels.ink\".", "Here, in Games, paste the token into \"Connect my duels.ink\"."), P2("Pode trocar ou desconectar quando quiser.", "You can change it or disconnect at any time.")]] },
+      { id: "play-counter", t: P2("Jogou na mesa? Use o contador", "Played at the table? Use the counter"),
+        d: P2("Conta o lore, o tempo e o placar da melhor de 3. A partida fica salva nos seus jogos.", "Keeps lore, time and the best-of-3 score. The game is saved to your games."),
+        acts: [[P2("Abrir o contador", "Open the counter"), "../counter/", true]] },
+      { id: "play-games", t: P2("Veja sua primeira análise", "See your first analysis"),
+        d: P2("Vitórias e derrotas por deck, por tinta do oponente e por jogo.", "Wins and losses by deck, by opponent ink and by game."),
+        acts: [[P2("Abrir Jogos", "Open Games"), "../coach/", true]] },
+    ],
+  };
+  function renderSteps(el, x, rest = "") {
+    const st = fsGet();
+    if (st.hidden) { el.innerHTML = rest; return false; }
+    const list = st.path === "col" ? FS_STEPS.col : st.path === "play" ? FS_STEPS.play : st.path === "both" ? [...FS_STEPS.col, ...FS_STEPS.play] : [];
+    const isDone = (s) => !!(st.done || {})[s.id] || !!(s.auto && x && s.auto(x));
+    if (list.length && list.every(isDone)) { el.innerHTML = rest; return false; }   // finished: back to the usual Início
+    const pick = (k, t, d) => `<button type="button" class="fs-path" data-fs-path="${k}" aria-pressed="${st.path === k}"><b>${esc(t)}</b><span class="small muted">${esc(d)}</span></button>`;
+    const helpBox = (h) => (h ? `<details><summary>${esc(h[0])}</summary><ol>${h[1].map((l) => `<li>${esc(l)}</li>`).join("")}</ol></details>` : "");
+    const step = (s) => `<li class="fs-step${isDone(s) ? " done" : ""}" data-testid="fs-${s.id}"><div><div class="fs-t">${esc(s.t)}</div><div class="small muted">${esc(s.d)}</div>
+        <div class="fs-acts">${s.acts.map(([l, h, main]) => `<a class="btn small${main ? " primary" : ""}" href="${h}" data-fs-go="${s.id}">${esc(l)}</a>`).join("")}</div>${helpBox(s.help)}${helpBox(s.help2)}</div></li>`;
+    const n = list.filter(isDone).length;
+    el.innerHTML = `<section class="fs" aria-labelledby="hFs" data-testid="first-steps" data-next><div class="fs-head"><h2 id="hFs">${esc(P2("Entrei no Inkwell, e agora?", "I'm on Inkwell, now what?"))}</h2>
+        <button type="button" class="linkbtn small" data-fs-hide>${esc(P2("Esconder", "Hide"))}</button></div>
+      <p class="small muted" style="margin:0">${esc(list.length ? P2(`${n} de ${list.length} passos. Pule o que quiser; dá para voltar depois.`, `${n} of ${list.length} steps. Skip anything; you can come back later.`) : P2("Como você vive Lorcana? Escolha um caminho.", "How do you play Lorcana? Pick a path."))}</p>
+      <div class="fs-paths" role="group" aria-label="${esc(P2("Caminho", "Path"))}">${pick("col", P2("Coleciono", "I collect"), P2("Coleção, boosters e valor", "Collection, boosters and value"))}${pick("play", P2("Jogo", "I play"), P2("Decks, duels.ink e partidas", "Decks, duels.ink and games"))}${pick("both", P2("Os dois", "Both"), P2("Coleção primeiro, depois decks", "Collection first, then decks"))}</div>
+      ${list.length ? `<ol class="fs-steps">${list.map(step).join("")}</ol>` : ""}
+      ${me ? "" : `<p class="small muted" style="margin:0">${esc(P2("Dá para experimentar sem conta. Para guardar sua coleção e seus decks, crie uma conta grátis.", "You can try it without an account. To keep your collection and decks, create a free account."))} <button type="button" class="linkbtn" data-fs-signin>${esc(P2("Criar conta", "Create an account"))}</button></p>`}
+    </section>${rest}`;
+    el.querySelectorAll("[data-fs-path]").forEach((b) => b.onclick = () => { const o = fsGet(); o.path = b.dataset.fsPath; fsSet(o); window.INKWELL_TRACK?.("steps_path_" + o.path); renderSteps(el, x, rest); });
+    el.querySelectorAll("[data-fs-go]").forEach((a) => a.addEventListener("click", () => { const o = fsGet(); o.done = { ...(o.done || {}), [a.dataset.fsGo]: 1 }; fsSet(o); }));
+    el.querySelector("[data-fs-hide]").onclick = () => { const o = fsGet(); o.hidden = 1; fsSet(o); window.INKWELL_TRACK?.("steps_hidden"); el.innerHTML = rest; };
+    el.querySelector("[data-fs-signin]")?.addEventListener("click", () => window.INKWELL_SIGNIN?.());
+    return true;
+  }
   // ---------- boot ----------
-  if (!me) { publicHome(); return; }
+  if (!me) { publicHome(); if ($("keep")) renderSteps($("keep"), null); return; }
   if (location.hash === "#amigos") setTimeout(() => { if (phone()) $("openFriends").click(); else $("findPeople")?.focus(); }, 0);
   addEventListener("hashchange", () => { if (location.hash !== "#amigos") return; document.querySelectorAll("dialog[open]").forEach((d) => d.close()); if (phone()) $("openFriends").click(); else { $("findPeople")?.scrollIntoView({ block: "center" }); $("findPeople")?.focus(); } });
   $("feed").innerHTML = `<span class="skel" style="height:150px;border-radius:var(--r-lg)"></span><span class="skel" style="height:150px;border-radius:var(--r-lg)"></span><p class="sr-only">${Tx("Loading…")}</p>`;
@@ -1379,6 +1461,7 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","sets":[{"code":"D100"
       : f.why === "session" ? Tx("Your session is no longer valid. Sign in again.") : f.why === "server" ? Tx("The server didn't answer ({n}).", { n: f.status }) : Tx("Unexpected error.");
     return `<span class="small muted" data-testid="home-why" data-why="${f.why}">${esc(t)}${f.why === "session" ? ` <a href="../entrar/?next=${encodeURIComponent(location.pathname)}">${Tx("Sign in")}</a>` : ""}</span>`; };
   const myCols = () => (colsP ||= CLOUD.retrying(() => CLOUD.collections("profile,collection:data->collection,decks:data->decks")).then((r) => { FAIL.delete("cols"); return r; }).catch((e) => { colsFailed = true; fail("cols", e); return []; }));
+
   // ---------- phones: "Continue" ----------
   // Up to 760px the left and right columns are hidden (shortcuts, my numbers, events), so the phone home had nothing to
   // pick up from. This block shows at most three things, each one tap from where the person left off; nothing is
@@ -1424,7 +1507,11 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","sets":[{"code":"D100"
       tile("../colecao/", "camera", Tx("Add my collection"), Tx("Scan your cards or import a list."), "first-collection", true),
       tile("../decks/?importar=1", "decks", Tx("Import a deck"), Tx("Paste a list and see what you're missing."), "first-deck", true),
       ...(ev ? [] : [tile("../eventos/", "calendar", Tx("Find a tournament"), Tx("Official events and tables near you."), "first-event", true)]));
-    el.innerHTML = tiles.length ? `<section aria-labelledby="hKeep"><h2 id="hKeep">${Tx(first ? "Get started" : "Continue")}</h2><div class="fy-row">${tiles.join("")}</div></section>` : "";
+    const keepHtml = tiles.length ? `<section aria-labelledby="hKeep"><h2 id="hKeep">${Tx(first ? "Get started" : "Continue")}</h2><div class="fy-row">${tiles.join("")}</div></section>` : "";
+    // Primeiros passos: a new account (nothing yet) or a path still under way; it replaces the three "Get started" tiles
+    const fs = fsGet();
+    if ((first && !fs.hidden) || (fs.path && !fs.hidden)) { const shown = renderSteps(el, { cards, decks: decks.length }, first ? "" : keepHtml); if (shown || !first) return; }
+    el.innerHTML = keepHtml;
     el.onclick = (e) => { const t = e.target.closest?.("[data-testid]")?.dataset.testid; if (/^(keep|first)-(deck|collection|event|add-collection|add-deck)$/.test(t || "")) window.INKWELL_TRACK?.("home_" + t.replace(/-/g, "_")); };   // docs/metricas.md
   }
   async function renderLeft() {
