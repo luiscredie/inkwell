@@ -5,12 +5,12 @@ name: Inkwell iOS TestFlight
 #   ASC_KEY_ID       Key ID of the "GitHub Actions" key
 #   ASC_ISSUER_ID    Issuer ID shown on Users and Access > Integrations
 #   ASC_PRIVATE_KEY  full text of AuthKey_<KEY_ID>.p8 (BEGIN to END lines)
-# Runs by hand (Actions > Inkwell iOS TestFlight > Run workflow) and on every push to the mobile branch that touches mobile/.
+# Runs on every push to the mobile branch that touches mobile/ or site/ (by hand only once this file is on main).
 on:
   workflow_dispatch:
   push:
     branches: [ feat/mobile-capacitor ]
-    paths: [ 'mobile/**', '.github/workflows/mobile-testflight.yml' ]
+    paths: [ 'mobile/**', 'site/**', '.github/workflows/mobile-testflight.yml' ]   # site/: the app carries its own copy of the site
 permissions:
   contents: read
 concurrency:
