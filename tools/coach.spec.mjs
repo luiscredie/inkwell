@@ -429,8 +429,11 @@ test('Jogos on a phone: Nova partida and the games come before duels.ink and coa
   await page.getByTestId('paste-games').click();
   await expect(page.locator('#addBox')).toHaveAttribute('open', '');
   await expect(page.locator('#pasteLog')).toBeFocused();
-  // the duels.ink form is one tap away
+  // "Conectar com duels.ink" is one tap away; the token form stays as the advanced option
   await setup.locator('#duelsBox > summary').click();
+  await expect(page.getByTestId('duels-connect')).toBeVisible();
+  await expect(page.locator('#duelsTok')).toBeHidden();
+  await setup.locator('#duelsBox details > summary').click();
   await expect(page.locator('#duelsTok')).toBeVisible();
   expect(errors).toEqual([]);
 });
