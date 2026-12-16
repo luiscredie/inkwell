@@ -51,7 +51,14 @@ public class InkwellPasskeyPlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationC
     private var controller: ASAuthorizationController?
 
     @objc func create(_ call: CAPPluginCall) {
-        guard let o = call.getObject("options"),
+        guard let o = call.getObject("options") else { call.reject("no options", "invalid_argument"); return }
+        // Supabase may wrap the WebAuthn options in "publicKey"
+        let opts = (o["publicKey"] as? JSObject) ?? o
+        createWith(opts, call)
+    }
+
+    private func createWith(_ o: JSObject, _ call: CAPPluginCall) {
+        guard
               let challenge = Self.dec(o["challenge"] as? String),
               let user = o["user"] as? JSObject, let userID = Self.dec(user["id"] as? String) else {
             call.reject("invalid options", "invalid_argument"); return
@@ -71,7 +78,9 @@ public class InkwellPasskeyPlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationC
     }
 
     @objc func get(_ call: CAPPluginCall) {
-        guard let o = call.getObject("options"), let challenge = Self.dec(o["challenge"] as? String) else {
+        guard let o0 = call.getObject("options") else { call.reject("no options", "invalid_argument"); return }
+        let o = (o0["publicKey"] as? JSObject) ?? o0
+        guard let challenge = Self.dec(o["challenge"] as? String) else {
             call.reject("invalid options", "invalid_argument"); return
         }
         let rp = (o["rpId"] as? String) ?? Self.defaultRP
@@ -133,7 +142,8 @@ public class InkwellPasskeyPlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationC
             call.reject("passkey cancelled", "cancelled", error)
         } else {
             // e.g. the app is not yet trusted for inkwell.com.br (apple-app-site-association not fetched by iOS yet)
-            call.reject(error.localizedDescription, "passkey_failed", error)
+            let ns = error as NSError
+            call.reject("\(error.localizedDescription) [\(ns.domain) \(ns.code)]", "passkey_failed", error)
         }
     }
 

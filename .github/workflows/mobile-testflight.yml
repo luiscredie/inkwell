@@ -83,6 +83,11 @@ jobs:
             -allowProvisioningUpdates \
             -authenticationKeyPath "$KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             archive | tail -n 40
+      - name: Entitlements in the signed app (passkey needs webcredentials:inkwell.com.br)
+        run: |
+          APP=$(ls -d "$RUNNER_TEMP"/Inkwell.xcarchive/Products/Applications/*.app | head -n 1)
+          codesign -d --entitlements - --xml "$APP" 2>/dev/null | plutil -p - || codesign -d --entitlements - "$APP"
+          codesign -d --entitlements - --xml "$APP" 2>/dev/null | grep -q "webcredentials:inkwell.com.br" && echo "OK: webcredentials:inkwell.com.br" || echo "::warning::webcredentials:inkwell.com.br is missing from the signed app"
       - name: Export and upload to TestFlight
         run: |
           set -o pipefail
