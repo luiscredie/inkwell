@@ -24,6 +24,10 @@ node "$stage/build/review.mjs" --seed 2 --budget 3 --output "$stage/review.json"
 node "$stage/build/review.mjs" --seed 2 --budget 3 --output "$stage/repeat.json"
 cmp "$stage/review.json" "$stage/repeat.json"
 node "$stage/build/review.mjs" --seed 3 --budget 3 --output "$stage/review-seed3.json"
+# Hidden-information invariance (144 variants) measured on this machine, not carried from CI.
+if [ "${P0_SKIP_INVARIANCE:-0}" = 1 ]; then echo SKIPPED >"$stage/invariance.status"
+elif ESBUILD="$build" python3 "$scripts/ci_invariance.py" "$engine" >"$stage/invariance.log" 2>&1; then echo PASS >"$stage/invariance.status"
+else echo FAIL >"$stage/invariance.status"; fi
 python3 - "$scripts" "$engine" "$stage" <<'PYTHON'
 import json, os, pathlib, sys
 scripts, engine, stage = map(pathlib.Path, sys.argv[1:])
@@ -32,9 +36,20 @@ from strategic_v4_strength_trials import compare
 root=pathlib.Path(os.environ.get("INKWELL_REPLAY_DIR",pathlib.Path.home()/".local/share/inkwell-ai-lab/duels"))
 roots=[root]
 if os.environ.get("INKWELL_DOWNLOADS"): roots.append(pathlib.Path(os.environ["INKWELL_DOWNLOADS"]))
-paths=sorted({p for location in roots for pattern in ("*.replay.gz","*replay*.zip") for p in location.rglob(pattern)
-              if p.is_file() and not p.is_symlink()})
+# Extra roots where native replays were found before (os.pathsep separated).
+roots+=[pathlib.Path(x) for x in os.environ.get("INKWELL_REPLAY_ROOTS","").split(os.pathsep) if x]
+missing=[str(r) for r in roots if not r.is_dir()]
+if missing: raise SystemExit("replay root missing (a silent empty search hid this before): "+", ".join(missing))
+patterns=("*.replay.gz","*replay*.zip")
+search={"roots":{},"patterns":list(patterns)}
+paths=set()
+for location in roots:
+    found={pattern:sorted(str(p) for p in location.rglob(pattern) if p.is_file() and not p.is_symlink()) for pattern in patterns}
+    search["roots"][str(location)]={k:len(v) for k,v in found.items()}
+    paths.update(p for v in found.values() for p in v)
+paths=[pathlib.Path(p) for p in sorted(paths)]
 result=compare(paths,stage/"build/engine.mjs",scripts.parent/"strategic_v4_strength_effect.mjs") if paths else {"games":0,"reviews":[]}
+result["search"]=search
 (stage/"real-strength.json").write_text(json.dumps(result))
 PYTHON
 python3 - "$stage" "$dest" "$scripts" <<'PY'
@@ -79,8 +94,16 @@ for trial in tactics:
         covered.add(report["originals"]["matchup_candidates"].get(uid))
 report["gates"]["matchup_tactics"]="PASS" if required<=covered else "BLOCKED: missing native paired boards for "+", ".join(sorted(required-covered))
 report["gates"]["competitive_reversals"]="BLOCKED: "+json.loads((stage/"real-strength.json").read_bytes()).get("horizon","no native decisions")
-report["historical_evidence"]={"hidden_world_violations":0,"hidden_world_cases":144,"candidate":"ffeacd9","scope":"prior CI; not rerun on PC"}
+report["historical_evidence"]={"hidden_world_violations":0,"hidden_world_cases":144,"candidate":"ffeacd9","scope":"prior CI"}
+report["replay_search"]=json.loads((stage/"real-strength.json").read_bytes())["search"]
+inv=(stage/"invariance.status").read_text().strip()
+log=stage/"invariance.log"
+report["hidden_world_invariance"]={"status":inv,"output":log.read_text()[-2000:] if log.is_file() else ""}
+report["gates"]["hidden_world_invariance"]=inv
 provenance=json.loads((dest/"provenance.json").read_bytes())
+from rollback import rehearse
+report["rollback_rehearsal"]=rehearse(provenance["rollback"])
+report["gates"]["rollback_rehearsal"]=report["rollback_rehearsal"]["status"]
 report["provenance"]=provenance
 report["gates"]["installed_engine_integrity"]="PASS" if provenance["engine_sha256"]==provenance["configured_engine_sha256"] else "FAIL"
 report["daily_matches_candidate"]=provenance["scheduled_report_commit"]==provenance["candidate"]
