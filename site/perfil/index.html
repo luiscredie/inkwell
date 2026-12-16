@@ -76,7 +76,7 @@ window.INKWELL_STOCK = (() => {
   }
   // where the button goes: the row's own link, else the store's card link pattern, else the store's site
   const linkOf = (e, c) => { if (e.url) return e.url; const i = String(c.id).indexOf("-"), set = c.set ?? String(c.id).slice(0, i), num = c.num ?? String(c.id).slice(i + 1);
-    const t = e.st.card_url; if (t) return t.replace(/\{(name|set|num|id)\}/g, (_, k) => encodeURIComponent({ name: String(c.name || "").replace(/\s+·\s+/, " - "), set, num, id: c.id }[k]));
+    const t = e.st.card_url; if (t) return t.replace(/\{(name|set|num|id)\}/g, (_, k) => encodeURIComponent({ name: String(c.name || "").replace(/\s+·\s+/, " - ").replace(/\s*\(alternate art\)\s*$/i, ""), set, num, id: c.id }[k]));
     return e.st.site_url || null; };
   const get = (id) => [...(by.get(id)?.values() || [])].filter((e) => e.n + e.f > 0);
   // c: { id, name } (set and num optional). One button per store that has it, ready for a buy row.
