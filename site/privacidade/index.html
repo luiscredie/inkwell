@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net; worker-src 'self' blob: https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob: mediastream:; connect-src 'self' https://sorefaetiaebmjploanp.supabase.co wss://sorefaetiaebmjploanp.supabase.co https://nominatim.openstreetmap.org https://viacep.com.br https://cdn.jsdelivr.net https://tessdata.projectnaptha.com; frame-src 'self' https://duels.ink; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https:; media-src 'self' blob: mediastream:; connect-src 'self' https://sorefaetiaebmjploanp.supabase.co wss://sorefaetiaebmjploanp.supabase.co https://nominatim.openstreetmap.org https://viacep.com.br; frame-src 'self' https://duels.ink; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script>(function(){if(window.top===window.self)return;var s=false;try{s=window.top.location.origin===location.origin}catch(e){}if(!s){document.documentElement.style.display='none';try{window.top.location=location.href}catch(e){}}})();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -10,7 +10,7 @@
 <meta name="description" content="Como o Inkwell trata seus dados, quem vê o quê, regras de convivência e seus direitos.">
 <meta name="theme-color" content="#0b192c">
 <link rel="icon" href="../ink/icon-192.png">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="../ui/tokens.css"><script>try{document.documentElement.dataset.theme=localStorage.getItem("inkwell-theme")==="noite"?"noite":"dia"}catch(e){document.documentElement.dataset.theme="dia"}</script>
+<link rel="stylesheet" href="../ui/tokens.css"><script>try{document.documentElement.dataset.theme=localStorage.getItem("inkwell-theme")==="noite"?"noite":"dia"}catch(e){document.documentElement.dataset.theme="dia"}</script>
 </head>
 <body>
 <script>window.INKWELL_CLOUD_CONFIG = {"url": "https://sorefaetiaebmjploanp.supabase.co", "key": "sb_publishable_RkAWW-ENz70CXA6_QV7aHw_MpfD7Gn2", "redirect": "../privacidade/"};
@@ -130,6 +130,17 @@ window.INKWELL_CLOUD = (() => {
     : { ...o, challenge: b64u.dec(o.challenge), ...(o.allowCredentials?.length ? { allowCredentials: ids(o.allowCredentials) } : {}) });
   const pkCreate = (o) => (typeof PublicKeyCredential.parseCreationOptionsFromJSON === "function" ? PublicKeyCredential.parseCreationOptionsFromJSON(o)
     : { ...o, challenge: b64u.dec(o.challenge), user: { ...o.user, id: b64u.dec(o.user.id) }, ...(o.excludeCredentials?.length ? { excludeCredentials: ids(o.excludeCredentials) } : {}) });
+  // Inside the iPhone app (Inkwell Mobile) the page is not served from inkwell.com.br, so the WebView cannot make a
+  // passkey for it. The app's own plugin (mobile/ios/App/App/SceneDelegate.swift, InkwellPasskey) asks iOS directly:
+  // the app is tied to inkwell.com.br (Associated Domains + site/.well-known/apple-app-site-association), so the passkey
+  // is the same one the site uses. It takes and returns the WebAuthn JSON (base64url), as Supabase sends and expects.
+  const nativePk = () => {
+    const C = window.Capacitor;
+    if (!C || typeof C.isNativePlatform !== "function" || !C.isNativePlatform() || C.getPlatform?.() !== "ios") return null;
+    if (!nativePk.p && typeof C.registerPlugin === "function") nativePk.p = C.registerPlugin("InkwellPasskey");
+    return nativePk.p || null;
+  };
+  const nativeCancel = (e) => /cancel/i.test(String(e?.code || "") + String(e?.message || ""));
   function pkJSON(c) {   // the credential as JSON (WebAuthn level 3 toJSON, or by hand for older browsers)
     if (typeof c.toJSON === "function") return c.toJSON();
     const r = c.response, out = { id: c.id, rawId: c.id, type: "public-key", clientExtensionResults: c.getClientExtensionResults?.() || {}, authenticatorAttachment: c.authenticatorAttachment || undefined, response: { clientDataJSON: b64u.enc(r.clientDataJSON) } };
@@ -252,12 +263,19 @@ window.INKWELL_CLOUD = (() => {
     },
     // ---------- passkeys (Face ID / digital / chave do aparelho) — Supabase Auth, experimental (Authentication → Passkeys;
     // relying party inkwell.com.br). The e-mail code stays: a passkey is created only after signing in with it once.
-    passkeySupported: () => typeof window.PublicKeyCredential === "function" && !!navigator.credentials?.get && (location.protocol === "https:" || location.hostname === "localhost"),
+    passkeySupported: () => !!nativePk() || (typeof window.PublicKeyCredential === "function" && !!navigator.credentials?.get && (location.protocol === "https:" || location.hostname === "localhost")),
     async passkeySignIn() {
       const o = await auth("passkeys/authentication/options", { body: {} });
-      const cred = await navigator.credentials.get({ publicKey: pkRequest(o.options || o) });
-      if (!cred) throw Object.assign(new Error("passkey cancelled"), { code: "cancelled" });
-      const r = await auth("passkeys/authentication/verify", { body: { challenge_id: o.challenge_id, credential: pkJSON(cred) } });
+      let credential;
+      if (nativePk()) {
+        try { credential = await nativePk().get({ options: o.options || o }); }
+        catch (e) { if (nativeCancel(e)) throw Object.assign(new Error("passkey cancelled"), { code: "cancelled" }); throw e; }
+      } else {
+        const cred = await navigator.credentials.get({ publicKey: pkRequest(o.options || o) });
+        if (!cred) throw Object.assign(new Error("passkey cancelled"), { code: "cancelled" });
+        credential = pkJSON(cred);
+      }
+      const r = await auth("passkeys/authentication/verify", { body: { challenge_id: o.challenge_id, credential } });
       const s = r?.access_token ? r : r?.session;
       if (!s?.access_token) throw new Error("passkey: no session");
       store(session(s));
@@ -265,9 +283,16 @@ window.INKWELL_CLOUD = (() => {
     async passkeyRegister() {
       const tok = await token(); if (!tok) throw Object.assign(new Error("signed out"), { code: "auth" });
       const o = await auth("passkeys/registration/options", { body: {}, tok });
-      const cred = await navigator.credentials.create({ publicKey: pkCreate(o.options || o) });
-      if (!cred) throw Object.assign(new Error("passkey cancelled"), { code: "cancelled" });
-      return auth("passkeys/registration/verify", { body: { challenge_id: o.challenge_id, credential: pkJSON(cred) }, tok });
+      let credential;
+      if (nativePk()) {
+        try { credential = await nativePk().create({ options: o.options || o }); }
+        catch (e) { if (nativeCancel(e)) throw Object.assign(new Error("passkey cancelled"), { code: "cancelled" }); throw e; }
+      } else {
+        const cred = await navigator.credentials.create({ publicKey: pkCreate(o.options || o) });
+        if (!cred) throw Object.assign(new Error("passkey cancelled"), { code: "cancelled" });
+        credential = pkJSON(cred);
+      }
+      return auth("passkeys/registration/verify", { body: { challenge_id: o.challenge_id, credential }, tok });
     },
     async passkeys() { const tok = await token(); return tok ? auth("passkeys", { method: "GET", tok }) : []; },
     async passkeyDelete(id) { const tok = await token(); if (tok) await auth(`passkeys/${encodeURIComponent(id)}`, { method: "DELETE", tok }); },
@@ -437,6 +462,117 @@ window.INKWELL_CLOUD = (() => {
 </script>
 
 <script>window.INKWELL_SHELL = {"page": "legal"};
+// Inkwell Mobile (the Capacitor app, PR #325) opens these same pages. Where the app's WebView lacks a browser feature,
+// this hands it to the phone's own (Conselho B1, approved by Luis 15/12/2026): keep the screen on, files to save or
+// share, vibration, and the session and unsaved work kept where the system doesn't clear them. On the web (no
+// Capacitor) nothing here runs: the site behaves exactly as before. Built into every page that has shell.js and into
+// the counter (marker NATIVE_JS, tools/build_site_pages.py).
+(() => {
+  const CAP = window.Capacitor;
+  const NATIVE = !!(CAP && typeof CAP.isNativePlatform === "function" && CAP.isNativePlatform());
+  window.INKWELL_NATIVE = NATIVE;
+  if (!NATIVE || window.__inkwellNative) return;
+  window.__inkwellNative = true;
+  const plug = (n) => (CAP.Plugins && CAP.Plugins[n]) || null;
+  const quiet = () => {};
+
+  // 1. Screen kept on: the browser's Wake Lock, answered by the phone (KeepAwake). The counter keeps its own logic.
+  const KA = plug("KeepAwake");
+  if (KA) {
+    let held = 0;
+    const lock = { request: async (type) => {
+      if (type && type !== "screen") throw new DOMException("Only screen", "NotSupportedError");
+      await KA.keepAwake(); held++;
+      const ls = new Set(), s = { type: "screen", released: false, onrelease: null,
+        addEventListener: (e, f) => { if (e === "release") ls.add(f); }, removeEventListener: (e, f) => ls.delete(f),
+        release: async () => { if (s.released) return; s.released = true; if (--held <= 0) { held = 0; await KA.allowSleep().catch(quiet); }
+          for (const f of ls) try { f.call(s, new Event("release")); } catch { /* */ }
+          try { s.onrelease?.(new Event("release")); } catch { /* */ } } };
+      return s;
+    } };
+    try { Object.defineProperty(navigator, "wakeLock", { value: lock, configurable: true }); } catch { /* read-only: the browser's own stays */ }
+  }
+
+  // 2. Vibration: the phone's (Haptics). The iPhone vibrates too, which the site alone never could.
+  const HA = plug("Haptics");
+  if (HA) {
+    const vibrate = (p) => {
+      const parts = Array.isArray(p) ? p : [p];
+      const on = parts.filter((_, i) => i % 2 === 0).map((x) => Math.max(0, +x || 0));
+      if (!on.some((x) => x > 0)) return true;
+      let t = 0;
+      parts.forEach((x, i) => { const ms = Math.max(0, +x || 0); if (i % 2 === 0 && ms > 0) setTimeout(() => (ms <= 50 ? HA.impact({ style: "LIGHT" }) : HA.vibrate({ duration: ms })).catch(quiet), t); t += ms; });
+      return true;
+    };
+    try { Object.defineProperty(navigator, "vibrate", { value: vibrate, configurable: true }); } catch { /* */ }
+  }
+
+  // 3. Files: a download (<a download>, any page) is written to the app's cache and handed to the share sheet, where
+  //    the person saves it to Files, Drive or sends it. navigator.share goes to the phone's share sheet too.
+  const FS = plug("Filesystem"), SH = plug("Share");
+  const b64 = (blob) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] || ""); r.onerror = () => no(r.error); r.readAsDataURL(blob); });
+  async function cacheFile(name, blob) {
+    const safe = String(name || "inkwell").replace(/[\\/:*?"<>|]+/g, "_").slice(0, 120) || "inkwell";
+    const r = await FS.writeFile({ path: `inkwell-share/${Date.now()}/${safe}`, data: await b64(blob), directory: "CACHE", recursive: true });
+    return r.uri;
+  }
+  const canceled = (e) => /cancel/i.test(String(e?.message || e || ""));
+  if (FS && SH) {
+    // the pages make their files as blob: links; the policy (CSP connect-src) doesn't let fetch read them back, so the
+    // app keeps each blob as it is made
+    const blobs = new Map(), make = URL.createObjectURL.bind(URL), drop = URL.revokeObjectURL.bind(URL);
+    URL.createObjectURL = (o) => { const u = make(o); if (o instanceof Blob) blobs.set(u, o); return u; };
+    URL.revokeObjectURL = (u) => { setTimeout(() => blobs.delete(u), 60000); drop(u); };   // a download already asked for still finds it
+    window.INKWELL_SAVE_FILE = async (name, blob) => {
+      try { await SH.share({ title: name, files: [await cacheFile(name, blob)], dialogTitle: name }); }
+      catch (e) { if (!canceled(e)) throw e; }
+    };
+    document.addEventListener("click", (e) => {
+      const a = e.target && e.target.closest ? e.target.closest("a[download]") : null;
+      if (!a || !a.href) return;
+      e.preventDefault();
+      const name = a.getAttribute("download") || decodeURIComponent((a.pathname || "").split("/").pop() || "") || "inkwell";
+      const known = blobs.get(a.href);
+      (known ? Promise.resolve(known) : fetch(a.href).then((r) => r.blob())).then((blob) => window.INKWELL_SAVE_FILE(name, blob)).catch(quiet);
+    }, true);
+  }
+  if (SH) {
+    const share = async (d = {}) => {
+      try {
+        if (d.files && d.files.length) {
+          if (!FS) throw new DOMException("No files", "NotSupportedError");
+          const files = []; for (const f of d.files) files.push(await cacheFile(f.name, f));
+          await SH.share({ title: d.title, text: d.text, files });
+        } else await SH.share({ title: d.title, text: d.text, url: d.url });
+      } catch (e) { if (canceled(e)) throw new DOMException("Share canceled", "AbortError"); throw e; }
+    };
+    try { Object.defineProperty(navigator, "share", { value: share, configurable: true }); Object.defineProperty(navigator, "canShare", { value: (d) => !(d?.files?.length && !FS), configurable: true }); } catch { /* */ }
+  }
+
+  // 4. The session, the counter's game and work not yet saved stay in localStorage as on the web, and a copy goes to
+  //    the phone's own storage (Preferences): iOS may clear a WebView's data when space runs short. When it did, the
+  //    copy comes back and the page loads once more with it.
+  const PR = plug("Preferences");
+  if (PR) {
+    const keep = (k) => k === "inkwell-counter-auth" || k === "inkwell-lorecounter-v3" || k === "inkwell-guest-draft-v1" || k.startsWith("inkwell-deck-unsaved:");
+    const LS = window.localStorage, proto = Storage.prototype, set = proto.setItem, rem = proto.removeItem;
+    proto.setItem = function (k, v) { set.call(this, k, v); if (this === LS && keep(String(k))) PR.set({ key: String(k), value: String(v) }).catch(quiet); };
+    proto.removeItem = function (k) { rem.call(this, k); if (this === LS && keep(String(k))) PR.remove({ key: String(k) }).catch(quiet); };
+    PR.keys().then(async ({ keys = [] } = {}) => {
+      const saved = new Set(keys); let back = 0;
+      for (const k of keys) {
+        if (!keep(k) || LS.getItem(k) != null) continue;
+        const { value } = await PR.get({ key: k });
+        if (value != null) { set.call(LS, k, value); back++; }
+      }
+      for (let i = 0; i < LS.length; i++) { const k = LS.key(i); if (k && keep(k) && !saved.has(k)) PR.set({ key: k, value: LS.getItem(k) }).catch(quiet); }   // first run of this version
+      if (!back) return;
+      let once = false; try { once = sessionStorage.getItem("inkwell-native-restored") === "1"; sessionStorage.setItem("inkwell-native-restored", "1"); } catch { /* */ }
+      if (!once) location.reload();   // at most once per session: never a loop
+    }).catch(quiet);
+  }
+})();
+
 /* Inkwell site shell (design v2, Noite): app bar, phone tab bar, account menu and the one sign-in sheet.
    Markup and classes follow packages/ui/tokens.css (§4 Shell, §11 Sheet); see DESIGN-CHANGES.md.
    Pages set window.INKWELL_SHELL = { page: "feed" | "cards" | "decks" | "coach" | "trades" } and may call:
@@ -486,6 +622,13 @@ window.INKWELL_CLOUD = (() => {
   // the label next to one price: "Liga Lorcana · 18 de nov." / "TCGplayer"
   window.INKWELL_PRICE_ORIGIN_LABEL = (pr, id, foil = false) => { const o = window.INKWELL_PRICE_ORIGIN(pr, id, foil); if (!o) return "";
     const at = Date.parse(o.at || ""); return o.src + (at ? " · " + new Date(at).toLocaleDateString(pt ? "pt-BR" : "en", { day: "numeric", month: "short" }) : ""); };
+  // A card the Liga Lorcana doesn't price at all (Luis, 15/12/2026): its price is "N/A", with the TCGplayer price below,
+  // smaller, for reference only. It never enters a total (prices.json leaves it out of "prices"; it stays in tcg_prices).
+  window.INKWELL_PRICE_TCG_ONLY = (pr, id, foil = false) => { const t = pr?.tcg_prices?.[id]; if (!t || pr?.prices?.[id]) return null;
+    const v = foil ? t.fl ?? t.f ?? t.nl ?? t.n : t.nl ?? t.n ?? t.fl ?? t.f; return typeof v === "number" && v > 0 ? v : null; };
+  window.INKWELL_PRICE_NA_HTML = (pr, id, foil = false) => { const v = window.INKWELL_PRICE_TCG_ONLY(pr, id, foil); if (v == null) return "";
+    const brl = v.toLocaleString(pt ? "pt-BR" : "en", { style: "currency", currency: "BRL" });
+    return `<span class="price-na" data-testid="price-na" title="${T("A Liga Lorcana não tem preço desta carta; o TCGplayer é só referência", "Liga Lorcana has no price for this card; TCGplayer is a reference only")}">N/A<small>TCGplayer ${brl}</small></span>`; };
   window.INKWELL_PRICE_NOTE = (pr) => {
     const at = Date.parse(pr?.generated_at || ""), ok = !!(pr && pr.prices && Object.keys(pr.prices).length && at);
     if (!ok) return { ok: false, stale: false, text: T("Preços indisponíveis no momento. Deck e coleção funcionam normalmente; os valores voltam quando a fonte responder.", "Prices are unavailable right now. Decks and collection work as usual; values come back when the source answers.") };

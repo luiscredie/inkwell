@@ -20,7 +20,6 @@ async function setup(page, signedIn) {
   }, [ME, signedIn]);
   await page.route('**/rest/v1/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
   await page.route('**/functions/v1/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"events":[]}' }));
-  await page.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
 }
 
 for (const signedIn of [false, true]) {
@@ -35,6 +34,18 @@ for (const signedIn of [false, true]) {
     }
   });
 }
+
+test('fonts and the number reader come from Inkwell itself: no Google Fonts, no CDN (14/12/2026)', async ({ page }) => {
+  test.setTimeout(120000);
+  await setup(page, false);
+  const third = [];
+  page.on('request', (r) => { if (/fonts\.googleapis|fonts\.gstatic|cdn\.jsdelivr|projectnaptha/.test(r.url())) third.push(r.url()); });
+  for (const p of PAGES) { await page.goto(url(p)); await page.waitForLoadState('networkidle').catch(() => {}); }
+  expect(third).toEqual([]);
+  const csp = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content');
+  expect(csp).not.toMatch(/googleapis|gstatic|jsdelivr|projectnaptha/);
+  expect(await page.evaluate(async () => { await document.fonts.ready; return [...document.fonts].some((f) => f.status === 'loaded'); })).toBe(true);
+});
 
 test('a policy violation would be caught (the check works)', async ({ page }) => {
   await setup(page, false);

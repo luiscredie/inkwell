@@ -112,6 +112,7 @@ def build(out: Path = SITE / "decks" / "index.html") -> Path:
     tpl = (SRC / "decks" / "decks.template.html").read_text(encoding="utf-8")
     cloud = (SRC / "cloud.js").read_text(encoding="utf-8")
     shell = (SRC / "shell.js").read_text(encoding="utf-8")
+    shell = shell.replace("/*@NATIVE_JS@*/", (SRC / "native.js").read_text(encoding="utf-8"))   # Inkwell Mobile (src/site/native.js)
     plan_fn = portfolio_function((ROOT / "legacy" / "site" / "index.html").read_text(encoding="utf-8"))
     cfg = {**CLOUD, "redirect": "../decks/"}
     html = (tpl

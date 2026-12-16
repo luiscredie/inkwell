@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#0b192c">
 <link rel="icon" href="../ink/icon-192.png">
 <link rel="apple-touch-icon" href="../ink/icon-192.png">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="../ui/tokens.css"><script>try{document.documentElement.dataset.theme=localStorage.getItem("inkwell-theme")==="noite"?"noite":"dia"}catch(e){document.documentElement.dataset.theme="dia"}</script>
+<link rel="stylesheet" href="../ui/tokens.css"><script>try{document.documentElement.dataset.theme=localStorage.getItem("inkwell-theme")==="noite"?"noite":"dia"}catch(e){document.documentElement.dataset.theme="dia"}</script>
 </head>
 <body>
 <script>window.INKWELL_CLOUD_CONFIG = {"url": "https://sorefaetiaebmjploanp.supabase.co", "key": "sb_publishable_RkAWW-ENz70CXA6_QV7aHw_MpfD7Gn2", "redirect": "../colecao/"};
@@ -776,9 +776,10 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
           <div class="row" style="gap:var(--sp-2)">${inkDots(c)}<span class="small muted">${esc([inksOf(c).join("/"), c.cost != null ? Tx("cost {c}", { c: c.cost }) : "", rarName(c.rarity)].filter(Boolean).join(" · "))}</span></div>
           <p class="small" style="margin:var(--sp-2) 0 0" data-testid="card-format">${esc(formatLine(c))}</p>
           <div class="row between" style="align-items:flex-end;margin:var(--sp-4) 0">
-            <div>${(() => { const u = topPrice(id, o); return `<div class="small muted">${esc(P("Preço unitário", "Unit price"))}${u.foil ? " · foil" : ""}</div><div class="hero-num" style="color:var(--money)" data-testid="card-unit">${u.v != null ? esc(money(u.v)) : "–"}</div>`; })()}
+            <div>${(() => { const u = topPrice(id, o); return `<div class="small muted">${esc(P("Preço unitário", "Unit price"))}${u.foil ? " · foil" : ""}</div><div class="hero-num" style="color:var(--money)" data-testid="card-unit">${u.v != null ? esc(money(u.v)) : window.INKWELL_PRICE_NA_HTML?.(PRJ, id, u.foil) || "–"}</div>`; })()}
               ${o.n + o.f ? `<div class="small muted" style="margin-top:2px">${esc(Tx("Value of your {n}", { n: o.n + o.f }))}: <b class="money" data-testid="card-value">${noPrice === o.n + o.f ? esc(P("sem preço", "no price")) : esc(money(value)) + (noPrice ? ` <small class="micro">${esc(P(`+ ${noPrice} sem preço`, `+ ${noPrice} with no price`))}</small>` : "") + (o.f && pf != null && foilEst(id) ? ` <small class="micro" data-testid="value-foil-est" title="${esc(estNote())}">${esc(P("foil estimado", "foil estimated"))}</small>` : "")}</b></div>` : ""}</div>
-            <div class="small muted" style="text-align:right" data-testid="card-prices">${Tx("Normal")} ${pn != null ? esc(money(pn)) : "–"} <span class="faint">${esc(srcOf(id, false))}</span><br>${Tx("Foil")} ${pf != null ? esc(money(pf)) + (foilEst(id) ? estTag() : "") : "–"} <span class="faint">${esc(pf != null && foilEst(id) ? P("sem cotação foil · preço normal", "no foil price · normal price") : srcOf(id, true))}</span></div></div>
+            <div class="small muted" style="text-align:right" data-testid="card-prices">${(() => { const naN = pn == null ? window.INKWELL_PRICE_NA_HTML?.(PRJ, id, false) : "", naF = pf == null ? window.INKWELL_PRICE_NA_HTML?.(PRJ, id, true) : "";   // no Liga price: N/A, TCGplayer below
+              return `<div class="price-pair">${Tx("Normal")} ${pn != null ? esc(money(pn)) : naN || "–"}${naN ? "" : ` <span class="faint">${esc(srcOf(id, false))}</span>`}</div><div class="price-pair">${Tx("Foil")} ${pf != null ? esc(money(pf)) + (foilEst(id) ? estTag() : "") : naF || "–"}${naF ? "" : ` <span class="faint">${esc(pf != null && foilEst(id) ? P("sem cotação foil · preço normal", "no foil price · normal price") : srcOf(id, true))}</span>`}</div>`; })()}</div></div>
           ${brLine(id)}
           ${act ? `<div id="actBox" data-testid="act-${act.kind}"></div>` : `${homeReady ? (mv ? moveBox() : stocks) : `<div class="card inset stack" style="gap:0;padding:var(--sp-2) var(--sp-3)">${row("n", Tx("Normal"), o.n, lentN.get(id) || 0)}${row("f", Tx("Foil"), o.f, lentF.get(id) || 0)}</div>`}
           ${avail(id).n + avail(id).f ? `<div class="row act-btns"><button type="button" class="btn" id="aLoan"><i class="ic i-loan"></i>${Tx("Lend")}</button><button type="button" class="btn" id="aSale"><i class="ic i-trades"></i>${Tx("Sell")}</button></div>` : ""}`}
@@ -1943,8 +1944,10 @@ self.onmessage = async (e) => {
     if (window.INKWELL_SCAN_OCR) return Promise.resolve();
     if (ocrReady) return ocrReady;
     ocrReady = (async () => {
-      if (!window.Tesseract) await new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
-      const w = await window.Tesseract.createWorker("eng"); await w.setParameters({ tessedit_pageseg_mode: "7", tessedit_char_whitelist: "0123456789/EN-. " });
+      // Tesseract.js 5.1.1 served by Inkwell itself (../ocr/, 14/12/2026): no CDN, works in the app, nothing to a third party
+      const abs = (u) => new URL(u, location.href).href;
+      if (!window.Tesseract) await new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = abs("../ocr/tesseract.min.js"); sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
+      const w = await window.Tesseract.createWorker("eng", 1, { workerPath: abs("../ocr/worker.min.js"), corePath: abs("../ocr/"), langPath: abs("../ocr/"), workerBlobURL: false }); await w.setParameters({ tessedit_pageseg_mode: "7", tessedit_char_whitelist: "0123456789/EN-. " });
       ocrWorker = w;
     })();
     ocrReady.catch(() => { ocrReady = null; });   // offline: try again next time
@@ -2245,10 +2248,45 @@ self.onmessage = async (e) => {
     ctx.translate(outW / 2, outH / 2); ctx.rotate((-rot * Math.PI) / 180);
     const side = rot % 180 ? [outH, outW] : [outW, outH]; ctx.drawImage(v, rect.x, rect.y, rect.w, rect.h, -side[0] / 2, -side[1] / 2, side[0], side[1]); return cv;
   }
+  // A slower phone (an LG V30 felt it, 14/12/2026): the 12 MP picture (4032×3024, for the iPhone's whole view) is
+  // heavy to copy several times a second. When a reading takes over 220 ms three times in a row, the camera goes to
+  // 1920×1440 (still 4:3, the same view) while reading one card; Escanear página asks for the full picture again.
+  const CAM_FULL = { width: { ideal: 4032 }, height: { ideal: 3024 }, aspectRatio: { ideal: 4 / 3 } };
+  const CAM_LIGHT = { width: { ideal: 1920 }, height: { ideal: 1440 }, aspectRatio: { ideal: 4 / 3 } };
+  // Some Android phones (an LG V30, 14/12/2026) open the camera at 4032×3024 and show only black, in the site and in
+  // the app. So the camera goes down this ladder until a picture shows, and the phone remembers the step that worked.
+  const CAM_LEVELS = [CAM_FULL, CAM_LIGHT, { width: { ideal: 1280 }, height: { ideal: 960 }, aspectRatio: { ideal: 4 / 3 } }, {}];
+  const camLevelGet = () => { try { const n = +localStorage.getItem("inkwell-scan-cam"); return n > 0 && n < CAM_LEVELS.length ? n : 0; } catch { return 0; } };
+  function camLevelSet(n) { try { if (n > 0) localStorage.setItem("inkwell-scan-cam", String(n)); else localStorage.removeItem("inkwell-scan-cam"); } catch { /* private mode */ } }
+  function videoBlack(v) {   // no size yet, or a frame with nothing brighter than near-black (a real camera, even covered, has noise)
+    if (!v.videoWidth) return true;
+    try {
+      const c = document.createElement("canvas"); c.width = 16; c.height = 12; const x = c.getContext("2d", { willReadFrequently: true });
+      x.drawImage(v, 0, 0, 16, 12); const d = x.getImageData(0, 0, 16, 12).data; let max = 0;
+      for (let i = 0; i < d.length; i += 4) max = Math.max(max, d[i], d[i + 1], d[i + 2]);
+      return max < 8;
+    } catch { return false; }
+  }
+  async function waitPicture(v, ms = 2500) {   // true when the video shows something within ms
+    for (let t = 0; t < ms; t += 250) { if (!videoBlack(v)) return true; await new Promise((ok) => setTimeout(ok, 250)); }
+    return !videoBlack(v);
+  }
+  function camSize(light) {
+    const track = scan.stream?.getVideoTracks?.()[0]; if (!track || !!scan.light === light) return;
+    if (light && scan.camLevel > 0) return;   // already on a lighter step of the ladder
+    scan.light = light; track.applyConstraints(light ? CAM_LIGHT : CAM_LEVELS[scan.camLevel || 0]).then(() => placeGuide()).catch(() => { scan.light = !light; });
+    if (light) { try { localStorage.setItem("inkwell-scan-light", "1"); } catch { /* private mode */ } }   // this phone: light from the start next time
+    window.INKWELL_TRACK?.(light ? "scan_camera_light" : "scan_camera_full");
+  }
+  function lightenIfSlow(ms) {
+    scan.slowN = ms > 220 ? (scan.slowN || 0) + 1 : 0;
+    if (scan.slowN >= 3 && !scan.light && scan.mode !== "page") camSize(true);
+  }
   async function tick() {
     const v = $("scanVideo");
     if (scan.busy || scan.askOpen || scan.review || scan.mode === "page" || scan.standEdit || !v || !v.videoWidth || !SCAN) return;
     scan.busy = true;
+    const tStart = performance.now();
     try {
       const g = guideRect(), r = videoRect(g), m = SG.M;
       const wide = { x: r.x - r.w * m, y: r.y - r.h * m, w: r.w * (1 + 2 * m), h: r.h * (1 + 2 * m) };
@@ -2264,6 +2302,7 @@ self.onmessage = async (e) => {
       scan.prev = grey;
       const steady = motion < 30;   // hand tremor moves the picture ~1-4% between readings (diff 8-25); panning to the next card 10%+ (45+)
       const res = identify(cv.getContext("2d").getImageData(0, 0, cv.width, cv.height));
+      lightenIfSlow(performance.now() - tStart + (window.INKWELL_SCAN_EXTRA_MS || 0));   // test hook: a slower phone
       if (scan.wait) {   // after adding, wait until the card leaves the frame
         if (!(res.confident && res.group.includes(scan.last?.id))) { scan.misses++; if (scan.misses >= 2) { scan.wait = false; scan.misses = 0; scanSay(Tx("Point the camera at one card inside the frame.")); } }
         else scan.misses = 0;
@@ -2302,6 +2341,7 @@ self.onmessage = async (e) => {
   function setScanMode(m) {
     if (scan.mode === m) return;
     scan.mode = m; scan.seen = null; scan.seenN = 0; scan.wait = false;
+    if (m === "page" && scan.light) camSize(false);   // a page needs the whole picture
     const sh = $("scan");
     sh.querySelectorAll("[data-smode]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.smode === m)));
     if (scan.standEdit && m !== "stand") standEditEnd(false);
@@ -2854,11 +2894,26 @@ self.onmessage = async (e) => {
       if (scan.pg) { e.preventDefault(); closePage(); return; }
       if (scan.added.length && !scan.review) { e.preventDefault(); showReview(); } };
     try { await loadScan(); } catch { scanSay(Tx("Couldn't load the card scanner."), true); return; }
-    try {
-      scan.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 4032 }, height: { ideal: 3024 }, aspectRatio: { ideal: 4 / 3 } } });   // 4:3, the whole sensor, like the phone's photo mode
-    } catch { scanSay(Tx("The camera didn't open. Allow camera access for this site and try again."), true); return; }
-    if (!sh.open) { scan.stream.getTracks().forEach((t) => t.stop()); return; }
-    const v = $("scanVideo"); v.srcObject = scan.stream; v.addEventListener("loadedmetadata", placeGuide); v.addEventListener("resize", placeGuide); await v.play().catch(() => {}); placeGuide();
+    const v = $("scanVideo"); v.addEventListener("loadedmetadata", placeGuide); v.addEventListener("resize", placeGuide);
+    let level = camLevelGet(), lightNow = false;
+    try { lightNow = level === 0 && localStorage.getItem("inkwell-scan-light") === "1" && scan.mode !== "page"; } catch { /* */ }
+    for (;;) {   // 4:3, the whole sensor, like the phone's photo mode; down the ladder while the picture stays black
+      try {
+        scan.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, ...(lightNow ? CAM_LIGHT : CAM_LEVELS[level]) } });
+      } catch (err) {
+        if (err?.name === "NotAllowedError" || err?.name === "SecurityError" || level >= CAM_LEVELS.length - 1) { scanSay(Tx("The camera didn't open. Allow camera access for this site and try again."), true); return; }
+        level++; lightNow = false; continue;   // a size the camera refuses (OverconstrainedError, NotReadableError): the next step
+      }
+      if (!sh.open) { scan.stream.getTracks().forEach((t) => t.stop()); return; }
+      v.srcObject = scan.stream; await v.play().catch(() => {}); placeGuide();
+      if (await waitPicture(v) || level >= CAM_LEVELS.length - 1) break;
+      if (!sh.open) { scan.stream.getTracks().forEach((t) => t.stop()); return; }
+      scanSay(P("A câmera ficou preta; tentando uma resolução menor…", "The camera stayed black; trying a lower resolution…"));
+      window.INKWELL_TRACK?.("scan_camera_black");
+      scan.stream.getTracks().forEach((t) => t.stop()); v.srcObject = null;
+      level++; lightNow = false;
+    }
+    scan.camLevel = level; camLevelSet(level); scan.light = lightNow || level > 0; scan.slowN = 0;
     const track = scan.stream.getVideoTracks()[0], caps = track?.getCapabilities?.() || {};
     if ((caps.focusMode || []).includes("continuous")) track.applyConstraints({ advanced: [{ focusMode: "continuous" }] }).catch(() => {});   // Android Chrome; iPhone focuses on its own
     if (caps.torch) { const b = $("scanTorch"); b.hidden = false; b.onclick = () => { scan.torch = !scan.torch; b.setAttribute("aria-pressed", String(scan.torch)); track.applyConstraints({ advanced: [{ torch: scan.torch }] }).catch(() => {}); }; }

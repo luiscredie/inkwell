@@ -20,8 +20,7 @@
 /*@CLOUD_JS@*/</script>
 <title>Inkwell Lore Counter</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT@9..144,500..700,100&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../ui/fonts.css">
 <style>
 /* Layout: the phone lies among the players. Each pane is dark glass lit from its player's edge by their inks, with slow magic (motes and ink wisps) rising from that edge; the whole pane is the button (left −, right + as its player sees it). Panes on the far side are turned to face their player. A gold sparkle in the middle opens the menu. */
 :root {
@@ -233,6 +232,7 @@ table.stats td.n { text-align: right; }
 <div class="pads" id="pads" hidden role="dialog" aria-modal="true" aria-labelledby="padsT"><div class="deck" id="padsDeck"></div></div>
 
 <script>
+/*@NATIVE_JS@*/
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
@@ -1151,7 +1151,8 @@ table.stats td.n { text-align: right; }
     // sight keeps the screen on in Safari, so on these devices it plays along with the lock, only while it is wanted.
     // It is NOT muted (13/12/2026: a muted video did not keep the iPhone awake; iOS counts a video with a sound track):
     // its track is silence, and since it may only start after a touch, the first touch on the counter starts it.
-    const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    // Inkwell Mobile: the phone keeps the screen on itself (src/site/native.js answers the Wake Lock), so no video there
+    const ios = !window.INKWELL_NATIVE && (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
     let vid = null, vidWanted = false;
     const vidOn = () => !!vid && !vid.paused && !vid.ended;
     function keepVideo(on) {

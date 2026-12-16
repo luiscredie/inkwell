@@ -2,13 +2,14 @@
  *
  *   the page    network first (up to 2.5 s) when online, so an update lands at once; the saved copy offline
  *   app files   cache first, refreshed in the background
- *   fonts       cache first (Google Fonts), so the look is the same offline
+ *   fonts       served by Inkwell (../ui/fonts.css, ../ui/fonts/), saved with the app files, so the look is the same offline
  *   everything else, including the Inkwell database, is never cached
  */
-const VERSION = "awake-video-2026-12-09";
+const VERSION = "local-fonts-2026-12-14";
 const APP = `lorecounter-${VERSION}`;
-const FONTS = "lorecounter-fonts";
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "../ink/icon-192.png", "../ink/icon-512.png", "../data/meta-archetypes.json",
+  "../ui/fonts.css", "../ui/fonts/fraunces-latin-full-normal.woff2", "../ui/fonts/fraunces-latin-ext-full-normal.woff2",
+  "../ui/fonts/inter-latin-wght-normal.woff2", "../ui/fonts/inter-latin-ext-wght-normal.woff2",
   ...["amber", "amethyst", "emerald", "ruby", "sapphire", "steel"].map((i) => `../ink/${i}.svg`)];   // official ink symbols, for offline use
 
 self.addEventListener("install", (e) => {
@@ -21,7 +22,7 @@ self.addEventListener("install", (e) => {
 
 self.addEventListener("activate", (e) => {
   e.waitUntil((async () => {
-    for (const k of await caches.keys()) if (k.startsWith("lorecounter-") && k !== APP && k !== FONTS) await caches.delete(k);
+    for (const k of await caches.keys()) if (k.startsWith("lorecounter-") && k !== APP) await caches.delete(k);
     await self.clients.claim();
   })());
 });
@@ -30,17 +31,6 @@ self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
-  if (url.hostname === "fonts.googleapis.com" || url.hostname === "fonts.gstatic.com") {
-    e.respondWith((async () => {
-      const c = await caches.open(FONTS);
-      const hit = await c.match(req);
-      if (hit) return hit;
-      const res = await fetch(req);
-      if (res.ok || res.type === "opaque") c.put(req, res.clone());
-      return res;
-    })());
-    return;
-  }
   if (url.origin !== location.origin) return;
   const scope = new URL(self.registration.scope);
   const isApp = url.pathname.startsWith(scope.pathname) || FILES.some((f) => new URL(f, scope).pathname === url.pathname);
