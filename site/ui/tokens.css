@@ -915,6 +915,13 @@ dialog.iw-zoom-card [data-zclose] { position: fixed; top: calc(env(safe-area-ins
 .bell-btn .count { position: absolute; top: 2px; right: 0; min-width: 18px; height: 18px; padding: 0 5px; font-size: 11px; }
 .menu.notif { width: min(360px, calc(100vw - 24px)); max-height: min(70vh, 520px); overflow: auto; }
 .menu.acct-menu { max-height: calc(100dvh - var(--bar-h) - 96px); overflow: auto; overscroll-behavior: contain; }   /* the account menu scrolls on short phones, above the bottom bar */
+/* Phones (and the iPhone app): the open menu lives between the top bar and the bottom bar and scrolls inside itself; the
+   page behind does not move (shell.js stops the drag from reaching it). Before, dragging past the menu's end moved the
+   page, which pushed the menu under the top bar (name and e-mail hidden) and left "Sair" out of reach. */
+@media (max-width: 760px) {
+  .menu.acct-menu, .menu.notif, .menu.find-menu { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+    bottom: auto; max-height: calc(100dvh - var(--bar-h) - var(--tabbar-h) - env(safe-area-inset-bottom, 0px) - 2 * var(--sp-2)); }
+}
 .menu.notif .menu-item { align-items: flex-start; white-space: normal; line-height: 1.35; }
 .menu.notif .menu-item.unread { background: var(--accent-soft); }
 .menu.notif .push-row { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; justify-content: space-between; border-top: 1px solid var(--line); margin-top: var(--sp-2); padding: var(--sp-3) var(--sp-2) var(--sp-1); }
