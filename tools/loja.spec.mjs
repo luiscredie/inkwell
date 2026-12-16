@@ -45,12 +45,13 @@ test('Loja: set + number, name, Enchanted and foil lines become cards; the rest 
   await expect(page.getByTestId('sent')).toContainText('Estoque atualizado: 4 cartas.');
   const items = [...sent[0].p_items].sort((a, b) => `${a.card_id}|${+a.foil}` < `${b.card_id}|${+b.foil}` ? -1 : 1);
   expect(sent[0].p_store).toBe('tuzzy');
-  expect(items).toEqual([
+  expect(items).toHaveLength(4);
+  expect(items).toEqual(expect.arrayContaining([
     { card_id: 'LOR1-1', foil: false, qty: 2, url: null },
     { card_id: 'LOR1-18', foil: false, qty: 5, url: null },
     { card_id: 'LOR1-18', foil: true, qty: 1, url: null },
     { card_id: 'LOR1-205', foil: false, qty: 1, url: null },
-  ]);
+  ]));
   expect(errors).toEqual([]);
 });
 
