@@ -775,6 +775,7 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
         <div class="sheet-body">${thumb(c, "big", o.f > 0)}</span>
           <div class="row" style="gap:var(--sp-2)">${inkDots(c)}<span class="small muted">${esc([inksOf(c).join("/"), c.cost != null ? Tx("cost {c}", { c: c.cost }) : "", rarName(c.rarity)].filter(Boolean).join(" · "))}</span></div>
           <p class="small" style="margin:var(--sp-2) 0 0" data-testid="card-format">${esc(formatLine(c))}</p>
+          ${(() => { const h = window.INKWELL_STOCK?.html({ id, name: c.name, set: c.set, num: c.num }) || ""; return h ? `<div class="stock-buy" data-testid="card-stock">${h}</div>` : ""; })()}
           <div class="row between" style="align-items:flex-end;margin:var(--sp-4) 0">
             <div>${(() => { const u = topPrice(id, o); return `<div class="small muted">${esc(P("Preço unitário", "Unit price"))}${u.foil ? " · foil" : ""}</div><div class="hero-num" style="color:var(--money)" data-testid="card-unit">${u.v != null ? esc(money(u.v)) : window.INKWELL_PRICE_NA_HTML?.(PRJ, id, u.foil) || "–"}</div>`; })()}
               ${o.n + o.f ? `<div class="small muted" style="margin-top:2px">${esc(Tx("Value of your {n}", { n: o.n + o.f }))}: <b class="money" data-testid="card-value">${noPrice === o.n + o.f ? esc(P("sem preço", "no price")) : esc(money(value)) + (noPrice ? ` <small class="micro">${esc(P(`+ ${noPrice} sem preço`, `+ ${noPrice} with no price`))}</small>` : "") + (o.f && pf != null && foilEst(id) ? ` <small class="micro" data-testid="value-foil-est" title="${esc(estNote())}">${esc(P("foil estimado", "foil estimated"))}</small>` : "")}</b></div>` : ""}</div>
@@ -854,6 +855,7 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
       $("mvOk")?.addEventListener("click", () => { const { k, to, from: fr, qty, key } = mv; mv = null; move(id, k, qty, to, false, fr); draw(); sh.querySelector(`[data-mv="${key}"]:not([disabled])`)?.focus(); });
     };
     draw(); redrawSheet = () => { if (sh.open) { mv = null; act = null; lg.pend = lg.rm = null; draw(); } };
+    window.INKWELL_STOCK?.load().then((S) => { if (sh.open && BY.get(id) === c && S.has(id) && !sh.querySelector("[data-testid=card-stock]")) draw(); });   // "Tem na Tuzzy" when it arrives
     openSheet(sh, from);
     sh.addEventListener("close", () => { redrawSheet = null; renderAll(); }, { once: true });
   }
