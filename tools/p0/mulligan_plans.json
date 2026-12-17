@@ -1,8 +1,13 @@
 {
- "how": "Each plan lists turns; 'need' is a list of groups, one card from each group must be in hand by that turn (names match exactly or by prefix, e.g. 'Tod' matches 'Tod - All Alone'). Ink is also checked: by turn T you need T other inkable cards. on_the_play: true/false limits the plan to OTP/OTD; omit for both. Edit freely. guide_rules: cards the guide says to keep (never put back) or send (always put back); each option is checked against them.",
+ "how": "Each plan lists turns; 'need' is a list of groups, one card from each group must be in hand by that turn (exact name or prefix, e.g. 'Tod' matches 'Tod - All Alone'). Ink is also checked: by turn T you need T other inkable cards. on_the_play true/false limits to OTP/OTD. 'archetypes' limits a plan or rule to opponents of those decks/meta-s14 archetypes; when any scoped entry applies, the generic (unscoped) ones are not used for that game. guide_rules: keep = never put back, send = always put back, send_extra = keep at most 1 copy. matchup_aliases maps a matchup name to an archetype when the history does not identify it. Cards the player does not run (Bobby, Pegasus count, etc.) simply never match.",
+ "player_list_differs_from_guide": "Player runs 1 Toulouse, 2 Angel, 2 Gaetan, 3 Broadway, 2 Pegasus, 2 Lenny, 2 Max Goof, 2 Hudson, 1 Aladdin, 1 Jasmine, 0 Bobby; guide SC list runs 3 Toulouse, 3 Angel, 3 Gaetan, 2 Broadway, 2 Bobby, 3 Max Goof, 0 Lenny/Hudson/Aladdin/Jasmine. Simulations always use the replay decklist.",
+ "matchup_aliases": {
+  "Detetives": "detectives",
+  "Lilo/Stitch Songs": "stitch"
+ },
  "plans": [
   {
-   "name": "Emerald/Steel curva ideal OTP",
+   "name": "Emerald/Steel curva ideal OTP (jogador)",
    "on_the_play": true,
    "steps": [
     {
@@ -42,6 +47,1412 @@
      ]
     }
    ]
+  },
+  {
+   "name": "Mirror OTP",
+   "source": "Emerald/Steel guide (MaroneFed) v8.0, matchup page: Mirror",
+   "archetypes": [
+    "mirror"
+   ],
+   "on_the_play": true,
+   "steps": [
+    {
+     "turn": 1,
+     "need": [
+      [
+       "Tod"
+      ]
+     ]
+    },
+    {
+     "turn": 2,
+     "need": [
+      [
+       "Vixey",
+       "Flash",
+       "Ursula"
+      ]
+     ]
+    },
+    {
+     "turn": 3,
+     "need": [
+      [
+       "Woolter",
+       "Mushu"
+      ]
+     ]
+    },
+    {
+     "turn": 4,
+     "need": [
+      [
+       "Elinor"
+      ],
+      [
+       "Strength of a Raging Fire"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Mirror OTD",
+   "source": "Emerald/Steel guide (MaroneFed) v8.0, matchup page: Mirror",
+   "archetypes": [
+    "mirror"
+   ],
+   "on_the_play": false,
+   "steps": [
+    {
+     "turn": 1,
+     "need": [
+      [
+       "White Rabbit",
+       "Tod"
+      ]
+     ]
+    },
+    {
+     "turn": 2,
+     "need": [
+      [
+       "Ursula"
+      ]
+     ]
+    },
+    {
+     "turn": 3,
+     "need": [
+      [
+       "Woolter"
+      ]
+     ]
+    },
+    {
+     "turn": 4,
+     "need": [
+      [
+       "Elinor"
+      ],
+      [
+       "Strength of a Raging Fire"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Detectives OTP",
+   "source": "Emerald/Steel guide (MaroneFed) v8.0, matchup page: Detectives",
+   "archetypes": [
+    "detectives"
+   ],
+   "on_the_play": true,
+   "steps": [
+    {
+     "turn": 1,
+     "need": [
+      [
+       "Tod",
+       "Pegasus"
+      ]
+     ]
+    },
+    {
+     "turn": 2,
+     "need": [
+      [
+       "Vixey",
+       "White Rabbit",
+       "Flash"
+      ]
+     ]
+    },
+    {
+     "turn": 3,
+     "need": [
+      [
+       "Mushu"
+      ]
+     ]
+    },
+    {
+     "turn": 4,
+     "need": [
+      [
+       "Elinor"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Detectives OTD",
+   "source": "Emerald/Steel guide (MaroneFed) v8.0, matchup page: Detectives",
+   "archetypes": [
+    "detectives"
+   ],
+   "on_the_play": false,
+   "steps": [
+    {
+     "turn": 1,
+     "need": [
+      [
+       "Tod"
+      ]
+     ]
+    },
+    {
+     "turn": 2,
+     "need": [
+      [
+       "Vixey",
+       "Flash"
+      ]
+     ]
+    },
+    {
+     "turn": 3,
+     "need": [
+      [
+       "Mushu"
+      ]
+     ]
+    },
+    {
+     "turn": 4,
+     "need": [
+      [
+       "Angel"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Amethyst/Steel (Shere Khan) OTP",
+   "source": "Emerald/Steel guide (MaroneFed) v8.0, matchup page: Amethyst/Steel (Shere Khan)",
+   "archetypes": [
+    "shere-khan"
+   ],
+   "on_the_play": true,
+   "steps": [
+    {
+     "turn": 1,
+     "need": [
+      [
+       "Tod"
+      ]
+     ]
+    },
+    {
+     "turn": 2,
+     "need": [
+      [
+       "Vixey"
+      ]
+     ]
+    },
+    {
+     "turn": 3,
+     "need": [
+      [
+       "Mushu"
+      ]
+     ]
+    },
+    {
+     "turn": 4,
+     "need": [
+      [
+       "Elinor"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Amethyst/Steel (Shere Khan) OTD",
+   "source": "Emerald/Steel guide (MaroneFed) v8.0, matchup page: Amethyst/Steel (Shere Khan)",
+   "archetypes": [
+    "shere-khan"
+   ],
+   "on_the_play": false,
+   "steps": [
+    {
+     "turn": 1,
+     "need": [
+      [
+       "Tod",
+       "White Rabbit"
+      ]
+     ]
+    },
+    {
+     "turn": 2,
+     "need": [
+      [
+       "Vixey",
+       "White Rabbit"
+      ]
+     ]
+    },
+    {
+     "turn": 3,
+     "need": [
+      [
+       "Mushu",
+       "Woolter"
+      ]
+     ]
+    },
+    {
+     "turn": 4,
+     "need": [
+      [
+       "Elinor",
+       "Strength of a Raging Fire"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Circle of Life OTP",
+   "source": "Emerald/Steel guide (MaroneFed) v8.0, matchup page: Circle of Life",
+   "archetypes": [
+    "circle"
+   ],
+   "on_the_play": true,
+   "steps": [
+    {
+     "turn": 1,
+     "need": [
+      [
+       "Tod"
+      ]
+     ]
+    },
+    {
+     "turn": 2,
+     "need": [
+      [
+       "Ursula"
+      ]
+     ]
+    },
+    {
+     "turn": 3,
+     "need": [
+      [
+       "Woolter"
+      ]
+     ]
+    },
+    {
+     "turn": 4,
+     "need": [
+      [
+       "Elinor"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Circle of Life OTD",
+   "source": "Emerald/Steel guide (MaroneFed) v8.0, matchup page: Circle of Life",
+   "archetypes": [
+    "circle"
+   ],
+   "on_the_play": false,
+   "steps": [
+    {
+     "turn": 1,
+     "need": [
+      [
+       "Tod",
+       "White Rabbit"
+      ]
+     ]
+    },
+    {
+     "turn": 2,
+     "need": [
+      [
+       "Ursula"
+      ]
+     ]
+    },
+    {
+     "turn": 3,
+     "need": [
+      [
+       "Woolter"
+      ]
+     ]
+    },
+    {
+     "turn": 4,
+     "need": [
+      [
+       "Elinor"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Stitch Songs (Amber/Steel) OTP",
+   "source": "Emerald/Steel guide (MaroneFed) v8.0, matchup page: Stitch Songs (Amber/Steel)",
+   "archetypes": [
+    "stitch"
+   ],
+   "on_the_play": true,
+   "steps": [
+    {
+     "turn": 1,
+     "need": [
+      [
+       "Tod",
+       "Omnidroid"
+      ]
+     ]
+    },
+    {
+     "turn": 2,
+     "need": [
+      [
+       "Flash",
+       "Ursula"
+      ]
+     ]
+    },
+    {
+     "turn": 3,
+     "need": [
+      [
+       "Mushu",
+       "Woolter"
+      ]
+     ]
+    },
+    {
+     "turn": 4,
+     "need": [
+      [
+       "Elinor",
+       "Angel"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Stitch Songs (Amber/Steel) OTD",
+   "source": "Emerald/Steel guide (MaroneFed) v8.0, matchup page: Stitch Songs (Amber/Steel)",
+   "archetypes": [
+    "stitch"
+   ],
+   "on_the_play": false,
+   "steps": [
+    {
+     "turn": 1,
+     "need": [
+      [
+       "Tod",
+       "White Rabbit"
+      ]
+     ]
+    },
+    {
+     "turn": 2,
+     "need": [
+      [
+       "Ursula"
+      ]
+     ]
+    },
+    {
+     "turn": 3,
+     "need": [
+      [
+       "Woolter"
+      ]
+     ]
+    },
+    {
+     "turn": 4,
+     "need": [
+      [
+       "Angel"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Retro Device OTP",
+   "source": "Emerald/Steel guide (MaroneFed) v8.0, matchup page: Retro Device",
+   "archetypes": [
+    "retro"
+   ],
+   "on_the_play": true,
+   "steps": [
+    {
+     "turn": 1,
+     "need": [
+      [
+       "Tod"
+      ]
+     ]
+    },
+    {
+     "turn": 2,
+     "need": [
+      [
+       "Ursula",
+       "Flash"
+      ]
+     ]
+    },
+    {
+     "turn": 3,
+     "need": [
+      [
+       "Woolter",
+       "Mushu"
+      ]
+     ]
+    },
+    {
+     "turn": 4,
+     "need": [
+      [
+       "Elinor"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Retro Device OTD",
+   "source": "Emerald/Steel guide (MaroneFed) v8.0, matchup page: Retro Device",
+   "archetypes": [
+    "retro"
+   ],
+   "on_the_play": false,
+   "steps": [
+    {
+     "turn": 1,
+     "need": [
+      [
+       "Tod"
+      ]
+     ]
+    },
+    {
+     "turn": 2,
+     "need": [
+      [
+       "Ursula"
+      ]
+     ]
+    },
+    {
+     "turn": 3,
+     "need": [
+      [
+       "Woolter",
+       "Mushu"
+      ]
+     ]
+    },
+    {
+     "turn": 4,
+     "need": [
+      [
+       "Elinor",
+       "Angel"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Amber/Amethyst midrange OTP",
+   "source": "Emerald/Steel guide (MaroneFed) v8.0, matchup page: Amber/Amethyst midrange",
+   "archetypes": [
+    "amber-amethyst"
+   ],
+   "on_the_play": true,
+   "steps": [
+    {
+     "turn": 1,
+     "need": [
+      [
+       "Tod",
+       "Pegasus",
+       "Omnidroid"
+      ]
+     ]
+    },
+    {
+     "turn": 2,
+     "need": [
+      [
+       "Flash"
+      ]
+     ]
+    },
+    {
+     "turn": 3,
+     "need": [
+      [
+       "Woolter"
+      ]
+     ]
+    },
+    {
+     "turn": 4,
+     "need": [
+      [
+       "Elinor"
+      ],
+      [
+       "Strength of a Raging Fire"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Amber/Amethyst midrange OTD",
+   "source": "Emerald/Steel guide (MaroneFed) v8.0, matchup page: Amber/Amethyst midrange",
+   "archetypes": [
+    "amber-amethyst"
+   ],
+   "on_the_play": false,
+   "steps": [
+    {
+     "turn": 1,
+     "need": [
+      [
+       "White Rabbit"
+      ]
+     ]
+    },
+    {
+     "turn": 2,
+     "need": [
+      [
+       "Flash",
+       "Vixey"
+      ]
+     ]
+    },
+    {
+     "turn": 3,
+     "need": [
+      [
+       "Woolter"
+      ]
+     ]
+    },
+    {
+     "turn": 4,
+     "need": [
+      [
+       "Elinor"
+      ],
+      [
+       "Strength of a Raging Fire"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Princess aggro (Amber/Emerald) OTP",
+   "source": "Emerald/Steel guide (MaroneFed) v8.0, matchup page: Princess aggro (Amber/Emerald)",
+   "archetypes": [
+    "princess"
+   ],
+   "on_the_play": true,
+   "steps": [
+    {
+     "turn": 1,
+     "need": [
+      [
+       "Tod"
+      ]
+     ]
+    },
+    {
+     "turn": 2,
+     "need": [
+      [
+       "Flash"
+      ]
+     ]
+    },
+    {
+     "turn": 3,
+     "need": [
+      [
+       "Woolter"
+      ]
+     ]
+    },
+    {
+     "turn": 4,
+     "need": [
+      [
+       "Elinor",
+       "Angel"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Princess aggro (Amber/Emerald) OTD",
+   "source": "Emerald/Steel guide (MaroneFed) v8.0, matchup page: Princess aggro (Amber/Emerald)",
+   "archetypes": [
+    "princess"
+   ],
+   "on_the_play": false,
+   "steps": [
+    {
+     "turn": 1,
+     "need": [
+      [
+       "Tod",
+       "White Rabbit"
+      ]
+     ]
+    },
+    {
+     "turn": 2,
+     "need": [
+      [
+       "Flash"
+      ]
+     ]
+    },
+    {
+     "turn": 3,
+     "need": [
+      [
+       "Woolter"
+      ]
+     ]
+    },
+    {
+     "turn": 4,
+     "need": [
+      [
+       "Angel"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Amethyst/Ruby midrange OTP",
+   "source": "Emerald/Steel guide (MaroneFed) v8.0, matchup page: Amethyst/Ruby midrange",
+   "archetypes": [
+    "amethyst-ruby"
+   ],
+   "on_the_play": true,
+   "steps": [
+    {
+     "turn": 1,
+     "need": [
+      [
+       "Tod",
+       "Omnidroid"
+      ]
+     ]
+    },
+    {
+     "turn": 2,
+     "need": [
+      [
+       "Flash"
+      ]
+     ]
+    },
+    {
+     "turn": 3,
+     "need": [
+      [
+       "Woolter"
+      ]
+     ]
+    },
+    {
+     "turn": 4,
+     "need": [
+      [
+       "Angel",
+       "Elinor"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Amethyst/Ruby midrange OTD",
+   "source": "Emerald/Steel guide (MaroneFed) v8.0, matchup page: Amethyst/Ruby midrange",
+   "archetypes": [
+    "amethyst-ruby"
+   ],
+   "on_the_play": false,
+   "steps": [
+    {
+     "turn": 1,
+     "need": [
+      [
+       "Tod"
+      ]
+     ]
+    },
+    {
+     "turn": 2,
+     "need": [
+      [
+       "Flash"
+      ]
+     ]
+    },
+    {
+     "turn": 3,
+     "need": [
+      [
+       "Woolter"
+      ]
+     ]
+    },
+    {
+     "turn": 4,
+     "need": [
+      [
+       "Angel"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Olaf / Leviathan (Emerald/Ruby) OTP",
+   "source": "Emerald/Steel guide (MaroneFed) v8.0, matchup page: Olaf / Leviathan (Emerald/Ruby)",
+   "archetypes": [
+    "emerald-ruby"
+   ],
+   "on_the_play": true,
+   "steps": [
+    {
+     "turn": 1,
+     "need": [
+      [
+       "Tod"
+      ]
+     ]
+    },
+    {
+     "turn": 2,
+     "need": [
+      [
+       "Flash",
+       "Vixey"
+      ]
+     ]
+    },
+    {
+     "turn": 3,
+     "need": [
+      [
+       "Mushu",
+       "Woolter"
+      ]
+     ]
+    },
+    {
+     "turn": 4,
+     "need": [
+      [
+       "Elinor"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Olaf / Leviathan (Emerald/Ruby) OTD",
+   "source": "Emerald/Steel guide (MaroneFed) v8.0, matchup page: Olaf / Leviathan (Emerald/Ruby)",
+   "archetypes": [
+    "emerald-ruby"
+   ],
+   "on_the_play": false,
+   "steps": [
+    {
+     "turn": 1,
+     "need": [
+      [
+       "White Rabbit",
+       "Tod"
+      ]
+     ]
+    },
+    {
+     "turn": 2,
+     "need": [
+      [
+       "Ursula"
+      ]
+     ]
+    },
+    {
+     "turn": 3,
+     "need": [
+      [
+       "Mushu",
+       "Vixey"
+      ]
+     ]
+    },
+    {
+     "turn": 4,
+     "need": [
+      [
+       "Elinor"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Amber/Emerald Songs OTP",
+   "source": "Emerald/Steel guide (MaroneFed) v8.0, matchup page: Amber/Emerald Songs",
+   "archetypes": [
+    "songs"
+   ],
+   "on_the_play": true,
+   "steps": [
+    {
+     "turn": 1,
+     "need": [
+      [
+       "Tod"
+      ]
+     ]
+    },
+    {
+     "turn": 2,
+     "need": [
+      [
+       "Ursula"
+      ]
+     ]
+    },
+    {
+     "turn": 3,
+     "need": [
+      [
+       "Woolter"
+      ]
+     ]
+    },
+    {
+     "turn": 4,
+     "need": [
+      [
+       "Elinor"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Amber/Emerald Songs OTD",
+   "source": "Emerald/Steel guide (MaroneFed) v8.0, matchup page: Amber/Emerald Songs",
+   "archetypes": [
+    "songs"
+   ],
+   "on_the_play": false,
+   "steps": [
+    {
+     "turn": 1,
+     "need": [
+      [
+       "Tod",
+       "White Rabbit"
+      ]
+     ]
+    },
+    {
+     "turn": 2,
+     "need": [
+      [
+       "Ursula"
+      ]
+     ]
+    },
+    {
+     "turn": 3,
+     "need": [
+      [
+       "Woolter"
+      ]
+     ]
+    },
+    {
+     "turn": 4,
+     "need": [
+      [
+       "Elinor",
+       "Angel"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Mickey & Minnie (Emerald/Sapphire) OTP",
+   "source": "Emerald/Steel guide (MaroneFed) v8.0, matchup page: Mickey & Minnie (Emerald/Sapphire)",
+   "archetypes": [
+    "mickey-minnie"
+   ],
+   "on_the_play": true,
+   "steps": [
+    {
+     "turn": 1,
+     "need": [
+      [
+       "Tod"
+      ]
+     ]
+    },
+    {
+     "turn": 2,
+     "need": [
+      [
+       "Vixey",
+       "Flash"
+      ]
+     ]
+    },
+    {
+     "turn": 3,
+     "need": [
+      [
+       "Woolter"
+      ]
+     ]
+    },
+    {
+     "turn": 4,
+     "need": [
+      [
+       "Elinor"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Mickey & Minnie (Emerald/Sapphire) OTD",
+   "source": "Emerald/Steel guide (MaroneFed) v8.0, matchup page: Mickey & Minnie (Emerald/Sapphire)",
+   "archetypes": [
+    "mickey-minnie"
+   ],
+   "on_the_play": false,
+   "steps": [
+    {
+     "turn": 1,
+     "need": [
+      [
+       "Tod"
+      ]
+     ]
+    },
+    {
+     "turn": 2,
+     "need": [
+      [
+       "Flash"
+      ]
+     ]
+    },
+    {
+     "turn": 3,
+     "need": [
+      [
+       "Woolter",
+       "Angela"
+      ]
+     ]
+    },
+    {
+     "turn": 4,
+     "need": [
+      [
+       "Angel"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Sapphire/Steel Big Ramp OTP",
+   "source": "Emerald/Steel guide (MaroneFed) v8.0, matchup page: Sapphire/Steel Big Ramp",
+   "archetypes": [
+    "big-ramp"
+   ],
+   "on_the_play": true,
+   "steps": [
+    {
+     "turn": 1,
+     "need": [
+      [
+       "Tod"
+      ]
+     ]
+    },
+    {
+     "turn": 2,
+     "need": [
+      [
+       "Flash"
+      ]
+     ]
+    },
+    {
+     "turn": 3,
+     "need": [
+      [
+       "Woolter"
+      ]
+     ]
+    },
+    {
+     "turn": 4,
+     "need": [
+      [
+       "Elinor"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Sapphire/Steel Big Ramp OTD",
+   "source": "Emerald/Steel guide (MaroneFed) v8.0, matchup page: Sapphire/Steel Big Ramp",
+   "archetypes": [
+    "big-ramp"
+   ],
+   "on_the_play": false,
+   "steps": [
+    {
+     "turn": 1,
+     "need": [
+      [
+       "Tod"
+      ]
+     ]
+    },
+    {
+     "turn": 2,
+     "need": [
+      [
+       "Flash"
+      ]
+     ]
+    },
+    {
+     "turn": 3,
+     "need": [
+      [
+       "Woolter",
+       "Angela"
+      ]
+     ]
+    },
+    {
+     "turn": 4,
+     "need": [
+      [
+       "Elinor"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Amber/Sapphire control OTP",
+   "source": "Emerald/Steel guide (MaroneFed) v8.0, matchup page: Amber/Sapphire control",
+   "archetypes": [
+    "amber-sapphire"
+   ],
+   "on_the_play": true,
+   "steps": [
+    {
+     "turn": 1,
+     "need": [
+      [
+       "Tod"
+      ]
+     ]
+    },
+    {
+     "turn": 2,
+     "need": [
+      [
+       "Flash",
+       "Vixey"
+      ]
+     ]
+    },
+    {
+     "turn": 3,
+     "need": [
+      [
+       "Woolter",
+       "Mushu"
+      ]
+     ]
+    },
+    {
+     "turn": 4,
+     "need": [
+      [
+       "Elinor"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Amber/Sapphire control OTD",
+   "source": "Emerald/Steel guide (MaroneFed) v8.0, matchup page: Amber/Sapphire control",
+   "archetypes": [
+    "amber-sapphire"
+   ],
+   "on_the_play": false,
+   "steps": [
+    {
+     "turn": 1,
+     "need": [
+      [
+       "Tod",
+       "White Rabbit"
+      ]
+     ]
+    },
+    {
+     "turn": 2,
+     "need": [
+      [
+       "Flash"
+      ]
+     ]
+    },
+    {
+     "turn": 3,
+     "need": [
+      [
+       "Woolter"
+      ]
+     ]
+    },
+    {
+     "turn": 4,
+     "need": [
+      [
+       "Angel"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Amber/Ruby Candle Control OTP",
+   "source": "Emerald/Steel guide (MaroneFed) v8.0, matchup page: Amber/Ruby Candle Control",
+   "archetypes": [
+    "candle"
+   ],
+   "on_the_play": true,
+   "steps": [
+    {
+     "turn": 1,
+     "need": [
+      [
+       "Tod"
+      ]
+     ]
+    },
+    {
+     "turn": 2,
+     "need": [
+      [
+       "Vixey",
+       "Flash"
+      ]
+     ]
+    },
+    {
+     "turn": 3,
+     "need": [
+      [
+       "Woolter"
+      ]
+     ]
+    },
+    {
+     "turn": 4,
+     "need": [
+      [
+       "Elinor",
+       "Angel"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Amber/Ruby Candle Control OTD",
+   "source": "Emerald/Steel guide (MaroneFed) v8.0, matchup page: Amber/Ruby Candle Control",
+   "archetypes": [
+    "candle"
+   ],
+   "on_the_play": false,
+   "steps": [
+    {
+     "turn": 1,
+     "need": [
+      [
+       "White Rabbit",
+       "Tod"
+      ]
+     ]
+    },
+    {
+     "turn": 2,
+     "need": [
+      [
+       "Flash",
+       "Vixey"
+      ]
+     ]
+    },
+    {
+     "turn": 3,
+     "need": [
+      [
+       "Woolter"
+      ]
+     ]
+    },
+    {
+     "turn": 4,
+     "need": [
+      [
+       "Elinor"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Remember Merida OTP",
+   "source": "Emerald/Steel guide (MaroneFed) v8.0, matchup page: Remember Merida",
+   "archetypes": [
+    "merida"
+   ],
+   "on_the_play": true,
+   "steps": [
+    {
+     "turn": 1,
+     "need": [
+      [
+       "Tod"
+      ]
+     ]
+    },
+    {
+     "turn": 2,
+     "need": [
+      [
+       "White Rabbit",
+       "Flash",
+       "Vixey"
+      ]
+     ]
+    },
+    {
+     "turn": 3,
+     "need": [
+      [
+       "Woolter",
+       "Mushu"
+      ]
+     ]
+    },
+    {
+     "turn": 4,
+     "need": [
+      [
+       "Elinor"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Remember Merida OTD",
+   "source": "Emerald/Steel guide (MaroneFed) v8.0, matchup page: Remember Merida",
+   "archetypes": [
+    "merida"
+   ],
+   "on_the_play": false,
+   "steps": [
+    {
+     "turn": 1,
+     "need": [
+      [
+       "White Rabbit",
+       "Tod"
+      ]
+     ]
+    },
+    {
+     "turn": 2,
+     "need": [
+      [
+       "Flash",
+       "Vixey"
+      ]
+     ]
+    },
+    {
+     "turn": 3,
+     "need": [
+      [
+       "Woolter"
+      ]
+     ]
+    },
+    {
+     "turn": 4,
+     "need": [
+      [
+       "Elinor"
+      ]
+     ]
+    }
+   ]
   }
  ],
  "guide_rules": [
@@ -56,6 +1467,305 @@
    ],
    "send": [
     "Mushu"
+   ]
+  },
+  {
+   "source": "Emerald/Steel guide (MaroneFed) v8.0, matchup page: Mirror",
+   "archetypes": [
+    "mirror"
+   ],
+   "keep": [
+    "Ursula"
+   ],
+   "send": [
+    "Broadway"
+   ],
+   "on_the_play": false
+  },
+  {
+   "source": "Emerald/Steel guide (MaroneFed) v8.0, matchup page: Detectives",
+   "archetypes": [
+    "detectives"
+   ],
+   "keep": [
+    "Tod",
+    "Vixey",
+    "Mushu",
+    "Flash",
+    "Angel"
+   ],
+   "send": [
+    "Broadway"
+   ],
+   "send_extra": [
+    "Strength of a Raging Fire"
+   ]
+  },
+  {
+   "source": "Emerald/Steel guide (MaroneFed) v8.0, matchup page: Detectives",
+   "archetypes": [
+    "detectives"
+   ],
+   "keep": [
+    "Elinor"
+   ],
+   "send": [],
+   "on_the_play": true
+  },
+  {
+   "source": "Emerald/Steel guide (MaroneFed) v8.0, matchup page: Amethyst/Steel (Shere Khan)",
+   "archetypes": [
+    "shere-khan"
+   ],
+   "keep": [
+    "Tod",
+    "Vixey",
+    "Mushu",
+    "White Rabbit",
+    "Strength of a Raging Fire"
+   ],
+   "send": [
+    "Flash",
+    "Omnidroid",
+    "Max Goof"
+   ]
+  },
+  {
+   "source": "Emerald/Steel guide (MaroneFed) v8.0, matchup page: Circle of Life",
+   "archetypes": [
+    "circle"
+   ],
+   "keep": [
+    "Ursula",
+    "Tod",
+    "Woolter",
+    "Elinor",
+    "Max Goof",
+    "Omnidroid"
+   ],
+   "send": [
+    "Pegasus",
+    "Mushu",
+    "Broadway"
+   ]
+  },
+  {
+   "source": "Emerald/Steel guide (MaroneFed) v8.0, matchup page: Stitch Songs (Amber/Steel)",
+   "archetypes": [
+    "stitch"
+   ],
+   "keep": [
+    "Tod",
+    "Omnidroid",
+    "Flash",
+    "Ursula",
+    "Mushu",
+    "Angela"
+   ],
+   "send": [
+    "Max Goof",
+    "Broadway"
+   ]
+  },
+  {
+   "source": "Emerald/Steel guide (MaroneFed) v8.0, matchup page: Retro Device",
+   "archetypes": [
+    "retro"
+   ],
+   "keep": [
+    "Tod",
+    "Ursula",
+    "Woolter",
+    "Elinor",
+    "Gaetan"
+   ],
+   "send": [
+    "Pegasus",
+    "White Rabbit",
+    "Angel",
+    "Omnidroid"
+   ]
+  },
+  {
+   "source": "Emerald/Steel guide (MaroneFed) v8.0, matchup page: Amber/Amethyst midrange",
+   "archetypes": [
+    "amber-amethyst"
+   ],
+   "keep": [
+    "Tod",
+    "Omnidroid",
+    "Pegasus",
+    "Flash",
+    "Woolter"
+   ],
+   "send": [
+    "Angela",
+    "Ursula",
+    "Broadway"
+   ]
+  },
+  {
+   "source": "Emerald/Steel guide (MaroneFed) v8.0, matchup page: Princess aggro (Amber/Emerald)",
+   "archetypes": [
+    "princess"
+   ],
+   "keep": [
+    "Tod",
+    "Flash",
+    "Woolter",
+    "Angel",
+    "White Rabbit",
+    "Angela"
+   ],
+   "send": [
+    "Broadway",
+    "Gaetan"
+   ]
+  },
+  {
+   "source": "Emerald/Steel guide (MaroneFed) v8.0, matchup page: Amethyst/Ruby midrange",
+   "archetypes": [
+    "amethyst-ruby"
+   ],
+   "keep": [
+    "Tod",
+    "Omnidroid",
+    "Flash",
+    "Woolter",
+    "Angel",
+    "Broadway"
+   ],
+   "send": [
+    "Vixey",
+    "Ursula"
+   ]
+  },
+  {
+   "source": "Emerald/Steel guide (MaroneFed) v8.0, matchup page: Olaf / Leviathan (Emerald/Ruby)",
+   "archetypes": [
+    "emerald-ruby"
+   ],
+   "keep": [
+    "Tod",
+    "Flash",
+    "Vixey",
+    "Ursula",
+    "White Rabbit",
+    "Elinor"
+   ],
+   "send": [
+    "Pegasus",
+    "Gaetan",
+    "Broadway",
+    "Max Goof"
+   ]
+  },
+  {
+   "source": "Emerald/Steel guide (MaroneFed) v8.0, matchup page: Amber/Emerald Songs",
+   "archetypes": [
+    "songs"
+   ],
+   "keep": [
+    "Ursula",
+    "Tod",
+    "Woolter",
+    "Elinor",
+    "Omnidroid",
+    "Max Goof"
+   ],
+   "send": [
+    "Pegasus",
+    "Gaetan",
+    "Broadway"
+   ]
+  },
+  {
+   "source": "Emerald/Steel guide (MaroneFed) v8.0, matchup page: Mickey & Minnie (Emerald/Sapphire)",
+   "archetypes": [
+    "mickey-minnie"
+   ],
+   "keep": [
+    "Tod",
+    "Vixey",
+    "Flash",
+    "Woolter",
+    "Angela",
+    "Elinor"
+   ],
+   "send": [
+    "Pegasus",
+    "Max Goof"
+   ]
+  },
+  {
+   "source": "Emerald/Steel guide (MaroneFed) v8.0, matchup page: Sapphire/Steel Big Ramp",
+   "archetypes": [
+    "big-ramp"
+   ],
+   "keep": [
+    "Tod",
+    "Flash",
+    "Woolter",
+    "Angela",
+    "Elinor",
+    "Gaetan"
+   ],
+   "send": [
+    "Pegasus",
+    "Max Goof"
+   ]
+  },
+  {
+   "source": "Emerald/Steel guide (MaroneFed) v8.0, matchup page: Amber/Sapphire control",
+   "archetypes": [
+    "amber-sapphire"
+   ],
+   "keep": [
+    "Tod",
+    "Flash",
+    "Woolter"
+   ],
+   "send": [
+    "Broadway",
+    "Gaetan",
+    "Max Goof"
+   ]
+  },
+  {
+   "source": "Emerald/Steel guide (MaroneFed) v8.0, matchup page: Amber/Ruby Candle Control",
+   "archetypes": [
+    "candle"
+   ],
+   "keep": [
+    "Tod",
+    "Omnidroid",
+    "Woolter",
+    "Flash",
+    "Vixey",
+    "Elinor"
+   ],
+   "send": [
+    "Max Goof",
+    "Pegasus"
+   ]
+  },
+  {
+   "source": "Emerald/Steel guide (MaroneFed) v8.0, matchup page: Remember Merida",
+   "archetypes": [
+    "merida"
+   ],
+   "keep": [
+    "Tod",
+    "White Rabbit",
+    "Flash",
+    "Vixey",
+    "Woolter",
+    "Elinor"
+   ],
+   "send": [
+    "Broadway",
+    "Gaetan",
+    "Max Goof"
    ]
   }
  ]

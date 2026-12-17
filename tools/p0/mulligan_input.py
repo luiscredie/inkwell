@@ -53,6 +53,7 @@ def main(out, observer, archetypes, games, *paths):
             # Opponent mulligan count is public in the log; used to simulate their opening.
             d = {"seat": seat, "first": first, "hand": hand, "decklist": decklist,
                  "opp_mulligan": (lists.get(uid) or {}).get("opponent_mulligan"),
+                 "opp_archetype": (lists.get(uid) or {}).get("archetype"),
                  "catalog": {n: stats(n) for n in sorted(set(decklist)) if stats(n)}}
             d["state_sha256"] = fingerprint({k: d[k] for k in ("seat", "first", "hand", "decklist")})
             rows.append({"game": uid, "frame": 0, "input": d,

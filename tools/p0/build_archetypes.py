@@ -41,12 +41,13 @@ def main(duels, meta_dir, engine_cards, out, games):
     out.mkdir(parents=True, exist_ok=True)
     allowed = {c["fullName"] for c in json.loads(Path(engine_cards).read_text(encoding="utf-8"))["cards"]}
     meta = {f.stem: deck(f) for f in sorted(Path(meta_dir).glob("*.deck"))}
-    played, archetype, mull, mull_types = {}, {}, {}, Counter()
+    played, archetype, mull, mull_types, result = {}, {}, {}, Counter(), {}
     for report in sorted((duels/"observer").glob("*.json")):
         uid = report.stem
         log = duels/"gamelogs"/(uid + ".logs.gz")
         try:
-            seat = json.loads(report.read_bytes()).get("your_player")
+            raw = json.loads(report.read_bytes())
+            seat = raw.get("your_player")
             with gzip.open(log, "rt") as f:
                 events = json.load(f)
         except (OSError, ValueError):
@@ -54,6 +55,7 @@ def main(duels, meta_dir, engine_cards, out, games):
         if seat not in (1, 2, "1", "2"):
             continue
         opp = 3 - int(seat)
+        result[uid] = str(raw.get("result"))
         mull_types.update(e["type"] for e in events if "MULLIGAN" in str(e.get("type", "")).upper())
         mull[uid] = opponent_mulligan(events, opp)
         seen = Counter(e["data"]["cardName"] for e in events if e.get("type") == "CARD_PLAYED" and not e.get("undone")
@@ -65,7 +67,11 @@ def main(duels, meta_dir, engine_cards, out, games):
         if cover[best] >= 0.6:
             played[uid], archetype[uid] = seen, best
     summary = {"games_by_archetype": dict(Counter(archetype.values())), "mulligan_event_types": dict(mull_types),
-               "opponent_mulligan_known": sum(v is not None for v in mull.values()), "lists": {}}
+               "opponent_mulligan_known": sum(v is not None for v in mull.values()), "lists": {},
+               # Your real record per archetype, to set beside the guide's ladder numbers.
+               "result_values": dict(Counter(result.values())),
+               "record_by_archetype": {a: {"games": n, "wins": sum(1 for g in archetype if archetype[g] == a and "win" in result.get(g, "").lower())}
+                                       for a, n in Counter(archetype.values()).items()}}
     for uid in [g for g in (archetype if games == "*" else games.split(",")) if g in archetype]:
         a = archetype[uid]
         others = [played[g] for g in played if archetype[g] == a and g != uid]

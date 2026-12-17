@@ -189,7 +189,13 @@ if (mode === 'mulligan') {
     const matches = (n: string, token: string) => [n, original.get(n) ?? n].some(x => x === token || x.startsWith(token + ' '));
     // Player-defined plans (mulligan_plans.json): by each step's turn, one card for every group
     // of alternatives, distinct cards, plus at least `turn` other inkable cards seen for ink.
-    const plans = plansFile.filter((pl: any) => pl.on_the_play === undefined || pl.on_the_play === first);
+    // Matchup-specific plans and guide rules (field "archetypes") replace the generic ones when
+    // the opponent's archetype is known; archetype names follow decks/meta-s14 (aliases allowed).
+    const arch = d.opp_archetype ?? (plansDoc.matchup_aliases ?? {})[matchup] ?? null;
+    const scoped = (xs: any[]) => { const side = xs.filter((x: any) => x.on_the_play === undefined || x.on_the_play === first);
+      const own = side.filter((x: any) => arch && (x.archetypes ?? []).includes(arch));
+      return own.length ? own : side.filter((x: any) => !x.archetypes); };
+    const plans = scoped(plansFile), rules = scoped(guideRules);
     const planHit = (pl: any, seenBy: (t: number) => string[]) => { const used = new Set<number>(); const steps: boolean[] = [];
       for (const st of pl.steps) { const seen = seenBy(st.turn);
         const ok = st.need.every((group: string[]) => { const i = seen.findIndex((n, j) => !used.has(j) && group.some(g => matches(n, g)));
@@ -216,7 +222,8 @@ if (mode === 'mulligan') {
       for (let w = 1; w <= screenWorlds; w++) { try { sum += score(play(sent, 100 + w, 'baseline'), d.seat); n++; } catch { /* skipped */ } }
       // Guide check: cards the guide says to keep that were put back, or to send that were kept.
       const keptCards = minus(hand, sent).rest, guide: string[] = [];
-      for (const g of guideRules.filter((g: any) => g.on_the_play === undefined || g.on_the_play === first)) {
+      for (const g of rules) {
+        for (const t of g.send_extra ?? []) if (keptCards.filter((n: string) => matches(n, t)).length > 1) guide.push('kept 2+ ' + t + ' (guide: send the extra)');
         for (const t of g.keep ?? []) if (sent.some(n => matches(n, t))) guide.push('put back ' + t + ' (guide: keep)');
         for (const t of g.send ?? []) if (keptCards.some((n: string) => matches(n, t))) guide.push('kept ' + t + ' (guide: send)'); }
       return {key: k, sent, screen_win_rate: n ? sum / n : null, games: n, guide_conflicts: guide, ...(() => { const o = odds(sent); return {curve_odds_t1_t4: o.curve, plan_odds_by_step: o.plans}; })()}; })
@@ -242,7 +249,8 @@ if (mode === 'mulligan') {
         verdict: disc >= 5 && better >= 2 * worse && better > worse ? 'positive' : disc >= 5 && worse >= 2 * better && worse > better ? 'negative' : 'inconclusive'};
     });
     const obs = arms[observedKey].filter((a: any) => a.status === 'complete');
-    out.push({...base, status: 'evaluated', observed: options[observedKey], on_the_play: first,
+    out.push({...base, status: 'evaluated', observed: options[observedKey], on_the_play: first, opp_archetype: arch,
+      guide_sources: [...new Set([...plans, ...rules].map((x: any) => x.source ?? x.name))],
       observed_guide_conflicts: screening.find(x => x.key === observedKey)?.guide_conflicts ?? [], substitutions: Object.fromEntries(proxies),
       observed_win_rate: obs.length ? obs.reduce((a: number, x: any) => a + score(x, d.seat), 0) / obs.length : null,
       replay_winner: row.label.winner, repeat_identical: repeat, arms_sha256: sha(arms),

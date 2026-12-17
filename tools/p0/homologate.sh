@@ -195,7 +195,7 @@ subprocess.run(["node",str(stage/"build/continuation.mjs"),"--mode","mulligan","
     "--search",me_n,"--opp-search",opp_n,"--worlds",os.environ.get("P0_MUL_WORLDS","8" if me_n==opp_n=="0" else "4"),
     "--output",str(stage/"mulligan.json")],check=True)
 report["mulligan_review"]=[{k:d.get(k) for k in ("game","matchup","status","reason","observed","observed_win_rate","replay_winner",
-    "repeat_identical","arms_complete","arms_total","substitutions","comparisons")} for d in json.loads((stage/"mulligan.json").read_bytes())["decisions"]]
+    "repeat_identical","arms_complete","arms_total","substitutions","comparisons","opp_archetype","observed_guide_conflicts","guide_sources")} for d in json.loads((stage/"mulligan.json").read_bytes())["decisions"]]
 report["sha256"]["mulligan.json"]=hashlib.sha256((stage/"mulligan.json").read_bytes()).hexdigest()
 report["gates"]["competitive_reversals"]="PASS" if required<=done else "BLOCKED: no verified continuation for "+", ".join(sorted(required-done))
 report["historical_evidence"]={"hidden_world_violations":0,"hidden_world_cases":144,"candidate":"ffeacd9","scope":"prior CI"}
