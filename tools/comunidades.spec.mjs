@@ -19,7 +19,7 @@ const VIEW = {
     member_n: 5, members: [], week_posts: 2, posts: null, role: null, can_join: true, manage: null },
   'liga-campinas': { slug: 'liga-campinas', name: 'Liga Campinas', kind: 'city', city: 'Campinas', description: 'Quem joga em Campinas.', avatar: 'LOR14-2', mock: false,
     member_n: 2, members: [], week_posts: 1,
-    posts: [{ id: 'p9', body: 'Oi, pessoal!', at: '2026-10-21T10:00:00Z', name: 'Ana', handle: null, avatar: null, mine: false }], role: 'owner', can_join: false,
+    posts: [{ id: 'p9', body: 'Oi, pessoal!', at: '2026-10-21T10:00:00Z', name: 'Ana', handle: null, avatar: null, mine: false, author: '55555555-5555-4555-8555-555555555555' }], role: 'owner', can_join: false,
     manage: [{ uid: ME, name: 'Luís', role: 'owner' }, { uid: '33333333-3333-4333-8333-333333333333', name: 'Ana', role: 'member', adult: true }] },
   'loja-do-ze': { slug: 'loja-do-ze', name: 'Loja do Zé', kind: 'store', city: 'São Paulo', description: 'Liga às quintas.', avatar: null, mock: false,
     contact: { address: 'Rua das Flores, 10', phone: '(11) 98765-4321', email: 'contato@lojadoze.com.br', site: 'https://lojadoze.com.br', instagram: 'lojadoze' },
@@ -45,7 +45,7 @@ async function setup(page, { signedIn = true, adult = true, rpcs = {}, fn = null
     if (path === 'rpc/community_view') return json(VIEW[body.p_slug] || null);
     if (path === 'rpc/my_profile') return json({ display_name: 'Luís', adult, hidden: false });
     if (path === 'rpc/create_community') return json({ slug: 'liga-campinas' });
-    if (['rpc/join_community', 'rpc/post_in_community', 'rpc/moderate_community', 'rpc/report_community_post', 'rpc/update_community', 'rpc/set_community_role', 'rpc/transfer_community'].includes(path)) return route.fulfill({ status: 200, contentType: 'application/json', body: 'null' });
+    if (['rpc/join_community', 'rpc/post_in_community', 'rpc/moderate_community', 'rpc/report_community_post', 'rpc/block_user', 'rpc/update_community', 'rpc/set_community_role', 'rpc/transfer_community'].includes(path)) return route.fulfill({ status: 200, contentType: 'application/json', body: 'null' });
     if (path === 'rpc/my_duels_sync') return json(null);
     return json([]);
   });
@@ -123,6 +123,11 @@ test('owner: post, hide, report, delete with a second tap, remove a member', asy
   await page.locator('#rpWhy').fill('Spam de venda');
   await page.locator('#rpSend').click();
   await expect.poll(() => rpcCalls(calls, 'report_community_post')).toEqual([{ p_post: 'p9', p_reason: 'Spam de venda' }]);
+  // Bloquear (App Store 1.2): two taps, then the author's id goes to block_user
+  await page.locator('[data-post="p9"] [data-pa="block"]').click();
+  await expect(page.locator('[data-post="p9"] [data-pa="block"]')).toHaveText('Toque de novo para bloquear');
+  await page.locator('[data-post="p9"] [data-pa="block"]').click();
+  await expect.poll(() => rpcCalls(calls, 'block_user')).toEqual([{ p_user: '55555555-5555-4555-8555-555555555555' }]);
   await page.locator('#manage').click();
   await page.locator('[data-rm="33333333-3333-4333-8333-333333333333"]').click();
   await page.locator('[data-rm="33333333-3333-4333-8333-333333333333"]').click();
