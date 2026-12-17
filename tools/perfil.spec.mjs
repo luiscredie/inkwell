@@ -520,6 +520,14 @@ test('block from the feed: two taps on a post, the author posts leave the feed',
   expect(errors).toEqual([]);
 });
 
+test('a private profile opened by a friend: shown, with "Privado · só amigos veem"', async ({ page }) => {
+  await setup(page, { mine: { display_name: 'Luís', handle: 'luis', adult: true, invite_code: 'abc123def0' } });
+  await page.route('**/rest/v1/rpc/public_profile', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...ANA('friend'), private: true }) }));
+  await page.goto(url('perfil/?u=ana'));
+  await expect(page.getByTestId('profile')).toBeVisible();
+  await expect(page.getByTestId('private-chip')).toHaveText('Privado · só amigos veem');
+});
+
 test('your data: download everything; deleting needs the word typed', async ({ page }) => {
   const calls = await setup(page, { mine: { display_name: 'Luís', handle: 'luis', adult: true, invite_code: 'abc123def0' } });
   await page.goto(url('perfil/?editar=1'));
