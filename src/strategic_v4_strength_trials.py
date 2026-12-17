@@ -47,7 +47,7 @@ def projection(state):
                 "specialAbilities": ([a.get("name") for a in special] if isinstance(special, list) else None),
                 "unmodified": card.get("appliedEffects") == [] and card.get("cardsUnder") == [],
                 # Public: effects shown on the board card and the count (not identity) of shifted cards.
-                "applied": (json.dumps(card["appliedEffects"], sort_keys=True)[:400]
+                "applied": (json.dumps(card["appliedEffects"], sort_keys=True)
                             if isinstance(card.get("appliedEffects"), list) else None),
                 "underCount": len(card["cardsUnder"]) if isinstance(card.get("cardsUnder"), list) else None}
 

@@ -112,18 +112,31 @@ archetypes=json.loads(os.environ.get("P0_ARCHETYPES") or json.dumps({
     "Lilo/Stitch Songs":str(engine_root/"decks/meta-s14/stitch.deck"),"Detetives":str(engine_root/"decks/meta-s14/detectives.deck")}))
 # Calibration: simulated win rate of the observed action from every native decision of every
 # matchup game (wins and losses) against the real result; the best search level is then used.
-all_games=sorted(report["originals"]["matchup_candidates"])
-subprocess.run(["python3",str(scripts/"continuation_input.py"),str(stage/"calibration-input.json"),",".join(all_games) or "-",*replays],check=True)
+# Every native replay is used; the opponent archetype is the meta-s14 list that best covers the
+# opponent's revealed cards (>=60%), else the game is left out of calibration.
+subprocess.run(["python3",str(scripts/"continuation_input.py"),str(stage/"calibration-input.json"),"*",*replays],check=True)
+meta={f.stem:[l.split(" ",1)[1].strip() for l in f.read_text().splitlines() if l.strip() and l[0].isdigit()]
+      for f in sorted((engine_root/"decks/meta-s14").glob("*.deck"))}
+cal_map,cal_arch={},{k:str(engine_root/"decks/meta-s14"/(k+".deck")) for k in meta}
+for row in json.loads((stage/"calibration-input.json").read_bytes()):
+    seen=set(row["label"].get("opponent_revealed") or [])
+    if row["game"] in cal_map or not seen: continue
+    cover={k:len(seen&set(v))/len(seen) for k,v in meta.items()}
+    best_deck=max(cover,key=cover.get)
+    if cover[best_deck]>=0.6: cal_map[row["game"]]=best_deck
+(stage/"calibration-matchups.json").write_text(json.dumps(cal_map))
 common=["--matchups",str(stage/"continuation-matchups.json"),"--archetypes",json.dumps(archetypes)]
-subprocess.run(["node",str(stage/"build/continuation.mjs"),"--mode","calibrate","--input",str(stage/"calibration-input.json"),*common,
-    "--search-levels",os.environ.get("P0_SEARCH_LEVELS","0,64"),"--worlds",os.environ.get("P0_CAL_WORLDS","4"),
+subprocess.run(["node",str(stage/"build/continuation.mjs"),"--mode","calibrate","--input",str(stage/"calibration-input.json"),
+    "--matchups",str(stage/"calibration-matchups.json"),"--archetypes",json.dumps(cal_arch),
+    "--search-levels",os.environ.get("P0_SEARCH_LEVELS","0:0,0:64"),"--worlds",os.environ.get("P0_CAL_WORLDS","2"),
     "--output",str(stage/"calibration.json")],check=True)
 calibration=json.loads((stage/"calibration.json").read_bytes())
 best=min((x for x in calibration["summary"] if x["decisions"]),key=lambda x:x["brier"],default=None)
-search=str(best["search_nodes"]) if best else "0"
-subprocess.run(["node",str(stage/"build/continuation.mjs"),"--input",str(stage/"continuation-input.json"),*common,"--search",search,
-    "--worlds",os.environ.get("P0_WORLDS","8" if search=="0" else "4"),"--output",str(stage/"continuation.json")],check=True)
-report["continuation_calibration"]={"summary":calibration["summary"],"chosen_search_nodes":int(search)}
+me_n,opp_n=(best["search"] if best else "0:0").split(":")
+subprocess.run(["node",str(stage/"build/continuation.mjs"),"--input",str(stage/"continuation-input.json"),*common,"--search",me_n,"--opp-search",opp_n,
+    "--worlds",os.environ.get("P0_WORLDS","8" if me_n==opp_n=="0" else "4"),"--output",str(stage/"continuation.json")],check=True)
+report["continuation_calibration"]={"summary":calibration["summary"],"chosen_search":f"{me_n}:{opp_n}",
+    "archetype_assignment":dict(collections.Counter(cal_map.values()))}
 report["gates"]["continuation_calibration"]=("PASS" if best and best["brier"]<0.25 and abs(best["mean_predicted"]-best["actual_rate"])<=0.15
     else "FAIL: simulator not calibrated to real outcomes"+(f' (brier {best["brier"]:.3f}, predicted {best["mean_predicted"]:.2f} vs actual {best["actual_rate"]:.2f})' if best else ""))
 report["sha256"]["calibration.json"]=hashlib.sha256((stage/"calibration.json").read_bytes()).hexdigest()

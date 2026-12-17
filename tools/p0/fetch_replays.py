@@ -57,19 +57,22 @@ def kind(path):
 
 
 def main(matchups, out, start="2025-01-01T00:00:00Z"):
-    wanted = {x["game_id"] for x in json.loads(Path(matchups).read_text(encoding="utf-8-sig"))}
+    # "all": every game in the history that has a replay (calibration set).
+    wanted = None if matchups == "all" else {x["game_id"] for x in json.loads(Path(matchups).read_text(encoding="utf-8-sig"))}
     out = Path(out)
     out.mkdir(mode=0o700, parents=True, exist_ok=True)
     rows = history(start)
     (out/"match-history.json").write_text(json.dumps(rows))
     replay_of = {}
     for row in rows:
-        game = next((v for v in row.values() if isinstance(v, str) and v in wanted), None)
+        game = (next((v for k, v in row.items() if "game" in k.lower() and "id" in k.lower() and isinstance(v, str)), None)
+                if wanted is None else
+                next((v for v in row.values() if isinstance(v, str) and v in wanted), None))
         rid = next((v for k, v in row.items() if "replay" in k.lower() and isinstance(v, str) and v), None)
         if game and rid:
             replay_of[rid] = game
     print(f"history rows {len(rows)}; keys {sorted(rows[0]) if rows else []}")
-    print(f"matchup games {len(wanted)}; with replay_id {len(set(replay_of.values()))}")
+    print(f"wanted games {"all" if wanted is None else len(wanted)}; with replay_id {len(set(replay_of.values()))}")
     if not replay_of:
         return
     manifest = call("/api/me/bulk-replays", {"ids": sorted(replay_of)})

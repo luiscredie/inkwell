@@ -71,6 +71,9 @@ def decisions(game):
         if target is not None:
             invalid.update(range(target, frame["seq"]))
     ids = names_by_id(game)
+    # Whole-game opponent reveals: used only to label the archetype for calibration, never as input.
+    revealed = sorted({c["fullName"] for _, st, _ in replay_frames(game) for z in ("field", "items", "discard")
+                       for c in st["opponent"].get(z, []) if isinstance(c, dict) and c.get("fullName")})
     decklist = [ids.get(x, x) for x in game.get("decklist", [])]
     before, full = None, None
     for frame, state, entries in replay_frames(game):
@@ -81,7 +84,7 @@ def decisions(game):
             if len(sel) == 1 and sel[0] in before["legal"]:
                 yield {"game": game["gameId"], "frame": frame["seq"], "input": full,
                        "label": {"selected": sel[0], "winner": game.get("winner"),
-                                 "perspective": game.get("perspective")}}
+                                 "perspective": game.get("perspective"), "opponent_revealed": revealed}}
         before = projection(state)
         full = None
         if before:
@@ -100,11 +103,11 @@ def decisions(game):
 
 
 def main(out, games, *paths):
-    wanted = set(games.split(","))
+    wanted = None if games == "*" else set(games.split(","))
     rows = []
     for path in map(Path, paths):
         for game in read_replays(path):
-            if game["gameId"] in wanted:
+            if wanted is None or game["gameId"] in wanted:
                 rows.extend(decisions(game))
     Path(out).write_text(json.dumps(rows))
     print(f"{len(rows)} decisions from {len({r['game'] for r in rows})} games")

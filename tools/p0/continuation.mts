@@ -18,7 +18,7 @@ const input = JSON.parse(readFileSync(resolve(arg('--input', 'continuation-input
 const archetypes: Record<string, string> = JSON.parse(arg('--archetypes', '{}'));
 const matchups: Record<string, string> = JSON.parse(readFileSync(resolve(arg('--matchups', 'matchups.json')), 'utf8'));
 const horizon = Number(arg('--turns', '0')), worlds = Number(arg('--worlds', '8'));
-let searchNodes = Number(arg('--search', '0'));
+let searchNodes = Number(arg('--search', '0')), oppNodes = Number(arg('--opp-search', arg('--search', '0')));
 const mode = arg('--mode', 'compare');
 const policies = ['baseline', 'tempo', 'control'] as const;
 const sha = (x: any) => createHash('sha256').update(JSON.stringify(x)).digest('hex');
@@ -103,7 +103,7 @@ function arm(d: any, oppList: string[], target: string, world: number, policy: s
   const after = structuredClone(res.result); after.players[d.seat].discard.push(source);
   const seed = world * 7919 + policies.indexOf(policy as any);
   const decks: any = {[d.seat]: entries(d.decklist), [3 - d.seat]: entries(oppList)};
-  const seats = [1, 2].map(player => { const bot = createBot({player, deck: decks[player], settings: {seed: seed * 31 + player, search: {nodes: searchNodes, samples: searchNodes ? 3 : 1}}} as any);
+  const seats = [1, 2].map(player => { const bot = createBot({player, deck: decks[player], settings: {seed: seed * 31 + player, search: {nodes: player === d.seat ? searchNodes : oppNodes, samples: (player === d.seat ? searchNodes : oppNodes) ? 3 : 1}}} as any);
     return {player, deck: decks[player], controller: {observe: (u: any) => bot.observe(u), decide: (view: any, request: any) => {
       let answer: any = bot.decide(view, request);
       if (player !== d.seat && request.type === 'Action' && policy !== 'baseline') {
@@ -132,10 +132,10 @@ function decide(d: any, oppList: string[]) {
 if (mode === 'calibrate') {
   // Observed action only, at each search level: does the simulator's win rate from real
   // positions match what actually happened? Lower Brier is better; 0.25 is a coin flip.
-  const levels = arg('--search-levels', '0,64').split(',').map(Number);
+  const levels = arg('--search-levels', '0:0,0:64').split(',');
   const rows: any[] = [];
   for (const level of levels) {
-    searchNodes = level;
+    [searchNodes, oppNodes] = level.split(':').map(Number);
     for (const row of input) {
       const d = row.input, file = archetypes[matchups[row.game]];
       if (!d || d.other_pending || !file) continue;
@@ -152,7 +152,7 @@ if (mode === 'calibrate') {
     }
   }
   const summary = levels.map(level => { const r = rows.filter(x => x.level === level); const n = r.length || 1;
-    return {search_nodes: level, decisions: r.length, games: new Set(r.map(x => x.game)).size,
+    return {search: level, decisions: r.length, games: new Set(r.map(x => x.game)).size,
       mean_predicted: r.reduce((a, x) => a + x.predicted_win, 0) / n, actual_rate: r.reduce((a, x) => a + x.actual_win, 0) / n,
       brier: r.reduce((a, x) => a + (x.predicted_win - x.actual_win) ** 2, 0) / n}; });
   writeFileSync(resolve(arg('--output', 'calibration.json')), JSON.stringify({schema: 1, worlds, summary, rows}));
