@@ -465,6 +465,61 @@ test('admin page refuses members who are not admins', async ({ page }) => {
   await expect(page.locator('.empty')).toContainText('Sem permissão');
 });
 
+test('block (App Store 1.2): two taps on a profile; then only who it is and Desbloquear; my list; from a recado', async ({ page }) => {
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  const calls = await setup(page, { mine: { display_name: 'Luís', handle: 'luis', adult: true, invite_code: 'abc123def0' } });
+  let blocked = false;
+  const ANA_ID = '33333333-3333-4333-8333-333333333333';
+  await page.route('**/rest/v1/rpc/public_profile', (r) => r.fulfill({ status: 200, contentType: 'application/json',
+    body: JSON.stringify(blocked ? { handle: 'ana', name: 'Ana', avatar: 'LOR14-1', relation: 'blocked', blocked: true, uid: ANA_ID, can_recado: false } : ANA('none')) }));
+  await page.route('**/rest/v1/rpc/block_user', (r) => { blocked = true; calls.push({ path: 'rpc/block_user', body: r.request().postDataJSON() }); return r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' }); });
+  await page.route('**/rest/v1/rpc/unblock_user', (r) => { blocked = false; calls.push({ path: 'rpc/unblock_user', body: r.request().postDataJSON() }); return r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' }); });
+  await page.route('**/rest/v1/rpc/my_blocks', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(blocked ? [{ uid: ANA_ID, name: 'Ana', handle: 'ana', avatar: 'LOR14-1', at: '2026-12-17T10:00:00Z' }] : []) }));
+  await page.route('**/rest/v1/rpc/my_recados', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(blocked ? [] : [{ id: 'r9', author: ANA_ID, body: 'Bora jogar sexta?', status: 'pending', created_at: '2026-10-21T10:00:00Z', author_name: 'Ana', author_handle: 'ana', author_avatar: 'LOR14-1' }]) }));
+
+  await page.goto(url('perfil/?u=ana'));
+  await page.getByTestId('block').click();
+  await expect(page.getByTestId('block')).toHaveText('Toque de novo para bloquear');
+  expect(rpcCalls(calls, 'block_user')).toEqual([]);
+  await page.getByTestId('block').click();
+  await expect(page.getByTestId('blocked-profile')).toContainText('Você bloqueou Ana.');
+  expect(rpcCalls(calls, 'block_user')).toEqual([{ p_handle: 'ana' }]);
+  await page.getByTestId('unblock').click();
+  await expect(page.getByTestId('profile')).toBeVisible();
+  expect(rpcCalls(calls, 'unblock_user')).toEqual([{ p_user: ANA_ID }]);
+
+  // My Inkwell: block from a recado waiting, then the list shows Ana with Desbloquear
+  await page.goto(url('perfil/?editar=1'));
+  await expect(page.getByTestId('blocks-none')).toHaveText('Ninguém bloqueado.');
+  const rec = page.locator('#myRecs [data-ra="block"]');
+  await rec.click(); await expect(rec).toHaveText('Toque de novo para bloquear'); await rec.click();
+  await expect(page.locator('#myRecs')).not.toContainText('Bora jogar sexta?');
+  expect(rpcCalls(calls, 'block_user').at(-1)).toEqual({ p_user: ANA_ID });
+  await expect(page.locator('#blkBox')).toContainText('Ana');
+  await page.locator('#blkBox [data-unblk]').click();
+  await expect(page.getByTestId('blocks-none')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('block from the feed: two taps on a post, the author posts leave the feed', async ({ page }) => {
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  const calls = await setup(page, { mine: { display_name: 'Luís', handle: 'luis', adult: true, invite_code: 'abc123def0' } });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.route('**/rest/v1/profiles?**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ user_id: ME, display_name: 'Luís', default_visibility: 'friends' }]) }));
+  const BIA = '44444444-4444-4444-8444-444444444444';
+  const post = (id, author, body, mine = false) => ({ id, author, body, name: author === BIA ? 'Bia' : 'Luís', handle: null, avatar: null, at: '2026-12-16T10:00:00Z', mine, likes: 0, liked: false, comments_n: 0, comments: [], visibility: 'friends' });
+  await page.route('**/rest/v1/rpc/feed_posts', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([post('p1', BIA, 'Post da Bia'), post('p2', ME, 'Meu post', true)]) }));
+  await page.route('**/rest/v1/rpc/block_user', (r) => { calls.push({ path: 'rpc/block_user', body: r.request().postDataJSON() }); return r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' }); });
+  await page.goto(url('feed/'));
+  const b = page.getByTestId('post-block');
+  await expect(b).toHaveCount(1);   // not on my own post
+  await b.click(); await expect(b).toHaveText('Toque de novo para bloquear'); await b.click();
+  await expect(page.getByText('Post da Bia')).toHaveCount(0);
+  await expect(page.getByText('Meu post')).toBeVisible();
+  expect(rpcCalls(calls, 'block_user')).toEqual([{ p_user: BIA }]);
+  expect(errors).toEqual([]);
+});
+
 test('your data: download everything; deleting needs the word typed', async ({ page }) => {
   const calls = await setup(page, { mine: { display_name: 'Luís', handle: 'luis', adult: true, invite_code: 'abc123def0' } });
   await page.goto(url('perfil/?editar=1'));

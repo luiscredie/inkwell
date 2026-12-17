@@ -617,7 +617,7 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","sets":[{"code":"D100"
     "To take part, confirm you are 18+ in My Inkwell.": "Para participar, confirme 18+ no Meu Inkwell.", "Open My Inkwell": "Abrir Meu Inkwell",
     "People": "Pessoas", "+{n} with a private profile": "+{n} com perfil privado", "Conversation": "Conversa", "Write to the community": "Escreva para a comunidade", "Post": "Publicar",
     "The conversation is for members only.": "A conversa é só para membros.", "{n} messages this week": "{n} mensagens esta semana", "1 message this week": "1 mensagem esta semana",
-    "No messages yet. Say hi!": "Nenhuma mensagem ainda. Diga oi!", "Delete": "Excluir", "Hide": "Ocultar", "Report": "Denunciar", "Tap again to confirm": "Toque de novo para confirmar",
+    "No messages yet. Say hi!": "Nenhuma mensagem ainda. Diga oi!", "Delete": "Excluir", "Hide": "Ocultar", "Report": "Denunciar", "Tap again to confirm": "Toque de novo para confirmar", "Block": "Bloquear", "Tap again to block": "Toque de novo para bloquear", "Blocked.": "Bloqueado.",
     "Why are you reporting this message?": "Por que você está denunciando esta mensagem?", "Send report": "Enviar denúncia", "Report sent. Thank you.": "Denúncia enviada. Obrigado.",
     "Couldn't send. Try again.": "Não foi possível enviar. Tente de novo.", "Cancel": "Cancelar", "Close": "Fechar", "Done": "Feito",
     "Name": "Nome", "Kind": "Tipo", "About": "Sobre", "What happens here: league days, formats, what people trade.": "O que acontece aqui: dias de liga, formatos, o que o pessoal troca.",
@@ -944,7 +944,7 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","sets":[{"code":"D100"
     else if (!isMember && !m && !adult()) join = `<a class="btn" href="../perfil/?editar=1">${Tx("Open My Inkwell")}</a><span class="small muted">${Tx("To take part, confirm you are 18+ in My Inkwell.")}</span>`;
     const post = (p) => `<article class="cm-post" data-post="${esc(p.id)}">${p.handle ? `<a href="../perfil/?u=${encodeURIComponent(p.handle)}"><span class="pav sm" style="${art(p.avatar)}"></span></a>` : `<span class="pav sm"></span>`}
         <div><div class="small"><b>${p.handle ? `<a href="../perfil/?u=${encodeURIComponent(p.handle)}">${esc(L(m, p.name || Tx("Someone")))}</a>` : esc(L(m, p.name || Tx("Someone")))}</b> <span class="faint">· ${esc(ago(p.at))}</span></div><p>${esc(L(m, p.body))}</p>
-        ${!m && isMember ? `<div class="acts">${p.mine || canManage ? `<button type="button" class="btn ghost small" data-pa="delete_post">${armed === "del:" + p.id ? Tx("Tap again to confirm") : Tx("Delete")}</button>` : ""}${canManage && !p.mine ? `<button type="button" class="btn ghost small" data-pa="hide_post">${Tx("Hide")}</button>` : ""}${!p.mine ? `<button type="button" class="btn ghost small" data-pa="report">${Tx("Report")}</button>` : ""}</div>` : ""}</div></article>`;
+        ${!m && isMember ? `<div class="acts">${p.mine || canManage ? `<button type="button" class="btn ghost small" data-pa="delete_post">${armed === "del:" + p.id ? Tx("Tap again to confirm") : Tx("Delete")}</button>` : ""}${canManage && !p.mine ? `<button type="button" class="btn ghost small" data-pa="hide_post">${Tx("Hide")}</button>` : ""}${!p.mine ? `<button type="button" class="btn ghost small" data-pa="report">${Tx("Report")}</button>${p.author ? `<button type="button" class="btn ghost small" data-pa="block" data-testid="cm-block">${armed === "blk:" + p.id ? Tx("Tap again to block") : Tx("Block")}</button>` : ""}` : ""}</div>` : ""}</div></article>`;
     $("app").innerHTML = `${m ? `<div class="cm-mock" data-testid="mock-banner"><i class="ic i-info"></i><span>${Tx("Example · fictional community")}. ${Tx("This is a mockup to show what a community looks like. Its people are not real.")}</span></div>` : ""}
       <a class="back" href="./">${Tx("Communities")}</a>
       <section class="cm-hero" style="margin-top:var(--sp-3)">${coverHtml(c)}
@@ -997,6 +997,11 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","sets":[{"code":"D100"
     document.querySelectorAll("[data-pa]").forEach((b) => b.onclick = () => {
       const id = b.closest("[data-post]").dataset.post, a = b.dataset.pa;
       if (a === "report") return openReport(id);
+      if (a === "block") {   // supabase/user_blocks.sql: two taps, then the author's messages leave the page
+        if (armed !== "blk:" + id) { armed = "blk:" + id; drawOne(); return; }
+        const who = (view.posts || []).find((x) => x.id === id)?.author;
+        return act(() => rpc("block_user", { p_user: who }), Tx("Blocked."));
+      }
       if (a === "delete_post" && armed !== "del:" + id) { armed = "del:" + id; drawOne(); return; }
       act(() => rpc("moderate_community", { p_action: a, p_post: id }));
     });
