@@ -15,11 +15,14 @@ function check(condition, message) {
 // replacement or triggered effects may consult omitted zones or require a decision.
 function independent(ability) {
     if (ability.type === "Keyword")
-        return ["Ward", "Resist", "Singer", "Challenger", "Bodyguard", "Evasive", "Rush", "Shift"].includes(ability.keyword.name);
+        return ["Ward", "Resist", "Singer", "Challenger", "Bodyguard", "Evasive", "Rush", "Shift", "Support"].includes(ability.keyword.name);
     if (ability.type === "Triggered")
         return ["Play", "Quest", "Turn End", "Turn Start", "Challenge"].includes(ability.trigger.event);
-    if (ability.type === "Static" && ability.from?.length === 1 && ability.from[0] === "Hand")
-        return ability.rule?.type === "Conditional" && ability.rule.then?.type === "Modify Cost";
+    // Nobody can activate an ability while an already-paid effect resolves.
+    if (ability.type === "Activated") return true;
+    // Cost changes, conditional or not, cannot alter damage, banishment or lore here.
+    if (ability.type === "Static" && (ability.rule?.type === "Modify Cost" ||
+        (ability.rule?.type === "Conditional" && ability.rule.then?.type === "Modify Cost"))) return true;
     if (ability.type === "Static" && ability.rule?.type === "Conditional" &&
         ability.rule.then?.type === "Modify Cards" && ability.rule.then.modifier?.stat === "Lore")
         return true; // Printed quest lore does not change the already-paid damage effect.
@@ -50,9 +53,11 @@ function model(row) {
     const definition = engine.getCard(row.fullName);
     check(definition && definition.type === "Character" && row.type === "character",
         "unsupported board card: " + row.fullName);
-    check(definition.willpower === row.willpower && Number.isSafeInteger(row.damage) && row.damage >= 0 &&
-        typeof row.exerted === "boolean" && typeof row.justPlayed === "boolean" &&
-        row.unmodified, "unsupported card state: " + row.fullName);
+    check(definition.willpower === row.willpower, `unsupported card state (willpower ${row.willpower} vs printed ${definition.willpower}): ` + row.fullName);
+    check(row.unmodified, "unsupported card state (modified: " +
+        JSON.stringify(Object.fromEntries(Object.entries(row).filter(([k]) => /modif|shift|stack|under|keyword|resist|bonus/i.test(k)))) + "): " + row.fullName);
+    check(Number.isSafeInteger(row.damage) && row.damage >= 0 && typeof row.exerted === "boolean" &&
+        typeof row.justPlayed === "boolean", "unsupported card state (fields): " + row.fullName);
     const abilities = definition.abilities ?? [];
     check(Array.isArray(row.abilities) && Array.isArray(row.specialAbilities), "missing printed abilities");
     const actual = abilities.map(a => a.type === "Keyword" ? [norm(a.keyword.name), a.keyword.amount ?? (a.keyword.name === "Shift" && a.keyword.cost?.length === 1 && a.keyword.cost[0].type === "Ink" ? a.keyword.cost[0].amount : null)] : [norm(a.name), null]);

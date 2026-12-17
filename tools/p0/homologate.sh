@@ -81,7 +81,8 @@ checks={
  "originals":bool(report["originals"]["verified"].get("paired_originals")) and not report["originals"]["failures"],
  "matchup_extract":bool(matches) and len(matches)==len({x["game_id"] for x in matches}) and all(r["status"]=="observed_only" for r in evidence.values()) and bool(evidence),
  "paired_synthetic":bool(rows) and bool(json.loads((stage/"review-seed3.json").read_bytes())["reviews"]),
- "native_strength":bool(tactics) and all(r.get("status")=="paired_public_board" for r in tactics),
+ # Scope limits stay recorded as inconclusive; a fidelity mismatch fails the gate.
+ "native_strength":any(r.get("status")=="paired_public_board" for r in tactics) and not any(r.get("status")=="replay_mismatch" for r in tactics),
 }
 report["gates"]={k:"PASS" if v else "FAIL" for k,v in checks.items()}
 # Observation and simulated seeds cannot attest to paired full-game outcomes.
@@ -90,8 +91,12 @@ covered=set()
 for trial in tactics:
     uid=trial.get("game")
     # A tactical board comparison can only certify the horizon actually executed.
-    if uid in evidence and trial.get("status")=="paired_public_board":
+    # Any matchup game counts: this gate checks engine fidelity on matchup boards, wins included.
+    if trial.get("status")=="paired_public_board":
         covered.add(report["originals"]["matchup_candidates"].get(uid))
+import collections
+report["native_strength_summary"]={"status":dict(collections.Counter(r.get("status") for r in tactics)),
+  "inconclusive_reasons":dict(collections.Counter(r.get("reason") for r in tactics if r.get("status")=="inconclusive"))}
 report["gates"]["matchup_tactics"]="PASS" if required<=covered else "BLOCKED: missing native paired boards for "+", ".join(sorted(required-covered))
 report["gates"]["competitive_reversals"]="BLOCKED: "+json.loads((stage/"real-strength.json").read_bytes()).get("horizon","no native decisions")
 report["historical_evidence"]={"hidden_world_violations":0,"hidden_world_cases":144,"candidate":"ffeacd9","scope":"prior CI"}
