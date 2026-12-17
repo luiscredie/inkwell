@@ -145,10 +145,10 @@ if (mode === 'mulligan') {
     try { proxies.clear(); p = (n: string) => proxy(n, d.catalog); d.decklist.forEach(p); }
     catch (e: any) { out.push({...base, status: 'inconclusive', reason: String(e.message)}); continue; }
     const hand = d.hand.map(p), list = d.decklist.map(p), oppList = multiset(parsed.cards);
-    const options: Record<string, string[]> = {};
-    for (const sent of [[], ...[...new Set(hand)].map((c: any) => [c])]) options[key(sent as string[])] = sent as string[];
+    const all: Record<string, string[]> = {};
+    for (let mask = 0; mask < 1 << hand.length; mask++) { const sent = hand.filter((_: any, i: number) => mask & (1 << i)); all[key(sent)] = sent; }
     // The label is read only to add the observed option to the menu; its result is read after play.
-    const observedKey = key(row.label.sent.map(p)); options[observedKey] = row.label.sent.map(p);
+    const observedKey = key(row.label.sent.map(p)); all[observedKey] = row.label.sent.map(p);
     const play = (sent: string[], world: number, policy: string) => {
       const r = rng(0x85ebca6b ^ (world * 2654435761));
       const {rest: pool} = minus(list, hand), deck0 = shuffle(pool, r), {rest: kept} = minus(hand, sent);
@@ -172,6 +172,28 @@ if (mode === 'mulligan') {
       return {world, policy, seed, winner: record.outcome?.winners?.length === 1 ? record.outcome.winners[0] : null,
         lore: [fin[d.seat]?.lore ?? null, fin[3 - d.seat]?.lore ?? null], turns_played: record.turns.length};
     };
+    // Curve odds: chance of holding a card of cost <= t on turn t (t = 1..4), counting
+    // the draws you get by then, from 4000 shuffles. Same shuffles for every option.
+    const first = d.first === d.seat, cost = (n: string) => (getCard(n) as any)?.cost ?? 99;
+    const odds = (sent: string[]) => { const r = rng(0x27d4eb2f); const hits = [0, 0, 0, 0];
+      const {rest: pool} = minus(list, hand), {rest: kept} = minus(hand, sent);
+      for (let k = 0; k < 4000; k++) { const deck0 = shuffle(pool, r), draws = deck0.slice(0, sent.length);
+        const deck = shuffle([...deck0.slice(sent.length), ...sent], r);
+        for (let t = 1; t <= 4; t++) { const seen = [...kept, ...draws, ...deck.slice(0, first ? t - 1 : t)];
+          if (seen.some(n => cost(n) <= t)) hits[t - 1]++; } }
+      return hits.map(h => h / 4000); };
+    // Screening: every distinct option, full games with a fast baseline bot on a few worlds;
+    // the best few, the observed choice and keep-all go to the full paired evaluation.
+    const screenWorlds = Number(arg('--screen-worlds', '8')), finalists = Number(arg('--finalists', '6'));
+    const saved = [searchNodes, oppNodes]; searchNodes = 0; oppNodes = 0;
+    const screening = Object.entries(all).map(([k, sent]) => { let sum = 0, n = 0;
+      for (let w = 1; w <= screenWorlds; w++) { try { sum += score(play(sent, 100 + w, 'baseline'), d.seat); n++; } catch { /* skipped */ } }
+      return {key: k, sent, screen_win_rate: n ? sum / n : null, games: n, curve_odds_t1_t4: odds(sent)}; })
+      .sort((a, b) => (b.screen_win_rate ?? -1) - (a.screen_win_rate ?? -1) ||
+        b.curve_odds_t1_t4.reduce((x, y) => x + y, 0) - a.curve_odds_t1_t4.reduce((x, y) => x + y, 0) || a.key.localeCompare(b.key));
+    [searchNodes, oppNodes] = saved;
+    const options: Record<string, string[]> = {[observedKey]: all[observedKey], [key([])]: []};
+    for (const x of screening.slice(0, finalists)) options[x.key] = x.sent;
     const run = () => Object.fromEntries(Object.entries(options).map(([k, sent]) => [k, (() => { const rows: any[] = [];
       for (let w = 1; w <= worlds; w++) for (const policy of policies) {
         try { rows.push({status: 'complete', ...play(sent, w, policy)}); }
@@ -191,7 +213,8 @@ if (mode === 'mulligan') {
       observed_win_rate: obs.length ? obs.reduce((a: number, x: any) => a + score(x, d.seat), 0) / obs.length : null,
       replay_winner: row.label.winner, repeat_identical: repeat, arms_sha256: sha(arms),
       arms_complete: Object.values(arms).flat().filter((a: any) => a.status === 'complete').length,
-      arms_total: Object.values(arms).flat().length, comparisons, arms});
+      arms_total: Object.values(arms).flat().length, menu_size: screening.length,
+      screening: screening.map(({key: _k, ...x}) => x), comparisons, arms});
   }
   writeFileSync(resolve(arg('--output', 'mulligan.json')), JSON.stringify({schema: 1, method: 'paired-seed full games from the opening hand', decisions: out}));
   process.exit(0);
