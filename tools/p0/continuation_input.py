@@ -14,7 +14,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]/"src"))
 from strategic_v4_benchmark import strength_choice  # noqa: E402
-from strategic_v4_replay import analyze, read_replays, replay_frames, undo_target  # noqa: E402
+from strategic_v4_replay import ReplayError, analyze, read_replays, replay_frames, undo_target  # noqa: E402
 from strategic_v4_strength_trials import fingerprint, projection  # noqa: E402
 
 
@@ -108,7 +108,10 @@ def main(out, games, *paths):
     for path in map(Path, paths):
         for game in read_replays(path):
             if wanted is None or game["gameId"] in wanted:
-                rows.extend(decisions(game))
+                try:
+                    rows.extend(list(decisions(game)))
+                except ReplayError as error:
+                    print("rejected replay", game.get("gameId"), error)
     Path(out).write_text(json.dumps(rows))
     print(f"{len(rows)} decisions from {len({r['game'] for r in rows})} games")
 

@@ -157,6 +157,7 @@ report["sha256"]["continuation.json"]=hashlib.sha256((stage/"continuation.json")
 report["gates"]["competitive_reversals"]="PASS" if required<=done else "BLOCKED: no verified continuation for "+", ".join(sorted(required-done))
 report["historical_evidence"]={"hidden_world_violations":0,"hidden_world_cases":144,"candidate":"ffeacd9","scope":"prior CI"}
 report["replay_search"]=json.loads((stage/"real-strength.json").read_bytes())["search"]
+report["rejected_replays"]=json.loads((stage/"real-strength.json").read_bytes()).get("rejected_replays",[])
 inv=(stage/"invariance.status").read_text().strip()
 log=stage/"invariance.log"
 report["hidden_world_invariance"]={"status":inv,"output":log.read_text()[-2000:] if log.is_file() else ""}

@@ -7,7 +7,7 @@ import subprocess
 
 from strategic_v4_benchmark import strength_choice
 from strategic_v4_outs import STRENGTH_CARD_ID
-from strategic_v4_replay import analyze, read_replays, replay_frames, undo_target
+from strategic_v4_replay import ReplayError, analyze, read_replays, replay_frames, undo_target
 
 
 def fingerprint(value):
@@ -111,12 +111,16 @@ def tactical_options(case, trial):
 
 
 def compare(paths, engine, runner):
-    cases, seen = [], set()
+    cases, seen, rejected = [], set(), []
     for path in paths:
         for game in read_replays(path):
             identity = game["gameId"], game["perspective"]
             if identity not in seen:
-                cases.extend(retained_cases(game))
+                # An archive that fails validation is reported and left out, never half-used.
+                try:
+                    cases.extend(list(retained_cases(game)))
+                except ReplayError as error:
+                    rejected.append({"game": game.get("gameId"), "reason": str(error)})
                 seen.add(identity)
     # The child never receives the observed decision, verification label, or subsequent state.
     child = subprocess.run(["node", str(runner), str(engine)],
@@ -135,7 +139,7 @@ def compare(paths, engine, runner):
         reviews.append(row)
     return {"schema": 1, "horizon": "immediate public board after resolving the paid Strength effect",
             "engine_sha256": hashlib.sha256(engine.read_bytes()).hexdigest(), "games": len(seen),
-            "opponent_response": "outside_horizon", "reviews": reviews}
+            "opponent_response": "outside_horizon", "rejected_replays": rejected, "reviews": reviews}
 
 
 def main():
