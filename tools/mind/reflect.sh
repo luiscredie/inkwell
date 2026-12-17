@@ -45,6 +45,9 @@ elif [ "${1:-}" = "--watch" ]; then
       INKWELL_REPLAY_MINUTES=5 python3 "$here/../p0/daily_replays.py" >/dev/null 2>&1 || true
       python3 "$here/mind.py" cardsmith --seen >"$mind/cardsmith-last.json" 2>&1 || true
     fi
+    # Comment the new games on the site: written, checked against the replay, reviewed, then published.
+    # 9>&- : the child must not keep this watcher's lock
+    python3 "$here/coach_auto.py" >"$mind/coach-last.log" 2>&1 9>&- || true
     once || true
     n=$((n + 1))
     sleep $(( ${REFLECT_EVERY_MIN:-10} * 60 ))

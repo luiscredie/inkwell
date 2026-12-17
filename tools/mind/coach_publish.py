@@ -67,7 +67,7 @@ def publish(since, notes):
     ids = urllib.parse.quote("(" + ",".join(f'"{g}"' for g in sorted({n["game_id"] for n in notes})) + ")")
     # the opponent may have the same game on the site: keep only players who added this coach
     games = {}
-    for r in call(f"/rest/v1/game_logs?select=user_id,game_id,played_at&game_id=in.{ids}", token):
+    for r in call(f"/rest/v1/game_logs?select=user_id,game_id,played_at,turns:log->turns&game_id=in.{ids}", token):
         if r["user_id"] in owners:
             games.setdefault(r["game_id"], []).append(r)
     mine = f"/rest/v1/game_notes?select=owner_id,game_id,anchor&author=eq.{me}&game_id=in.{ids}"
@@ -81,6 +81,8 @@ def publish(since, notes):
         g = found[0]
         if datetime.datetime.fromisoformat(g["played_at"].replace("Z", "+00:00")) < since:
             raise SystemExit(f"{n['game_id']}: played before {since}, nothing published")
+        if not any(t.get("number") == n["anchor"]["turn"] and t.get("player") == "p1" for t in g["turns"] or []):
+            raise SystemExit(f"{n['game_id']}: turn {n['anchor']['turn']} is not the player's on the site, nothing published")
         if key(g["user_id"], n["game_id"], n["anchor"]) in there:
             skipped += 1
         else:
