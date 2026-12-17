@@ -13,6 +13,7 @@ overlay="$HOME/.local/share/inkwell-ai-lab/engine-cards.json"
 mkdir -p "$(dirname "$overlay")"
 stage=$(mktemp -d); trap 'rm -rf -- "$stage"' EXIT
 cp -R "$engine/src" "$stage/src"; cp "$engine/tsconfig.json" "$stage/"
+sh "$here/../p0/engine_patches/apply.sh" "$stage"
 python3 "$here/../p0/add_cards.py" "$stage/src/data/cards.json" "$here/../p0/extra_cards.json" "$overlay" >/dev/null
 build() { "${ESBUILD:-$engine/node_modules/.bin/esbuild}" "$1" --bundle --platform=node --format=esm --outfile="$2" --log-level=warning; }
 CARDSMITH_EXPORT="$stage/export.json" python3 "$here/cardsmith.py" "$stage/src/data/cards.json" "$@"
@@ -22,13 +23,15 @@ lj="$engine/temp/allCards.json"
 python3 - "$stage" "$lj" <<'PY'
 import json,sys,pathlib
 stage=pathlib.Path(sys.argv[1]); e=json.loads((stage/"export.json").read_text())
-wanted=set(e["wanted"]); cards=[]
-try: cards=[c for c in json.load(open(sys.argv[2]))["cards"] if c.get("fullName") in wanted]
+import re,unicodedata
+key=lambda n: re.sub(r"[^a-z0-9]+","",unicodedata.normalize("NFKD",n).encode("ascii","ignore").decode().lower())
+wanted=set(e["wanted"]); wk={key(n) for n in wanted}; cards=[]
+try: cards=[c for c in json.load(open(sys.argv[2]))["cards"] if key(c.get("fullName","")) in wk]
 except (OSError,ValueError,KeyError): pass
-have={c["fullName"] for c in cards}
-cards+= [c for c in e["inkwell"]["cards"] if c["fullName"] not in have]
+have={key(c["fullName"]) for c in cards}
+cards+= [c for c in e["inkwell"]["cards"] if key(c["fullName"]) not in have]
 (stage/"source.json").write_text(json.dumps({"cards":cards})); (stage/"wanted.json").write_text(json.dumps(sorted(wanted)))
-(stage/"origin.json").write_text(json.dumps({n:("lorcanajson" if n in have else "inkwell") for n in wanted}))
+(stage/"origin.json").write_text(json.dumps({c["fullName"]:("lorcanajson" if key(c["fullName"]) in have else "inkwell") for c in cards}))
 PY
 cp "$here/cardsmith_engine.mts" "$stage/src/scripts/cardsmith_engine.mts"
 build "$stage/src/scripts/cardsmith_engine.mts" "$stage/ce.mjs"
@@ -52,7 +55,7 @@ fallback='{"added":[],"queue":{}}'
 added=$(python3 -c 'import json,sys;print(json.dumps(json.load(open(sys.argv[1]))+json.loads(sys.argv[2])["added"]))' "$stage/parser_added.json" "$fallback")
 checks='{}'
 if [ "$added" != "[]" ]; then
-  rm -rf "$stage/src"; cp -R "$engine/src" "$stage/src"
+  rm -rf "$stage/src"; cp -R "$engine/src" "$stage/src"; sh "$here/../p0/engine_patches/apply.sh" "$stage" 2>/dev/null
   python3 "$here/../p0/add_cards.py" "$stage/src/data/cards.json" "$here/../p0/extra_cards.json" "$overlay" >/dev/null
   cp "$here/validate_cards.mts" "$stage/src/scripts/validate_cards.mts"
   build "$stage/src/scripts/validate_cards.mts" "$stage/v.mjs"

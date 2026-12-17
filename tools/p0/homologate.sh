@@ -12,6 +12,7 @@ sh "$scripts/connect_wsl.sh"
 stage=$(mktemp -d "$dest/.engine.XXXXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
 cp -R "$engine/src" "$stage/src"
+sh "$scripts/engine_patches/apply.sh" "$stage"
 cp "$engine/tsconfig.json" "$stage/"
 cp "$scripts/p0_complete.mts" "$stage/src/scripts/acceptance.mts"
 cp "$scripts/continuation.mts" "$stage/src/scripts/continuation.mts"

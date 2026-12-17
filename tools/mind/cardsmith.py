@@ -17,6 +17,7 @@ import json
 import os
 from pathlib import Path
 import re
+import unicodedata
 import sys
 
 REPO = Path(__file__).resolve().parent.parent.parent
@@ -34,7 +35,8 @@ def norm(text):
 
 def name_key(n):
     # Catalog and engine spell some names differently (unicode dashes, spacing, case).
-    return re.sub(r"[^a-z0-9]+", "", n.lower().replace("\u2010", "-"))
+    n = unicodedata.normalize("NFKD", n).encode("ascii", "ignore").decode()  # Te Kā == Te Ka
+    return re.sub(r"[^a-z0-9]+", "", n.lower())
 
 
 def engine_index(engine):
