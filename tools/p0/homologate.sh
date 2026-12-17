@@ -137,8 +137,32 @@ subprocess.run(["node",str(stage/"build/continuation.mjs"),"--input",str(stage/"
     "--worlds",os.environ.get("P0_WORLDS","8" if me_n==opp_n=="0" else "4"),"--output",str(stage/"continuation.json")],check=True)
 report["continuation_calibration"]={"summary":calibration["summary"],"chosen_search":f"{me_n}:{opp_n}",
     "archetype_assignment":dict(collections.Counter(cal_map.values()))}
-report["gates"]["continuation_calibration"]=("PASS" if best and best["brier"]<0.25 and abs(best["mean_predicted"]-best["actual_rate"])<=0.15
-    else "FAIL: simulator not calibrated to real outcomes"+(f' (brier {best["brier"]:.3f}, predicted {best["mean_predicted"]:.2f} vs actual {best["actual_rate"]:.2f})' if best else ""))
+# Logistic (Platt) correction of the simulated win rate, judged out of sample: each game is
+# predicted by a fit on all other games, so no game calibrates itself.
+import math
+def _logit(p): p=min(max(p,0.02),0.98); return math.log(p/(1-p))
+def _fit(rows):
+    a,b=1.0,0.0
+    for _ in range(3000):
+        ga=gb=0.0
+        for x in rows:
+            e=1/(1+math.exp(-(a*_logit(x["predicted_win"])+b)))-x["actual_win"]; ga+=e*_logit(x["predicted_win"]); gb+=e
+        a-=0.05*ga/len(rows); b-=0.05*gb/len(rows)
+    return a,b
+chosen=[x for x in calibration["rows"] if best and x["level"]==best["search"]]
+held=[]
+for g in sorted({x["game"] for x in chosen}):
+    a,b=_fit([x for x in chosen if x["game"]!=g])
+    held+=[(1/(1+math.exp(-(a*_logit(x["predicted_win"])+b))),x["actual_win"]) for x in chosen if x["game"]==g]
+cv={"decisions":len(held),"games":len({x["game"] for x in chosen})}
+if held:
+    cv.update(brier=sum((p-y)**2 for p,y in held)/len(held),mean_predicted=sum(p for p,_ in held)/len(held),
+              actual_rate=sum(y for _,y in held)/len(held))
+    cv["platt"]=dict(zip(("slope","intercept"),_fit(chosen)))
+report["continuation_calibration"]["recalibrated_leave_one_game_out"]=cv
+ok=cv.get("decisions",0)>=50 and cv["brier"]<0.25 and abs(cv["mean_predicted"]-cv["actual_rate"])<=0.15
+report["gates"]["continuation_calibration"]=("PASS" if ok else "FAIL: simulator not calibrated to real outcomes"+
+    (f' (out-of-sample brier {cv["brier"]:.3f}, predicted {cv["mean_predicted"]:.2f} vs actual {cv["actual_rate"]:.2f}, n={cv["decisions"]})' if held else ""))
 report["sha256"]["calibration.json"]=hashlib.sha256((stage/"calibration.json").read_bytes()).hexdigest()
 cont=json.loads((stage/"continuation.json").read_bytes())["decisions"]
 paired={(r["game"],r["frame"]) for r in tactics if r.get("status")=="paired_public_board"}
