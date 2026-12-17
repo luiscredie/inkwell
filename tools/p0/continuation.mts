@@ -15,7 +15,9 @@ import {parseDeckList, playGame, createBot, getCard, startEffect, cards} from '.
 const args = process.argv.slice(2);
 const arg = (k: string, d: string) => { const i = args.indexOf(k); return i < 0 ? d : args[i + 1]; };
 const input = JSON.parse(readFileSync(resolve(arg('--input', 'continuation-input.json')), 'utf8'));
-const archetypes: Record<string, string> = JSON.parse(arg('--archetypes', '{}'));
+// JSON, or @file: one list per game outgrows the 128 KiB limit of a single argument.
+const archetypesArg = arg('--archetypes', '{}');
+const archetypes: Record<string, string> = JSON.parse(archetypesArg.startsWith('@') ? readFileSync(resolve(archetypesArg.slice(1)), 'utf8') : archetypesArg);
 const matchups: Record<string, string> = JSON.parse(readFileSync(resolve(arg('--matchups', 'matchups.json')), 'utf8'));
 const horizon = Number(arg('--turns', '0')), worlds = Number(arg('--worlds', '8'));
 let searchNodes = Number(arg('--search', '0')), oppNodes = Number(arg('--opp-search', arg('--search', '0')));

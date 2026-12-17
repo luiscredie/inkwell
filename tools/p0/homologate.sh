@@ -135,9 +135,11 @@ for row in json.loads((stage/"calibration-input.json").read_bytes()):
     if "emp:"+row["game"] in emp_files: cal_map[row["game"]]="emp:"+row["game"]
     elif cover[best_deck]>=0.6: cal_map[row["game"]]=best_deck
 (stage/"calibration-matchups.json").write_text(json.dumps(cal_map))
-common=["--matchups",str(stage/"continuation-matchups.json"),"--archetypes",json.dumps(archetypes)]
+(stage/"calibration-archetypes.json").write_text(json.dumps(cal_arch))
+common=["--matchups",str(stage/"continuation-matchups.json"),"--archetypes","@"+str(stage/"continuation-archetypes.json")]
+(stage/"continuation-archetypes.json").write_text(json.dumps(archetypes))
 subprocess.run(["node",str(stage/"build/continuation.mjs"),"--mode","calibrate","--input",str(stage/"calibration-input.json"),
-    "--matchups",str(stage/"calibration-matchups.json"),"--archetypes",json.dumps(cal_arch),
+    "--matchups",str(stage/"calibration-matchups.json"),"--archetypes","@"+str(stage/"calibration-archetypes.json"),
     "--search-levels",os.environ.get("P0_SEARCH_LEVELS","0:0,0:64"),"--worlds",os.environ.get("P0_CAL_WORLDS","2"),
     "--output",str(stage/"calibration.json")],check=True)
 calibration=json.loads((stage/"calibration.json").read_bytes())
