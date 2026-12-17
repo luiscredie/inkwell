@@ -183,7 +183,8 @@ def verified(d):
     return (d.get("status")=="evaluated" and d["repeat_identical"] and (d["game"],d["frame"]) in paired
             and d["arms_total"] and d["arms_complete"]>=0.8*d["arms_total"]
             and all(c["pairs"]>0 for c in d["comparisons"]) and len(d["comparisons"])==len(d["alternatives"]))
-done={d["matchup"] for d in cont if verified(d)}
+# d["matchup"] is "emp:<game>" when an empirical list was used; the gate needs the matchup itself.
+done={report["originals"]["matchup_candidates"].get(d["game"]) for d in cont if verified(d)}
 report["competitive_review"]=[{"game":d["game"][:8],"frame":d["frame"],"matchup":d.get("matchup"),"status":d.get("status"),
     "verified":verified(d),"reason":d.get("reason"),"arms":f'{d.get("arms_complete")}/{d.get("arms_total")}',
     "repeat_identical":d.get("repeat_identical"),"substitutions":d.get("substitutions"),
