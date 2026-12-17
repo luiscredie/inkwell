@@ -24,6 +24,13 @@ if [ -d "$duels/observer" ]; then
   weights=$(python3 -c 'import json,sys;print(json.dumps(json.load(open(sys.argv[1]))["games_by_archetype"]))' "$stage/arch/summary.json")
 fi
 workers=${SWAP_WORKERS:-$(python3 -c 'import os;print(max(1,(os.cpu_count() or 2)//2))')}
+if [ -n "${SWAP_SWAPS:-}" ]; then
+  tag=${SWAP_TAG:-asked}
+  node "$stage/swap_lab.mjs" --base "$base" --opponents "$opps" --weights "$weights" --nodes "${SWAP_NODES:-200}" --swaps "$SWAP_SWAPS" \
+    --screen "${SWAP_SCREEN:-20}" --confirm "${SWAP_CONFIRM:-40}" --minutes "${SWAP_MINUTES:-30}" --workers "$workers" \
+    --state "$out/$tag-state.json" --output "$out/$tag.json"
+  exit 0
+fi
 node "$stage/swap_lab.mjs" --base "$base" --opponents "$opps" --weights "$weights" ${SWAP_POOL:+--pool "$SWAP_POOL"} --nodes 0 --screen "${SWAP_SCREEN:-10}" \
   --confirm "${SWAP_CONFIRM:-60}" --minutes "${SWAP_MINUTES:-60}" --workers "$workers" --state "$out/screen-state.json" --output "$out/screen.json"
 # Stage 2: the 10 best swaps by screened overall change, with a searching bot.
