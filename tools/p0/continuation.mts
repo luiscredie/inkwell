@@ -129,6 +129,74 @@ function decide(d: any, oppList: string[]) {
   return arms;
 }
 
+if (mode === 'mulligan') {
+  // Mulligan arms: observed put-back, keep all 7, and putting back each distinct card alone.
+  // Per world the deck order is one shuffle of (decklist - opening hand); replacements are drawn
+  // from its top and the put-back cards shuffled into the rest, identically in every arm.
+  const out: any[] = [];
+  const key = (xs: string[]) => JSON.stringify(xs.slice().sort());
+  for (const row of input) {
+    const d = row.input, matchup = matchups[row.game], file = archetypes[matchup];
+    const base = {game: row.game, matchup, state_sha256: d?.state_sha256, worlds, policies, decision: 'mulligan'};
+    if (!file) { out.push({...base, status: 'inconclusive', reason: 'no archetype list for matchup'}); continue; }
+    const parsed = parseDeckList(readFileSync(resolve(file), 'utf8'));
+    if (parsed.problems.length) { out.push({...base, status: 'inconclusive', reason: parsed.problems.join('; ')}); continue; }
+    let p: (n: string) => string;
+    try { proxies.clear(); p = (n: string) => proxy(n, d.catalog); d.decklist.forEach(p); }
+    catch (e: any) { out.push({...base, status: 'inconclusive', reason: String(e.message)}); continue; }
+    const hand = d.hand.map(p), list = d.decklist.map(p), oppList = multiset(parsed.cards);
+    const options: Record<string, string[]> = {};
+    for (const sent of [[], ...[...new Set(hand)].map((c: any) => [c])]) options[key(sent as string[])] = sent as string[];
+    // The label is read only to add the observed option to the menu; its result is read after play.
+    const observedKey = key(row.label.sent.map(p)); options[observedKey] = row.label.sent.map(p);
+    const play = (sent: string[], world: number, policy: string) => {
+      const r = rng(0x85ebca6b ^ (world * 2654435761));
+      const {rest: pool} = minus(list, hand), deck0 = shuffle(pool, r), {rest: kept} = minus(hand, sent);
+      const draws = deck0.slice(0, sent.length), deck = shuffle([...deck0.slice(sent.length), ...sent], r);
+      const opp = shuffle(oppList, r);
+      let n = 0; const mk = (fullName: string) => ({fullName, i: ++n});
+      const side = (h: string[], dk: string[]) => ({lore: 0, turnsTaken: 0, hand: h.map(mk), deck: dk.map(mk), play: [], discard: [], inkwell: []});
+      const state: any = {turn: {number: 1, player: d.first}, players: {[d.seat]: side([...kept, ...draws], deck), [3 - d.seat]: side(opp.slice(0, 7), opp.slice(7))}};
+      const seed = world * 7919 + policies.indexOf(policy as any);
+      const decks: any = {[d.seat]: entries(list), [3 - d.seat]: entries(oppList)};
+      const seats = [1, 2].map(player => { const bot = createBot({player, deck: decks[player], settings: {seed: seed * 31 + player, search: {nodes: player === d.seat ? searchNodes : oppNodes, samples: (player === d.seat ? searchNodes : oppNodes) ? 3 : 1}}} as any);
+        return {player, deck: decks[player], controller: {observe: (u: any) => bot.observe(u), decide: (view: any, request: any) => {
+          let answer: any = bot.decide(view, request);
+          if (player !== d.seat && request.type === 'Action' && policy !== 'baseline') {
+            const pr = (a: any) => ({Quest: policy === 'tempo' ? 100 : 10, Challenge: policy === 'control' ? 100 : 20, Play: 50, Ink: 60, Sing: 45, Shift: 48, Activate: 40, 'End Turn': -100} as any)[a.action.type] ?? 5;
+            const best = request.actions.slice().sort((a: any, b: any) => pr(b) - pr(a) || a.option - b.option)[0]; if (best) answer = {type: 'Action', option: best.option};
+          }
+          return answer; }}}; });
+      const record: any = playGame(seats as any, {seed, from: state, maxTurns: 80} as any);
+      const fin = record.final.players;
+      return {world, policy, seed, winner: record.outcome?.winners?.length === 1 ? record.outcome.winners[0] : null,
+        lore: [fin[d.seat]?.lore ?? null, fin[3 - d.seat]?.lore ?? null], turns_played: record.turns.length};
+    };
+    const run = () => Object.fromEntries(Object.entries(options).map(([k, sent]) => [k, (() => { const rows: any[] = [];
+      for (let w = 1; w <= worlds; w++) for (const policy of policies) {
+        try { rows.push({status: 'complete', ...play(sent, w, policy)}); }
+        catch (e: any) { rows.push({status: 'inconclusive', world: w, policy, reason: String(e?.message ?? e).slice(0, 200)}); } }
+      return rows; })()]));
+    const arms = run(), repeat = sha(arms) === sha(run());
+    const comparisons = Object.keys(options).filter(k => k !== observedKey).map(k => {
+      const pairs = arms[k].map((a: any, i: number) => [arms[observedKey][i], a]).filter(([o, a]: any) => o.status === 'complete' && a.status === 'complete');
+      const diffs = pairs.map(([o, a]: any) => score(a, d.seat) - score(o, d.seat));
+      const better = diffs.filter((x: number) => x > 0).length, worse = diffs.filter((x: number) => x < 0).length, disc = better + worse;
+      return {alternative: options[k], pairs: pairs.length, alt_better: better, alt_worse: worse,
+        alt_win_rate: pairs.length ? pairs.reduce((a: number, [, x]: any) => a + score(x, d.seat), 0) / pairs.length : null,
+        verdict: disc >= 5 && better >= 2 * worse && better > worse ? 'positive' : disc >= 5 && worse >= 2 * better && worse > better ? 'negative' : 'inconclusive'};
+    });
+    const obs = arms[observedKey].filter((a: any) => a.status === 'complete');
+    out.push({...base, status: 'evaluated', observed: options[observedKey], substitutions: Object.fromEntries(proxies),
+      observed_win_rate: obs.length ? obs.reduce((a: number, x: any) => a + score(x, d.seat), 0) / obs.length : null,
+      replay_winner: row.label.winner, repeat_identical: repeat, arms_sha256: sha(arms),
+      arms_complete: Object.values(arms).flat().filter((a: any) => a.status === 'complete').length,
+      arms_total: Object.values(arms).flat().length, comparisons, arms});
+  }
+  writeFileSync(resolve(arg('--output', 'mulligan.json')), JSON.stringify({schema: 1, method: 'paired-seed full games from the opening hand', decisions: out}));
+  process.exit(0);
+}
+
 if (mode === 'calibrate') {
   // Observed action only, at each search level: does the simulator's win rate from real
   // positions match what actually happened? Lower Brier is better; 0.25 is a coin flip.
@@ -163,7 +231,8 @@ if (mode === 'calibrate') {
   process.exit(0);
 }
 
-const score = (row: any, seat: number) => row.winner === seat ? 1 : row.winner === null ? 0.5 : 0;
+function score(row: any, seat: number) { return row.winner === seat ? 1 : row.winner === null ? 0.5 : 0; }
+const scoreOld = (row: any, seat: number) => row.winner === seat ? 1 : row.winner === null ? 0.5 : 0;
 const out: any[] = [];
 for (const row of input) {
   const d = row.input, matchup = matchups[row.game];

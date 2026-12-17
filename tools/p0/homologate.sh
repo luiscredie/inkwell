@@ -178,6 +178,15 @@ report["competitive_review"]=[{"game":d["game"][:8],"frame":d["frame"],"matchup"
     "arm_failures":dict(collections.Counter(a.get("reason","")[:80] for v in (d.get("arms") or {}).values() for a in v if a["status"]!="complete")),
     "comparisons":d.get("comparisons")} for d in cont]
 report["sha256"]["continuation.json"]=hashlib.sha256((stage/"continuation.json").read_bytes()).hexdigest()
+# Mulligan review of the same losses (Observer opening + native replay decklist), same bot strength.
+subprocess.run(["python3",str(scripts/"mulligan_input.py"),str(stage/"mulligan-input.json"),str(dest.parent/"duels/observer"),
+    ",".join(losses) or "-",*replays],check=True)
+subprocess.run(["node",str(stage/"build/continuation.mjs"),"--mode","mulligan","--input",str(stage/"mulligan-input.json"),*common,
+    "--search",me_n,"--opp-search",opp_n,"--worlds",os.environ.get("P0_MUL_WORLDS","8" if me_n==opp_n=="0" else "4"),
+    "--output",str(stage/"mulligan.json")],check=True)
+report["mulligan_review"]=[{k:d.get(k) for k in ("game","matchup","status","reason","observed","observed_win_rate","replay_winner",
+    "repeat_identical","arms_complete","arms_total","substitutions","comparisons")} for d in json.loads((stage/"mulligan.json").read_bytes())["decisions"]]
+report["sha256"]["mulligan.json"]=hashlib.sha256((stage/"mulligan.json").read_bytes()).hexdigest()
 report["gates"]["competitive_reversals"]="PASS" if required<=done else "BLOCKED: no verified continuation for "+", ".join(sorted(required-done))
 report["historical_evidence"]={"hidden_world_violations":0,"hidden_world_cases":144,"candidate":"ffeacd9","scope":"prior CI"}
 report["replay_search"]=json.loads((stage/"real-strength.json").read_bytes())["search"]
