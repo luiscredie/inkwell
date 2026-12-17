@@ -1,0 +1,8 @@
+{"source": "Set 14 printings absent from the local engine; text from site/data/cards.json, ability JSON copied from an engine card with the same wording (Beast - Hardheaded, BREAK).",
+ "cards": [
+  {"fullName": "Kit Cloudkicker - Unpredictable Courier", "fullText": "", "names": ["Kit Cloudkicker"], "colors": ["Steel"], "cost": 1, "inkwell": true,
+   "subtypes": ["Dreamborn", "Ally"], "type": "Character", "strength": 2, "willpower": 2, "lore": 1},
+  {"fullName": "Wildcat - Unconventional Mechanic", "fullText": "WELL, THAT'S BROKEN When you play this character, you may banish chosen item.", "names": ["Wildcat"], "colors": ["Steel"], "cost": 3, "inkwell": true,
+   "subtypes": ["Storyborn", "Ally"], "type": "Character", "strength": 4, "willpower": 3, "lore": 1,
+   "abilities": [{"type": "Triggered", "trigger": {"event": "Play", "card": "Self"}, "effect": {"type": "Optional", "effect": {"type": "Choose Cards", "from": {"zone": "Play", "cardType": "Item"}, "count": 1, "effect": {"type": "Banish", "cards": "Selected Cards"}}}, "name": "WELL, THAT'S BROKEN"}]}
+ ]}

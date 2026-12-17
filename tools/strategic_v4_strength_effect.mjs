@@ -44,6 +44,14 @@ function independent(ability) {
 }
 
 let modified = [];
+// Temporary keyword grants shown by Duels become engine modifiers (Resist changes this damage).
+const KEYWORDS = new Set(["Challenger", "Resist", "Support", "Alert", "Evasive", "Rush", "Ward", "Bodyguard"]);
+export function temporaryModifiers(applied, turn) {
+    let rows; try { rows = JSON.parse(applied ?? "[]"); } catch { rows = []; }
+    return rows.filter(e => !String(e.id ?? "").startsWith("conditional-ability-") && KEYWORDS.has(e.type)).map(e => ({
+        gainKeyword: e.type, ...(typeof e.value === "number" ? {amount: e.value} : {}),
+        ...(e.expiresForPlayer ? {expires: {startOfNextTurn: e.expiresForPlayer, afterTurn: turn}} : {})}));
+}
 const norm = name => String(name ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
 function model(row) {
     // Two exact Duels printings absent from this bundle. The projection is valid only
@@ -73,8 +81,7 @@ function model(row) {
         // are not in the projection, so only those that cannot change this damage are admitted.
         let applied;
         try { applied = JSON.parse(row.applied); } catch { applied = null; }
-        check(Array.isArray(applied) && applied.every(e => String(e.id ?? "").startsWith("conditional-ability-") ||
-            ["Challenger", "Support", "Alert", "Evasive", "Rush", "Lore"].includes(e.type)),
+        check(Array.isArray(applied) && applied.every(e => String(e.id ?? "").startsWith("conditional-ability-") || KEYWORDS.has(e.type)),
             "unmodelled temporary effect: " + row.fullName);
         modified.push({card: row.fullName, applied: row.applied, under: row.underCount});
     }
@@ -110,8 +117,9 @@ function simulate(input) {
                 if (scoped) supported.set(card.fullName, scoped);
                 check(card.instanceId && !ids.includes(card.instanceId), "invalid instance identity");
                 ids.push(card.instanceId);
+                const modifiers = temporaryModifiers(card.applied, input.turn);
                 return {card: {fullName: card.fullName, i: ids.length}, damage: card.damage,
-                    exerted: card.exerted, drying: card.justPlayed};
+                    exerted: card.exerted, drying: card.justPlayed, ...(modifiers.length ? {modifiers} : {})};
             })};
     }
     check(input.source && !ids.includes(input.source), "invalid song identity");

@@ -21,7 +21,8 @@ from strategic_v4_strength_trials import fingerprint, projection  # noqa: E402
 def card(c):
     return {"instanceId": c.get("instanceId"), "fullName": c.get("fullName"), "damage": c.get("damage") or 0,
             "exerted": bool(c.get("exerted")), "drying": bool(c.get("justPlayed")),
-            "underCount": len(c.get("cardsUnder") or [])}
+            "underCount": len(c.get("cardsUnder") or []),
+            "applied": json.dumps(c.get("appliedEffects") or [], sort_keys=True)}
 
 
 def side(p, own, song=None):

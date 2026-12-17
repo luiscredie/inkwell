@@ -18,6 +18,8 @@ const input = JSON.parse(readFileSync(resolve(arg('--input', 'continuation-input
 const archetypes: Record<string, string> = JSON.parse(arg('--archetypes', '{}'));
 const matchups: Record<string, string> = JSON.parse(readFileSync(resolve(arg('--matchups', 'matchups.json')), 'utf8'));
 const horizon = Number(arg('--turns', '0')), worlds = Number(arg('--worlds', '8'));
+let searchNodes = Number(arg('--search', '0'));
+const mode = arg('--mode', 'compare');
 const policies = ['baseline', 'tempo', 'control'] as const;
 const sha = (x: any) => createHash('sha256').update(JSON.stringify(x)).digest('hex');
 const FILLER = 'Mickey Mouse - True Friend';
@@ -32,6 +34,15 @@ function minus(pool: string[], seen: string[]) { const a = pool.slice(); let mis
 const entries = (names: string[]) => Object.entries(names.reduce((m: any, n) => (m[n] = (m[n] ?? 0) + 1, m), {})).map(([fullName, count]) => ({fullName, count: count as number}));
 const owner = (t: number, first: number) => t % 2 === 1 ? first : 3 - first;
 const taken = (p: number, turn: number, first: number) => Array.from({length: turn - 1}, (_, k) => k + 1).filter(t => owner(t, first) === p).length;
+
+const KEYWORDS = new Set(['Challenger', 'Resist', 'Support', 'Alert', 'Evasive', 'Rush', 'Ward', 'Bodyguard']);
+function temporaryModifiers(applied: string | undefined, turn: number): any[] | null {
+  let rows: any[]; try { rows = JSON.parse(applied ?? '[]'); } catch { return null; }
+  const temp = rows.filter(e => !String(e.id ?? '').startsWith('conditional-ability-'));
+  if (temp.some(e => !KEYWORDS.has(e.type))) return null;
+  return temp.map(e => ({gainKeyword: e.type, ...(typeof e.value === 'number' ? {amount: e.value} : {}),
+    ...(e.expiresForPlayer ? {expires: {startOfNextTurn: e.expiresForPlayer, afterTurn: turn}} : {})}));
+}
 
 // Cards the engine lacks are replaced by a declared proxy with the same printed type, cost,
 // inkability and stats, preferring the fewest abilities. Every substitution is reported.
@@ -68,7 +79,9 @@ function position(d: any, oppList: string[], world: number) {
     const deck = take(s.deckCount);
     return {lore: s.lore, inkDrops: s.inkDrops || undefined, turnsTaken: 0,
       hand: hand.map((x: string) => mk(x)), deck: deck.map((x: string) => mk(x)),
-      play: s.play.map((c: any) => ({card: mk(c.fullName, c.instanceId), damage: c.damage, exerted: c.exerted, drying: c.drying})),
+      play: s.play.map((c: any) => { const modifiers = temporaryModifiers(c.applied, d.turn);
+        if (modifiers === null) throw Error('unmodelled temporary effect: ' + c.fullName);
+        return {card: mk(c.fullName, c.instanceId), damage: c.damage, exerted: c.exerted, drying: c.drying, ...(modifiers.length ? {modifiers} : {})}; }),
       discard: s.discard.map((x: string) => mk(x)), inkwell: ink.map((x: string, k: number) => ({card: mk(x), exerted: s.inkwell[k]}))};
   };
   const me = build(d.me, d.decklist, true), them = build(d.opponent, oppList, false);
@@ -90,7 +103,7 @@ function arm(d: any, oppList: string[], target: string, world: number, policy: s
   const after = structuredClone(res.result); after.players[d.seat].discard.push(source);
   const seed = world * 7919 + policies.indexOf(policy as any);
   const decks: any = {[d.seat]: entries(d.decklist), [3 - d.seat]: entries(oppList)};
-  const seats = [1, 2].map(player => { const bot = createBot({player, deck: decks[player], settings: {seed: seed * 31 + player, search: {nodes: 0, samples: 1}}} as any);
+  const seats = [1, 2].map(player => { const bot = createBot({player, deck: decks[player], settings: {seed: seed * 31 + player, search: {nodes: searchNodes, samples: searchNodes ? 3 : 1}}} as any);
     return {player, deck: decks[player], controller: {observe: (u: any) => bot.observe(u), decide: (view: any, request: any) => {
       let answer: any = bot.decide(view, request);
       if (player !== d.seat && request.type === 'Action' && policy !== 'baseline') {
@@ -114,6 +127,36 @@ function decide(d: any, oppList: string[]) {
     }
   }
   return arms;
+}
+
+if (mode === 'calibrate') {
+  // Observed action only, at each search level: does the simulator's win rate from real
+  // positions match what actually happened? Lower Brier is better; 0.25 is a coin flip.
+  const levels = arg('--search-levels', '0,64').split(',').map(Number);
+  const rows: any[] = [];
+  for (const level of levels) {
+    searchNodes = level;
+    for (const row of input) {
+      const d = row.input, file = archetypes[matchups[row.game]];
+      if (!d || d.other_pending || !file) continue;
+      const parsed = parseDeckList(readFileSync(resolve(file), 'utf8')); if (parsed.problems.length) continue;
+      let sd: any; try { proxies.clear(); sd = substitute(d); } catch { continue; }
+      const arms: any[] = [];
+      for (let w = 1; w <= worlds; w++) for (const policy of policies) {
+        try { arms.push(arm(sd, multiset(parsed.cards), row.label.selected, w, policy)); } catch { /* counted below */ }
+      }
+      if (!arms.length) continue;
+      const p = arms.reduce((a, r) => a + (r.winner === d.seat ? 1 : r.winner === null ? 0.5 : 0), 0) / arms.length;
+      rows.push({level, game: row.game, frame: row.frame, matchup: matchups[row.game], predicted_win: p,
+        actual_win: row.label.winner === row.label.perspective ? 1 : 0, arms: arms.length, substitutions: Object.fromEntries(proxies)});
+    }
+  }
+  const summary = levels.map(level => { const r = rows.filter(x => x.level === level); const n = r.length || 1;
+    return {search_nodes: level, decisions: r.length, games: new Set(r.map(x => x.game)).size,
+      mean_predicted: r.reduce((a, x) => a + x.predicted_win, 0) / n, actual_rate: r.reduce((a, x) => a + x.actual_win, 0) / n,
+      brier: r.reduce((a, x) => a + (x.predicted_win - x.actual_win) ** 2, 0) / n}; });
+  writeFileSync(resolve(arg('--output', 'calibration.json')), JSON.stringify({schema: 1, worlds, summary, rows}));
+  process.exit(0);
 }
 
 const score = (row: any, seat: number) => row.winner === seat ? 1 : row.winner === null ? 0.5 : 0;

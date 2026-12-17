@@ -16,6 +16,7 @@ cp "$engine/tsconfig.json" "$stage/"
 cp "$scripts/p0_complete.mts" "$stage/src/scripts/acceptance.mts"
 cp "$scripts/continuation.mts" "$stage/src/scripts/continuation.mts"
 python3 "$scripts/patch_runner.py" "$stage/src/player/runner.ts"
+python3 "$scripts/add_cards.py" "$stage/src/data/cards.json" "$scripts/extra_cards.json" >"$stage/added-cards.json"
 python3 "$scripts/retrospective.py" "$scripts/p0_complete.mts" "$stage/src/scripts/review.mts"
 cd "$engine"
 build=${ESBUILD:-"$engine/node_modules/.bin/esbuild"}
@@ -109,9 +110,23 @@ subprocess.run(["python3",str(scripts/"continuation_input.py"),str(stage/"contin
 engine_root=pathlib.Path.cwd()
 archetypes=json.loads(os.environ.get("P0_ARCHETYPES") or json.dumps({
     "Lilo/Stitch Songs":str(engine_root/"decks/meta-s14/stitch.deck"),"Detetives":str(engine_root/"decks/meta-s14/detectives.deck")}))
-subprocess.run(["node",str(stage/"build/continuation.mjs"),"--input",str(stage/"continuation-input.json"),
-    "--matchups",str(stage/"continuation-matchups.json"),"--archetypes",json.dumps(archetypes),
-    "--worlds",os.environ.get("P0_WORLDS","8"),"--output",str(stage/"continuation.json")],check=True)
+# Calibration: simulated win rate of the observed action from every native decision of every
+# matchup game (wins and losses) against the real result; the best search level is then used.
+all_games=sorted(report["originals"]["matchup_candidates"])
+subprocess.run(["python3",str(scripts/"continuation_input.py"),str(stage/"calibration-input.json"),",".join(all_games) or "-",*replays],check=True)
+common=["--matchups",str(stage/"continuation-matchups.json"),"--archetypes",json.dumps(archetypes)]
+subprocess.run(["node",str(stage/"build/continuation.mjs"),"--mode","calibrate","--input",str(stage/"calibration-input.json"),*common,
+    "--search-levels",os.environ.get("P0_SEARCH_LEVELS","0,64"),"--worlds",os.environ.get("P0_CAL_WORLDS","4"),
+    "--output",str(stage/"calibration.json")],check=True)
+calibration=json.loads((stage/"calibration.json").read_bytes())
+best=min((x for x in calibration["summary"] if x["decisions"]),key=lambda x:x["brier"],default=None)
+search=str(best["search_nodes"]) if best else "0"
+subprocess.run(["node",str(stage/"build/continuation.mjs"),"--input",str(stage/"continuation-input.json"),*common,"--search",search,
+    "--worlds",os.environ.get("P0_WORLDS","8" if search=="0" else "4"),"--output",str(stage/"continuation.json")],check=True)
+report["continuation_calibration"]={"summary":calibration["summary"],"chosen_search_nodes":int(search)}
+report["gates"]["continuation_calibration"]=("PASS" if best and best["brier"]<0.25 and abs(best["mean_predicted"]-best["actual_rate"])<=0.15
+    else "FAIL: simulator not calibrated to real outcomes"+(f' (brier {best["brier"]:.3f}, predicted {best["mean_predicted"]:.2f} vs actual {best["actual_rate"]:.2f})' if best else ""))
+report["sha256"]["calibration.json"]=hashlib.sha256((stage/"calibration.json").read_bytes()).hexdigest()
 cont=json.loads((stage/"continuation.json").read_bytes())["decisions"]
 paired={(r["game"],r["frame"]) for r in tactics if r.get("status")=="paired_public_board"}
 def verified(d):
