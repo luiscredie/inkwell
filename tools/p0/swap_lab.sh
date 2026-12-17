@@ -15,7 +15,7 @@ stage=$(mktemp -d "$out/.engine.XXXXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
 cp -R "$engine/src" "$stage/src"; cp "$engine/tsconfig.json" "$stage/"
 cp "$scripts/swap_lab.mts" "$stage/src/scripts/swap_lab.mts"
-python3 "$scripts/add_cards.py" "$stage/src/data/cards.json" "$scripts/extra_cards.json" >/dev/null
+python3 "$scripts/add_cards.py" "$stage/src/data/cards.json" "$scripts/extra_cards.json" "$HOME/.local/share/inkwell-ai-lab/engine-cards.json" >/dev/null
 "${ESBUILD:-$engine/node_modules/.bin/esbuild}" "$stage/src/scripts/swap_lab.mts" --bundle --platform=node --format=esm --outfile="$stage/swap_lab.mjs" --log-level=warning
 opps=$(python3 -c 'import json,pathlib,sys;print(json.dumps({f.stem:str(f) for f in sorted(pathlib.Path(sys.argv[1]).glob("*.deck"))}))' "$engine/decks/meta-s14")
 weights='{}'

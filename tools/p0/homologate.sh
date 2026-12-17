@@ -16,7 +16,7 @@ cp "$engine/tsconfig.json" "$stage/"
 cp "$scripts/p0_complete.mts" "$stage/src/scripts/acceptance.mts"
 cp "$scripts/continuation.mts" "$stage/src/scripts/continuation.mts"
 python3 "$scripts/patch_runner.py" "$stage/src/player/runner.ts"
-python3 "$scripts/add_cards.py" "$stage/src/data/cards.json" "$scripts/extra_cards.json" >"$stage/added-cards.json"
+python3 "$scripts/add_cards.py" "$stage/src/data/cards.json" "$scripts/extra_cards.json" "$HOME/.local/share/inkwell-ai-lab/engine-cards.json" >"$stage/added-cards.json"
 python3 "$scripts/retrospective.py" "$scripts/p0_complete.mts" "$stage/src/scripts/review.mts"
 cd "$engine"
 build=${ESBUILD:-"$engine/node_modules/.bin/esbuild"}

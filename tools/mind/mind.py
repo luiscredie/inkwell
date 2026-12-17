@@ -16,6 +16,7 @@ it: Claude Code today, an API app later. Private data stays on this machine:
   python3 mind.py testdeck FILE [FILE ...]             simulate whole decks against the meta vs your list (slow)
   python3 mind.py findings                            latest lab results (gates, mulligan, swaps)
   python3 mind.py swap "Out>In" ["Out>In" ...]        run the swap lab on chosen swaps (slow)
+  python3 mind.py cardsmith NAME ... | --seen          add missing cards to the engine (no AI; --seen = every card in your games)
   python3 mind.py beliefs [--all]
   python3 mind.py believe "claim" --evidence "..." --confidence 0.6 [--topic T]
   python3 mind.py revise ID [--confidence X] [--evidence "..."] [--status open|confirmed|refuted|dropped]
@@ -220,6 +221,23 @@ def cmd_testdeck(a):
          "result": res and {"your_list_win_rates": res["base_win_rates"], "decks": res["variants"]}})
 
 
+def cmd_cardsmith(a):
+    import tempfile
+    args = a.names
+    if a.seen:
+        names = sorted({e["data"]["cardName"] for p in (DUELS/"gamelogs").glob("*.logs.gz") for e in events(p.name[:-8])
+                        if isinstance(e.get("data"), dict) and e["data"].get("cardName")})
+        f = tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False); f.write("\n".join(names)); f.close()
+        args = ["--from", f.name]
+    p = subprocess.run(["sh", str(HERE/"cardsmith.sh"), *args], capture_output=True, text=True)
+    try:
+        r = json.loads(p.stdout)
+        out({"added": r["added"], "queue": r["queue"], "rejected_by_engine": r.get("rejected_by_engine", {}),
+             "already_in_engine": len(r["already_in_engine"]), "not_in_catalog": r["not_in_catalog"]})
+    except ValueError:
+        out({"exit": p.returncode, "error": p.stderr[-800:]})
+
+
 def latest(path):
     try:
         return json.loads(path.read_bytes())
@@ -324,6 +342,7 @@ def main():
     x = s.add_parser("deckcheck"); x.add_argument("file")
     x = s.add_parser("testdeck"); x.add_argument("files", nargs="+")
     x = s.add_parser("swap"); x.add_argument("swaps", nargs="+")
+    x = s.add_parser("cardsmith"); x.add_argument("names", nargs="*"); x.add_argument("--seen", action="store_true")
     x = s.add_parser("beliefs"); x.add_argument("--all", action="store_true")
     x = s.add_parser("believe"); x.add_argument("claim"); x.add_argument("--evidence", required=True)
     x.add_argument("--confidence", type=float, required=True); x.add_argument("--topic", default="")

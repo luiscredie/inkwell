@@ -43,6 +43,7 @@ elif [ "${1:-}" = "--watch" ]; then
   while :; do
     if [ $((n % 6)) -eq 0 ] && [ -f "$here/../p0/daily_replays.py" ]; then
       INKWELL_REPLAY_MINUTES=5 python3 "$here/../p0/daily_replays.py" >/dev/null 2>&1 || true
+      python3 "$here/mind.py" cardsmith --seen >"$mind/cardsmith-last.json" 2>&1 || true
     fi
     once || true
     n=$((n + 1))
