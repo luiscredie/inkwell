@@ -42,6 +42,7 @@ stage,overlay=pathlib.Path(sys.argv[1]),pathlib.Path(sys.argv[2])
 p=json.loads((stage/"parsed.json").read_text()); origin=json.loads((stage/"origin.json").read_text())
 o=json.loads(overlay.read_text()) if overlay.exists() else {"cards":[]}
 have={c["fullName"] for c in o["cards"]}
+p["added"]=list({c["fullName"]:c for c in reversed(p["added"])}.values())[::-1]  # reprints: first printing only
 for c in p["added"]:
     if c["fullName"] not in have: o["cards"].append({**c,"_built_by":"engine parser ("+origin.get(c["fullName"],"?")+")"})
 overlay.write_text(json.dumps(o,ensure_ascii=False,indent=1))

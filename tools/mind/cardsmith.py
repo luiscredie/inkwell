@@ -148,7 +148,8 @@ def main(argv):
     for c in json.loads((REPO/"site/data/cards.json").read_bytes())["cards"]:
         n = c.get("name_en") or ""
         # Constructed sets only (LOR*): quest and promo-only printings are skipped.
-        if n and "(" not in n and n not in catalog and str(c.get("set_code", "")).startswith("LOR"):
+        # Counters (Ink Drop) are not cards.
+        if n and "(" not in n and n not in catalog and c.get("card_type") != "Counter" and str(c.get("set_code", "")).startswith("LOR"):
             catalog[n] = c
     if argv[1:] == ["--all-missing"]:
         names = sorted(n for n in catalog if name_key(n) not in have)

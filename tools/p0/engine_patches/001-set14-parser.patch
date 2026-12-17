@@ -1,5 +1,5 @@
 diff --git a/src/bot/heuristic-bot.ts b/src/bot/heuristic-bot.ts
-index a8bc054..a0f7a74 100644
+index ddc59ea..2d93683 100644
 --- a/src/bot/heuristic-bot.ts
 +++ b/src/bot/heuristic-bot.ts
 @@ -485,6 +485,9 @@ function price(costs: readonly Cost[], source: CardFacts | undefined, strategy:
@@ -255,7 +255,7 @@ index e72e896..2cf2d14 100644
          }
      }
 diff --git a/src/parser/abilities.ts b/src/parser/abilities.ts
-index 34150e6..76d897b 100644
+index 62b7389..14ff3cc 100644
 --- a/src/parser/abilities.ts
 +++ b/src/parser/abilities.ts
 @@ -74,6 +74,11 @@ function cost(c: Parser): Cost[] | undefined {
@@ -285,15 +285,7 @@ index 34150e6..76d897b 100644
          return second ? { anyOf: [first, second] } : first;
      });
  }
-@@ -272,6 +285,7 @@ function cardEvent(c: Parser, card: CardSelection): EventPattern | undefined {
-         }
-         if (c.lit("is put into your inkwell")) return { event: "Put Into Inkwell", card, player: "You" };
-         if (c.lit("leaves your discard")) return { event: "Move Card", card, from: "Discard", player: "You" };
-+        if (c.lit("is put into your discard from your deck")) return { event: "Move Card", card, from: "Deck", to: "Discard", player: "You" };
-         return undefined;
-     });
- }
-@@ -310,13 +324,14 @@ function youEvent(c: Parser): EventPattern | undefined {
+@@ -314,13 +327,14 @@ function youEvent(c: Parser): EventPattern | undefined {
          });
          if (cheap) return cheap;
          if (c.lit("play")) {
@@ -310,7 +302,7 @@ index 34150e6..76d897b 100644
                  };
              }
              const thisOr = c.try(() => {
-@@ -609,6 +624,17 @@ function replacementAbility(c: Parser): Replacement | undefined {
+@@ -613,6 +627,17 @@ function replacementAbility(c: Parser): Replacement | undefined {
              const pattern: EventPattern = { event: "Discard", player: "You", kind: "Effect" };
              return { event: when.length ? addWhen(pattern, when[0]) : pattern };
          }
@@ -328,7 +320,7 @@ index 34150e6..76d897b 100644
          const card = eventCards(c);
          if (card === undefined) return undefined;
          let pattern: EventPattern | undefined;
-@@ -658,7 +684,7 @@ function staticAbility(c: Parser): StaticResult | undefined {
+@@ -662,7 +687,7 @@ function staticAbility(c: Parser): StaticResult | undefined {
          for (;;) {
              const prefix = c.try((): Condition | undefined => {
                  if (c.lit("during your turn,")) return { duringTurnOf: "You" };
@@ -337,7 +329,7 @@ index 34150e6..76d897b 100644
                      return { duringTurnOf: "Opponents" };
                  }
                  if (c.lit("during challenges,")) return { inChallenge: { zone: "Play", cardType: "Character" } };
-@@ -872,6 +898,7 @@ function staticChange(c: Parser, subject: CardSelection): ContinuousRule | undef
+@@ -876,6 +901,7 @@ function staticChange(c: Parser, subject: CardSelection): ContinuousRule | undef
                  if (!c.lit("unless")) return undefined;
                  if (c.lit("he is being challenged", "they are being challenged")) return { inChallenge: "Affected Card", role: "Defender" };
                  if (c.lit("it is at a location")) return { every: "Affected Card", where: { at: { zone: "Play", cardType: "Location" } } };
@@ -345,14 +337,6 @@ index 34150e6..76d897b 100644
                  return undefined;
              });
              const pay = c.try(() => {
-@@ -1317,6 +1344,7 @@ function triggerZone(pattern: EventPattern): { pattern: EventPattern; from?: ["D
-         return { pattern: { ...pattern, when: others.length === 1 ? others[0] : { and: others } } as EventPattern, from: ["Discard"] };
-     }
-     if (pattern.event === "Discard" && "card" in pattern && pattern.card === "Self") return { pattern, from: ["Discard"] };
-+    if (pattern.event === "Move Card" && pattern.card === "Self" && pattern.to === "Discard") return { pattern, from: ["Discard"] };
-     return { pattern };
- }
- 
 diff --git a/src/parser/conditions.ts b/src/parser/conditions.ts
 index a6b7afa..0725645 100644
 --- a/src/parser/conditions.ts
@@ -373,7 +357,7 @@ index a6b7afa..0725645 100644
          const challenging = c.try(() => {
              if (!c.lit("challenging")) return undefined;
 diff --git a/src/parser/effects.ts b/src/parser/effects.ts
-index c07e05e..794d1cd 100644
+index c07e05e..ec73ba2 100644
 --- a/src/parser/effects.ts
 +++ b/src/parser/effects.ts
 @@ -814,6 +814,26 @@ function specialClause(c: Parser): Step[] | undefined {
@@ -413,21 +397,17 @@ index c07e05e..794d1cd 100644
          if (c.lit('different ink type of')) {
              const steps: Step[] = [];
              const spec = bareCards(c, steps, undefined);
-@@ -1084,6 +1107,13 @@ function grants(c: Parser): CardChange[] | undefined {
+@@ -1084,6 +1107,9 @@ function grants(c: Parser): CardChange[] | undefined {
              if (kind) return kind;
              const word = keyword(c);
              if (!word) return undefined;
-+            // Ancestral Guitar: "gains Singer and counts as having +2 cost to sing songs".
-+            const singer = word === 'Singer' && c.try(() => {
-+                if (!c.lit('and counts as having +')) return undefined;
-+                const n = digits(c);
-+                return n !== undefined && c.lit('cost to sing songs') ? n : undefined;
-+            });
-+            if (singer) return { gainKeyword: 'Singer', amount: { add: [{ stat: 'Cost', card: 'Affected Card' }, singer] } } as CardChange;
++            // Ancestral Guitar: "gains Singer and counts as having +2 cost to sing songs". Singer without a
++            // number counts as the character's own cost; the +2 is its own change, so it also adds to a printed Singer.
++            if (word === 'Singer' && c.peek('and counts as having \\+')) return { gainKeyword: 'Singer', amount: { stat: 'Cost', card: 'Affected Card' } } as CardChange;
              if (word === 'Challenger' || word === 'Resist' || word === 'Singer') {
                  const amount = c.try(() => {
                      c.re('\\+');
-@@ -1861,6 +1891,10 @@ const discard: Verb = (c, actor) => {
+@@ -1861,6 +1887,10 @@ const discard: Verb = (c, actor) => {
      if (c.lit('your hand', 'their hand', 'their hands', 'all cards in their hand', 'all cards in your hand')) {
          return step({ type: 'Discard', cards: { zone: 'Hand', player: actor } });
      }
@@ -508,10 +488,10 @@ index ed8fb13..d534d2a 100644
              if (cost.type === "Move Card") {
 diff --git a/src/tests/engine/set14-mechanics.test.ts b/src/tests/engine/set14-mechanics.test.ts
 new file mode 100644
-index 0000000..b83ae53
+index 0000000..0635fac
 --- /dev/null
 +++ b/src/tests/engine/set14-mechanics.test.ts
-@@ -0,0 +1,93 @@
+@@ -0,0 +1,120 @@
 +import { describe, expect, it } from "vitest";
 +import { startAction, startEffect } from "../../engine/engine";
 +import { getLegalActions } from "../../engine/actions";
@@ -603,5 +583,32 @@ index 0000000..b83ae53
 +        p1.play = [{ card: { fullName: wand.fullName, i: 1 } }];
 +        p1.hand = [{ fullName: twin.fullName, i: 2 }, { fullName: base.fullName, i: 3 }];
 +        expect(getLegalActions(state, options).some((action) => action.type === "Activate")).toBe(false);
++    });
++
++    it("Ancestral Guitar adds 2 to the cost to sing, on top of a printed Singer", () => {
++        const guitar = { fullName: "Ancestral Guitar", names: ["Ancestral Guitar"], type: "Item", cost: 3, inkwell: true, colors: ["Amber"], subtypes: [], abilities: [
++            { type: "Activated", name: "FROM THE HEART", cost: [{ type: "Exert", cards: "Self" }], effect: { type: "Choose Cards", from: { zone: "Play", cardType: "Character" }, count: 1,
++                effect: { type: "Sequence", effects: [
++                    { type: "Modify Cards", cards: "Selected Cards", modifier: { gainKeyword: "Singer", amount: { stat: "Cost", card: "Affected Card" } }, duration: { until: "End Of Turn" } },
++                    { type: "Modify Cards", cards: "Selected Cards", modifier: { stat: "Cost To Sing", amount: 2 }, duration: { until: "End Of Turn" } }] } } },
++        ] } as ItemCard;
++        const singer: CharacterCard = { ...base, fullName: "Singer - Five", names: ["Singer"], cost: 3, abilities: [{ type: "Keyword", keyword: { name: "Singer", amount: 5 } }] };
++        const song = (cost: number) => ({ fullName: `Song ${cost}`, names: [`Song ${cost}`], type: "Action", cost, inkwell: true, colors: ["Amber"], subtypes: ["Song"],
++            playRules: [{ type: "Sing", cost }], effect: { type: "Draw", player: "You", amount: 1 } }) as Card;
++        for (const [character, reach] of [[singer, 7], [twin, 4]] as const) {
++            const { state, p1, options } = setup(character, guitar, song(reach), song(reach + 1));
++            const c = { fullName: character.fullName, i: 1 }, g = { fullName: guitar.fullName, i: 2 };
++            p1.play = [{ card: c }, { card: g }];
++            p1.hand = [{ fullName: `Song ${reach}`, i: 3 }, { fullName: `Song ${reach + 1}`, i: 4 }];
++            const sung = (s: GameState) => getLegalActions(s, options).flatMap((action) => (action.type === "Sing" ? [action.song.fullName] : []));
++            expect(sung(state)).toEqual([]);
++            const activate = getLegalActions(state, options).find((action) => action.type === "Activate");
++            if (!activate) throw new Error("Guitar must be usable");
++            const live = startAction(state, activate, options);
++            live.submit({ type: "Decision", answer: { type: "Pay Cost", pay: true, payment: [{ type: "Exert", player: 1, cards: [g] }] } });
++            live.submit({ type: "Decision", answer: { type: "Choose Cards", cards: [c] } });
++            if (!live.result) throw new Error("Missing position");
++            expect(sung(live.result)).toEqual([`Song ${reach}`]);
++        }
 +    });
 +});
