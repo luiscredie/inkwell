@@ -1,6 +1,7 @@
 #!/bin/sh
 # Constant reflection for the Inkkeeper: reflects whenever new games arrive.
 #   sh reflect.sh          one check: reflect now if there are new games since the last reflection
+#   sh reflect.sh --install  start now and at every WSL login
 #   sh reflect.sh --watch  keep checking (every REFLECT_EVERY_MIN, default 10); fetch replays hourly
 # Uses Claude Code headless today (claude -p); the prompt is REFLECT.md, so any runtime can replace it.
 set -eu
@@ -29,7 +30,13 @@ once() {
   fi
 }
 
-if [ "${1:-}" = "--watch" ]; then
+if [ "${1:-}" = "--install" ]; then
+  # Starts the watcher whenever a WSL shell opens; the lock keeps a single copy running.
+  line="nohup sh $here/reflect.sh --watch >/dev/null 2>&1 &  # inkkeeper"
+  grep -qF "# inkkeeper" "$HOME/.profile" 2>/dev/null || echo "$line" >>"$HOME/.profile"
+  nohup sh "$here/reflect.sh" --watch >/dev/null 2>&1 &
+  echo "vigília instalada e iniciada"
+elif [ "${1:-}" = "--watch" ]; then
   exec 9>"$mind/.reflect.lock"
   flock -n 9 || { echo "already watching"; exit 0; }
   n=0
