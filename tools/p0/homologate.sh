@@ -103,7 +103,7 @@ report["native_strength_summary"]={"status":dict(collections.Counter(r.get("stat
 report["gates"]["matchup_tactics"]="PASS" if required<=covered else "BLOCKED: missing native paired boards for "+", ".join(sorted(required-covered))
 # Continuation from the real decision positions of matchup losses (Frente 2).
 losses=sorted(evidence)
-replays=sorted({str(p) for r in report["replay_search"]["roots"] for p in pathlib.Path(r).rglob("*.replay.gz")})
+replays=sorted({str(p) for r in json.loads((stage/"real-strength.json").read_bytes())["search"]["roots"] for p in pathlib.Path(r).rglob("*.replay.gz")})
 subprocess.run(["python3",str(scripts/"continuation_input.py"),str(stage/"continuation-input.json"),",".join(losses) or "-",*replays],check=True)
 (stage/"continuation-matchups.json").write_text(json.dumps(report["originals"]["matchup_candidates"]))
 engine_root=pathlib.Path.cwd()
