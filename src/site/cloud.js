@@ -281,6 +281,8 @@ window.INKWELL_CLOUD = (() => {
     // own e-mail) signs in with a password; the shell asks for it only when this address is typed. Every other address
     // keeps the e-mail code. The password is set by Luis in Supabase, never in the code.
     reviewEmail: "inkwell.lorcana+revisao@gmail.com",
+    // Also the Inkkeeper (17/12), the project's own coach account that comments on Luis's games: no inbox either.
+    passwordEmails: ["inkwell.lorcana+revisao@gmail.com", "inkkeeper@inkwell.com.br"],
     async signInPassword(email, password) {
       const r = await fetch(`${cfg.url}/auth/v1/token?grant_type=password`, { method: "POST", headers: headers(), body: JSON.stringify({ email, password }) });
       if (!r.ok) throw Object.assign(new Error(`password ${r.status}`), { status: r.status });

@@ -350,8 +350,8 @@
       email = $("iwSiEmail").value.trim();
       if (!/^\S+@\S+\.\S+$/.test(email)) { $("iwSiMsg").textContent = T("Digite seu e-mail.", "Enter your e-mail."); return; }
       const b = $("iwSiSend");
-      // the App Store review account: password instead of a code (cloud.js reviewEmail)
-      if (CLOUD.reviewEmail && email.toLowerCase() === CLOUD.reviewEmail) {
+      // the App Store review account and the Inkkeeper: password instead of a code (cloud.js passwordEmails)
+      if ((CLOUD.passwordEmails || [CLOUD.reviewEmail]).includes(email.toLowerCase())) {
         let pw = $("iwSiPass");
         if (!pw) {
           $("iwSiEmail").closest("label").insertAdjacentHTML("afterend", `<label class="field">${T("Senha", "Password")}<input id="iwSiPass" type="password" autocomplete="current-password" required></label>`);
