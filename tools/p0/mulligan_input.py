@@ -4,7 +4,7 @@ joined with the native replay (own decklist, who went first).
 Only what the player knew when choosing is input: the 7-card hand, own decklist, play/draw.
 The observed choice and result go under "label".
 
-usage: python3 mulligan_input.py OUT.json OBSERVER_DIR GAME_IDS_CSV REPLAY [REPLAY ...]
+usage: python3 mulligan_input.py OUT.json OBSERVER_DIR ARCHETYPE_SUMMARY GAME_IDS_CSV REPLAY [REPLAY ...]
 """
 import json
 from pathlib import Path
@@ -25,7 +25,8 @@ def resolve(name, decklist):
     return hits[0] if len(hits) == 1 else None
 
 
-def main(out, observer, games, *paths):
+def main(out, observer, archetypes, games, *paths):
+    lists = json.loads(Path(archetypes).read_text()).get("lists", {}) if Path(archetypes).is_file() else {}
     wanted = set(games.split(","))
     rows, problems = [], {}
     for path in map(Path, paths):
@@ -49,7 +50,9 @@ def main(out, observer, games, *paths):
                 problems[uid] = "opening not resolvable against own decklist"
                 continue
             first = game["baseSnapshot"].get("firstPlayer")
+            # Opponent mulligan count is public in the log; used to simulate their opening.
             d = {"seat": seat, "first": first, "hand": hand, "decklist": decklist,
+                 "opp_mulligan": (lists.get(uid) or {}).get("opponent_mulligan"),
                  "catalog": {n: stats(n) for n in sorted(set(decklist)) if stats(n)}}
             d["state_sha256"] = fingerprint({k: d[k] for k in ("seat", "first", "hand", "decklist")})
             rows.append({"game": uid, "frame": 0, "input": d,

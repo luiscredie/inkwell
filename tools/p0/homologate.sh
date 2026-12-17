@@ -102,14 +102,22 @@ import collections
 report["native_strength_summary"]={"status":dict(collections.Counter(r.get("status") for r in tactics)),
   "inconclusive_reasons":dict(collections.Counter(r.get("reason") for r in tactics if r.get("status")=="inconclusive"))}
 report["gates"]["matchup_tactics"]="PASS" if required<=covered else "BLOCKED: missing native paired boards for "+", ".join(sorted(required-covered))
+# Opponent lists learned from the rest of your history (leave-one-out), when available.
+subprocess.run(["python3",str(scripts/"build_archetypes.py"),str(dest.parent/"duels"),str(pathlib.Path.cwd()/"decks/meta-s14"),
+    str(stage/"src/data/cards.json"),str(stage/"archetype-lists"),"*"],check=True)
+emp=json.loads((stage/"archetype-lists/summary.json").read_bytes())
+report["empirical_archetypes"]={k:v for k,v in emp.items() if k!="lists"}
+emp_files={"emp:"+g:str(stage/"archetype-lists"/(g+".deck")) for g in emp["lists"]}
 # Continuation from the real decision positions of matchup losses (Frente 2).
 losses=sorted(evidence)
 replays=sorted({str(p) for r in json.loads((stage/"real-strength.json").read_bytes())["search"]["roots"] for p in pathlib.Path(r).rglob("*.replay.gz")})
 subprocess.run(["python3",str(scripts/"continuation_input.py"),str(stage/"continuation-input.json"),",".join(losses) or "-",*replays],check=True)
-(stage/"continuation-matchups.json").write_text(json.dumps(report["originals"]["matchup_candidates"]))
+(stage/"continuation-matchups.json").write_text(json.dumps({g:("emp:"+g if "emp:"+g in emp_files else m)
+    for g,m in report["originals"]["matchup_candidates"].items()}))
 engine_root=pathlib.Path.cwd()
 archetypes=json.loads(os.environ.get("P0_ARCHETYPES") or json.dumps({
     "Lilo/Stitch Songs":str(engine_root/"decks/meta-s14/stitch.deck"),"Detetives":str(engine_root/"decks/meta-s14/detectives.deck")}))
+archetypes.update(emp_files)
 # Calibration: simulated win rate of the observed action from every native decision of every
 # matchup game (wins and losses) against the real result; the best search level is then used.
 # Every native replay is used; the opponent archetype is the meta-s14 list that best covers the
@@ -117,13 +125,14 @@ archetypes=json.loads(os.environ.get("P0_ARCHETYPES") or json.dumps({
 subprocess.run(["python3",str(scripts/"continuation_input.py"),str(stage/"calibration-input.json"),"*",*replays],check=True)
 meta={f.stem:[l.split(" ",1)[1].strip() for l in f.read_text().splitlines() if l.strip() and l[0].isdigit()]
       for f in sorted((engine_root/"decks/meta-s14").glob("*.deck"))}
-cal_map,cal_arch={},{k:str(engine_root/"decks/meta-s14"/(k+".deck")) for k in meta}
+cal_map,cal_arch={},{**{k:str(engine_root/"decks/meta-s14"/(k+".deck")) for k in meta},**emp_files}
 for row in json.loads((stage/"calibration-input.json").read_bytes()):
     seen=set(row["label"].get("opponent_revealed") or [])
     if row["game"] in cal_map or not seen: continue
     cover={k:len(seen&set(v))/len(seen) for k,v in meta.items()}
     best_deck=max(cover,key=cover.get)
-    if cover[best_deck]>=0.6: cal_map[row["game"]]=best_deck
+    if "emp:"+row["game"] in emp_files: cal_map[row["game"]]="emp:"+row["game"]
+    elif cover[best_deck]>=0.6: cal_map[row["game"]]=best_deck
 (stage/"calibration-matchups.json").write_text(json.dumps(cal_map))
 common=["--matchups",str(stage/"continuation-matchups.json"),"--archetypes",json.dumps(archetypes)]
 subprocess.run(["node",str(stage/"build/continuation.mjs"),"--mode","calibrate","--input",str(stage/"calibration-input.json"),
@@ -136,7 +145,7 @@ me_n,opp_n=(best["search"] if best else "0:0").split(":")
 subprocess.run(["node",str(stage/"build/continuation.mjs"),"--input",str(stage/"continuation-input.json"),*common,"--search",me_n,"--opp-search",opp_n,
     "--worlds",os.environ.get("P0_WORLDS","8" if me_n==opp_n=="0" else "4"),"--output",str(stage/"continuation.json")],check=True)
 report["continuation_calibration"]={"summary":calibration["summary"],"chosen_search":f"{me_n}:{opp_n}",
-    "archetype_assignment":dict(collections.Counter(cal_map.values()))}
+    "archetype_assignment":dict(collections.Counter("empirical" if v.startswith("emp:") else v for v in cal_map.values()))}
 # Logistic (Platt) correction of the simulated win rate, judged out of sample: each game is
 # predicted by a fit on all other games, so no game calibrates itself.
 import math
@@ -180,6 +189,7 @@ report["competitive_review"]=[{"game":d["game"][:8],"frame":d["frame"],"matchup"
 report["sha256"]["continuation.json"]=hashlib.sha256((stage/"continuation.json").read_bytes()).hexdigest()
 # Mulligan review of the same losses (Observer opening + native replay decklist), same bot strength.
 subprocess.run(["python3",str(scripts/"mulligan_input.py"),str(stage/"mulligan-input.json"),str(dest.parent/"duels/observer"),
+    str(stage/"archetype-lists/summary.json"),
     ",".join(losses) or "-",*replays],check=True)
 subprocess.run(["node",str(stage/"build/continuation.mjs"),"--mode","mulligan","--plans",str(scripts/"mulligan_plans.json"),"--input",str(stage/"mulligan-input.json"),*common,
     "--search",me_n,"--opp-search",opp_n,"--worlds",os.environ.get("P0_MUL_WORLDS","8" if me_n==opp_n=="0" else "4"),

@@ -1,8 +1,62 @@
-{"how": "Each plan lists turns; 'need' is a list of groups, one card from each group must be in hand by that turn (names match exactly or by prefix, e.g. 'Tod' matches 'Tod - All Alone'). Ink is also checked: by turn T you need T other inkable cards. on_the_play: true/false limits the plan to OTP/OTD; omit for both. Edit freely.",
+{
+ "how": "Each plan lists turns; 'need' is a list of groups, one card from each group must be in hand by that turn (names match exactly or by prefix, e.g. 'Tod' matches 'Tod - All Alone'). Ink is also checked: by turn T you need T other inkable cards. on_the_play: true/false limits the plan to OTP/OTD; omit for both. Edit freely. guide_rules: cards the guide says to keep (never put back) or send (always put back); each option is checked against them.",
  "plans": [
-  {"name": "Emerald/Steel curva ideal OTP", "on_the_play": true, "steps": [
-    {"turn": 1, "need": [["Tod"]]},
-    {"turn": 2, "need": [["Vixey"]]},
-    {"turn": 3, "need": [["Woolter & Jesse", "Mushu"], ["Strength of a Raging Fire"]]},
-    {"turn": 4, "need": [["Elinor"]]}]}
- ]}
+  {
+   "name": "Emerald/Steel curva ideal OTP",
+   "on_the_play": true,
+   "steps": [
+    {
+     "turn": 1,
+     "need": [
+      [
+       "Tod"
+      ]
+     ]
+    },
+    {
+     "turn": 2,
+     "need": [
+      [
+       "Vixey"
+      ]
+     ]
+    },
+    {
+     "turn": 3,
+     "need": [
+      [
+       "Woolter & Jesse",
+       "Mushu"
+      ],
+      [
+       "Strength of a Raging Fire"
+      ]
+     ]
+    },
+    {
+     "turn": 4,
+     "need": [
+      [
+       "Elinor"
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "guide_rules": [
+  {
+   "source": "Emerald/Steel guide (MaroneFed), Set Championships page",
+   "on_the_play": false,
+   "keep": [
+    "Angel",
+    "Ursula",
+    "Elinor",
+    "Omnidroid"
+   ],
+   "send": [
+    "Mushu"
+   ]
+  }
+ ]
+}

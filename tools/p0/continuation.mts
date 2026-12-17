@@ -20,7 +20,8 @@ const matchups: Record<string, string> = JSON.parse(readFileSync(resolve(arg('--
 const horizon = Number(arg('--turns', '0')), worlds = Number(arg('--worlds', '8'));
 let searchNodes = Number(arg('--search', '0')), oppNodes = Number(arg('--opp-search', arg('--search', '0')));
 const mode = arg('--mode', 'compare');
-const plansFile: any[] = arg('--plans', '') ? JSON.parse(readFileSync(resolve(arg('--plans', '')), 'utf8')).plans : [];
+const plansDoc: any = arg('--plans', '') ? JSON.parse(readFileSync(resolve(arg('--plans', '')), 'utf8')) : {};
+const plansFile: any[] = plansDoc.plans ?? [], guideRules: any[] = plansDoc.guide_rules ?? [];
 const policies = ['baseline', 'tempo', 'control'] as const;
 const sha = (x: any) => createHash('sha256').update(JSON.stringify(x)).digest('hex');
 const FILLER = 'Mickey Mouse - True Friend';
@@ -156,7 +157,9 @@ if (mode === 'mulligan') {
       const draws = deck0.slice(0, sent.length), deck = shuffle([...deck0.slice(sent.length), ...sent], r);
       // Opponent mulligan (declared heuristic): put back every card costing 5 or more, draw as
       // many from the top, then shuffle; one mulligan only, as in the rules.
-      const opp0 = shuffle(oppList, r), oppSent = opp0.slice(0, 7).filter(n => ((getCard(n) as any)?.cost ?? 0) >= 5);
+      // With the real count from the log, put back that many of the most expensive cards.
+      const opp0 = shuffle(oppList, r), byCost = opp0.slice(0, 7).slice().sort((a, b) => ((getCard(b) as any)?.cost ?? 0) - ((getCard(a) as any)?.cost ?? 0));
+      const oppSent = Number.isInteger(d.opp_mulligan) ? byCost.slice(0, d.opp_mulligan) : opp0.slice(0, 7).filter(n => ((getCard(n) as any)?.cost ?? 0) >= 5);
       const oppKept = minus(opp0.slice(0, 7), oppSent).rest, oppDraws = opp0.slice(7, 7 + oppSent.length);
       const opp = [...oppKept, ...oppDraws, ...shuffle([...opp0.slice(7 + oppSent.length), ...oppSent], r)];
       let n = 0; const mk = (fullName: string) => ({fullName, i: ++n});
@@ -211,7 +214,12 @@ if (mode === 'mulligan') {
     const saved = [searchNodes, oppNodes]; searchNodes = 0; oppNodes = 0;
     const screening = Object.entries(all).map(([k, sent]) => { let sum = 0, n = 0;
       for (let w = 1; w <= screenWorlds; w++) { try { sum += score(play(sent, 100 + w, 'baseline'), d.seat); n++; } catch { /* skipped */ } }
-      return {key: k, sent, screen_win_rate: n ? sum / n : null, games: n, ...(() => { const o = odds(sent); return {curve_odds_t1_t4: o.curve, plan_odds_by_step: o.plans}; })()}; })
+      // Guide check: cards the guide says to keep that were put back, or to send that were kept.
+      const keptCards = minus(hand, sent).rest, guide: string[] = [];
+      for (const g of guideRules.filter((g: any) => g.on_the_play === undefined || g.on_the_play === first)) {
+        for (const t of g.keep ?? []) if (sent.some(n => matches(n, t))) guide.push('put back ' + t + ' (guide: keep)');
+        for (const t of g.send ?? []) if (keptCards.some((n: string) => matches(n, t))) guide.push('kept ' + t + ' (guide: send)'); }
+      return {key: k, sent, screen_win_rate: n ? sum / n : null, games: n, guide_conflicts: guide, ...(() => { const o = odds(sent); return {curve_odds_t1_t4: o.curve, plan_odds_by_step: o.plans}; })()}; })
       .sort((a, b) => (b.screen_win_rate ?? -1) - (a.screen_win_rate ?? -1) ||
         (Object.values(b.plan_odds_by_step).reduce((x: number, v: any) => x + v[v.length - 1], 0) -
          Object.values(a.plan_odds_by_step).reduce((x: number, v: any) => x + v[v.length - 1], 0)) ||
@@ -234,7 +242,8 @@ if (mode === 'mulligan') {
         verdict: disc >= 5 && better >= 2 * worse && better > worse ? 'positive' : disc >= 5 && worse >= 2 * better && worse > better ? 'negative' : 'inconclusive'};
     });
     const obs = arms[observedKey].filter((a: any) => a.status === 'complete');
-    out.push({...base, status: 'evaluated', observed: options[observedKey], substitutions: Object.fromEntries(proxies),
+    out.push({...base, status: 'evaluated', observed: options[observedKey], on_the_play: first,
+      observed_guide_conflicts: screening.find(x => x.key === observedKey)?.guide_conflicts ?? [], substitutions: Object.fromEntries(proxies),
       observed_win_rate: obs.length ? obs.reduce((a: number, x: any) => a + score(x, d.seat), 0) / obs.length : null,
       replay_winner: row.label.winner, repeat_identical: repeat, arms_sha256: sha(arms),
       arms_complete: Object.values(arms).flat().filter((a: any) => a.status === 'complete').length,
