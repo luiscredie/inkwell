@@ -50,7 +50,7 @@ declare
 begin
   select * into p from public.profiles
    where lower(handle) = lower(p_handle);
-  if p.user_id is null or not private.sees_profile(p) then   -- public: everyone; private: the owner and friends
+  if p.user_id is null or not p.adult or p.hidden_by_admin then
     return null;
   end if;
   -- blocks (17/12): whoever was blocked no longer finds the profile; whoever blocked sees only who it is, to unblock
@@ -62,6 +62,9 @@ begin
       return jsonb_build_object('handle', p.handle, 'name', p.display_name, 'avatar', p.avatar_card,
         'relation', 'blocked', 'blocked', true, 'uid', p.user_id, 'can_recado', false);
     end if;
+  end if;
+  if not private.sees_profile(p) then   -- public: everyone; private: the owner and friends
+    return null;
   end if;
   select ip.data into data
     from public.inkwell_profiles ip
