@@ -68,7 +68,16 @@ function model(row) {
     // the engine and the chosen branch is checked against the replay (replay_mismatch otherwise).
     check(row.unmodified || (typeof row.applied === "string" && Number.isSafeInteger(row.underCount)),
         "unsupported card state (modified, no public detail): " + row.fullName);
-    if (!row.unmodified) modified.push({card: row.fullName, applied: row.applied, under: row.underCount});
+    if (!row.unmodified) {
+        // Static-ability effects are recomputed by the engine; temporary effects from past actions
+        // are not in the projection, so only those that cannot change this damage are admitted.
+        let applied;
+        try { applied = JSON.parse(row.applied); } catch { applied = null; }
+        check(Array.isArray(applied) && applied.every(e => String(e.id ?? "").startsWith("conditional-ability-") ||
+            ["Challenger", "Support", "Alert", "Evasive", "Rush", "Lore"].includes(e.type)),
+            "unmodelled temporary effect: " + row.fullName);
+        modified.push({card: row.fullName, applied: row.applied, under: row.underCount});
+    }
     check(Number.isSafeInteger(row.damage) && row.damage >= 0 && typeof row.exerted === "boolean" &&
         typeof row.justPlayed === "boolean", "unsupported card state (fields): " + row.fullName);
     const abilities = definition.abilities ?? [];
