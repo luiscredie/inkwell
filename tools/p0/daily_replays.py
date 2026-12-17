@@ -16,17 +16,20 @@ import time
 
 BASE = Path.home()/".local/share/inkwell-ai-lab"
 TOKEN_FILE = Path.home()/".config/inkwell-ai-lab/duels-token"
+SYNC_TOKEN_FILE = TOKEN_FILE.with_name("duels.token")  # saved by duels_connect.py; same duels.ink token
 OUT = BASE/"duels/replays"
 STATUS = BASE/"replay-fetch-status.json"
 
 
 def read_token():
-    if not TOKEN_FILE.exists():
+    saved = [f for f in (TOKEN_FILE, SYNC_TOKEN_FILE) if f.exists()]
+    if not saved:
         return None, "no token saved (run: python3 daily_replays.py --save-token)"
-    st = TOKEN_FILE.lstat()
+    path = max(saved, key=lambda f: f.lstat().st_mtime)  # the most recently saved one
+    st = path.lstat()
     if stat.S_ISLNK(st.st_mode) or not stat.S_ISREG(st.st_mode) or st.st_uid != os.getuid() or st.st_mode & 0o077:
         return None, "token file must be a regular file of yours with mode 600"
-    token = TOKEN_FILE.read_text().strip()
+    token = path.read_text().strip()
     return (token, None) if token else (None, "token file is empty")
 
 
