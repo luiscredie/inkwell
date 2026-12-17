@@ -800,12 +800,12 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","sets":[{"code":"D100"
     "You blocked {name}.": "Você bloqueou {name}.", "They don't see your profile and can't talk to you on Inkwell. You don't see what they post.": "Essa pessoa não vê seu perfil e não fala com você no Inkwell. Você não vê o que ela publica.",
     "Report profile": "Denunciar perfil", "Why are you reporting this profile?": "Por que você está denunciando este perfil?", "Send report": "Enviar denúncia", "Cancel": "Cancelar",
     "Report sent. Thank you.": "Denúncia enviada. Obrigado.", "Couldn't send. Try again.": "Não foi possível enviar. Tente de novo.", "Close": "Fechar",
-    "Profile not found": "Perfil não encontrado", "It doesn't exist, or its owner keeps it private.": "Ele não existe ou o dono deixou privado.",
+    "Profile not found": "Perfil não encontrado", "It doesn't exist, or its owner keeps it private.": "Ele não existe ou é privado e vocês não são amigos.",
     "Your corner of the Lorcana community": "Seu canto na comunidade de Lorcana", "Show your favourite cards, your deck and your games. Invite your friends.": "Mostre suas cartas favoritas, seu deck e seus jogos. Convide seus amigos.",
     "Sign in": "Entrar", "Use your e-mail. We e-mail you a code, no password.": "Use seu e-mail. Mandamos um código por e-mail, sem senha.", "Start my Inkwell": "Começar meu Inkwell", "See an example": "Ver um exemplo",
     "{name} invited you to Inkwell": "{name} convidou você para o Inkwell", "Sign in and you become friends.": "Entre e aceite o pedido de amizade.", "Someone": "Alguém",
     "You and {name} are now friends.": "Agora você e {name} são amigos.", "This invite link is no longer valid.": "Este convite não vale mais.",
-    "Public": "Público", "Private": "Privado", "Only you see this profile.": "Só você vê este perfil.", "Anyone with the link sees this profile.": "Qualquer pessoa com o link vê este perfil.",
+    "Public": "Público", "Private": "Privado", "Only your friends see this profile.": "Só seus amigos veem este perfil.", "Private · only friends see it": "Privado · só amigos veem", "Anyone with the link sees this profile.": "Qualquer pessoa com o link vê este perfil.",
     "Hidden by the moderator.": "Ocultado pela moderação.", "See as others see it": "Ver como os outros veem",
     "Who you are": "Quem é você", "Name": "Nome", "Profile address": "Endereço do perfil", "3 to 20 letters, numbers or _": "3 a 20 letras minúsculas, números ou _",
     "About you": "Sobre você", "One or two lines: how you play, what you collect.": "Uma ou duas linhas: como você joga, o que coleciona.", "City": "Cidade", "Only shown for adults. Leave empty to hide.": "Só aparece para maiores de idade. Deixe vazio para esconder.",
@@ -1029,7 +1029,7 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","sets":[{"code":"D100"
           <div style="min-width:0"><h2 class="mi-name">${esc(L(p, p.name))}</h2>${p.handle ? `<div class="mi-handle">@${esc(p.handle)}</div>` : ""}</div></div>
         <div class="mi-body">
           ${p.motto ? `<p class="mi-motto" data-testid="motto">“${esc(L(p, p.motto))}”</p>` : ""}
-          <div class="mi-meta">${(p.inks || []).map(inkChip).join("")}${p.city ? `<span>${esc(p.city)}</span>` : ""}${!preview && fn ? `<span>${fn === 1 ? Tx("1 friend") : Tx("{n} friends", { n: fn })}</span>` : ""}</div>
+          <div class="mi-meta">${(p.inks || []).map(inkChip).join("")}${p.city ? `<span>${esc(p.city)}</span>` : ""}${p.private ? `<span data-testid="private-chip">${Tx("Private · only friends see it")}</span>` : ""}${!preview && fn ? `<span>${fn === 1 ? Tx("1 friend") : Tx("{n} friends", { n: fn })}</span>` : ""}</div>
           ${p.bio ? `<p class="mi-bio">${esc(L(p, p.bio))}</p>` : ""}
         </div>
         <div class="mi-acts">${own ? `<button type="button" class="btn" id="toEdit"><i class="ic i-edit"></i>${Tx("Edit my profile")}</button>` : ""}${preview ? "" : relationBtn(p)}
@@ -1368,7 +1368,7 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","sets":[{"code":"D100"
     $("app").innerHTML = `
       <div class="row between" style="margin-bottom:var(--sp-4);flex-wrap:wrap;gap:var(--sp-2)"><h1 style="margin:0">${Tx("My Inkwell")}</h1>
         <span class="tag ${mine.hidden ? "warn" : e.is_public && canPublic ? "match" : "info"}" data-testid="status">${mine.hidden ? Tx("Hidden by the moderator.") : Tx(e.is_public && canPublic ? "Public" : "Private")}</span></div>
-      <p class="muted" style="margin:0 0 var(--sp-4)">${Tx(e.is_public && canPublic ? "Anyone with the link sees this profile." : "Only you see this profile.")} ${Tx("Your collection is never shown.")}</p>
+      <p class="muted" style="margin:0 0 var(--sp-4)">${Tx(e.is_public && canPublic ? "Anyone with the link sees this profile." : "Only your friends see this profile.")} ${Tx("Your collection is never shown.")}</p>
       <div id="prev">${profileView(asPublic(e), { preview: true })}</div>
       <form class="card" id="ed" novalidate style="margin-top:var(--sp-6)">
         <div class="form-block"><h3>${Tx("Who you are")}</h3>
