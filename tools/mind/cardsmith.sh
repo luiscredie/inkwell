@@ -17,7 +17,8 @@ python3 "$here/../p0/add_cards.py" "$stage/src/data/cards.json" "$here/../p0/ext
 build() { "${ESBUILD:-$engine/node_modules/.bin/esbuild}" "$1" --bundle --platform=node --format=esm --outfile="$2" --log-level=warning; }
 CARDSMITH_EXPORT="$stage/export.json" python3 "$here/cardsmith.py" "$stage/src/data/cards.json" "$@"
 lj="$engine/temp/allCards.json"
-[ -n "${CARDSMITH_NO_DOWNLOAD:-}" ] || (cd "$engine" && timeout 120 npm run -s download:cards >/dev/null 2>&1) || true
+[ -n "${CARDSMITH_NO_DOWNLOAD:-}" ] || (cd "$engine" && timeout 120 npm run -s download:cards >/dev/null 2>&1) \
+  || { mkdir -p "$engine/temp" && curl -sfL --max-time 120 -o "$lj.tmp" https://lorcanajson.org/files/current/en/allCards.json && mv "$lj.tmp" "$lj"; } || true
 python3 - "$stage" "$lj" <<'PY'
 import json,sys,pathlib
 stage=pathlib.Path(sys.argv[1]); e=json.loads((stage/"export.json").read_text())
