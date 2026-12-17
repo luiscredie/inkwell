@@ -75,7 +75,10 @@ def main(matchups, out, start="2025-01-01T00:00:00Z"):
     print(f"wanted games {"all" if wanted is None else len(wanted)}; with replay_id {len(set(replay_of.values()))}")
     if not replay_of:
         return
-    manifest = call("/api/me/bulk-replays", {"ids": sorted(replay_of)})
+    have = {p.name.split(".")[1] for p in out.glob("*.replay.gz")}
+    todo = sorted(set(replay_of) - have)
+    print(f"already downloaded {len(replay_of) - len(todo)}; to fetch {len(todo)}")
+    manifest = [call("/api/me/bulk-replays", {"ids": todo[i:i + 500]}) for i in range(0, len(todo), 500)]
     (out/"bulk-replays.json").write_text(json.dumps(manifest))
     got = 0
     for item in dicts(manifest):

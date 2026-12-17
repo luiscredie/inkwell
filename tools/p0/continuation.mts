@@ -136,7 +136,11 @@ if (mode === 'calibrate') {
   const rows: any[] = [];
   for (const level of levels) {
     [searchNodes, oppNodes] = level.split(':').map(Number);
-    for (const row of input) {
+    // Deterministic cap so calibration time stays bounded: the lowest hashes are kept.
+    const cap = Number(arg('--max-decisions', '120'));
+    const usable = input.filter((row: any) => archetypes[matchups[row.game]] && row.input)
+      .sort((a: any, b: any) => sha([a.game, a.frame]).localeCompare(sha([b.game, b.frame]))).slice(0, cap);
+    for (const row of usable) {
       const d = row.input, file = archetypes[matchups[row.game]];
       if (!d || d.other_pending || !file) continue;
       const parsed = parseDeckList(readFileSync(resolve(file), 'utf8')); if (parsed.problems.length) continue;
