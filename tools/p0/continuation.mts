@@ -1,0 +1,130 @@
+/**
+ * P0 continuation runner: from a real decision position, resolve each legal Strength target,
+ * finish the turn and play on for a fixed horizon with the opponent responding, under paired
+ * seeds (same hidden-world sample and engine seed in every arm).
+ *
+ * Hidden information is an explicit hypothesis: own deck/ink = own decklist minus visible cards,
+ * shuffled; opponent hand/ink/deck = archetype list minus visible opponent cards, shuffled.
+ * The observed choice ("label") is never read before every arm has been played.
+ */
+import {createHash} from 'node:crypto';
+import {readFileSync, writeFileSync} from 'node:fs';
+import {resolve} from 'node:path';
+import {parseDeckList, playGame, createBot, getCard, startEffect} from '../index.js';
+
+const args = process.argv.slice(2);
+const arg = (k: string, d: string) => { const i = args.indexOf(k); return i < 0 ? d : args[i + 1]; };
+const input = JSON.parse(readFileSync(resolve(arg('--input', 'continuation-input.json')), 'utf8'));
+const archetypes: Record<string, string> = JSON.parse(arg('--archetypes', '{}'));
+const matchups: Record<string, string> = JSON.parse(readFileSync(resolve(arg('--matchups', 'matchups.json')), 'utf8'));
+const horizon = Number(arg('--turns', '0')), worlds = Number(arg('--worlds', '8'));
+const policies = ['baseline', 'tempo', 'control'] as const;
+const sha = (x: any) => createHash('sha256').update(JSON.stringify(x)).digest('hex');
+const FILLER = 'Mickey Mouse - True Friend';
+const strength = getCard('Strength of a Raging Fire') as any;
+if (!strength?.effect || !getCard(FILLER)) throw Error('incompatible engine');
+
+function rng(seed: number) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
+function shuffle<T>(xs: T[], r: () => number) { const a = xs.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+const multiset = (entries: {fullName: string; count: number}[]) => entries.flatMap(e => Array(e.count).fill(e.fullName));
+function minus(pool: string[], seen: string[]) { const a = pool.slice(); let missing = 0;
+  for (const n of seen) { const i = a.indexOf(n); if (i < 0) missing++; else a.splice(i, 1); } return {rest: a, missing}; }
+const entries = (names: string[]) => Object.entries(names.reduce((m: any, n) => (m[n] = (m[n] ?? 0) + 1, m), {})).map(([fullName, count]) => ({fullName, count: count as number}));
+const owner = (t: number, first: number) => t % 2 === 1 ? first : 3 - first;
+const taken = (p: number, turn: number, first: number) => Array.from({length: turn - 1}, (_, k) => k + 1).filter(t => owner(t, first) === p).length;
+
+function position(d: any, oppList: string[], world: number) {
+  const r = rng(0x9e3779b1 ^ (world * 2654435761));
+  let n = 0; const ids: string[] = []; const mk = (fullName: string, instance?: string) => { if (!getCard(fullName)) throw Error('card not in engine: ' + fullName); ids.push(instance ?? ''); return {fullName, i: ++n}; };
+  const seat = d.seat, opp = 3 - seat, notes: string[] = [];
+  const build = (s: any, list: string[], own: boolean) => {
+    const visible = [...(own ? s.hand : []), ...s.play.map((c: any) => c.fullName), ...s.discard, ...(own ? [d.source] : [])];
+    const {rest, missing} = minus(list, visible);
+    if (missing) notes.push(`${own ? 'own' : 'opponent'} visible cards outside list: ${missing}`);
+    const pool = shuffle(rest, r);
+    const take = (k: number) => { const out = pool.splice(0, k); while (out.length < k) { out.push(FILLER); notes.push('pool shortfall filled'); } return out; };
+    const hand = own ? s.hand : take(s.handCount);
+    const ink = take(s.inkwell.length), under = s.play.reduce((a: number, c: any) => a + c.underCount, 0);
+    if (under) notes.push('shifted stacks modelled without under cards');
+    const deck = take(s.deckCount);
+    return {lore: s.lore, inkDrops: s.inkDrops || undefined, turnsTaken: 0,
+      hand: hand.map((x: string) => mk(x)), deck: deck.map((x: string) => mk(x)),
+      play: s.play.map((c: any) => ({card: mk(c.fullName, c.instanceId), damage: c.damage, exerted: c.exerted, drying: c.drying})),
+      discard: s.discard.map((x: string) => mk(x)), inkwell: ink.map((x: string, k: number) => ({card: mk(x), exerted: s.inkwell[k]}))};
+  };
+  const me = build(d.me, d.decklist, true), them = build(d.opponent, oppList, false);
+  me.turnsTaken = taken(seat, d.turn, d.firstPlayer); them.turnsTaken = taken(opp, d.turn, d.firstPlayer);
+  if (d.hasInkedThisTurn) notes.push('turn-local history (ink used this turn) resets in continueTurn');
+  const source = mk(d.source);
+  return {state: {turn: {number: d.turn, player: seat}, players: {[seat]: me, [opp]: them}} as any, ids, source, notes};
+}
+
+function arm(d: any, oppList: string[], target: string, world: number, policy: string) {
+  const {state, ids, source, notes} = position(d, oppList, world);
+  const res: any = startEffect(state, strength.effect, {card: source, player: d.seat, kind: 'Action'});
+  const req = res.request;
+  if (req?.type !== 'Choose Cards') throw Error('unexpected engine prompt');
+  const options = req.cards.map((c: any) => ids[c.i - 1]).sort();
+  if (JSON.stringify(options) !== JSON.stringify(d.legal)) throw Error('legal targets differ');
+  res.submit({type: 'Decision', answer: {type: 'Choose Cards', cards: [req.cards.find((c: any) => ids[c.i - 1] === target)]}});
+  if (!res.result || res.request) throw Error('effect requires an unmodelled continuation');
+  const after = structuredClone(res.result); after.players[d.seat].discard.push(source);
+  const seed = world * 7919 + policies.indexOf(policy as any);
+  const decks: any = {[d.seat]: entries(d.decklist), [3 - d.seat]: entries(oppList)};
+  const seats = [1, 2].map(player => { const bot = createBot({player, deck: decks[player], settings: {seed: seed * 31 + player, search: {nodes: 0, samples: 1}}} as any);
+    return {player, deck: decks[player], controller: {observe: (u: any) => bot.observe(u), decide: (view: any, request: any) => {
+      let answer: any = bot.decide(view, request);
+      if (player !== d.seat && request.type === 'Action' && policy !== 'baseline') {
+        const p = (a: any) => ({Quest: policy === 'tempo' ? 100 : 10, Challenge: policy === 'control' ? 100 : 20, Play: 50, Ink: 60, Sing: 45, Shift: 48, Activate: 40, 'End Turn': -100} as any)[a.action.type] ?? 5;
+        const best = request.actions.slice().sort((a: any, b: any) => p(b) - p(a) || a.option - b.option)[0]; if (best) answer = {type: 'Action', option: best.option};
+      }
+      return answer; }}}; });
+  const record: any = playGame(seats as any, {seed, from: after, ...(horizon > 0 ? {turns: horizon} : {}), maxTurns: horizon > 0 ? horizon + 1 : 80, continueFirst: true} as any);
+  const fin = record.final.players;
+  return {world, policy, seed, notes, winner: record.outcome?.winners?.length === 1 ? record.outcome.winners[0] : null,
+    lore: [fin[d.seat]?.lore ?? null, fin[3 - d.seat]?.lore ?? null], turns_played: record.turns.length, final_sha256: sha(record.final)};
+}
+
+function decide(d: any, oppList: string[]) {
+  const arms: Record<string, any[]> = {};
+  for (const target of d.legal) {
+    arms[target] = [];
+    for (let w = 1; w <= worlds; w++) for (const policy of policies) {
+      try { arms[target].push({status: 'complete', ...arm(d, oppList, target, w, policy)}); }
+      catch (e: any) { arms[target].push({status: 'inconclusive', world: w, policy, reason: String(e?.message ?? e).slice(0, 200)}); }
+    }
+  }
+  return arms;
+}
+
+const score = (row: any, seat: number) => row.winner === seat ? 1 : row.winner === null ? 0.5 : 0;
+const out: any[] = [];
+for (const row of input) {
+  const d = row.input, matchup = matchups[row.game];
+  const file = archetypes[matchup];
+  const base = {game: row.game, frame: row.frame, seat: d?.seat, matchup, state_sha256: d?.state_sha256, menu_sha256: d?.menu_sha256,
+    horizon_turns: horizon, worlds, policies, hidden_information: 'own deck/ink and opponent hand/ink/deck sampled per world from decklists minus visible cards'};
+  if (!d || d.other_pending || !file) { out.push({...base, status: 'inconclusive', reason: !file ? 'no archetype list for matchup' : 'overlapping prompt'}); continue; }
+  const parsed = parseDeckList(readFileSync(resolve(file), 'utf8')); if (parsed.problems.length) { out.push({...base, status: 'inconclusive', reason: parsed.problems.join('; ')}); continue; }
+  const oppList = multiset(parsed.cards);
+  const arms = decide(d, oppList), again = decide(d, oppList);
+  const repeat = sha(arms) === sha(again);
+  // Label is read only now, after every arm is played.
+  const observed = row.label.selected;
+  const comparisons = d.legal.filter((t: string) => t !== observed).map((alt: string) => {
+    const pairs = arms[alt].map((a: any, k: number) => [arms[observed][k], a]).filter(([o, a]: any) => o.status === 'complete' && a.status === 'complete');
+    const diffs = pairs.map(([o, a]: any) => score(a, d.seat) - score(o, d.seat));
+    const better = diffs.filter((x: number) => x > 0).length, worse = diffs.filter((x: number) => x < 0).length;
+    const lore = pairs.map(([o, a]: any) => ((a.lore[0] ?? 0) - (a.lore[1] ?? 0)) - ((o.lore[0] ?? 0) - (o.lore[1] ?? 0)));
+    const discordant = better + worse;
+    const verdict = discordant >= 5 && better >= 2 * worse && better > worse ? 'positive' : discordant >= 5 && worse >= 2 * better && worse > better ? 'negative' : 'inconclusive';
+    return {alternative: alt, pairs: pairs.length, alt_better: better, alt_worse: worse,
+      mean_outcome_delta: diffs.length ? diffs.reduce((a: number, b: number) => a + b, 0) / diffs.length : null,
+      mean_lore_margin_delta: lore.length ? lore.reduce((a: number, b: number) => a + b, 0) / lore.length : null, verdict};
+  });
+  const complete = Object.values(arms).flat().filter((a: any) => a.status === 'complete').length;
+  out.push({...base, status: 'evaluated', observed, alternatives: d.legal.filter((t: string) => t !== observed),
+    replay_winner: row.label.winner, repeat_identical: repeat, arms_sha256: sha(arms), arms_complete: complete,
+    arms_total: Object.values(arms).flat().length, arms, comparisons});
+}
+writeFileSync(resolve(arg('--output', 'continuation.json')), JSON.stringify({schema: 1, method: 'paired-seed continuation from native decision positions', decisions: out}));

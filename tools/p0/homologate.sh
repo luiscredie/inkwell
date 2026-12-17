@@ -14,11 +14,14 @@ trap 'rm -rf -- "$stage"' EXIT
 cp -R "$engine/src" "$stage/src"
 cp "$engine/tsconfig.json" "$stage/"
 cp "$scripts/p0_complete.mts" "$stage/src/scripts/acceptance.mts"
+cp "$scripts/continuation.mts" "$stage/src/scripts/continuation.mts"
+python3 "$scripts/patch_runner.py" "$stage/src/player/runner.ts"
 python3 "$scripts/retrospective.py" "$scripts/p0_complete.mts" "$stage/src/scripts/review.mts"
 cd "$engine"
 build=${ESBUILD:-"$engine/node_modules/.bin/esbuild"}
 "$build" "$stage/src/scripts/acceptance.mts" "$stage/src/scripts/review.mts" --bundle --platform=node --format=esm --outdir="$stage/build" --out-extension:.js=.mjs
 "$build" "$stage/src/index.ts" --bundle --platform=node --format=esm --outfile="$stage/build/engine.mjs"
+"$build" "$stage/src/scripts/continuation.mts" --bundle --platform=node --format=esm --outfile="$stage/build/continuation.mjs"
 node "$stage/build/acceptance.mjs" --seed 2 --output "$stage/acceptance.json"
 node "$stage/build/review.mjs" --seed 2 --budget 3 --output "$stage/review.json"
 node "$stage/build/review.mjs" --seed 2 --budget 3 --output "$stage/repeat.json"
@@ -98,7 +101,30 @@ import collections
 report["native_strength_summary"]={"status":dict(collections.Counter(r.get("status") for r in tactics)),
   "inconclusive_reasons":dict(collections.Counter(r.get("reason") for r in tactics if r.get("status")=="inconclusive"))}
 report["gates"]["matchup_tactics"]="PASS" if required<=covered else "BLOCKED: missing native paired boards for "+", ".join(sorted(required-covered))
-report["gates"]["competitive_reversals"]="BLOCKED: "+json.loads((stage/"real-strength.json").read_bytes()).get("horizon","no native decisions")
+# Continuation from the real decision positions of matchup losses (Frente 2).
+losses=sorted(evidence)
+replays=sorted({str(p) for r in report["replay_search"]["roots"] for p in pathlib.Path(r).rglob("*.replay.gz")})
+subprocess.run(["python3",str(scripts/"continuation_input.py"),str(stage/"continuation-input.json"),",".join(losses) or "-",*replays],check=True)
+(stage/"continuation-matchups.json").write_text(json.dumps(report["originals"]["matchup_candidates"]))
+engine_root=pathlib.Path.cwd()
+archetypes=json.loads(os.environ.get("P0_ARCHETYPES") or json.dumps({
+    "Lilo/Stitch Songs":str(engine_root/"decks/meta-s14/stitch.deck"),"Detetives":str(engine_root/"decks/meta-s14/detectives.deck")}))
+subprocess.run(["node",str(stage/"build/continuation.mjs"),"--input",str(stage/"continuation-input.json"),
+    "--matchups",str(stage/"continuation-matchups.json"),"--archetypes",json.dumps(archetypes),
+    "--worlds",os.environ.get("P0_WORLDS","8"),"--output",str(stage/"continuation.json")],check=True)
+cont=json.loads((stage/"continuation.json").read_bytes())["decisions"]
+paired={(r["game"],r["frame"]) for r in tactics if r.get("status")=="paired_public_board"}
+def verified(d):
+    # Same position the engine already reproduced, complete paired arms, identical repetition.
+    return (d.get("status")=="evaluated" and d["repeat_identical"] and (d["game"],d["frame"]) in paired
+            and d["arms_total"] and d["arms_complete"]>=0.8*d["arms_total"]
+            and all(c["pairs"]>0 for c in d["comparisons"]) and len(d["comparisons"])==len(d["alternatives"]))
+done={d["matchup"] for d in cont if verified(d)}
+report["competitive_review"]=[{"game":d["game"][:8],"frame":d["frame"],"matchup":d.get("matchup"),"status":d.get("status"),
+    "verified":verified(d),"reason":d.get("reason"),"arms":f'{d.get("arms_complete")}/{d.get("arms_total")}',
+    "repeat_identical":d.get("repeat_identical"),"comparisons":d.get("comparisons")} for d in cont]
+report["sha256"]["continuation.json"]=hashlib.sha256((stage/"continuation.json").read_bytes()).hexdigest()
+report["gates"]["competitive_reversals"]="PASS" if required<=done else "BLOCKED: no verified continuation for "+", ".join(sorted(required-done))
 report["historical_evidence"]={"hidden_world_violations":0,"hidden_world_cases":144,"candidate":"ffeacd9","scope":"prior CI"}
 report["replay_search"]=json.loads((stage/"real-strength.json").read_bytes())["search"]
 inv=(stage/"invariance.status").read_text().strip()
