@@ -232,8 +232,7 @@ def cmd_cardsmith(a):
     p = subprocess.run(["sh", str(HERE/"cardsmith.sh"), *args], capture_output=True, text=True)
     try:
         r = json.loads(p.stdout)
-        out({"added": r["added"], "queue": r["queue"], "rejected_by_engine": r.get("rejected_by_engine", {}),
-             "already_in_engine": len(r["already_in_engine"]), "not_in_catalog": r["not_in_catalog"]})
+        out({k: r.get(k) for k in ("added_by_engine_parser", "added_by_identical_wording", "rejected_by_engine_checks", "queue")})
     except ValueError:
         out({"exit": p.returncode, "error": p.stderr[-800:]})
 

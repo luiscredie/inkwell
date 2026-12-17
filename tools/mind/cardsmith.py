@@ -14,6 +14,7 @@ Writes accepted cards to ~/.local/share/inkwell-ai-lab/engine-cards.json (an ove
 engine is staged; the installed engine is never edited) and prints a report.
 """
 import json
+import os
 from pathlib import Path
 import re
 import sys
@@ -103,6 +104,40 @@ def build(card, by_ability, by_action):
     return out, unresolved, source
 
 
+def to_lorcanajson(cards):
+    """Inkwell catalog entries in the shape the engine's parser reads (LorcanaJSON)."""
+    rows = []
+    for i, c in enumerate(cards, 900000):
+        n, t = c["name_en"], c.get("card_type") or ""
+        sub = [x.strip() for x in (c.get("classification") or "").split(",") if x.strip()]
+        if "Song" in t:
+            t, sub = "Action", sub + ["Song"]
+        name, _, ver = n.partition(" - ")
+        abil, effects = [], []
+        for a in c.get("abilities") or []:
+            ty = a.get("type") or ""
+            if t == "Action" and ty != "keyword":
+                effects.append(a.get("effect") or a.get("text")); continue
+            slot = {"type": ty, "fullText": a.get("text") or ""}
+            if a.get("name"): slot["name"] = a["name"]
+            eff = a.get("effect")
+            if eff: slot["effect"] = eff
+            if ty == "activated" and eff and " — " in (a.get("text") or ""):
+                head = a["text"].split(" — ", 1)[0]
+                slot["costsText"] = head[len(a.get("name") or ""):].strip() if a.get("name") and head.startswith(a["name"]) else head.strip()
+            if ty == "keyword": slot["keyword"] = a.get("name")
+            abil.append(slot)
+        row = {"id": i, "setCode": str(c.get("set_code", "")).replace("LOR", ""), "fullName": n, "fullText": c.get("ability_text") or "",
+               "name": name, "version": ver, "type": t, "color": "-".join(x.strip() for x in str(c.get("ink_color") or "").replace(",", "/").split("/") if x.strip()),
+               "cost": c.get("ink_cost") or 0, "inkwell": bool(c.get("inkable")), "subtypes": sub, "abilities": abil,
+               "names": [x.strip() for x in name.split("&")]}
+        for k in ("strength", "willpower", "lore"):
+            if c.get(k) is not None and t in ("Character", "Location"): row[k] = c[k]
+        if t == "Action": row["effects"] = effects
+        rows.append(row)
+    return {"cards": rows}
+
+
 def main(argv):
     engine = json.loads(Path(argv[0]).read_text(encoding="utf-8"))["cards"]
     overlay = json.loads(OVERLAY.read_text()) if OVERLAY.exists() else {"cards": []}
@@ -119,6 +154,12 @@ def main(argv):
         names = [re.sub(r"^\d+\s+", "", l.strip()) for l in Path(argv[2]).read_text().splitlines() if l.strip()]
     else:
         names = argv[1:]
+    if os.environ.get("CARDSMITH_EXPORT"):
+        # Step 1 of cardsmith.sh: the wanted names and an Inkwell export for the engine parser.
+        todo = [n for n in dict.fromkeys(names) if name_key(n) not in have]
+        Path(os.environ["CARDSMITH_EXPORT"]).write_text(json.dumps({"wanted": todo,
+            "inkwell": to_lorcanajson([catalog[n] for n in todo if n in catalog])}))
+        return
     by_ability, by_action = engine_index(engine)
     report = {"added": [], "already_in_engine": [], "not_in_catalog": [], "queue": {}}
     for n in dict.fromkeys(names):
