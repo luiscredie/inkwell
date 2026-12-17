@@ -181,7 +181,7 @@ report["sha256"]["continuation.json"]=hashlib.sha256((stage/"continuation.json")
 # Mulligan review of the same losses (Observer opening + native replay decklist), same bot strength.
 subprocess.run(["python3",str(scripts/"mulligan_input.py"),str(stage/"mulligan-input.json"),str(dest.parent/"duels/observer"),
     ",".join(losses) or "-",*replays],check=True)
-subprocess.run(["node",str(stage/"build/continuation.mjs"),"--mode","mulligan","--input",str(stage/"mulligan-input.json"),*common,
+subprocess.run(["node",str(stage/"build/continuation.mjs"),"--mode","mulligan","--plans",str(scripts/"mulligan_plans.json"),"--input",str(stage/"mulligan-input.json"),*common,
     "--search",me_n,"--opp-search",opp_n,"--worlds",os.environ.get("P0_MUL_WORLDS","8" if me_n==opp_n=="0" else "4"),
     "--output",str(stage/"mulligan.json")],check=True)
 report["mulligan_review"]=[{k:d.get(k) for k in ("game","matchup","status","reason","observed","observed_win_rate","replay_winner",

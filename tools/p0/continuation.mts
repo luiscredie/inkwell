@@ -20,6 +20,7 @@ const matchups: Record<string, string> = JSON.parse(readFileSync(resolve(arg('--
 const horizon = Number(arg('--turns', '0')), worlds = Number(arg('--worlds', '8'));
 let searchNodes = Number(arg('--search', '0')), oppNodes = Number(arg('--opp-search', arg('--search', '0')));
 const mode = arg('--mode', 'compare');
+const plansFile: any[] = arg('--plans', '') ? JSON.parse(readFileSync(resolve(arg('--plans', '')), 'utf8')).plans : [];
 const policies = ['baseline', 'tempo', 'control'] as const;
 const sha = (x: any) => createHash('sha256').update(JSON.stringify(x)).digest('hex');
 const FILLER = 'Mickey Mouse - True Friend';
@@ -153,7 +154,11 @@ if (mode === 'mulligan') {
       const r = rng(0x85ebca6b ^ (world * 2654435761));
       const {rest: pool} = minus(list, hand), deck0 = shuffle(pool, r), {rest: kept} = minus(hand, sent);
       const draws = deck0.slice(0, sent.length), deck = shuffle([...deck0.slice(sent.length), ...sent], r);
-      const opp = shuffle(oppList, r);
+      // Opponent mulligan (declared heuristic): put back every card costing 5 or more, draw as
+      // many from the top, then shuffle; one mulligan only, as in the rules.
+      const opp0 = shuffle(oppList, r), oppSent = opp0.slice(0, 7).filter(n => ((getCard(n) as any)?.cost ?? 0) >= 5);
+      const oppKept = minus(opp0.slice(0, 7), oppSent).rest, oppDraws = opp0.slice(7, 7 + oppSent.length);
+      const opp = [...oppKept, ...oppDraws, ...shuffle([...opp0.slice(7 + oppSent.length), ...oppSent], r)];
       let n = 0; const mk = (fullName: string) => ({fullName, i: ++n});
       const side = (h: string[], dk: string[]) => ({lore: 0, turnsTaken: 0, hand: h.map(mk), deck: dk.map(mk), play: [], discard: [], inkwell: []});
       const state: any = {turn: {number: 1, player: d.first}, players: {[d.seat]: side([...kept, ...draws], deck), [3 - d.seat]: side(opp.slice(0, 7), opp.slice(7))}};
@@ -175,21 +180,41 @@ if (mode === 'mulligan') {
     // Curve odds: chance of holding a card of cost <= t on turn t (t = 1..4), counting
     // the draws you get by then, from 4000 shuffles. Same shuffles for every option.
     const first = d.first === d.seat, cost = (n: string) => (getCard(n) as any)?.cost ?? 99;
+    const inkable = (n: string) => !!(getCard(n) as any)?.inkwell;
+    // Plans name real cards: an engine proxy also answers to the card it stands for.
+    const original = new Map<string, string>(); d.decklist.forEach((o: string) => { if (!original.has(p(o))) original.set(p(o), o); });
+    const matches = (n: string, token: string) => [n, original.get(n) ?? n].some(x => x === token || x.startsWith(token + ' '));
+    // Player-defined plans (mulligan_plans.json): by each step's turn, one card for every group
+    // of alternatives, distinct cards, plus at least `turn` other inkable cards seen for ink.
+    const plans = plansFile.filter((pl: any) => pl.on_the_play === undefined || pl.on_the_play === first);
+    const planHit = (pl: any, seenBy: (t: number) => string[]) => { const used = new Set<number>(); const steps: boolean[] = [];
+      for (const st of pl.steps) { const seen = seenBy(st.turn);
+        const ok = st.need.every((group: string[]) => { const i = seen.findIndex((n, j) => !used.has(j) && group.some(g => matches(n, g)));
+          if (i < 0) return false; used.add(i); return true; });
+        const ink = seen.filter((n, j) => !used.has(j) && inkable(n)).length >= st.turn;
+        steps.push(ok && ink && (steps.length ? steps[steps.length - 1] : true)); }
+      return steps; };
     const odds = (sent: string[]) => { const r = rng(0x27d4eb2f); const hits = [0, 0, 0, 0];
+      const planHits = plans.map((pl: any) => pl.steps.map(() => 0));
       const {rest: pool} = minus(list, hand), {rest: kept} = minus(hand, sent);
       for (let k = 0; k < 4000; k++) { const deck0 = shuffle(pool, r), draws = deck0.slice(0, sent.length);
         const deck = shuffle([...deck0.slice(sent.length), ...sent], r);
         for (let t = 1; t <= 4; t++) { const seen = [...kept, ...draws, ...deck.slice(0, first ? t - 1 : t)];
-          if (seen.some(n => cost(n) <= t)) hits[t - 1]++; } }
-      return hits.map(h => h / 4000); };
+          if (seen.some(n => cost(n) <= t)) hits[t - 1]++; }
+        const seenBy = (t: number) => [...kept, ...draws, ...deck.slice(0, first ? t - 1 : t)];
+        plans.forEach((pl: any, i: number) => planHit(pl, seenBy).forEach((h, j) => { if (h) planHits[i][j]++; })); }
+      return {curve: hits.map(h => h / 4000), plans: Object.fromEntries(plans.map((pl: any, i: number) =>
+        [pl.name, planHits[i].map((h: number) => h / 4000)]))}; };
     // Screening: every distinct option, full games with a fast baseline bot on a few worlds;
     // the best few, the observed choice and keep-all go to the full paired evaluation.
     const screenWorlds = Number(arg('--screen-worlds', '8')), finalists = Number(arg('--finalists', '6'));
     const saved = [searchNodes, oppNodes]; searchNodes = 0; oppNodes = 0;
     const screening = Object.entries(all).map(([k, sent]) => { let sum = 0, n = 0;
       for (let w = 1; w <= screenWorlds; w++) { try { sum += score(play(sent, 100 + w, 'baseline'), d.seat); n++; } catch { /* skipped */ } }
-      return {key: k, sent, screen_win_rate: n ? sum / n : null, games: n, curve_odds_t1_t4: odds(sent)}; })
+      return {key: k, sent, screen_win_rate: n ? sum / n : null, games: n, ...(() => { const o = odds(sent); return {curve_odds_t1_t4: o.curve, plan_odds_by_step: o.plans}; })()}; })
       .sort((a, b) => (b.screen_win_rate ?? -1) - (a.screen_win_rate ?? -1) ||
+        (Object.values(b.plan_odds_by_step).reduce((x: number, v: any) => x + v[v.length - 1], 0) -
+         Object.values(a.plan_odds_by_step).reduce((x: number, v: any) => x + v[v.length - 1], 0)) ||
         b.curve_odds_t1_t4.reduce((x, y) => x + y, 0) - a.curve_odds_t1_t4.reduce((x, y) => x + y, 0) || a.key.localeCompare(b.key));
     [searchNodes, oppNodes] = saved;
     const options: Record<string, string[]> = {[observedKey]: all[observedKey], [key([])]: []};

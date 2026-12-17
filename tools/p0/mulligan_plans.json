@@ -1,0 +1,8 @@
+{"how": "Each plan lists turns; 'need' is a list of groups, one card from each group must be in hand by that turn (names match exactly or by prefix, e.g. 'Tod' matches 'Tod - All Alone'). Ink is also checked: by turn T you need T other inkable cards. on_the_play: true/false limits the plan to OTP/OTD; omit for both. Edit freely.",
+ "plans": [
+  {"name": "Emerald/Steel curva ideal OTP", "on_the_play": true, "steps": [
+    {"turn": 1, "need": [["Tod"]]},
+    {"turn": 2, "need": [["Vixey"]]},
+    {"turn": 3, "need": [["Woolter & Jesse", "Mushu"], ["Strength of a Raging Fire"]]},
+    {"turn": 4, "need": [["Elinor"]]}]}
+ ]}
