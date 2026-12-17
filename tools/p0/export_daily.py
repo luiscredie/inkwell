@@ -120,6 +120,12 @@ def verify_archives(dest):
         raise ValueError("Incomplete archive coverage")
     return {"verified_archives": len(archives), "verified_pairs": len(found)}
 
+def install_helpers(dest):
+    # The daily replay fetch runs from the export directory, next to this script.
+    here = Path(__file__).resolve().parent
+    for name in ("daily_replays.py", "fetch_replays.py"):
+        if (here/name).is_file(): atomic(dest/name,(here/name).read_bytes())
+
 def install(entry, dest):
     # The existing scheduled entry names the daily archive. Never create a second task.
     entry = entry.resolve(strict=True)
@@ -144,6 +150,7 @@ def install(entry, dest):
     if marker in body:
         if block not in body: raise ValueError("Different existing export hook")
         atomic(script,Path(__file__).read_bytes())
+        install_helpers(dest)
         return
     if old in body:
         if old_block not in body: raise ValueError("Different existing export hook")
@@ -158,6 +165,7 @@ def install(entry, dest):
     if not backup.exists(): atomic(backup,data)
     if entry.read_bytes()!=data: raise ValueError("Entry changed")
     atomic(script,Path(__file__).read_bytes())
+    install_helpers(dest)
     atomic(entry,updated.encode(),entry.stat().st_mode & 0o777)
 
 if __name__=="__main__":
@@ -166,6 +174,13 @@ if __name__=="__main__":
     args=p.parse_args()
     base=Path.home()/".local/share/inkwell-ai-lab"
     dest=base/"p0-private-export"
+    # New native replays first (best effort, own time budget; status in replay-fetch-status.json).
+    fetcher = dest/"daily_replays.py"
+    if fetcher.is_file() and not args.connect_existing:
+        try:
+            subprocess.run([sys.executable, str(fetcher)], check=False, timeout=1800)
+        except (OSError, subprocess.TimeoutExpired):
+            print("[Inkwell P0 replays] FAILED", file=sys.stderr, flush=True)
     try:
         private_destination(dest)
         result = export(base/"duels",dest)

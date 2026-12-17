@@ -15,7 +15,8 @@ import urllib.error
 import urllib.request
 
 API = "https://duels.ink"
-TOKEN = os.environ["DUELS_TOKEN"]
+TOKEN = os.environ.get("DUELS_TOKEN", "")
+DEADLINE = None  # time.monotonic() limit set by the daily step; downloads stop there and resume next run
 
 
 def call(path, body=None):
@@ -83,6 +84,9 @@ def main(matchups, out, start="2025-01-01T00:00:00Z"):
     (out/"bulk-replays.json").write_text(json.dumps(manifest))
     got = 0
     for item in dicts(manifest):
+        if DEADLINE and time.monotonic() > DEADLINE:
+            print(f"time budget reached after {got} new files; next run resumes")
+            break
         url = next((v for v in item.values() if isinstance(v, str) and v.startswith("http")), None)
         rid = next((v for v in item.values() if isinstance(v, str) and v in replay_of), None)
         if not url or not rid:
@@ -110,4 +114,6 @@ def main(matchups, out, start="2025-01-01T00:00:00Z"):
 
 
 if __name__ == "__main__":
+    if not TOKEN:
+        raise SystemExit("DUELS_TOKEN is not set")
     main(*sys.argv[1:])
