@@ -17,7 +17,8 @@ function independent(ability) {
     if (ability.type === "Keyword")
         return ["Ward", "Resist", "Singer", "Challenger", "Bodyguard", "Evasive", "Rush", "Shift", "Support"].includes(ability.keyword.name);
     if (ability.type === "Triggered")
-        return ["Play", "Quest", "Turn End", "Turn Start", "Challenge"].includes(ability.trigger.event);
+        return (ability.trigger.anyOf ?? [ability.trigger]).every(t =>
+            ["Play", "Quest", "Turn End", "Turn Start", "Challenge"].includes(t.event));
     // Nobody can activate an ability while an already-paid effect resolves.
     if (ability.type === "Activated") return true;
     // Cost changes, conditional or not, cannot alter damage, banishment or lore here.
@@ -27,6 +28,14 @@ function independent(ability) {
         ability.rule.then?.type === "Modify Cards" && ability.rule.then.modifier?.stat === "Lore")
         return true; // Printed quest lore does not change the already-paid damage effect.
     if (ability.type === "Static" && ability.rule?.modifier?.loseAbility?.name === "STONE BY DAY") return true;
+    // Keyword grants whose condition reads only the projected play zone, turn owner or hand size;
+    // the engine computes them itself (hand is filled to its public count).
+    const grants = rule => rule?.type === "Modify Cards" &&
+        ["Support", "Alert", "Evasive", "Resist"].includes(rule.modifier?.gainKeyword);
+    const visible = cond => JSON.stringify(cond ?? {}).match(/"zone":"(\w+)"/g)?.every(z => /Play|Hand/.test(z)) ?? true;
+    if (ability.type === "Static" && ability.rule?.type === "Conditional" && visible(ability.rule.if) &&
+        (grants(ability.rule.then) || (ability.rule.then?.type === "Together" && ability.rule.then.rules.every(grants))))
+        return true;
     if (ability.type === "Static" && ability.rule?.type === "Together")
         return ability.rule.rules.every(rule => rule.type === "Modify Cards" &&
             ((rule.modifier.loseKeyword === "Rush") ||
@@ -34,6 +43,7 @@ function independent(ability) {
     return false;
 }
 
+let modified = [];
 const norm = name => String(name ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
 function model(row) {
     // Two exact Duels printings absent from this bundle. The projection is valid only
@@ -54,8 +64,11 @@ function model(row) {
     check(definition && definition.type === "Character" && row.type === "character",
         "unsupported board card: " + row.fullName);
     check(definition.willpower === row.willpower, `unsupported card state (willpower ${row.willpower} vs printed ${definition.willpower}): ` + row.fullName);
-    check(row.unmodified, "unsupported card state (modified: " +
-        JSON.stringify(Object.fromEntries(Object.entries(row).filter(([k]) => /modif|shift|stack|under|keyword|resist|bonus/i.test(k)))) + "): " + row.fullName);
+    // Shifted cards and board effects are admitted when public; their sources are modelled by
+    // the engine and the chosen branch is checked against the replay (replay_mismatch otherwise).
+    check(row.unmodified || (typeof row.applied === "string" && Number.isSafeInteger(row.underCount)),
+        "unsupported card state (modified, no public detail): " + row.fullName);
+    if (!row.unmodified) modified.push({card: row.fullName, applied: row.applied, under: row.underCount});
     check(Number.isSafeInteger(row.damage) && row.damage >= 0 && typeof row.exerted === "boolean" &&
         typeof row.justPlayed === "boolean", "unsupported card state (fields): " + row.fullName);
     const abilities = definition.abilities ?? [];
@@ -72,11 +85,17 @@ function model(row) {
 function simulate(input) {
     check(!input.other_pending && [1, 2].includes(input.seat), "overlapping prompt or challenge");
     const supported = new Map();
+    modified = [];
+    const filler = engine.getCard("Mickey Mouse - True Friend");
+    check(filler && !(filler.abilities ?? []).length, "missing vanilla hand filler");
     const ids = [], position = {turn: {number: input.turn, player: input.seat}, players: {}};
     for (const [side, seat] of [["myPlayer", input.seat], ["opponent", 3 - input.seat]]) {
         const actor = input.players[side];
         // Required schema fields are empty in this bounded projection. No turn is played or drawn.
-        position.players[seat] = {lore: actor.lore, turnsTaken: 0, deck: [], hand: [], discard: [], inkwell: [],
+        check(Number.isSafeInteger(actor.handCount) && actor.handCount >= 0, "missing public hand count");
+        // Hand identities stay hidden: only the public size, as vanilla placeholders.
+        const hand = Array.from({length: actor.handCount}, (_, k) => ({fullName: filler.fullName, i: 1000 * seat + k}));
+        position.players[seat] = {lore: actor.lore, turnsTaken: 0, deck: [], hand, discard: [], inkwell: [],
             play: actor.play.map(card => {
                 const scoped = model(card);
                 if (scoped) supported.set(card.fullName, scoped);
@@ -118,6 +137,6 @@ function simulate(input) {
 
 const cases = JSON.parse(readFileSync(0, "utf8"));
 console.log(JSON.stringify(cases.map(input => {
-    try { return {branches: simulate(input)}; }
+    try { const branches = simulate(input); return modified.length ? {branches, modified_cards: modified} : {branches}; }
     catch (error) { return {status: "inconclusive", reason: error.message}; }
 })));

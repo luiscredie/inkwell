@@ -45,12 +45,16 @@ def projection(state):
                 "abilities": ([[a.get("ability"), a.get("value")] for a in abilities]
                               if isinstance(abilities, list) else None),
                 "specialAbilities": ([a.get("name") for a in special] if isinstance(special, list) else None),
-                "unmodified": card.get("appliedEffects") == [] and card.get("cardsUnder") == []}
+                "unmodified": card.get("appliedEffects") == [] and card.get("cardsUnder") == [],
+                # Public: effects shown on the board card and the count (not identity) of shifted cards.
+                "applied": (json.dumps(card["appliedEffects"], sort_keys=True)[:400]
+                            if isinstance(card.get("appliedEffects"), list) else None),
+                "underCount": len(card["cardsUnder"]) if isinstance(card.get("cardsUnder"), list) else None}
 
     players = {}
     for side in ("myPlayer", "opponent"):
         player = state[side]
-        players[side] = {"lore": player["lore"], "play": [
+        players[side] = {"lore": player["lore"], "handCount": player.get("handCount"), "play": [
             public_card(card) for zone in ("field", "items") for card in player[zone]]}
     challenge = state.get("activeChallenge")
     animating = isinstance(challenge, dict) and challenge.get("phase") in {"flying-to-discard", "returning-exerted"}
