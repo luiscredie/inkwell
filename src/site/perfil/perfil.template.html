@@ -171,6 +171,10 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
     "Example · fictional profile": "Exemplo · perfil fictício", "This is a mockup to show what a profile looks like. It is not a real person.": "Isto é uma maquete para mostrar como fica um perfil. Não é uma pessoa real.",
     "Showcase": "Vitrine", "owns it": "tem", "favourite": "favorita", "Featured deck": "Deck em destaque", "Public deck": "Deck público", "{n} cards": "{n} cartas",
     "Record": "Retrospecto", "Record (games)": "Retrospecto (jogos)", "wins": "vitórias", "losses": "derrotas", "Looking for": "Procura", "Offering": "Oferece", "Nothing here yet.": "Nada aqui ainda.",
+    "Block": "Bloquear", "Tap again to block": "Toque de novo para bloquear", "Blocked.": "Bloqueado.", "Unblock": "Desbloquear", "Unblocked.": "Desbloqueado.",
+    "Blocked people": "Pessoas bloqueadas", "Nobody blocked.": "Ninguém bloqueado.",
+    "Who you block no longer sees your profile, can't send you recados or friend requests, and can't comment on what you post. You stop seeing what they post. They are not told.": "Quem você bloqueia deixa de ver seu perfil, não manda recado nem pedido de amizade e não comenta no que você publica. Você deixa de ver o que essa pessoa publica. Ela não é avisada.",
+    "You blocked {name}.": "Você bloqueou {name}.", "They don't see your profile and can't talk to you on Inkwell. You don't see what they post.": "Essa pessoa não vê seu perfil e não fala com você no Inkwell. Você não vê o que ela publica.",
     "Report profile": "Denunciar perfil", "Why are you reporting this profile?": "Por que você está denunciando este perfil?", "Send report": "Enviar denúncia", "Cancel": "Cancelar",
     "Report sent. Thank you.": "Denúncia enviada. Obrigado.", "Couldn't send. Try again.": "Não foi possível enviar. Tente de novo.", "Close": "Fechar",
     "Profile not found": "Perfil não encontrado", "It doesn't exist, or its owner keeps it private.": "Ele não existe ou o dono deixou privado.",
@@ -407,7 +411,7 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
         </div>
         <div class="mi-acts">${own ? `<button type="button" class="btn" id="toEdit"><i class="ic i-edit"></i>${Tx("Edit my profile")}</button>` : ""}${preview ? "" : relationBtn(p)}
           ${!preview && p.handle ? `<button type="button" class="btn" id="copyLink"><i class="ic i-send"></i>${Tx("Share")}</button>` : ""}
-          ${!preview && !own && me && !p.mock ? `<button type="button" class="btn ghost small" id="report" style="margin-left:auto"><i class="ic i-alert"></i>${Tx("Report profile")}</button>` : ""}</div>
+          ${!preview && !own && me && !p.mock ? `<button type="button" class="btn ghost small" id="report" style="margin-left:auto"><i class="ic i-alert"></i>${Tx("Report profile")}</button><button type="button" class="btn ghost small" id="blockBtn" data-testid="block"><i class="ic i-close"></i>${Tx("Block")}</button>` : ""}</div>
       </section>
       <div class="mi-cols">
         <div class="mi-col">
@@ -445,6 +449,14 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
       b.disabled = false;
     });
     $("report")?.addEventListener("click", () => openReport(p.handle));
+    // Bloquear (supabase/user_blocks.sql): two taps, like the other actions that can't be undone in one tap
+    $("blockBtn")?.addEventListener("click", async (ev) => {
+      const b = ev.currentTarget;
+      if (!b.dataset.armed) { b.dataset.armed = "1"; b.textContent = Tx("Tap again to block"); b.classList.add("danger"); return; }
+      b.disabled = true;
+      try { await rpc("block_user", { p_handle: p.handle }); toast(Tx("Blocked.")); showPublic(p.handle); }
+      catch { b.disabled = false; toast(Tx("Couldn't save. Try again."), true); }
+    });
     $("toEdit")?.addEventListener("click", () => { history.replaceState(null, "", "./"); editor(); });
     if (p.handle && !p.mock) fillAchievements(p.handle);
   }
@@ -643,6 +655,15 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
     $("title").textContent = Tx("My Inkwell");
     if (!p) { $("app").innerHTML = emptyBox("search", Tx("Profile not found"), Tx("It doesn't exist, or its owner keeps it private.")); return; }
     document.title = `${p.name} · Inkwell`;
+    if (p.blocked) {   // I blocked this person: who it is, and the way back
+      $("app").innerHTML = `<section class="card mi-blocked" data-testid="blocked-profile" style="max-width:560px;margin:var(--sp-6) auto;text-align:center">
+        <div class="mi-av" style="${artStyle(p.avatar)};margin:0 auto var(--sp-3)"></div><h2 style="margin:0">${esc(Tx("You blocked {name}.", { name: p.name || "@" + p.handle }))}</h2>
+        <p class="small muted">${Tx("They don't see your profile and can't talk to you on Inkwell. You don't see what they post.")}</p>
+        <button type="button" class="btn" id="unblockBtn" data-testid="unblock">${Tx("Unblock")}</button></section>`;
+      $("unblockBtn").onclick = async (ev) => { ev.currentTarget.disabled = true;
+        try { await rpc("unblock_user", { p_user: p.uid }); toast(Tx("Unblocked.")); showPublic(h); } catch { ev.currentTarget.disabled = false; toast(Tx("Couldn't save. Try again."), true); } };
+      return;
+    }
     try { p.communities = await anonRpc("profile_communities", { p_handle: h }); } catch { p.communities = null; }
     if (p.cover === undefined) { try { p.cover = await anonRpc("profile_cover", { p_handle: h }); } catch { p.cover = null; } }   // supabase/profile_cover.sql   // supabase/communities.sql
     const own = !!(mine && mine.handle && mine.handle === p.handle);
@@ -774,6 +795,8 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
       <section class="card" style="margin-top:var(--sp-6)" data-testid="my-data" id="seus-dados"><h3 style="margin-top:0">${Tx("Your data")}</h3>
         <p class="small muted">${Tx("Download everything linked to your account, or delete the account and all of it.")} <a href="../privacidade/">${Tx("Terms and privacy")}</a></p>
         <div class="row" style="gap:var(--sp-2);flex-wrap:wrap"><button type="button" class="btn" id="dataDl"><i class="ic i-import"></i>${Tx("Download my data")}</button><button type="button" class="btn danger" id="dataDel"><i class="ic i-trash"></i>${Tx("Delete my account")}</button></div></section>
+      <section class="card" style="margin-top:var(--sp-6)" data-testid="my-blocks" id="bloqueados"><h3 style="margin-top:0">${Tx("Blocked people")}</h3>
+        <p class="small muted" style="margin-top:0">${Tx("Who you block no longer sees your profile, can't send you recados or friend requests, and can't comment on what you post. You stop seeing what they post. They are not told.")}</p><div id="blkBox"><p class="small faint">${Tx("Loading…")}</p></div></section>
       <section class="card" style="margin-top:var(--sp-6)" data-testid="my-recados" id="recados"><h3 style="margin-top:0">${Tx("Recados")}</h3><div id="myRecs">${recadosBox()}</div></section>
       <div class="grid2" style="margin-top:var(--sp-6);gap:var(--sp-5)">
         <section class="card"><h3 style="margin-top:0">${Tx("Player card")}</h3><p class="small muted">${Tx("An image to send in your groups.")}</p><div id="pcBox"></div>
@@ -819,15 +842,23 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
     const pend = myRecs.filter((r) => r.status === "pending"), shown = myRecs.filter((r) => r.status === "shown"), hid = myRecs.filter((r) => r.status === "hidden");
     const row = (r, acts) => `<article class="mi-rec1" data-rec="${esc(r.id)}">${miniAv(r.author_avatar, r.author_name)}<div><div class="small"><b>${esc(r.author_name || "")}</b> <span class="faint">· ${esc(ago(r.created_at))}</span></div><p>${esc(r.body)}</p>
       <div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">${acts.map(([k, l, cls]) => `<button type="button" class="btn small ${cls || ""}" data-ra="${k}">${Tx(l)}</button>`).join("")}</div></div></article>`;
-    return `${pend.length ? `<div class="mi-label">${Tx("Recados waiting for you")}</div><p class="small faint" style="margin:4px 0 var(--sp-2)">${Tx("Only you see them until you approve.")}</p><div class="mi-reclist">${pend.map((r) => row(r, [["shown", "Approve", "primary"], ["hidden", "Hide"], ["del", "Delete", "ghost"]])).join("")}</div>` : ""}
+    return `${pend.length ? `<div class="mi-label">${Tx("Recados waiting for you")}</div><p class="small faint" style="margin:4px 0 var(--sp-2)">${Tx("Only you see them until you approve.")}</p><div class="mi-reclist">${pend.map((r) => row(r, [["shown", "Approve", "primary"], ["hidden", "Hide"], ["del", "Delete", "ghost"], ["block", "Block", "ghost"]])).join("")}</div>` : ""}
       ${shown.length ? `<div class="mi-label" style="margin-top:var(--sp-4)">${Tx("On your profile")}${mine?.handle && mine?.is_public ? ` · <a href="./?u=${encodeURIComponent(mine.handle)}#recados">${Tx("See on my profile")}</a>` : ""}</div><div class="mi-reclist" style="margin-top:var(--sp-2)">${shown.map((r) => row(r, [["hidden", "Hide"], ["del", "Delete", "ghost"]])).join("")}</div>` : ""}
-      ${hid.length ? `<div class="mi-label" style="margin-top:var(--sp-4)">${Tx("Hidden")}</div><div class="mi-reclist" style="margin-top:var(--sp-2)">${hid.map((r) => row(r, [["shown", "Show again"], ["del", "Delete", "ghost"]])).join("")}</div>` : ""}
+      ${hid.length ? `<div class="mi-label" style="margin-top:var(--sp-4)">${Tx("Hidden")}</div><div class="mi-reclist" style="margin-top:var(--sp-2)">${hid.map((r) => row(r, [["shown", "Show again"], ["del", "Delete", "ghost"], ["block", "Block", "ghost"]])).join("")}</div>` : ""}
       ${myRecs.length ? "" : `<p class="mi-empty">${Tx("No recados yet.")}</p>`}`;
   }
   function wireRecados() {
     if (!myRecs) rpc("my_recados").then((r) => { myRecs = r || []; const b = $("myRecs"); if (b) { b.innerHTML = recadosBox(); wireRecados(); } }).catch(() => { myRecs = []; const b = $("myRecs"); if (b) b.innerHTML = recadosBox(); });
     document.querySelectorAll("[data-ra]").forEach((b) => b.onclick = async () => {
-      const id = b.closest("[data-rec]").dataset.rec, a = b.dataset.ra; b.disabled = true;
+      const id = b.closest("[data-rec]").dataset.rec, a = b.dataset.ra;
+      if (a === "block") {   // blocks the author: all their recados leave the list
+        if (!b.dataset.armed) { b.dataset.armed = "1"; b.textContent = Tx("Tap again to block"); b.classList.add("danger"); return; }
+        const who = myRecs.find((r) => r.id === id)?.author; b.disabled = true;
+        try { await rpc("block_user", { p_user: who }); myRecs = myRecs.filter((r) => r.author !== who); $("myRecs").innerHTML = recadosBox(); wireRecados(); toast(Tx("Blocked.")); loadBlocks(); }
+        catch { b.disabled = false; toast(Tx("Couldn't save. Try again."), true); }
+        return;
+      }
+      b.disabled = true;
       try {
         if (a === "del") await CLOUD.api(`recados?id=eq.${id}`, { method: "DELETE", prefer: "return=minimal" });
         else await CLOUD.api(`recados?id=eq.${id}`, { method: "PATCH", prefer: "return=minimal", body: { status: a, decided_at: new Date().toISOString() } });
@@ -835,6 +866,15 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
         $("myRecs").innerHTML = recadosBox(); wireRecados(); toast(Tx("Saved"));
       } catch { b.disabled = false; toast(Tx("Couldn't save. Try again."), true); }
     });
+  }
+  async function loadBlocks() {
+    const box = $("blkBox"); if (!box) return;
+    let list; try { list = (await rpc("my_blocks")) || []; } catch { box.innerHTML = `<p class="small faint">${Tx("Couldn't load. Try again.")}</p>`; return; }
+    box.innerHTML = list.length ? `<div class="mi-reclist">${list.map((x) => `<article class="mi-rec1" data-blk="${esc(x.uid)}">${miniAv(x.avatar, x.name)}<div class="row" style="justify-content:space-between;gap:var(--sp-2);flex-wrap:wrap;width:100%">
+        <b class="small">${esc(x.name || (x.handle ? "@" + x.handle : "—"))}</b><button type="button" class="btn small" data-unblk>${Tx("Unblock")}</button></div></article>`).join("")}</div>`
+      : `<p class="mi-empty" data-testid="blocks-none">${Tx("Nobody blocked.")}</p>`;
+    box.querySelectorAll("[data-unblk]").forEach((b) => b.onclick = async () => { b.disabled = true;
+      try { await rpc("unblock_user", { p_user: b.closest("[data-blk]").dataset.blk }); toast(Tx("Unblocked.")); loadBlocks(); } catch { b.disabled = false; toast(Tx("Couldn't save. Try again."), true); } });
   }
   const inviteUrl = () => `${base()}?convite=${encodeURIComponent(mine.invite_code)}${mine.handle && mine.is_public ? `&u=${encodeURIComponent(mine.handle)}` : ""}`;
   function wire() {
@@ -861,6 +901,7 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
       b.removeAttribute("aria-busy"); b.disabled = false;
     };
     $("dataDel").onclick = openDelete;
+    loadBlocks();
     document.querySelectorAll("[data-ink]").forEach((b) => b.onclick = () => { if (!b.closest(".ed-inks")) return; const i = b.dataset.ink; set("inks", e.inks.includes(i) ? e.inks.filter((x) => x !== i) : [...e.inks, i].slice(-2)); });
     $("qAv").oninput = (ev) => { qAv = ev.target.value; drawEditor(); };
     document.querySelectorAll("#avRes [data-pick]").forEach((b) => b.onclick = () => { qAv = ""; set("avatar_card", b.dataset.pick); });

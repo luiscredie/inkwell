@@ -832,7 +832,7 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","sets":[{"code":"D100"
     "Amber": "Âmbar", "Amethyst": "Ametista", "Emerald": "Esmeralda", "Ruby": "Rubi", "Sapphire": "Safira", "Steel": "Aço",
     "No communities yet.": "Nenhuma comunidade ainda.", "Find a community": "Encontrar comunidade",
     "Share with your friends": "Compartilhe com seus amigos", "Write something, show a card or a deck": "Escreva algo, mostre uma carta ou um deck", "Card": "Carta", "Deck": "Deck", "Post": "Publicar",
-    "Friends only": "Só amigos", "All members": "Todos os membros", "Remove": "Remover", "Like": "Curtir", "Comment ": "Comentar", "Report": "Denunciar", "Delete": "Apagar",
+    "Friends only": "Só amigos", "All members": "Todos os membros", "Remove": "Remover", "Like": "Curtir", "Comment ": "Comentar", "Report": "Denunciar", "Delete": "Apagar", "Block": "Bloquear", "Tap again to block": "Toque de novo para bloquear", "Blocked.": "Bloqueado.",
     "See all {n} comments": "Ver os {n} comentários", "Write a comment ": "Escreva um comentário", "Report this post?": "Denunciar este post?", "Why?": "Por quê?", "Send report": "Enviar denúncia",
     "Report sent. Thank you.": "Denúncia enviada. Obrigado.", "Tap again to delete": "Toque de novo para apagar", "{n} cards · average cost {c}": "{n} cartas · custo médio {c}",
     "Your profile needs the 18+ confirmation to post.": "Para publicar, confirme que tem 18+ no Meu Inkwell.", "Couldn't post. Try again.": "Não foi possível publicar. Tente de novo.",
@@ -1121,7 +1121,7 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","sets":[{"code":"D100"
       ${deckHtml(p.deck)}
       <div class="acts"><button type="button" class="btn ghost small" data-like="${esc(p.id)}" aria-pressed="${!!p.liked}">◆ ${Tx("Like")}${p.likes ? ` · ${p.likes}` : ""}</button>
         <button type="button" class="btn ghost small" data-pcmt="${esc(p.id)}"><i class="ic i-comment"></i>${Tx("Comment ")}${p.comments_n ? ` · ${p.comments_n}` : ""}</button>
-        ${p.mine ? "" : `<button type="button" class="btn ghost small" data-prep="${esc(p.id)}">${Tx("Report")}</button>`}</div>
+        ${p.mine ? "" : `<button type="button" class="btn ghost small" data-prep="${esc(p.id)}">${Tx("Report")}</button><button type="button" class="btn ghost small" data-pblock="${esc(p.author)}" data-testid="post-block">${Tx("Block")}</button>`}</div>
       <div class="cmts">${(p.comments || []).map((c) => cmtHtml(c, p)).join("")}
         ${p.comments_n > (p.comments || []).length ? `<button type="button" class="linkbtn small" data-pall="${esc(p.id)}" style="justify-self:start">${esc(Tx("See all {n} comments", { n: p.comments_n }))}</button>` : ""}
         <div class="cmtform" data-pform="${esc(p.id)}" hidden><span class="replying small" hidden></span><input maxlength="500" placeholder="${Tx("Write a comment ")}" aria-label="${Tx("Write a comment ")}"><button type="button" class="btn" data-psend="${esc(p.id)}"><i class="ic i-send"></i>${Tx("Send")}</button></div></div>
@@ -1172,6 +1172,13 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","sets":[{"code":"D100"
           if (p.comments.some((x) => x.parent === id)) Object.assign(c, { deleted: true, body: "", likes: 0, liked: false, mine: false });
           else { p.comments = p.comments.filter((x) => x.id !== id); if (c.parent && !p.comments.some((x) => x.parent === c.parent)) p.comments = p.comments.filter((x) => !(x.id === c.parent && x.deleted)); } }
         renderFeed(); } catch { b.dataset.c = ""; }
+    });
+    // Bloquear o autor (supabase/user_blocks.sql): two taps; their posts leave the feed at once
+    el.querySelectorAll("[data-pblock]").forEach((b) => b.onclick = () => {
+      if (!b.dataset.armed) { b.dataset.armed = "1"; b.textContent = Tx("Tap again to block"); b.classList.add("danger"); return; }
+      const who = b.dataset.pblock; b.disabled = true;
+      rpcS("block_user", { p_user: who }).then(() => { sposts = sposts.filter((x) => x.author !== who); renderFeed(); })
+        .catch(() => { b.disabled = false; });
     });
     el.querySelectorAll("[data-prep]").forEach((b) => b.onclick = () => {
       const why = prompt(Tx("Report this post?") + " " + Tx("Why?")); if (!why || why.trim().length < 3) return;
