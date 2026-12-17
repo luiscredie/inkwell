@@ -51,10 +51,16 @@ def projection(state):
                             if isinstance(card.get("appliedEffects"), list) else None),
                 "underCount": len(card["cardsUnder"]) if isinstance(card.get("cardsUnder"), list) else None}
 
+    def hand_size(player):
+        # Size only (public in both seats): explicit count, else the length of the hand list.
+        if type(player.get("handCount")) is int:
+            return player["handCount"]
+        return len(player["hand"]) if isinstance(player.get("hand"), list) else None
+
     players = {}
     for side in ("myPlayer", "opponent"):
         player = state[side]
-        players[side] = {"lore": player["lore"], "handCount": player.get("handCount"), "play": [
+        players[side] = {"lore": player["lore"], "handCount": hand_size(player), "play": [
             public_card(card) for zone in ("field", "items") for card in player[zone]]}
     challenge = state.get("activeChallenge")
     animating = isinstance(challenge, dict) and challenge.get("phase") in {"flying-to-discard", "returning-exerted"}
