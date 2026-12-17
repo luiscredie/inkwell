@@ -11,6 +11,7 @@ from pathlib import Path
 import sys
 import time
 import urllib.parse
+import urllib.error
 import urllib.request
 
 API = "https://duels.ink"
@@ -90,8 +91,17 @@ def main(matchups, out, start="2025-01-01T00:00:00Z"):
         if urllib.parse.urlparse(url).hostname == "duels.ink":
             headers["Authorization"] = "Bearer " + TOKEN
         tmp = out/(rid + ".part")
-        with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=120) as r:
-            tmp.write_bytes(r.read())
+        for attempt in range(6):
+            try:
+                with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=120) as r:
+                    tmp.write_bytes(r.read())
+                break
+            except urllib.error.HTTPError as e:
+                if e.code != 429 or attempt == 5:
+                    # Expired links or other errors: what is on disk stays; rerun to resume.
+                    raise SystemExit(f"stopped at {got} new files: HTTP {e.code}; rerun to resume")
+                time.sleep(float(e.headers.get("Retry-After") or 30))
+        time.sleep(3.1)  # stay under 20 requests/minute
         final = out/(replay_of[rid] + "." + rid + kind(tmp))
         tmp.replace(final)
         got += 1
