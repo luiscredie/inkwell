@@ -10,7 +10,7 @@
 import {createHash} from 'node:crypto';
 import {readFileSync, writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
-import {parseDeckList, playGame, createBot, getCard, startEffect} from '../index.js';
+import {parseDeckList, playGame, createBot, getCard, startEffect, cards} from '../index.js';
 
 const args = process.argv.slice(2);
 const arg = (k: string, d: string) => { const i = args.indexOf(k); return i < 0 ? d : args[i + 1]; };
@@ -32,6 +32,25 @@ function minus(pool: string[], seen: string[]) { const a = pool.slice(); let mis
 const entries = (names: string[]) => Object.entries(names.reduce((m: any, n) => (m[n] = (m[n] ?? 0) + 1, m), {})).map(([fullName, count]) => ({fullName, count: count as number}));
 const owner = (t: number, first: number) => t % 2 === 1 ? first : 3 - first;
 const taken = (p: number, turn: number, first: number) => Array.from({length: turn - 1}, (_, k) => k + 1).filter(t => owner(t, first) === p).length;
+
+// Cards the engine lacks are replaced by a declared proxy with the same printed type, cost,
+// inkability and stats, preferring the fewest abilities. Every substitution is reported.
+const proxies = new Map<string, string>();
+function proxy(name: string, catalog: any): string {
+  if (getCard(name)) return name;
+  if (proxies.has(name)) return proxies.get(name)!;
+  const s = catalog?.[name]; if (!s) throw Error('card not in engine or catalog: ' + name);
+  const same = (c: any) => c.type === s.type && c.cost === s.cost && !!c.inkwell === s.inkable;
+  const stat = (c: any) => s.type !== 'Character' ? 0 : Math.abs((c.strength ?? 0) - (s.strength ?? 0)) + Math.abs((c.willpower ?? 0) - (s.willpower ?? 0)) + Math.abs((c.lore ?? 0) - (s.lore ?? 0));
+  const pick = (cards as any[]).filter(same).sort((a, b) => stat(a) - stat(b) || (a.abilities?.length ?? 0) - (b.abilities?.length ?? 0) || a.fullName.localeCompare(b.fullName))[0];
+  if (!pick) throw Error('no engine proxy for: ' + name);
+  proxies.set(name, pick.fullName); return pick.fullName;
+}
+function substitute(d: any) {
+  const p = (n: string) => proxy(n, d.catalog);
+  const side = (s: any, own: boolean) => ({...s, discard: s.discard.map(p), play: s.play.map((c: any) => ({...c, fullName: p(c.fullName)})), ...(own ? {hand: s.hand.map(p)} : {})});
+  return {...d, decklist: d.decklist.map(p), me: side(d.me, true), opponent: side(d.opponent, false)};
+}
 
 function position(d: any, oppList: string[], world: number) {
   const r = rng(0x9e3779b1 ^ (world * 2654435761));
@@ -107,7 +126,10 @@ for (const row of input) {
   if (!d || d.other_pending || !file) { out.push({...base, status: 'inconclusive', reason: !file ? 'no archetype list for matchup' : 'overlapping prompt'}); continue; }
   const parsed = parseDeckList(readFileSync(resolve(file), 'utf8')); if (parsed.problems.length) { out.push({...base, status: 'inconclusive', reason: parsed.problems.join('; ')}); continue; }
   const oppList = multiset(parsed.cards);
-  const arms = decide(d, oppList), again = decide(d, oppList);
+  let sd: any;
+  try { proxies.clear(); sd = substitute(d); } catch (e: any) { out.push({...base, status: 'inconclusive', reason: String(e.message)}); continue; }
+  const substitutions = Object.fromEntries(proxies);
+  const arms = decide(sd, oppList), again = decide(sd, oppList);
   const repeat = sha(arms) === sha(again);
   // Label is read only now, after every arm is played.
   const observed = row.label.selected;
@@ -124,7 +146,7 @@ for (const row of input) {
   });
   const complete = Object.values(arms).flat().filter((a: any) => a.status === 'complete').length;
   out.push({...base, status: 'evaluated', observed, alternatives: d.legal.filter((t: string) => t !== observed),
-    replay_winner: row.label.winner, repeat_identical: repeat, arms_sha256: sha(arms), arms_complete: complete,
+    replay_winner: row.label.winner, repeat_identical: repeat, substitutions, arms_sha256: sha(arms), arms_complete: complete,
     arms_total: Object.values(arms).flat().length, arms, comparisons});
 }
 writeFileSync(resolve(arg('--output', 'continuation.json')), JSON.stringify({schema: 1, method: 'paired-seed continuation from native decision positions', decisions: out}));

@@ -38,9 +38,21 @@ def side(p, own, song=None):
     return out
 
 
+CATALOG = json.loads((Path(__file__).resolve().parents[2]/"site/data/cards.json").read_text(encoding="utf-8"))["cards"]
+BY_ID = {f'{c["set_code"][3:]}-{c["card_number"]}': c["name_en"] for c in CATALOG if c["set_code"].startswith("LOR")}
+BY_NAME = {c["name_en"]: c for c in CATALOG}
+
+
+def stats(name):
+    """Printed facts used only to pick a declared engine proxy for cards the engine lacks."""
+    c = BY_NAME.get(name)
+    return c and {"type": "Action" if c["card_type"] == "Song" else c["card_type"].split(" ")[0], "cost": c.get("ink_cost"), "inkable": bool(c.get("inkable")),
+                  "strength": c.get("strength"), "willpower": c.get("willpower"), "lore": c.get("lore")}
+
+
 def names_by_id(game):
-    """Duels id -> fullName for decklists given as ids, from cards the perspective saw."""
-    seen = {}
+    """Duels id -> fullName for decklists given as ids: Inkwell catalog, then cards the perspective saw."""
+    seen = dict(BY_ID)
     for _, state, _ in replay_frames(game):
         for s in ("myPlayer", "opponent"):
             for z in ("hand", "field", "items", "discard"):
@@ -79,6 +91,9 @@ def decisions(game):
                     "me": side(state["myPlayer"], True, state["promptSourceCard"].get("instanceId")),
                     "opponent": side(state["opponent"], False),
                     "decklist": decklist}
+            names = set(full["decklist"]) | set(full["me"]["hand"]) | {x for s in ("me", "opponent")
+                     for x in full[s]["discard"] + [c["fullName"] for c in full[s]["play"]]}
+            full["catalog"] = {n: stats(n) for n in sorted(names) if stats(n)}
             full["state_sha256"] = fingerprint(full)
             full["menu_sha256"] = fingerprint(full["legal"])
 

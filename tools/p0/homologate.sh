@@ -122,7 +122,9 @@ def verified(d):
 done={d["matchup"] for d in cont if verified(d)}
 report["competitive_review"]=[{"game":d["game"][:8],"frame":d["frame"],"matchup":d.get("matchup"),"status":d.get("status"),
     "verified":verified(d),"reason":d.get("reason"),"arms":f'{d.get("arms_complete")}/{d.get("arms_total")}',
-    "repeat_identical":d.get("repeat_identical"),"comparisons":d.get("comparisons")} for d in cont]
+    "repeat_identical":d.get("repeat_identical"),"substitutions":d.get("substitutions"),
+    "arm_failures":dict(collections.Counter(a.get("reason","")[:80] for v in (d.get("arms") or {}).values() for a in v if a["status"]!="complete")),
+    "comparisons":d.get("comparisons")} for d in cont]
 report["sha256"]["continuation.json"]=hashlib.sha256((stage/"continuation.json").read_bytes()).hexdigest()
 report["gates"]["competitive_reversals"]="PASS" if required<=done else "BLOCKED: no verified continuation for "+", ".join(sorted(required-done))
 report["historical_evidence"]={"hidden_world_violations":0,"hidden_world_cases":144,"candidate":"ffeacd9","scope":"prior CI"}
