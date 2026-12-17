@@ -10,6 +10,10 @@ it: Claude Code today, an API app later. Private data stays on this machine:
   python3 mind.py games [--last N] [--result loss|win] [--opp TEXT]
   python3 mind.py game GAME_ID                        opening, mulligan, cards played turn by turn
   python3 mind.py card TEXT                           card text and stats
+  python3 mind.py cards [--text T] [--color C] [--type T] [--cost-max N] [--class T]   search by ability/traits
+  python3 mind.py cardstats [--days N]                 your cards: games played, win rate when played, first turn
+  python3 mind.py deckcheck FILE                       legality (60+, 4 copies, 2 inks) and curve
+  python3 mind.py testdeck FILE [FILE ...]             simulate whole decks against the meta vs your list (slow)
   python3 mind.py findings                            latest lab results (gates, mulligan, swaps)
   python3 mind.py swap "Out>In" ["Out>In" ...]        run the swap lab on chosen swaps (slow)
   python3 mind.py beliefs [--all]
@@ -138,6 +142,84 @@ def cmd_card(a):
     out(hits[:10])
 
 
+def catalog():
+    by = {}
+    for c in json.loads((REPO/"site/data/cards.json").read_bytes())["cards"]:
+        n = c.get("name_en") or ""
+        if n and "(" not in n and n not in by:
+            by[n] = c
+    return by
+
+
+def cmd_cards(a):
+    hits = []
+    for n, c in catalog().items():
+        if a.text and a.text.lower() not in (str(c.get("ability_text")) + " " + n).lower(): continue
+        if a.color and a.color.lower() not in str(c.get("ink_color")).lower(): continue
+        if a.type and a.type.lower() != str(c.get("card_type")).lower(): continue
+        if a.cost_max is not None and (c.get("ink_cost") or 99) > a.cost_max: continue
+        if a.cls and a.cls.lower() not in str(c.get("classification")).lower(): continue
+        hits.append({"name": n, "color": c.get("ink_color"), "cost": c.get("ink_cost"), "type": c.get("card_type"),
+                     "inkable": c.get("inkable"), "stats": [c.get("strength"), c.get("willpower"), c.get("lore")],
+                     "text": c.get("ability_text"), "set": c.get("set_code")})
+    out({"count": len(hits), "cards": hits[:a.limit]})
+
+
+def cmd_cardstats(a):
+    """Learned from your own games: how often each card gets played and how those games end."""
+    since = time.strftime("%Y-%m-%d", time.localtime(time.time() - 86400 * a.days)) if a.days else ""
+    rows = [r for r in reports() if r["_date"] >= since and r.get("your_player") in (1, 2, "1", "2")]
+    base = sum(r.get("result") == "win" for r in rows) / max(1, len(rows))
+    st = defaultdict(lambda: {"games": 0, "wins": 0, "first_turns": []})
+    for r in rows:
+        first = {}
+        for e in events(r["_id"]):
+            d = e.get("data") if isinstance(e.get("data"), dict) else {}
+            if e.get("type") == "CARD_PLAYED" and not e.get("undone") and str(e.get("player")) == str(r["your_player"]) and d.get("cardName"):
+                first.setdefault(d["cardName"], e.get("turnNumber"))
+        for n, t in first.items():
+            st[n]["games"] += 1; st[n]["wins"] += r.get("result") == "win"
+            if isinstance(t, int): st[n]["first_turns"].append(t)
+    table = sorted(({"card": n, "games_played": v["games"], "win_rate_when_played": round(v["wins"] / v["games"], 3),
+                     "vs_all_games": round(v["wins"] / v["games"] - base, 3),
+                     "avg_first_turn_number": round(sum(v["first_turns"]) / len(v["first_turns"]), 1) if v["first_turns"] else None}
+                    for n, v in st.items() if v["games"] >= a.min_games), key=lambda x: -x["games_played"])
+    out({"games": len(rows), "overall_win_rate": round(base, 3), "cards": table,
+         "caution": "played-in games are not random: a card played in winning games may just come with good draws. Read as hints.",
+         "turn_note": "turnNumber counts both players' turns as in the game log"})
+
+
+def read_deck(path):
+    lines = [l.strip() for l in Path(path).read_text().splitlines() if l.strip() and l.strip()[0].isdigit()]
+    return [(int(l.split(" ", 1)[0]), l.split(" ", 1)[1].strip()) for l in lines]
+
+
+def cmd_deckcheck(a):
+    deck, cat = read_deck(a.file), catalog()
+    problems, colors, curve, uninkable = [], set(), Counter(), 0
+    for n, name in deck:
+        c = cat.get(name)
+        if not c: problems.append("unknown card: " + name); continue
+        if n > 4: problems.append(f"more than 4 copies: {name}")
+        colors.update(x.strip() for x in str(c.get("ink_color")).replace(",", "/").split("/") if x.strip())
+        curve[min(c.get("ink_cost") or 0, 7)] += n
+        uninkable += 0 if c.get("inkable") else n
+    size = sum(n for n, _ in deck)
+    if size < 60: problems.append(f"only {size} cards")
+    if len(colors) > 2: problems.append("more than 2 ink colors: " + ", ".join(sorted(colors)))
+    out({"legal": not problems, "problems": problems, "cards": size, "colors": sorted(colors), "uninkable": uninkable,
+         "curve": {str(k): curve[k] for k in sorted(curve)}})
+
+
+def cmd_testdeck(a):
+    decks = {Path(f).stem: str(Path(f).resolve()) for f in a.files}
+    env = dict(os.environ, SWAP_DECKS=json.dumps(decks), SWAP_TAG="decks-" + time.strftime("%Y%m%d%H%M%S"))
+    p = subprocess.run(["sh", str(REPO/"tools/p0/swap_lab.sh")], env=env, capture_output=True, text=True)
+    res = latest(LAB/"swap-lab"/(env["SWAP_TAG"] + ".json"))
+    out({"exit": p.returncode, "log_tail": p.stderr[-800:] if p.returncode else "",
+         "result": res and {"your_list_win_rates": res["base_win_rates"], "decks": res["variants"]}})
+
+
 def latest(path):
     try:
         return json.loads(path.read_bytes())
@@ -236,6 +318,11 @@ def main():
     x = s.add_parser("game"); x.add_argument("id")
     x = s.add_parser("card"); x.add_argument("text")
     s.add_parser("findings")
+    x = s.add_parser("cards"); x.add_argument("--text"); x.add_argument("--color"); x.add_argument("--type")
+    x.add_argument("--cost-max", type=int); x.add_argument("--class", dest="cls"); x.add_argument("--limit", type=int, default=40)
+    x = s.add_parser("cardstats"); x.add_argument("--days", type=int, default=0); x.add_argument("--min-games", type=int, default=3)
+    x = s.add_parser("deckcheck"); x.add_argument("file")
+    x = s.add_parser("testdeck"); x.add_argument("files", nargs="+")
     x = s.add_parser("swap"); x.add_argument("swaps", nargs="+")
     x = s.add_parser("beliefs"); x.add_argument("--all", action="store_true")
     x = s.add_parser("believe"); x.add_argument("claim"); x.add_argument("--evidence", required=True)

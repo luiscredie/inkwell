@@ -63,9 +63,11 @@ function main() {
   const known = (n: string) => !!getCard(n);
   const skippedPool = pool.filter(n => !known(n));
   const explicit = arg('--swaps', '');
-  const pairs: [string, string][] = explicit ? explicit.split(';').filter(Boolean).map(s => s.split('>').map(x => x.trim()) as [string, string])
+  const pairs: [string, string][] = explicit || arg('--decks', '') ? (explicit || '').split(';').filter(Boolean).map(s => s.split('>').map(x => x.trim()) as [string, string])
     : base.flatMap(o => pool.filter(known).filter(i => i !== o.fullName).map(i => [o.fullName, i] as [string, string]));
   const variants: Record<string, Entry[]> = {base};
+  // Whole candidate decks (built by the mind or by hand) are compared with your list the same way.
+  for (const [name, file] of Object.entries(JSON.parse(arg('--decks', '{}')) as Record<string, string>)) variants['deck:' + name] = readList(file);
   const rejected: Record<string, string> = {};
   for (const [out, inn] of pairs) {
     const key = `-1 ${out} +1 ${inn}`;

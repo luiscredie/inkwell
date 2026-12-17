@@ -1,0 +1,46 @@
+#!/bin/sh
+# Constant reflection for the Inkkeeper: reflects whenever new games arrive.
+#   sh reflect.sh          one check: reflect now if there are new games since the last reflection
+#   sh reflect.sh --watch  keep checking (every REFLECT_EVERY_MIN, default 10); fetch replays hourly
+# Uses Claude Code headless today (claude -p); the prompt is REFLECT.md, so any runtime can replace it.
+set -eu
+umask 077
+here=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
+mind=${INKWELL_MIND:-$HOME/inkwell-mind}
+lab="$HOME/.local/share/inkwell-ai-lab"
+duels="$lab/duels"
+state="$mind/.last-reflection"
+log="$mind/reflections.log"
+[ -f "$mind/REFLECT.md" ] || sh "$here/setup.sh" >/dev/null
+
+fingerprint() { find "$duels/observer" "$duels/replays" -type f 2>/dev/null | sort | sha256sum | cut -c1-16; }
+
+once() {
+  now=$(fingerprint)
+  [ "$now" = "$(cat "$state" 2>/dev/null || true)" ] && return 0
+  # Cooldown: at most one reflection every REFLECT_COOLDOWN_MIN minutes (default 30).
+  if [ -f "$state" ] && [ -n "$(find "$state" -mmin -"${REFLECT_COOLDOWN_MIN:-30}" 2>/dev/null)" ]; then return 0; fi
+  command -v claude >/dev/null || { echo "$(date -Is) claude not found" >>"$log"; return 0; }
+  echo "$(date -Is) reflecting" >>"$log"
+  if (cd "$mind" && claude -p "$(cat REFLECT.md)" --allowedTools "Bash(python3 $here/mind.py:*)" Read </dev/null >>"$log" 2>&1); then
+    echo "$now" >"$state"
+  else
+    echo "$(date -Is) reflection failed" >>"$log"; touch "$state"
+  fi
+}
+
+if [ "${1:-}" = "--watch" ]; then
+  exec 9>"$mind/.reflect.lock"
+  flock -n 9 || { echo "already watching"; exit 0; }
+  n=0
+  while :; do
+    if [ $((n % 6)) -eq 0 ] && [ -f "$here/../p0/daily_replays.py" ]; then
+      INKWELL_REPLAY_MINUTES=5 python3 "$here/../p0/daily_replays.py" >/dev/null 2>&1 || true
+    fi
+    once || true
+    n=$((n + 1))
+    sleep $(( ${REFLECT_EVERY_MIN:-10} * 60 ))
+  done
+else
+  once
+fi

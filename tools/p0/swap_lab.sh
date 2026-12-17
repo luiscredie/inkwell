@@ -24,9 +24,10 @@ if [ -d "$duels/observer" ]; then
   weights=$(python3 -c 'import json,sys;print(json.dumps(json.load(open(sys.argv[1]))["games_by_archetype"]))' "$stage/arch/summary.json")
 fi
 workers=${SWAP_WORKERS:-$(python3 -c 'import os;print(max(1,(os.cpu_count() or 2)//2))')}
-if [ -n "${SWAP_SWAPS:-}" ]; then
+decks_json=${SWAP_DECKS:-}; [ -n "$decks_json" ] || decks_json="{}"
+if [ -n "${SWAP_SWAPS:-}" ] || [ "$decks_json" != "{}" ]; then
   tag=${SWAP_TAG:-asked}
-  node "$stage/swap_lab.mjs" --base "$base" --opponents "$opps" --weights "$weights" --nodes "${SWAP_NODES:-200}" --swaps "$SWAP_SWAPS" \
+  node "$stage/swap_lab.mjs" --base "$base" --opponents "$opps" --weights "$weights" --nodes "${SWAP_NODES:-200}" --swaps "${SWAP_SWAPS:-}" --decks "$decks_json" \
     --screen "${SWAP_SCREEN:-20}" --confirm "${SWAP_CONFIRM:-40}" --minutes "${SWAP_MINUTES:-30}" --workers "$workers" \
     --state "$out/$tag-state.json" --output "$out/$tag.json"
   exit 0
