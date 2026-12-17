@@ -23,12 +23,13 @@ const SAYS: Record<string, string> = {
   like: "curtiu seu post", comment: "comentou no seu post", reply: "respondeu seu comentário", rsvp: "vai na sua mesa", event: "marcou uma mesa",
   community_invite: "convidou você para uma comunidade", join_request: "pediu para entrar na comunidade", join_accepted: "aceitou seu pedido",
   share_accepted: "aceitou dividir a sua coleção", loan_request: "pediu cartas emprestadas", loan_offer: "quer emprestar cartas para você",
-  trade_proposal: "propôs uma troca",
+  trade_proposal: "propôs uma troca", game_note: "comentou sua partida",
 };
 function message(p: Json) {
   const ref = p.ref || {}, text = p.text ? String(p.text).slice(0, 120) : "";
   let url = SITE + "feed/";
   if (ref.post) url = `${SITE}feed/#post-${encodeURIComponent(ref.post)}`;
+  else if (p.kind === "game_note") url = `${SITE}coach/${ref.game ? `?game=${encodeURIComponent(ref.game)}` : ""}`;
   else if (ref.rph || /^event_near/.test(p.kind)) url = `${SITE}eventos/`;
   else if (/^loan_/.test(p.kind)) url = `${SITE}trades/`;
   else if (p.kind === "trade_proposal") url = `${SITE}trades/?tab=trades`;
