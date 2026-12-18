@@ -23,10 +23,10 @@ CONF = {
                 players=[("TZ", "Caique Barral", "Caique Barral"), ("TZ", "Vanessa Barral", "Vanessa Barral"),
                          ("RL", "Inglês", "[RL] Inglês"), ("RL", "Daniel Kabra da Peste", "[RL] Daniel Kabra da Peste"),
                          ("RL", "Ralph Abou Hala (Doutor)", "(RL)  doutor"), ("BR", "Rafael Yuiti", "rafaelyuiti"), ("RL", "Annibal", "Annibal"), ("BR", "Cassiano (Chuck)", "Chuck :)"),
-                         # indicados pela comunidade (Farol/Lorcaneiros, 18/12); sem confirmação nossa de nacionalidade
-                         ("BR", "FelipeSC95", "FelipeSC95", "comunidade"), ("BR", "OT Demarchi", "OT Demarchi", "comunidade"),
-                         ("BR", "DEMARCHI CI", "DEMARCHI CI", "comunidade"),
-                         ("BR", "Eduardo Battendieri", "Eduardo Battendieri", "comunidade"), ("BR", "Mavi", "Mavi", "comunidade")]),
+                         # indicados pela comunidade (Farol/Lorcaneiros, 18/12)
+                         ("BR", "FelipeSC95", "FelipeSC95"), ("BR", "OT Demarchi", "OT Demarchi"),
+                         ("BR", "DEMARCHI CI", "DEMARCHI CI"),
+                         ("BR", "Eduardo Battendieri", "Eduardo Battendieri"), ("BR", "Mavi", "Mavi")]),
     "me2": dict(event=1325863, label="Main Event 2", dir="dlc-tampa/me2", json="dlc-tampa-me2.json", d2=3,
                 sched="<b>sáb 19/12, 11h30</b> dia 1 · <b>dom 20/12, 11h30</b> dia 2",
                 players=[("RL", "jeh_teixeira", "[RL] jeh_teixeira 🇧🇷")]),
