@@ -58,21 +58,34 @@ def load(path):
     return since, d["notes"]
 
 
-def publish(since, notes):
+def sign_in():
     if not PASSWORD.exists():
         raise SystemExit("no password saved: run coach_publish.py --save-password")
     token = call("/auth/v1/token?grant_type=password", body={"email": EMAIL, "password": PASSWORD.read_text().rstrip("\r\n")})["access_token"]
     me = call("/auth/v1/user", token)["id"]
     owners = {r["owner_id"] for r in call("/rest/v1/coach_links?select=owner_id&coach_email=eq." + urllib.parse.quote(EMAIL), token)}
+    return token, me, owners
+
+
+def thread(game_ids):
+    """Every note on these games that the coach can read, oldest first: its own and the players' (the replies)."""
+    token, me, owners = sign_in()
+    ids = urllib.parse.quote("(" + ",".join(f'"{g}"' for g in sorted(game_ids)) + ")")
+    rows = call(f"/rest/v1/game_notes?select=id,owner_id,game_id,author,anchor,body,created_at&game_id=in.{ids}&order=created_at", token)
+    return [dict(r, by_coach=r["author"] == me) for r in rows if r["owner_id"] in owners and r["author"] in (me, r["owner_id"])]
+
+
+def publish(since, notes):
+    token, me, owners = sign_in()
     ids = urllib.parse.quote("(" + ",".join(f'"{g}"' for g in sorted({n["game_id"] for n in notes})) + ")")
     # the opponent may have the same game on the site: keep only players who added this coach
     games = {}
     for r in call(f"/rest/v1/game_logs?select=user_id,game_id,played_at,turns:log->turns&game_id=in.{ids}", token):
         if r["user_id"] in owners:
             games.setdefault(r["game_id"], []).append(r)
-    mine = f"/rest/v1/game_notes?select=owner_id,game_id,anchor&author=eq.{me}&game_id=in.{ids}"
-    key = lambda o, g, a: (o, g, a.get("kind"), a.get("turn"))
-    there = {key(r["owner_id"], r["game_id"], r["anchor"]) for r in call(mine, token)}
+    mine = f"/rest/v1/game_notes?select=owner_id,game_id,anchor,body&author=eq.{me}&game_id=in.{ids}"
+    key = lambda o, g, a, b: (o, g, a.get("kind"), a.get("turn"), b.strip())  # same text on the same turn = already there
+    there = {key(r["owner_id"], r["game_id"], r["anchor"], r["body"]) for r in call(mine, token)}
     todo, skipped = [], 0
     for n in notes:  # check everything before the first write
         found = games.get(n["game_id"], [])
@@ -83,14 +96,14 @@ def publish(since, notes):
             raise SystemExit(f"{n['game_id']}: played before {since}, nothing published")
         if not any(t.get("number") == n["anchor"]["turn"] and t.get("player") == "p1" for t in g["turns"] or []):
             raise SystemExit(f"{n['game_id']}: turn {n['anchor']['turn']} is not the player's on the site, nothing published")
-        if key(g["user_id"], n["game_id"], n["anchor"]) in there:
+        if key(g["user_id"], n["game_id"], n["anchor"], n["body"]) in there:
             skipped += 1
         else:
             todo.append(dict(n, owner_id=g["user_id"], author_name="Inkkeeper"))
     if todo:
         call("/rest/v1/game_notes", token, todo, "return=minimal")  # one request: all or none
-    there = {key(r["owner_id"], r["game_id"], r["anchor"]) for r in call(mine, token)}
-    missing = [n["game_id"] for n in todo if key(n["owner_id"], n["game_id"], n["anchor"]) not in there]
+    there = {key(r["owner_id"], r["game_id"], r["anchor"], r["body"]) for r in call(mine, token)}
+    missing = [n["game_id"] for n in todo if key(n["owner_id"], n["game_id"], n["anchor"], n["body"]) not in there]
     print(f"published {len(todo) - len(missing)}, already there {skipped}, missing {len(missing)}")
     return 1 if missing else 0
 
