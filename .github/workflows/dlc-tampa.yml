@@ -1,0 +1,54 @@
+name: DLC Tampa — dados ao vivo
+
+# A cada 5 minutos coleta no Play Hub os standings e as partidas dos brasileiros no DLC Tampa: Main Event 1
+# (evento 1323660) e grava dlc-tampa.json no branch dlc-tampa-data (um único commit, sobrescrito). As páginas
+# site/dlc-tampa/ leem esse arquivo pelo raw.githubusercontent.com. Branch próprio para não apagar o dlc-londres.json
+# do branch dlc-data. Não toca na main: sem PR, sem checks, sem deploy do site.
+# Para parar: desative este workflow em Actions. Ele não faz nada depois de 21/12/2026 (UTC).
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dlc-tampa
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Janela do evento
+        id: window
+        run: |
+          if [ "$(date -u +%Y%m%d)" -gt 20261221 ]; then echo "run=false" >> "$GITHUB_OUTPUT"; echo "Evento encerrado: nada a fazer."; else echo "run=true" >> "$GITHUB_OUTPUT"; fi
+
+      - uses: actions/checkout@v5
+        if: steps.window.outputs.run == 'true'
+        with:
+          sparse-checkout: tools/dlc-tampa
+
+      - uses: actions/setup-python@v7
+        if: steps.window.outputs.run == 'true'
+        with:
+          python-version: '3.12'
+
+      - name: Coletar no Play Hub
+        if: steps.window.outputs.run == 'true'
+        run: python tools/dlc-tampa/build.py --json "$RUNNER_TEMP/dlc-tampa.json"
+
+      - name: Publicar no branch dlc-tampa-data
+        if: steps.window.outputs.run == 'true'
+        run: |
+          mkdir "$RUNNER_TEMP/out" && cd "$RUNNER_TEMP/out"
+          cp "$RUNNER_TEMP/dlc-tampa.json" .
+          git init -q -b dlc-tampa-data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
+          git add dlc-tampa.json
+          git commit -q -m "DLC Tampa: dados de $(date -u +%H:%M) UTC"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" dlc-tampa-data
