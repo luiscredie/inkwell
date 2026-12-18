@@ -412,7 +412,12 @@ function render(){
   renderBrNum();
   const P=DATA.players, R=st.round;
   const byRank=[...P].sort((a,b)=>r(a).rank-r(b).rank);
-  const best=byRank[0], unb=P.filter(undefeated);
+  // Na última rodada concluída com rodada em andamento, melhor brasileiro e invictos levam em conta a parcial
+  // (pontos com o resultado já reportado; desempate pela posição oficial).
+  const usePv=R===LAST&&LIVE&&P.some(p=>prov(p));
+  const cur=p=>{const v=usePv&&prov(p);return v?{rec:v.rec,pts:v.pts,pv:true}:{rec:r(p).rec,pts:r(p).pts,pv:false}};
+  const best=usePv?[...P].sort((a,b)=>cur(b).pts-cur(a).pts||r(a).rank-r(b).rank)[0]:byRank[0];
+  const unb=usePv?P.filter(p=>cur(p).rec.split("-")[1]==="0"):P.filter(undefeated);
   const recs={};P.forEach(p=>{const k=r(p).rec;recs[k]=(recs[k]||0)+1});
   const recKeys=Object.keys(recs).sort((a,b)=>{const pa=a.split("-").map(Number),pb=b.split("-").map(Number);return (pb[0]*3+pb[2])-(pa[0]*3+pa[2])||pa[1]-pb[1]});
   const top512=P.filter(p=>r(p).rank<=512).length;
@@ -427,8 +432,8 @@ function render(){
   if(!LAST){$("kpis").innerHTML=`<div class="kpi gold"><div class="l">Brasileiros inscritos</div><div class="v">${P.length}</div><div class="s">${P.map(p=>p.name).join(", ")}</div></div>
    <div class="kpi"><div class="l">Status</div><div class="v">${LIVE?`R${LIVE}`:"—"}</div><div class="s">${LIVE?"em jogo; a posição oficial sai quando a rodada termina":"aguardando a rodada 1"}</div></div>`;}
   else $("kpis").innerHTML=`
-   <div class="kpi gold"><div class="l">Invictos</div><div class="v">${unb.length}</div><div class="s">${unb.map(p=>p.name).join(", ")||"nenhum"}</div></div>
-   <div class="kpi"><div class="l">Melhor brasileiro</div><div class="v">#${fmtN(r(best).rank)}</div><div class="s">${best.name} · ${r(best).rec}</div></div>
+   <div class="kpi gold"><div class="l">Invictos${usePv?` · parcial R${LIVE}`:""}</div><div class="v">${unb.length}</div><div class="s">${unb.map(p=>p.name).join(", ")||"nenhum"}</div></div>
+   <div class="kpi"><div class="l">Melhor brasileiro${usePv?` · parcial R${LIVE}`:""}</div><div class="v">${usePv?`${cur(best).pts} pts`:`#${fmtN(r(best).rank)}`}</div><div class="s">${best.name} · ${cur(best).rec}${usePv?` · era #${fmtN(r(best).rank)} na R${LAST}`:""}</div></div>
    <div class="kpi"><div class="l">No top 512</div><div class="v">${top512}</div><div class="s">de ${DATA.players.length} monitorados</div></div>
    <div class="kpi"><div class="l">Rodada exibida</div><div class="v">R${R}</div><div class="s">${R===LAST?"última concluída":"histórico"}${LIVE?` · R${LIVE} em jogo`:""}</div></div>`;
   const max=Math.max(...Object.values(recs));
