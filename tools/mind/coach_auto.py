@@ -7,8 +7,10 @@
   coach_auto.py --try ID --site   the same from the site log, as the other players' games are read
   coach_auto.py --cost       what the model calls cost so far (tokens, and US$ at API prices)
 
-Other players with the AI coach (public.ai_coach_access, set by an admin, and who added the Inkkeeper as their coach)
-have no replays here: their games come from the site log (site_games.py), from the day their access started.
+Other players with the AI coach (public.ai_coach_access, set by an admin, and who added the Inkkeeper as their coach):
+from the day their access started, their native replays come from the site (duels-sync copies them with their own
+duels.ink token into a private bucket only the Inkkeeper reads) into coach-replays/<player>/; a game without one yet is
+read from the site log (site_games.py).
 
 After the comments, the same pass answers the player's replies on the site: the latest note of the player on a
 turn the Inkkeeper commented, with no answer after it, gets one answer, checked and reviewed the same way.
@@ -27,6 +29,7 @@ import habits
 
 LAB = pathlib.Path.home() / ".local/share/inkwell-ai-lab"
 REPLAYS, DRAFTS, STATE = LAB / "duels/replays", LAB / "coach-drafts", LAB / "coach-auto.json"
+OTHERS = LAB / "coach-replays"  # other players' replays, copied from the site (coach_publish.fetch_replays)
 SINCE = datetime.datetime.fromisoformat("2026-12-16T00:00:00-03:00")  # the player asked for games from this day on
 MAX_GAMES, MAX_TRIES, GIVE_UP_HOURS, REPLY_DAYS = 8, 3, 48, 14
 FACTS = ["lore_me_end", "lore_opp_end", "ink_end", "inked", "hand_start_has", "hand_end_has", "played", "board_end_has"]
@@ -304,7 +307,7 @@ def game_text(g):
         text, facts, seen, inkable = site_games.digest(g["site"])
         return facts, f"{site_games.RULES}\n\nCARD TEXTS\n{card_texts(seen, inkable)}\n\nGAME DIGEST\n{text}"
     text, facts, seen, inkable = digest(g)
-    notes = habit_notes(g)
+    notes = "" if "_other" in g else habit_notes(g)
     return facts, f"{RULES}\n\nCARD TEXTS\n{card_texts(seen, inkable)}\n\nGAME DIGEST\n{text}" + (f"\n\nPLAYER HABITS\n{notes}" if notes else "")
 
 
@@ -446,12 +449,21 @@ def other_players(local_ids, games):
     for owner, since in owners.items():
         if owner in local:
             continue
+        folder = OTHERS / owner
+        try:
+            coach_publish.fetch_replays(owner, folder, token)
+        except (SystemExit, OSError, ValueError) as e:  # no replays yet: the site log still works
+            print(f"replays of {owner[:8]}: {str(e)[:120]}")
         for r in coach_publish.site_games(owner, since, token):
             gid = r["game_id"].removeprefix("duels-")
             if not uuid_re.fullmatch(gid):
                 continue  # only Duels games have turn numbers the site and the log agree on
-            SITE[gid] = {"site": r["log"], "gameId": gid}
-            games.setdefault(gid, {"status": "new", "tries": 0, "owner": owner, "source": "site"})
+            g = next((x for p in folder.glob(f"{gid}.*.replay.gz") for x in read_replays(p) if x.get("gameId") == gid), None)
+            if g is not None:
+                g["_other"] = owner  # the player's own replay (their hand and draws); the habits are this PC's player's
+            SITE[gid] = g if g is not None else {"site": r["log"], "gameId": gid}
+            x = games.setdefault(gid, {"status": "new", "tries": 0, "owner": owner})
+            x["source"] = "replay" if g is not None else "site"
             out.append(gid)
     return out
 

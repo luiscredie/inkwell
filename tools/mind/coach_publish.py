@@ -9,7 +9,7 @@ DRAFTS.json: {"since": ISO time, "notes": [{"game_id", "anchor": {"kind": "turn"
 Only these fields leave the PC. The site's own rules decide what the account may read and write; only players
 with the AI coach enabled (public.ai_coach_access, set by an admin) get notes, and the database enforces it too.
 """
-import argparse, datetime, getpass, json, os, pathlib, sys, urllib.error, urllib.parse, urllib.request
+import argparse, datetime, getpass, json, os, pathlib, re, sys, urllib.error, urllib.parse, urllib.request
 
 URL = "https://sorefaetiaebmjploanp.supabase.co"
 KEY = "sb_publishable_RkAWW-ENz70CXA6_QV7aHw_MpfD7Gn2"  # public key, the one the site itself serves
@@ -74,6 +74,34 @@ def site_games(owner, since, token=None):
     token = token or sign_in()[0]
     q = urllib.parse.quote(since.isoformat())
     return call(f"/rest/v1/game_logs?select=game_id,played_at,log&user_id=eq.{owner}&played_at=gte.{q}&order=played_at", token)
+
+
+def fetch_replays(owner, dest, token=None):
+    """Copy into `dest` the player's native replays the site keeps for the Inkkeeper (bucket coach-replays, filled by
+    duels-sync with the player's own duels.ink token). Files already here are skipped. Returns the new file names."""
+    token = token or sign_in()[0]
+    if not re.fullmatch(r"[0-9a-f-]{36}", owner):
+        raise ValueError("bad owner id")
+    rows = call("/storage/v1/object/list/coach-replays", token, {"prefix": owner + "/", "limit": 1000}) or []
+    dest.mkdir(mode=0o700, parents=True, exist_ok=True)
+    got = []
+    for r in rows:
+        name = str(r.get("name", ""))
+        if not re.fullmatch(r"[0-9a-f-]{36}\.[0-9a-f-]{36}\.replay\.gz", name) or (dest / name).exists():
+            continue
+        req = urllib.request.Request(f"{URL}/storage/v1/object/authenticated/coach-replays/{owner}/{name}",
+                                     headers={"apikey": KEY, "Authorization": f"Bearer {token}"})
+        try:
+            with urllib.request.urlopen(req, timeout=60) as f:
+                raw = f.read(2_000_000)
+        except urllib.error.HTTPError as e:
+            raise SystemExit(f"coach-replays: HTTP {e.code}")
+        tmp = dest / (name + ".part")
+        with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as f:
+            f.write(raw)
+        tmp.replace(dest / name)
+        got.append(name)
+    return got
 
 
 def thread(game_ids):
