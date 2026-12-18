@@ -120,7 +120,7 @@ h2{font:700 13px/1 var(--display);text-transform:uppercase;letter-spacing:.09em;
 </section>
 <section class="card notes">
   <h2>Como ler</h2>
-  <p>O Dia 2 tem 7 rodadas suíças (R9 a R15), somando os pontos do dia 1. Os 8 primeiros após a R15 vão ao top cut eliminatório, em melhor de 3: quartas (1º x 8º, 4º x 5º, 2º x 7º, 3º x 6º), semifinal e final.</p>
+  <p>O Dia 2 tem 7 rodadas suíças (R9 a R15), somando os pontos do dia 1. Os 8 primeiros após a R15 vão ao top cut eliminatório, (a Pastimes anuncia melhor de 5; o Play Hub está configurado em melhor de 3): quartas (1º x 8º, 4º x 5º, 2º x 7º, 3º x 6º), semifinal e final.</p>
   <p>Antes do fim do suíço, a chave é só uma projeção com a classificação do momento. A classificação só muda quando a rodada inteira termina; os resultados da rodada em jogo aparecem à direita assim que são reportados no Play Hub.</p>
   <p>Dados oficiais do Play Hub, atualizados a cada 5 minutos. <span id="upd"></span></p>
 </section>
@@ -152,7 +152,7 @@ function renderBracket(){
     $("bracket").innerHTML=colH(0,qf.map(m=>m.players.length?matchHTML(m):matchHTML(null)))+colH(1,[matchHTML(null),matchHTML(null)])+colH(2,[matchHTML(null)]);
     return;}
   $("bkTitle").textContent="Chave do top 8";
-  $("bkHint").textContent="Chave oficial do Play Hub. Número à esquerda = posição no suíço; placar em games (melhor de 3).";
+  $("bkHint").textContent="Chave oficial do Play Hub. Número à esquerda = posição no suíço; placar em games, como registrado no Play Hub.";
   const pos=m=>{const s=Math.min(...m.players.map(p=>p.seed||99));return SLOTS.findIndex(x=>x.includes(s))};
   const qf=[...B[0].matches].sort((a,b)=>pos(a)-pos(b));
   const fromQ=m=>Math.min(...m.players.map(p=>{const i=qf.findIndex(q=>q.players.some(x=>x.name===p.name));return i<0?9:i}));
