@@ -11,6 +11,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { Catalog, decklistOf, linkMatchFromRow, namesFromEvents, type Json } from "./convert.ts";
 import { sharedTokenCheck, syncUser } from "./sync.ts";
+import { copyCoachReplays, type CoachIO } from "./coach_replays.ts";
 
 const BASE = "https://duels.ink";
 // the site address; set the SITE_URL secret when the domain changes
@@ -51,6 +52,46 @@ async function duels(path: string, token: string, binary = false): Promise<any> 
     return JSON.parse(text);
   }
   throw new Error(`gave up on ${path}`);
+}
+
+// AI coach replays (coach_replays.ts): the player's own token, the private bucket coach-replays, service role.
+function coachIO(token: string): CoachIO {
+  const storage = (path: string, init: RequestInit = {}) => fetch(`${SB}/storage/v1/${path}`,
+    { ...init, headers: { apikey: SERVICE, Authorization: `Bearer ${SERVICE}`, ...(init.headers || {}) } });
+  return {
+    db, sleep,
+    bulk: async (ids) => {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const r = await fetch(`${BASE}/api/me/bulk-replays`, { method: "POST",
+          headers: { Authorization: `Bearer ${token}`, "User-Agent": UA, "Content-Type": "application/json" }, body: JSON.stringify({ ids }) });
+        if (r.status === 429) { await sleep((Number(r.headers.get("Retry-After")) || 30) * 1000 + 1000); continue; }
+        if (!r.ok) throw new Error(`duels.ink bulk-replays ${r.status}`);
+        return await r.json();
+      }
+      throw new Error("duels.ink bulk-replays: too many requests");
+    },
+    fetchFile: async (url) => {
+      const u = new URL(url);
+      if (u.protocol !== "https:") return null;
+      const headers: Record<string, string> = { "User-Agent": UA };
+      if (u.hostname === "duels.ink") headers.Authorization = `Bearer ${token}`;   // the token goes to duels.ink only
+      const r = await fetch(url, { headers });
+      if (!r.ok) return null;
+      const b = new Uint8Array(await r.arrayBuffer());
+      return b.length <= 1048576 ? b : null;
+    },
+    listed: async (userId) => {
+      const r = await storage("object/list/coach-replays", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prefix: `${userId}/`, limit: 1000, sortBy: { column: "name", order: "desc" } }) });
+      if (!r.ok) throw new Error(`storage list ${r.status}`);
+      return ((await r.json()) || []).map((o: Json) => String(o.name));
+    },
+    put: async (path, bytes) => {
+      const r = await storage(`object/coach-replays/${path}`, { method: "POST", headers: { "Content-Type": "application/gzip", "x-upsert": "true" }, body: bytes });
+      if (!r.ok) throw new Error(`storage upload ${r.status}`);
+    },
+    gzip: async (bytes) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer()),
+  };
 }
 
 // Rewrites my deck list in the duels.ink games already stored, from match history (fixes lists that lost cards
@@ -136,6 +177,12 @@ Deno.serve(async (req) => {
       result = { ok: true, ...(refresh
         ? await refreshDecks(u.user_id, token, cat)
         : await syncUser(u.user_id, cat, io, { state: u.state ?? null, ...(shared ? { shared: { ownerId: owner } } : {}) })) };
+      // AI-coach players only (an admin gave it, and they added the Inkkeeper): copy new native replays; a failure here
+      // is reported and never fails the sync
+      if (!refresh && !shared && u.user_id !== owner) {
+        try { const c = await copyCoachReplays(u.user_id, coachIO(token)); if (c) result.coach_replays = c; }
+        catch (e) { result.coach_replays = { error: String((e as Error).message || e).slice(0, 200) }; }
+      }
       if (!result.state && u.state) result.state = u.state;          // a deck refresh keeps the sync position
       // duels_sync_begin without the state column (supabase/duels_sync_state.sql not run yet): say so, plainly
       if (!("state" in u)) result.state_read = false;
