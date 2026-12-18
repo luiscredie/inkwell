@@ -1,0 +1,178 @@
+{
+ "source": "Set 14 printings absent from the local engine; text from site/data/cards.json, ability JSON copied from an engine card with the same wording (Beast - Hardheaded, BREAK). Priscilla: Enter Play exerted as Sleepy - Nodding Off; quest effect as How Far I'll Go, made optional.",
+ "cards": [
+  {
+   "fullName": "Kit Cloudkicker - Unpredictable Courier",
+   "fullText": "",
+   "names": [
+    "Kit Cloudkicker"
+   ],
+   "colors": [
+    "Steel"
+   ],
+   "cost": 1,
+   "inkwell": true,
+   "subtypes": [
+    "Dreamborn",
+    "Ally"
+   ],
+   "type": "Character",
+   "strength": 2,
+   "willpower": 2,
+   "lore": 1
+  },
+  {
+   "fullName": "Wildcat - Unconventional Mechanic",
+   "fullText": "WELL, THAT'S BROKEN When you play this character, you may banish chosen item.",
+   "names": [
+    "Wildcat"
+   ],
+   "colors": [
+    "Steel"
+   ],
+   "cost": 3,
+   "inkwell": true,
+   "subtypes": [
+    "Storyborn",
+    "Ally"
+   ],
+   "type": "Character",
+   "strength": 4,
+   "willpower": 3,
+   "lore": 1,
+   "abilities": [
+    {
+     "type": "Triggered",
+     "trigger": {
+      "event": "Play",
+      "card": "Self"
+     },
+     "effect": {
+      "type": "Optional",
+      "effect": {
+       "type": "Choose Cards",
+       "from": {
+        "zone": "Play",
+        "cardType": "Item"
+       },
+       "count": 1,
+       "effect": {
+        "type": "Banish",
+        "cards": "Selected Cards"
+       }
+      }
+     },
+     "name": "WELL, THAT'S BROKEN"
+    }
+   ]
+  },
+  {
+   "fullName": "Don Karnage - Khan's Courier",
+   "fullText": "",
+   "names": [
+    "Don Karnage"
+   ],
+   "colors": [
+    "Emerald"
+   ],
+   "cost": 1,
+   "inkwell": true,
+   "subtypes": [
+    "Storyborn",
+    "Villain",
+    "Prince",
+    "Pirate"
+   ],
+   "type": "Character",
+   "strength": 2,
+   "willpower": 2,
+   "lore": 1
+  },
+  {
+   "fullName": "Priscilla - Efficient Clerk",
+   "fullText": "NOT-SO-SECRET CRUSH This character enters play exerted.\nFILING SYSTEM Whenever this character quests, you may look at the top 2 cards of your deck. Put one into your hand and the other into your inkwell facedown and exerted.",
+   "names": [
+    "Priscilla"
+   ],
+   "colors": [
+    "Sapphire"
+   ],
+   "cost": 3,
+   "inkwell": true,
+   "subtypes": [
+    "Storyborn",
+    "Ally"
+   ],
+   "type": "Character",
+   "strength": 0,
+   "willpower": 4,
+   "lore": 2,
+   "abilities": [
+    {
+     "type": "Static",
+     "rule": {
+      "type": "Enter Play",
+      "cards": "Self",
+      "exerted": true
+     },
+     "name": "NOT-SO-SECRET CRUSH"
+    },
+    {
+     "type": "Triggered",
+     "trigger": {
+      "event": "Quest",
+      "card": "Self"
+     },
+     "effect": {
+      "type": "Optional",
+      "effect": {
+       "type": "Sequence",
+       "effects": [
+        {
+         "type": "Look",
+         "cards": {
+          "zone": "Deck",
+          "player": "You",
+          "position": "Top",
+          "take": 2
+         }
+        },
+        {
+         "type": "Choose Cards",
+         "from": {
+          "result": "Looked At Cards"
+         },
+         "count": 1,
+         "effect": {
+          "type": "Sequence",
+          "effects": [
+           {
+            "type": "Move Card",
+            "cards": "Selected Cards",
+            "to": "Hand"
+           },
+           {
+            "type": "Move Card",
+            "cards": {
+             "difference": [
+              {
+               "result": "Looked At Cards"
+              },
+              "Selected Cards"
+             ]
+            },
+            "to": "Inkwell",
+            "exerted": true
+           }
+          ]
+         }
+        }
+       ]
+      }
+     },
+     "name": "FILING SYSTEM"
+    }
+   ]
+  }
+ ]
+}

@@ -50,3 +50,19 @@ Exemplo sintético de `contexto.json`. Use `null` quando a evidência não estiv
 - O relatório mantém a chance de comprar a carta e o intervalo condicionado à jogabilidade e ao dano letal da resposta no estado fixo. Mudanças de estado após compras, descontos fora da rota base, outras respostas e probabilidade de vitória ficam fora deste cálculo.
 
 A integração com o módulo instalado e com os arquivos originais do Observer requer uma amostra no WSL.
+
+## Revisão de perdas e alvos de Strength (P0)
+
+A execução offline aceita o bundle de regras já compilado e os replays fornecidos pelo jogador.
+
+```bash
+python src/strategic_v4_field_audit.py --strength-engine "$INKWELL_SPAR_ENGINE" partida.replay.gz serie.match-replay.zip
+python tools/audit_strength_replays.py partida.replay.gz serie.match-replay.zip
+python tools/strategic_v4_sparring_loss_batch.py perdas/ memoria/ revisoes.json
+```
+
+O primeiro comando projeta a mesa pública no prompt de Strength já pago. A seleção observada e a mesa posterior ficam fora do processo que simula todos os alvos. O simulador verifica o conjunto de alvos com o menu Duels, resolve cada ramo a partir da mesma posição e encerra a comparação no fim do efeito. O relatório confere lore, instâncias, dano e exertion dos personagens que permaneceram em jogo. Um catálogo divergente, uma pilha, uma modificação ou um efeito fora da cobertura produz abstenção. A saída mantém o ranking estratégico inconclusivo. Respostas seguintes, intenção do jogador e impacto na vitória exigem evidência adicional.
+
+O segundo comando procura escolhas efetivamente registradas antes e depois de um undo, com equivalência exata dos snapshots serializados. Os dois resultados descrevem a resolução imediata. Só o ramo mantido tem continuação observada.
+
+O terceiro comando requer `INKWELL_SPAR_ENGINE` e checkpoints sintéticos do Sparring. Por execução, cada campo `evidencia` é relativo a `perdas/`. Uma comparação executada exige reprodução exata e ao menos um ramo alternativo. Uma tentativa sem alternativa, um orçamento esgotado e um resultado recuperado do cache têm registros distintos. A memória reutiliza apenas respostas positivas com ramo e versões compatíveis. Reexecutar um lote inconclusivo preserva o histórico das tentativas anteriores.

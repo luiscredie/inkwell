@@ -112,6 +112,25 @@ class StrengthIntegrationTests(unittest.TestCase):
         self.assertFalse(result["resources"]["can_pay"])
         self.assertTrue(result["resources"]["can_sing"])
 
+    def test_own_character_is_targetable_when_protection_only_applies_to_opponents(self):
+        target = self.snapshot["myPlayer"]["field"][0]
+        target.update(damage=1, abilities=[{"ability": "Ward"}])
+        self.context["target_instance_id"] = target["instanceId"]
+        own = strength_response(self.snapshot, self.context, self.estimate)
+        self.assertEqual(own["target_side"], "myPlayer")
+        self.assertEqual(own["status_if_drawn_at_frame"], "confirmed_at_frame")
+        # The reviewer supplies effective legality, including Ward for the opposing target.
+        self.snapshot["opponent"]["field"][0]["abilities"] = [{"ability": "Ward"}]
+        self.context.update(target_instance_id="target", target_legal=False)
+        opponent = strength_response(self.snapshot, self.context, self.estimate)
+        self.assertEqual(opponent["target_side"], "opponent")
+        self.assertEqual(opponent["status_if_drawn_at_frame"], "blocked")
+
+    def test_conflicting_instance_across_fields_is_rejected(self):
+        self.snapshot["myPlayer"]["field"][0]["instanceId"] = "target"
+        with self.assertRaisesRegex(ValueError, "unique visible target"):
+            strength_response(self.snapshot, self.context, self.estimate)
+
     def test_drying_or_exerted_character_cannot_be_listed_as_eligible(self):
         for candidate in ("new", "exerted"):
             self.context["eligible_singer_ids"] = [candidate]

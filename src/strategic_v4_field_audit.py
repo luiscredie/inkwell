@@ -100,14 +100,20 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("replays", type=Path, nargs="*")
     parser.add_argument("--observer", type=Path)
+    parser.add_argument("--strength-engine", type=Path, help="run isolated target comparisons with this Sparring bundle")
     parser.add_argument("--anchor")
     args = parser.parse_args()
     games = {}
     for path in args.replays:
         for replay in read_replays(path):
-            if replay["gameId"] not in games:
-                games[replay["gameId"]] = review_replay(replay)
+            identity = replay["gameId"], replay["perspective"]
+            if identity not in games:
+                games[identity] = {"game_id": identity[0], "seat": identity[1], **review_replay(replay)}
     report = {"observed_replays": list(games.values())}
+    if args.strength_engine:
+        from strategic_v4_strength_trials import compare
+        runner = Path(__file__).resolve().parents[1] / "tools" / "strategic_v4_strength_effect.mjs"
+        report["strength_trials"] = compare(args.replays, args.strength_engine, runner)
     if args.observer:
         report["observer"] = sample_observer(args.observer, args.anchor)
     print(json.dumps(report, ensure_ascii=False))

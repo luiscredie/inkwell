@@ -1,0 +1,18 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(sh tools/mind/cardsmith.sh:*)",
+      "Bash(python3 tools/mind/cardsmith_audit.py:*)",
+      "Bash(python3 tools/mind/mind.py:*)",
+      "Bash(sh tools/p0/homologate.sh:*)",
+      "Bash(sh tools/p0/swap_lab.sh:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git show:*)"
+    ],
+    "deny": [
+      "Read(~/.config/inkwell-ai-lab/**)"
+    ]
+  }
+}
