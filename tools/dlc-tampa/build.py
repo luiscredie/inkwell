@@ -11,15 +11,25 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 API = "https://api.cloudflare.ravensburgerplay.com/hydraproxy/api/v2"
-EVENT = 1323660
 HERE = Path(__file__).resolve().parent
-OUT = HERE.parents[1] / "site" / "dlc-tampa" / "brasileiros" / "index.html"
+SITE = HERE.parents[1] / "site"
+BASE_URL = "https://raw.githubusercontent.com/luiscredie/inkwell/dlc-tampa-data/"
 
-# (equipe, nome exibido, username no Play Hub)
-PLAYERS = [
-    ("TZ", "Caique Barral", "Caique Barral"), ("TZ", "Vanessa Barral", "Vanessa Barral"),
-    ("RL", "Inglês", "[RL] Inglês"), ("RL", "Daniel Kabra da Peste", "[RL] Daniel Kabra da Peste"),
-]
+# (equipe, nome exibido, username no Play Hub). Brasileiros confirmados pelo user.id do Play Hub
+# (mesmas contas da lista do DLC Londres) ou pela bandeira 🇧🇷 no próprio nome do Play Hub.
+CONF = {
+    "me1": dict(event=1323660, label="Main Event 1", dir="dlc-tampa", json="dlc-tampa.json", d2=7,
+                sched="<b>sex 18/12, 12h</b> dia 1 · <b>sáb 19/12, 11h</b> dia 2 · <b>dom 20/12, 11h</b> top 8",
+                players=[("TZ", "Caique Barral", "Caique Barral"), ("TZ", "Vanessa Barral", "Vanessa Barral"),
+                         ("RL", "Inglês", "[RL] Inglês"), ("RL", "Daniel Kabra da Peste", "[RL] Daniel Kabra da Peste")]),
+    "me2": dict(event=1325863, label="Main Event 2", dir="dlc-tampa/me2", json="dlc-tampa-me2.json", d2=3,
+                sched="<b>sáb 19/12, 11h30</b> dia 1 · <b>dom 20/12, 11h30</b> dia 2",
+                players=[("RL", "jeh_teixeira", "[RL] jeh_teixeira 🇧🇷")]),
+}
+KEY = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--event=")), "me1")
+C = CONF[KEY]
+EVENT, PLAYERS, D2 = C["event"], C["players"], C["d2"]
+OUT = SITE / C["dir"] / "brasileiros" / "index.html"
 
 
 def get(path, tries=4):
@@ -311,6 +321,16 @@ def collect():
         top = sorted(standings[last].values(), key=lambda x: x["rank"])
         if len(top) >= 9:
             cut8 = dict(pts8=top[7]["match_points"], pts9=top[8]["match_points"], n=len(top))
+    ink_best = {}
+    for x in standings[last].values():
+        k = deck_of.get(x["player"]["id"])
+        if not k or k == "none" or len(set(k.split("+"))) != 2:
+            continue  # monocolor e sem deck registrado não concorrem
+        b = ink_best.get(k)
+        if b is None or x["rank"] < b["rank"]:
+            u = x["user_event_status"]["best_identifier"]
+            ink_best[k] = dict(deck=k, name=u, rank=x["rank"], rec=x["match_record"], pts=x["match_points"],
+                               dropped=x["user_event_status"].get("registration_status") == "DROPPED", br=u in names)
     race, bracket = None, None
     if last > SWISS:
         race, bracket = top_cut(ev, last, standings, live_r, matches, deck_of, names, mu)
@@ -336,8 +356,8 @@ def collect():
     return dict(fetched_at=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), last_round=last,
                 live_round=live_r["round_number"] if live_r else None, event_status=ev.get("display_status"),
                 total=ev.get("starting_player_count") or len(standings[last]), players=players,
-                decks=decks, mu=mu, day2_started=bool(later), swiss1=SWISS, swiss_total=SWISS + 7, cut8=cut8,
-                race=race, bracket=bracket,
+                decks=decks, mu=mu, day2_started=bool(later), swiss1=SWISS, swiss_total=SWISS + D2, cut8=cut8,
+                race=race, bracket=bracket, ink_best=sorted(ink_best.values(), key=lambda b: b["rank"]),
                 pts_hist=dict(Counter(x["match_points"] for x in standings[last1].values()
                                       if x["user_event_status"].get("registration_status") != "DROPPED")))
 
@@ -378,32 +398,52 @@ def pre_event(ev, live_r, names):
     return dict(fetched_at=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), last_round=0,
                 live_round=live_r["round_number"] if live_r else None, event_status=ev.get("display_status"),
                 total=ev.get("starting_player_count") or ev.get("registered_user_count") or len(regs), players=players,
-                decks={}, mu={}, day2_started=False, swiss1=SWISS, swiss_total=SWISS + 7, cut8=None,
-                race=None, bracket=None, pts_hist={})
+                decks={}, mu={}, day2_started=False, swiss1=SWISS, swiss_total=SWISS + D2, cut8=None,
+                race=None, bracket=None, ink_best=[], pts_hist={})
+
+def page(name):
+    """Lê um modelo e adapta ao evento escolhido (URL dos dados, nome do evento, rodadas do dia 2, programação)."""
+    h = (HERE / name).read_text(encoding="utf-8")
+    other = ('<a class="pill" href="../me2/brasileiros/" style="text-decoration:none;color:var(--fg);font-weight:600">Main Event 2 →</a>'
+             if KEY == "me1" else
+             '<a class="pill" href="../../brasileiros/" style="text-decoration:none;color:var(--fg);font-weight:600">← Main Event 1</a>')
+    top8 = (" Os 8 primeiros após a R15 vão ao top cut eliminatório (a Pastimes anuncia melhor de 5; o Play Hub está configurado"
+            " em melhor de 3): quartas (1º x 8º, 4º x 5º, 2º x 7º, 3º x 6º), semifinal e final." if KEY == "me1" else
+            f" O Play Hub não tem fase eliminatória neste evento: vale a classificação após a R{SWISS + D2}.")
+    if KEY != "me1":
+        n = SWISS + D2
+        h = (h.replace("Main Event 1", C["label"]).replace("events/1323660", f"events/{EVENT}")
+              .replace("O Dia 2 tem 7 rodadas suíças (R9 a R15)", f"O Dia 2 tem {D2} rodadas suíças (R9 a R{n})")
+              .replace("após a R15", f"após a R{n}").replace("/dlc-tampa/og.png", "/dlc-tampa/og.png"))
+    h = (h.replace(BASE_URL + "dlc-tampa.json", BASE_URL + C["json"]).replace("__SCHED__", C["sched"])
+          .replace("__OTHER__", other).replace("__TOP8TXT__", top8))
+    return h
+
 
 def main():
     data = collect()
-    if len(sys.argv) > 2 and sys.argv[1] == "--json":
-        Path(sys.argv[2]).write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-        print(f"R{data['last_round']} concluída · {'R' + str(data['live_round']) + ' em andamento' if data['live_round'] else 'nenhuma rodada em andamento'} · {sys.argv[2]}")
+    if "--json" in sys.argv:
+        dst = sys.argv[sys.argv.index("--json") + 1]
+        Path(dst).write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        print(f"{KEY}: R{data['last_round']} concluída · {'R' + str(data['live_round']) + ' em andamento' if data['live_round'] else 'nenhuma rodada em andamento'} · {dst}")
         return
-    html = (HERE / "template.html").read_text(encoding="utf-8").replace("__DATA__", json.dumps(data, ensure_ascii=False))
+    html = page("template.html").replace("__DATA__", json.dumps(data, ensure_ascii=False))
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(html, encoding="utf-8")
     page2 = OUT.parent.parent / "confrontos" / "index.html"
     page2.parent.mkdir(parents=True, exist_ok=True)
-    page2.write_text((HERE / "confrontos.html").read_text(encoding="utf-8").replace("__DATA__", json.dumps(data, ensure_ascii=False)), encoding="utf-8")
+    page2.write_text(page("confrontos.html").replace("__DATA__", json.dumps(data, ensure_ascii=False)), encoding="utf-8")
     home = OUT.parent.parent / "index.html"
     home.write_text('<!doctype html><meta charset="utf-8"><title>DLC Tampa · Inkwell</title><meta http-equiv="refresh" content="0;url=brasileiros/"><link rel="canonical" href="brasileiros/"><a href="brasileiros/">Brasileiros no DLC Tampa</a>', encoding="utf-8")
     page5 = OUT.parent.parent / "top8" / "index.html"
     page5.parent.mkdir(parents=True, exist_ok=True)
-    page5.write_text((HERE / "top8.html").read_text(encoding="utf-8").replace("__DATA__", json.dumps(data, ensure_ascii=False)), encoding="utf-8")
+    page5.write_text(page("top8.html").replace("__DATA__", json.dumps(data, ensure_ascii=False)), encoding="utf-8")
     page4 = OUT.parent.parent / "analise" / "index.html"
     page4.parent.mkdir(parents=True, exist_ok=True)
-    page4.write_text((HERE / "analise.html").read_text(encoding="utf-8").replace("__DATA__", json.dumps(data, ensure_ascii=False)), encoding="utf-8")
+    page4.write_text(page("analise.html").replace("__DATA__", json.dumps(data, ensure_ascii=False)), encoding="utf-8")
     page3 = OUT.parent.parent / "decks" / "index.html"
     page3.parent.mkdir(parents=True, exist_ok=True)
-    page3.write_text((HERE / "decks.html").read_text(encoding="utf-8").replace("__DATA__", json.dumps(data, ensure_ascii=False)), encoding="utf-8")
+    page3.write_text(page("decks.html").replace("__DATA__", json.dumps(data, ensure_ascii=False)), encoding="utf-8")
     print(f"R{data['last_round']} concluída, {'R' + str(data['live_round']) + ' em andamento' if data['live_round'] else 'nenhuma rodada em andamento'} · {len(data['players'])} jogadores · {OUT}")
 
 

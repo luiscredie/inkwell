@@ -80,7 +80,7 @@ h2{font:700 13px/1 var(--display);text-transform:uppercase;letter-spacing:.09em;
 .team{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;font-size:14px}
 .tag{display:inline-block;font:700 11px/1 var(--display);letter-spacing:.04em;padding:4px 7px;border-radius:5px;color:#fff;min-width:54px;text-align:center}
 .team .meta{color:var(--muted);text-align:right}
-.controls{background:var(--bg);padding-block:10px;display:grid;gap:8px;border-bottom:1px solid var(--line)}
+.controls{background:var(--bg);padding-block:10px;display:grid;grid-template-columns:minmax(0,1fr);gap:8px;border-bottom:1px solid var(--line)}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 input[type=search],select{font:inherit;font-size:16px;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
 input[type=search]{flex:1 1 200px;min-width:0}
@@ -90,6 +90,8 @@ input[type=search]{flex:1 1 200px;min-width:0}
 .seg button{font:600 13px var(--body);background:var(--panel);color:var(--fg);border:0;padding:8px 12px;cursor:pointer}
 .seg button+button{border-left:1px solid var(--line)}
 .seg button[aria-pressed="true"]{background:var(--fg);color:var(--bg)}
+#rounds{max-width:100%;min-width:0;overflow-x:auto;-webkit-overflow-scrolling:touch}
+#rounds button{flex:none}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .count{font-size:13px;color:var(--muted)}
 @media (min-width:641px){.controls{position:sticky;top:env(safe-area-inset-top,0px);z-index:5}}
@@ -174,7 +176,7 @@ code{font-family:var(--mono);font-size:12.5px}
   <div class="inks" aria-hidden="true"><i style="background:#f2b01e"></i><i style="background:#8a3f9e"></i><i style="background:#2a8a3e"></i><i style="background:#d33a2c"></i><i style="background:#1f6fb5"></i><i style="background:#9aa3ad"></i></div>
   <h1>Brasileiros no DLC Tampa</h1>
   <p>DLC Tampa · Main Event 1 · Pastimes · <span id="tot"></span> jogadores · Core Constructed · 8 rodadas suíças</p>
-  <p style="font-size:13px;color:var(--muted);margin:6px 0 0">Horário de Brasília (programação da Pastimes): <b>sex 18/12, 12h</b> dia 1 · <b>sáb 19/12, 11h</b> dia 2 · <b>dom 20/12, 11h</b> top 8. Corte do dia 2: 18 pontos. <a href="https://www.twitch.tv/disneylorcana" target="_blank" rel="noopener" style="color:inherit">Transmissão oficial na Twitch ↗</a></p>
+  <p style="font-size:13px;color:var(--muted);margin:6px 0 0">Horário de Brasília (programação da Pastimes): __SCHED__. Corte do dia 2: 18 pontos. <a href="https://www.twitch.tv/disneylorcana" target="_blank" rel="noopener" style="color:inherit">Transmissão oficial na Twitch ↗</a></p>
   <div class="status">
     <span class="pill"><span class="dot"></span>Resultados confirmados até a <b id="lastR"></b></span>
     <span class="pill" id="liveP"><span class="dot live"></span><span id="liveR"></span></span>
@@ -182,6 +184,7 @@ code{font-family:var(--mono);font-size:12.5px}
     <a class="pill" href="../confrontos/" style="text-decoration:none;color:var(--fg);font-weight:600">Confrontos por deck →</a>
     <a class="pill" href="../decks/" style="text-decoration:none;color:var(--fg);font-weight:600">Batalha de decks →</a>
     <a class="pill" href="../top8/" style="text-decoration:none;color:var(--fg);font-weight:600">Top 8 e chave →</a>
+    __OTHER__
     <a class="pill" href="../analise/" style="text-decoration:none;color:var(--fg);font-weight:600">Análise dos jogadores →</a>
   </div>
 </header>

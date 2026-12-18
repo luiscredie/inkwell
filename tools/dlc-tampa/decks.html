@@ -91,6 +91,12 @@ td span{color:var(--muted);font-size:11px}
 <section class="kpis" id="kpis"></section>
 
 <section class="card">
+  <h2>Melhor de cada dupla</h2>
+  <p class="hint" id="ibHint"></p>
+  <div class="rows" id="ib"></div>
+</section>
+
+<section class="card">
   <h2>Ranking das duplas</h2>
   <p class="hint" id="rankHint"></p>
   <div class="seg" role="group" aria-label="Ordenar por" id="sortSeg">
@@ -159,10 +165,21 @@ function render(){
   $("d2txt").textContent=d2?"jogadores que aparecem nas partidas da fase 2.":"ainda não começou; quando começar, esta coluna passa a contar quem chegou ao Dia 2.";
   const f=new Date(DATA.fetched_at).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});$("upd").textContent=`Dados de ${f}.`;
 }
+function renderIB(){
+  const B=DATA.ink_best||[], K=Object.keys(INKS), all=[];
+  for(let i=0;i<K.length;i++)for(let j=i+1;j<K.length;j++)all.push(K[i]+"+"+K[j]);
+  const by=Object.fromEntries(B.map(b=>[b.deck,b]));
+  $("ibHint").textContent=DATA.last_round?`Em Tampa, o jogador mais bem colocado de cada uma das 15 duplas de tintas, em cada Main Event, ganha a promo Mickey Mouse – Brave Little Prince (Ink Pair). Monocolor não concorre. Posição no suíço após a R${DATA.last_round}; o prêmio sai da classificação final, e o top 8 pode mudar a ordem.`:"Aparece quando a rodada 1 terminar. Em Tampa, o mais bem colocado de cada uma das 15 duplas, em cada Main Event, ganha a promo Mickey Mouse – Brave Little Prince (Ink Pair).";
+  if(!DATA.last_round){$("ib").innerHTML="";return}
+  const L=[...B.map(b=>b.deck),...all.filter(k=>!by[k])];
+  $("ib").innerHTML=L.map(k=>{const b=by[k];
+    return `<div class="dr"><div class="pos">${b?"#"+fmt(b.rank):""}</div><div><div class="nm">${deckHTML(k)}</div>
+      <div class="sub">${b?`${b.br?"🇧🇷 ":""}<b>${esc(b.name)}</b> · ${esc(b.rec)} · ${b.pts} pts${b.dropped?" · drop":""}`:"ninguém jogou esta dupla"}</div></div><div class="wr"></div></div>`}).join("");
+}
 $("sortSeg").onclick=e=>{const b=e.target.closest("button");if(!b)return;sortBy=b.dataset.s;document.querySelectorAll("#sortSeg button").forEach(x=>x.setAttribute("aria-pressed",x===b));render()};
 async function refresh(){try{const r=await fetch(DATA_URL+"?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const d=await r.json();
-  if(d&&d.decks&&Date.parse(d.fetched_at)>Date.parse(DATA.fetched_at)){DATA=d;render()}}catch(e){}}
-render();refresh();setInterval(()=>{if(!document.hidden)refresh()},60000);
+  if(d&&d.decks&&Date.parse(d.fetched_at)>Date.parse(DATA.fetched_at)){DATA=d;render();renderIB()}}catch(e){}}
+render();renderIB();refresh();setInterval(()=>{if(!document.hidden)refresh()},60000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh()});
 </script>
 </body>
