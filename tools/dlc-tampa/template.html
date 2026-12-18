@@ -190,6 +190,7 @@ code{font-family:var(--mono);font-size:12.5px}
 </header>
 
 <section class="kpis" id="kpis"></section>
+<section class="card" id="brNum"></section>
 <section class="card" id="liveCard" hidden><h2 id="liveTitle"></h2><div class="liveBox" id="liveBox"></div></section>
 
 <section class="card" id="d2Card"><h2 id="d2Title">Corrida pro Dia 2</h2><div class="d2" id="d2"></div></section>
@@ -227,6 +228,7 @@ code{font-family:var(--mono);font-size:12.5px}
   <p><b>Campanha</b> no formato do Play Hub: <code>vitórias-derrotas-empates</code>. Ex.: <code>1-1-1</code> = 1 vitória, 1 derrota, 1 empate (4 pontos). Vitória vale 3, empate 1.</p>
   <p><b>Posição geral</b> é o <code>rank</code> oficial dos standings da rodada selecionada, entre todos os inscritos. A seta compara com a rodada anterior. A rodada em andamento não entra até ser concluída.</p>
   <p><b>Deck (cores):</b> tintas registradas no Play Hub para cada partida (<code>deck_descriptor_label</code>). Conferido em todas as rodadas jogadas: cada jogador usou o mesmo deck em todas elas.</p>
+  <p><b>Quem está na lista:</b> brasileiros confirmados pelo Inkwell (conta do Play Hub conferida) e, com o selo <b>comunidade</b>, jogadores indicados pela comunidade brasileira cuja nacionalidade o Inkwell ainda não confirmou.</p>
   <p>Fonte: standings oficiais de cada rodada concluída (API pública do Play Hub, endpoint <code>tournament-rounds/{id}/standings</code>), conferidos jogador a jogador pelo username. <a href="https://tcg.ravensburgerplay.com/events/1323660" target="_blank" rel="noopener">Abrir evento no Play Hub</a>.</p>
   <p>Os dados são coletados do Play Hub a cada 5 minutos (o agendador do GitHub às vezes atrasa alguns minutos) e esta página procura a versão mais nova a cada minuto, sem precisar recarregar. Toque num jogador para ver todas as rodadas dele. O horário acima mostra a coleta. Resultados da rodada em andamento aparecem jogador a jogador assim que são reportados no Play Hub; posição e campanha oficiais só mudam quando a rodada termina.</p>
 </section>
@@ -391,9 +393,23 @@ function renderStatic(){
   $("sort").onchange=e=>{st.sort=e.target.value;try{localStorage.setItem("dlc-br",JSON.stringify({sort:st.sort}))}catch(_){};renderList()};
 }
 
+// Brasil em números: todas as partidas encerradas dos brasileiros, incluindo os resultados já reportados da rodada em andamento.
+function renderBrNum(){let W=0,L=0,D=0,w20=0,gw=0,gl=0,n=0;
+  DATA.players.forEach(p=>Object.values(p.history||{}).forEach(h=>{if(!h||!h.result||!h.opp)return;n++;
+    if(h.result==="W")W++;else if(h.result==="L")L++;else D++;
+    if(h.score){const [a,b]=h.score.split("-").map(Number);if(h.result==="W"){gw+=a;gl+=b;if(b===0)w20++}else if(h.result==="L"){gw+=b;gl+=a}}}));
+  if(!n){$("brNum").hidden=true;return}$("brNum").hidden=false;
+  const pc=x=>(x*100).toFixed(1).replace(".",",")+"%";
+  $("brNum").innerHTML=`<h2>Brasil em números</h2><div class="row" style="gap:18px;margin-top:6px">
+    <div><b style="font-size:22px">${pc((W+D/2)/n)}</b><div class="rank">aproveitamento</div></div>
+    <div><b style="font-size:22px">${W}-${L}-${D}</b><div class="rank">V-D-E</div></div>
+    <div><b style="font-size:22px">${w20}</b><div class="rank">vitórias por 2-0</div></div>
+    <div><b style="font-size:22px">${gw} × ${gl}</b><div class="rank">games ganhos × perdidos</div></div></div>
+    <p class="rank" style="margin-top:8px">${n} partidas com resultado (byes fora da conta)${LIVE?`, incluindo o que já foi reportado da R${LIVE}`:""}. Em jogo entre brasileiros, cada um conta a sua partida.</p>`}
 function render(){
   document.querySelectorAll("#rounds button").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.r===st.round));
   document.querySelectorAll("#teamChips .chip").forEach(b=>b.setAttribute("aria-pressed",b.dataset.t===st.team));
+  renderBrNum();
   const P=DATA.players, R=st.round;
   const byRank=[...P].sort((a,b)=>r(a).rank-r(b).rank);
   const best=byRank[0], unb=P.filter(undefeated);
@@ -438,7 +454,7 @@ function renderList(){
     const isOpen=open.has(p.username);
     return `<article class="p${u?" unb":""}" style="--tc:var(${TEAMS[p.team].c})" data-u="${esc(p.username)}" tabindex="0" role="button" aria-expanded="${isOpen}">
       <div class="br" title="Posição entre os brasileiros">${brPos.get(p.username)}</div>
-      <div class="who"><div class="nm">${tagHTML(p.team)} ${p.name}${u?' <span class="badge g">Invicto</span>':""}${p.status==="DROPPED"?' <span class="badge x">Drop</span>':""}</div>
+      <div class="who"><div class="nm">${tagHTML(p.team)} ${p.name}${u?' <span class="badge g">Invicto</span>':""}${p.status==="DROPPED"?' <span class="badge x">Drop</span>':""}${p.src==="comunidade"?' <span class="badge" title="Indicado pela comunidade; nacionalidade não confirmada pelo Inkwell">comunidade</span>':""}</div>
         <div class="sub">${p.username}</div><div style="margin-top:3px">${inkHTML(p)}</div>${pathHTML(p)}${liveHTML(p)}</div>
       <div class="res"><div class="rec3" aria-label="Campanha ${pv?pv.rec+" parcial":cur.rec}">${recHTML(pv?pv.rec:cur.rec)}</div>
         <div class="rank">#<b>${fmtN(cur.rank)}</b> / ${fmtN(TOTAL)} ${tr}</div><div class="rank">${pv?`${pv.pts} pts · <span style="color:var(--gold)">parcial R${LIVE}</span>`:`${cur.pts} pts`}</div><div class="chev">${isOpen?"▲ fechar":"▼ rodadas"}</div></div>
