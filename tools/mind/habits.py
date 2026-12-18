@@ -34,6 +34,10 @@ HABITS = {"missed_ink": "seus 4 primeiros turnos sem colocar tinta (com 2+ carta
 NO_QUEST = re.compile(r"can'?t quest|cannot quest|can'?t ready", re.I)
 EARLY = {"missed_ink": 4}  # later, stopping at 4-5 ink can be a plan
 MIN_COMPARE = 30
+FOR_MODEL = {"missed_ink": "one of the player's first 4 turns ended WITHOUT adding a card to the inkwell, with 2+ cards in hand and one inkable",
+             "idle_ink": "2+ ink left unspent while a card in hand cost no more than that",
+             "idle_safe": "a character that could quest stayed ready while the opponent had no character at all",
+             "lethal_missed": "the turn ended with enough questing lore on the board to win"}
 SESSION_GAP = datetime.timedelta(minutes=40)
 
 

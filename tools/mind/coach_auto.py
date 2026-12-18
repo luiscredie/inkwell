@@ -207,6 +207,10 @@ def card_texts(seen, inkable):
     return "\n".join(out)
 
 
+class Unavailable(RuntimeError):
+    """Claude could not answer (usage limit, network, login): the game is not at fault, try it on a later pass."""
+
+
 def ask(system, text, schema):
     """One model call without tools, settings, servers or saved session."""
     with tempfile.TemporaryDirectory() as cwd:
@@ -214,7 +218,7 @@ def ask(system, text, schema):
                             "--output-format", "json", "--json-schema", json.dumps(schema), "--system-prompt", system],
                            input=text, capture_output=True, text=True, cwd=cwd, timeout=900)
     if r.returncode:
-        raise RuntimeError(f"claude exit {r.returncode}")
+        raise Unavailable(f"claude exit {r.returncode}")
     d = json.loads(r.stdout)
     if d.get("is_error") or not isinstance(d.get("structured_output"), dict):
         raise RuntimeError("claude returned no structured answer")
@@ -259,7 +263,7 @@ def habit_notes(g):
     for h, x in _habits["habits"].items():
         turns = [t["site"] for t in here if t[h] and t["k"] <= habits.EARLY.get(h, 99)]
         if x["games_with"] >= 10 or turns:
-            lines.append(f"- {x['what']}: recurring in {x['games_with']} of the last {_habits['recent_games']} games; "
+            lines.append(f"- {habits.FOR_MODEL[h]}: recurring in {x['games_with']} of the last {_habits['recent_games']} games; "
                          f"in this game: {', '.join(f'turn {n}' for n in turns) or 'no'}")
     return "\n".join(lines)
 
@@ -341,6 +345,13 @@ def run():
             recent = [games[i]["body"] for i in sorted(games) if games[i].get("body")][-8:]
             c, why = write_comment(g, recent)
             x.update({"status": "ready", **c} if c else {"status": "none", "why": why})
+        except Unavailable as e:  # the same for every game: stop this pass, no try counted
+            x.update(status="error", tries=x["tries"] - 1, why=f"later: {str(e)[:200]}")
+            save(st)
+            if now - played_at(gid) > datetime.timedelta(hours=GIVE_UP_HOURS):
+                x["status"] = "gave up"
+                save(st)
+            break
         except (RuntimeError, ValueError, KeyError, OSError, subprocess.TimeoutExpired) as e:
             x.update(status="error" if x["tries"] < MAX_TRIES else "gave up", why=f"{type(e).__name__}: {str(e)[:200]}")
         save(st)

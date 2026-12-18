@@ -19,8 +19,9 @@ fingerprint() { find "$duels/observer" "$duels/replays" -type f 2>/dev/null | so
 once() {
   now=$(fingerprint)
   [ "$now" = "$(cat "$state" 2>/dev/null || true)" ] && return 0
-  # Cooldown: at most one reflection every REFLECT_COOLDOWN_MIN minutes (default 30).
-  if [ -f "$state" ] && [ -n "$(find "$state" -mmin -"${REFLECT_COOLDOWN_MIN:-30}" 2>/dev/null)" ]; then return 0; fi
+  # Cooldown: at most one reflection every REFLECT_COOLDOWN_MIN minutes (default 240: a reflection is a full
+  # Claude session, and the comments on new games come first in the plan quota).
+  if [ -f "$state" ] && [ -n "$(find "$state" -mmin -"${REFLECT_COOLDOWN_MIN:-240}" 2>/dev/null)" ]; then return 0; fi
   command -v claude >/dev/null || { echo "$(date -Is) claude not found" >>"$log"; return 0; }
   echo "$(date -Is) reflecting" >>"$log"
   if (cd "$mind" && claude -p "$(cat REFLECT.md)" --allowedTools "Bash(python3 $here/mind.py:*)" Read </dev/null >>"$log" 2>&1); then
