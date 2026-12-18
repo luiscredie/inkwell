@@ -31,19 +31,30 @@ for(const width of [320,375,390,430,1280]){
     assert(hero.length>=3,'Missing featured cards');
     if(mobile){
       assert(hero.every(c=>!c.filter.includes('blur(')),'Blurred featured card');
-      // Verify that the central featured card is actually visible at its center,
+      // A clear card can still be hidden by an ancestor's backdrop blur.
+      // Check computed styles rather than only matching a CSS declaration.
+      const glass=await page.locator('.hero-stories').evaluate(el=>{
+        const style=getComputedStyle(el);
+        const parent=getComputedStyle(el.parentElement);
+        return {backdrop:style.backdropFilter,webkit:style.webkitBackdropFilter,
+          parentBackdrop:parent.backdropFilter,parentWebkit:parent.webkitBackdropFilter};
+      });
+      for(const [property,value] of Object.entries(glass)){
+        assert(!value || value==='none',`Mobile hero backdrop blur remains active: ${property}=${value}`);
+      }
+      // Verify that every featured card is actually visible at its center,
       // rather than covered by an overlay or another transformed card.
-      const visibility=await page.locator('.hero-stories .fan .card3d').nth(1).evaluate(card=>{
+      const visibility=await page.locator('.hero-stories .fan .card3d').evaluateAll(cards=>cards.map(card=>{
         const rect=card.getBoundingClientRect();
         const x=rect.left+rect.width/2,y=rect.top+rect.height/2;
         const top=document.elementFromPoint(x,y);
         return {insideViewport:x>=0&&x<innerWidth&&y>=0&&y<innerHeight,
           unobscured:!!top&&(top===card||card.contains(top)),
           opacity:getComputedStyle(card).opacity};
-      });
-      assert(visibility.insideViewport,'Central featured card outside viewport');
-      assert(visibility.unobscured,'Central featured card obscured at its center');
-      assert(Number(visibility.opacity)>0.9,'Central featured card is faded');
+      }));
+      assert(visibility.every(v=>v.insideViewport),'Featured card outside viewport');
+      assert(visibility.every(v=>v.unobscured),'Featured card obscured at its center');
+      assert(visibility.every(v=>Number(v.opacity)>0.9),'Featured card is faded');
     }
     const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth);
     assert(overflow<=2,`Horizontal overflow: ${overflow}px`);
@@ -54,6 +65,8 @@ for(const width of [320,375,390,430,1280]){
     const slots=await page.locator('.binder-page .binder-pocket').count();
     assert.equal(slots,mobile?9:18,'Wrong number of pockets');
     const stage=page.locator('[data-binder-swipe]');
+    const pageCount=await page.evaluate(()=>binderPageCount());
+    const beforeLabel=await page.locator('.binder-page').first().getAttribute('aria-label');
     await stage.focus();
     await page.keyboard.press('ArrowRight');
     // Page-turn animation takes 260ms; wait for the rendered stage to settle.
@@ -61,7 +74,8 @@ for(const width of [320,375,390,430,1280]){
     assert.equal(await stage.count(),1,'Binder stage missing after navigation');
     assert.equal(await stage.evaluate(el=>document.activeElement===el),true,'Keyboard focus lost after page turn');
     const pageLabel=await page.locator('.binder-page').first().getAttribute('aria-label');
-    assert(pageLabel?.includes(mobile?'Página 2':'Página 3'),`Page did not advance: ${pageLabel}`);
+    if(pageCount>1) assert(pageLabel?.includes(mobile?'Página 2':'Página 3'),`Page did not advance: ${pageLabel}`);
+    else assert.equal(pageLabel,beforeLabel,'Single-spread binder moved beyond its boundary');
     // Vertical scrolling should not accidentally trigger a page turn.
     const stableLabel=pageLabel;
     await stage.dispatchEvent('touchstart',{touches:[{clientX:160,clientY:200}]});
