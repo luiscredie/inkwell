@@ -22,11 +22,21 @@ CONF = {
                 sched="<b>sex 18/12, 12h</b> dia 1 · <b>sáb 19/12, 11h</b> dia 2 · <b>dom 20/12, 11h</b> top 8",
                 players=[("TZ", "Caique Barral", "Caique Barral"), ("TZ", "Vanessa Barral", "Vanessa Barral"),
                          ("RL", "Inglês", "[RL] Inglês"), ("RL", "Daniel Kabra da Peste", "[RL] Daniel Kabra da Peste"),
-                         ("RL", "Ralph Abou Hala (Doutor)", "(RL)  doutor"), ("BR", "Rafael Yuiti", "rafaelyuiti"), ("BR", "Annibal", "Annibal"), ("BR", "Cassiano (Chuck)", "Chuck :)")]),
+                         ("RL", "Ralph Abou Hala (Doutor)", "(RL)  doutor"), ("BR", "Rafael Yuiti", "rafaelyuiti"), ("RL", "Annibal", "Annibal"), ("BR", "Cassiano (Chuck)", "Chuck :)"),
+                         # indicados pela comunidade (Farol/Lorcaneiros, 18/12); sem confirmação nossa de nacionalidade
+                         ("BR", "FelipeSC95", "FelipeSC95", "comunidade"), ("BR", "OT Demarchi", "OT Demarchi", "comunidade"),
+                         ("BR", "DEMARCHI CI", "DEMARCHI CI", "comunidade"),
+                         ("BR", "Eduardo Battendieri", "Eduardo Battendieri", "comunidade"), ("BR", "Mavi", "Mavi", "comunidade")]),
     "me2": dict(event=1325863, label="Main Event 2", dir="dlc-tampa/me2", json="dlc-tampa-me2.json", d2=3,
                 sched="<b>sáb 19/12, 11h30</b> dia 1 · <b>dom 20/12, 11h30</b> dia 2",
                 players=[("RL", "jeh_teixeira", "[RL] jeh_teixeira 🇧🇷")]),
 }
+# user.id do Play Hub de cada conta: o nome de exibição pode mudar durante o evento (o Annibal virou "[RL] Annibal"),
+# então o nome atual é buscado nos inscritos a cada coleta.
+UID = {"Caique Barral": 40866, "Vanessa Barral": 213383, "[RL] Inglês": 284894, "[RL] Daniel Kabra da Peste": 281021,
+       "(RL)  doutor": 465124, "rafaelyuiti": 353690, "Annibal": 235408, "Chuck :)": 243502, "FelipeSC95": 462341,
+       "OT Demarchi": 509784, "DEMARCHI CI": 571936, "Eduardo Battendieri": 403909, "Mavi": 465005,
+       "[RL] jeh_teixeira 🇧🇷": 279159}
 KEY = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--event=")), "me1")
 C = CONF[KEY]
 EVENT, PLAYERS, D2 = C["event"], C["players"], C["d2"]
@@ -214,7 +224,21 @@ def top_cut(ev, last, standings, live_r, matches, deck_of, names, mu):
     return race, bracket
 
 
+def resolve_names():
+    """Troca o username guardado pelo nome atual da mesma conta (por user.id) nos inscritos do evento."""
+    global PLAYERS
+    cur = {r["user"]["id"]: r["best_identifier"] for r in pages(f"events/{EVENT}/registrations/")}
+    out = []
+    for team, name, user, *src in PLAYERS:
+        now = cur.get(UID.get(user), user)
+        if now != user:
+            print(f"{name}: nome no Play Hub mudou de {user!r} para {now!r}", file=sys.stderr)
+        out.append((team, name, now, *src))
+    PLAYERS = out
+
+
 def collect():
+    resolve_names()
     ev = get(f"events/{EVENT}/")
     rounds1 = [r for ph in ev["tournament_phases"][:1] for r in ph["rounds"]]
     # Dia 1 (fase 1) + Dia 2 (fase 2, suíço). O top cut (fase 3) ainda não é tratado aqui.
@@ -228,10 +252,11 @@ def collect():
         ms = pages(f"tournament-rounds/{live_r['id']}/matches/paginated/")
         if ms and all(m.get("status") == "COMPLETE" for m in ms):
             st = pages(f"tournament-rounds/{live_r['id']}/standings/paginated/")
-            if st and all(x["round_number"] == live_r["round_number"] for x in st):
+            # Só conta como concluída quando os standings já trazem os resultados (não só 0-0-0 de todos).
+            if st and all(x["round_number"] == live_r["round_number"] for x in st) and any(x["match_record"] != "0-0-0" for x in st):
                 done.append(live_r)
                 live_r = None
-    names = {u for _, _, u in PLAYERS}
+    names = {p[2] for p in PLAYERS}
     standings, inks, live, hist = {}, {u: set() for u in names}, {}, {u: {} for u in names}
     for r in done:
         rows = pages(f"tournament-rounds/{r['id']}/standings/paginated/")
@@ -336,7 +361,7 @@ def collect():
     if last > SWISS:
         race, bracket = top_cut(ev, last, standings, live_r, matches, deck_of, names, mu)
     players, missing = [], []
-    for team, name, user in PLAYERS:
+    for team, name, user, *src in PLAYERS:
         x = latest(user)
         if x is None:
             missing.append(name)
@@ -344,6 +369,7 @@ def collect():
         deck = inks[user]
         players.append(dict(
             team=team, name=name, username=user, legal=x["player"]["best_identifier"], pid=x["player"]["id"],
+            src=src[0] if src else "confirmado",
             rounds={k: dict(rank=v[user]["rank"], rec=v[user]["match_record"], pts=v[user]["match_points"]) for k, v in standings.items() if user in v},
             status=x["user_event_status"]["registration_status"],
             inks=list(next(iter(deck))) if len(deck) == 1 else None,
@@ -367,7 +393,7 @@ def collect():
 def pre_event(ev, live_r, names):
     """Antes da R1 terminar: confirma os inscritos e, se a R1 já foi emparelhada, mostra mesa e adversário."""
     regs = {r["best_identifier"]: r for r in pages(f"events/{EVENT}/registrations/")}
-    missing = [n for _, n, u in PLAYERS if u not in regs]
+    missing = [p[1] for p in PLAYERS if p[2] not in regs]
     if missing:
         sys.exit(f"não localizados: {missing}")
     live = {}
@@ -387,13 +413,15 @@ def pre_event(ev, live_r, names):
                     e.update(result="W", status="COMPLETE", opp=None)
                 elif m.get("status") == "COMPLETE" and m.get("winning_player") is not None:
                     e["result"] = "W" if m.get("winning_player") == (pm.get("player") or {}).get("id") else "L"
+                    if m.get("games_won_by_winner") is not None:
+                        e["score"] = f'{m["games_won_by_winner"]}-{m.get("games_won_by_loser") or 0}'
                 live[u] = e
                 if inks_of(s):
                     live[u]["my_inks"] = list(inks_of(s))
     players = []
-    for team, name, user in PLAYERS:
+    for team, name, user, *src in PLAYERS:
         lv = live.get(user)
-        players.append(dict(team=team, name=name, username=user, legal=user, pid=None, rounds={},
+        players.append(dict(team=team, name=name, username=user, legal=user, pid=None, rounds={}, src=src[0] if src else "confirmado",
                             status=regs[user].get("registration_status"), inks=(lv or {}).get("my_inks"),
                             live=lv, history={live_r["round_number"]: lv} if lv and live_r else {}, d2=False, ana=None))
     return dict(fetched_at=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), last_round=0,
