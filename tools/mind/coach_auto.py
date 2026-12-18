@@ -15,6 +15,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parents[1] / "src")]
 import coach_publish
 from strategic_v4_replay import read_replays, replay_frames, undo_target
+import habits
 
 LAB = pathlib.Path.home() / ".local/share/inkwell-ai-lab"
 REPLAYS, DRAFTS, STATE = LAB / "duels/replays", LAB / "coach-drafts", LAB / "coach-auto.json"
@@ -49,11 +50,15 @@ Return turn 0 and an empty body when nothing is worth saying.
 - If the player may have had a reason, end with one short question.
 - No player names, no hidden information, nothing about the opponent as a person. Anyone signed in to the site may read this.
 - claims: at least 2 checkable facts the comment rests on. value: a number, true/false for "inked", or an exact card name.
-- Do not repeat the lesson of the recent comments unless this game shows it clearly."""
+- Do not repeat the lesson of the recent comments unless this game shows it clearly.
+- PLAYER HABITS lists leaks found by code across the player's recent games and the turns of THIS game that show them.
+  When this game shows one, that turn is usually the most useful to comment; you may say it is a recurring habit,
+  but give no numbers or percentages from it (the comment is public)."""
 CHECK = """You review a coach's comment before it is published. Assume it contains a mistake and look for it.
 Split the comment into every separate statement, including implied ones (an alternative play being possible, a cause, a total, a turn number).
 For each one, recompute from the digest and the card texts: "true" only when they prove it, "false" when they contradict it,
 "unsupported" when they do not settle it, "opinion" only for a judgement the comment itself presents as opinion or as a question.
+PLAYER HABITS was computed by code from the player's replays: a statement that a habit recurs is true when it is listed there.
 fair: false if the criticised play was right or forced (Ward, Resist, cost, timing, no legal alternative) or praise is undeserved.
 useful: false if the comment teaches nothing. problems: what must change, or empty."""
 
@@ -239,12 +244,33 @@ def check_claims(c, facts):
     return bad
 
 
+_habits = None
+def habit_notes(g):
+    """The player's recurring leaks and the turns of this game that show them (empty when unavailable)."""
+    global _habits
+    try:
+        if _habits is None:
+            _habits = habits.report(habits.load(), 60)
+        here = habits.game_row(g)["turns"]
+    except Exception as e:  # habits are extra context: never block a comment
+        print(f"habits unavailable: {type(e).__name__}", file=sys.stderr)
+        return ""
+    lines = []
+    for h, x in _habits["habits"].items():
+        turns = [t["site"] for t in here if t[h] and t["k"] <= habits.EARLY.get(h, 99)]
+        if x["games_with"] >= 10 or turns:
+            lines.append(f"- {x['what']}: recurring in {x['games_with']} of the last {_habits['recent_games']} games; "
+                         f"in this game: {', '.join(f'turn {n}' for n in turns) or 'no'}")
+    return "\n".join(lines)
+
+
 def write_comment(g, recent):
     """(comment or None, reason)"""
     text, facts, seen, inkable = digest(g)
     if not facts:
         return None, "no turns"
-    game = f"{RULES}\n\nCARD TEXTS\n{card_texts(seen, inkable)}\n\nGAME DIGEST\n{text}"
+    notes = habit_notes(g)
+    game = f"{RULES}\n\nCARD TEXTS\n{card_texts(seen, inkable)}\n\nGAME DIGEST\n{text}" + (f"\n\nPLAYER HABITS\n{notes}" if notes else "")
     extra, why = "\n\nRECENT COMMENTS\n" + "\n".join("- " + b for b in recent), ""
     for _ in range(2):
         c = ask(WRITE, game + extra, COMMENT)

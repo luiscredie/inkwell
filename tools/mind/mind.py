@@ -14,6 +14,8 @@ it: Claude Code today, an API app later. Private data stays on this machine:
   python3 mind.py cardstats [--days N]                 your cards: games played, win rate when played, first turn
   python3 mind.py deckcheck FILE                       legality (60+, 4 copies, 2 inks) and curve
   python3 mind.py testdeck FILE [FILE ...]             simulate whole decks against the meta vs your list (slow)
+  python3 mind.py habits [--days N]                    the player's habits: early turns without ink, idle ink, idle questers,
+                                                      sitting and tilt, play/draw, mulligans (from every replay)
   python3 mind.py findings                            latest lab results (gates, mulligan, swaps)
   python3 mind.py swap "Out>In" ["Out>In" ...]        run the swap lab on chosen swaps (slow)
   python3 mind.py cardsmith NAME ... | --seen          add missing cards to the engine (no AI; --seen = every card in your games)
@@ -317,6 +319,15 @@ def cmd_journal(a):
     print("ok")
 
 
+def cmd_habits(a):
+    sys.path.insert(0, str(HERE))
+    import habits
+    r = habits.report(habits.load(), a.days)
+    for h in r["habits"].values():
+        h["latest"] = h["latest"][:3]
+    out(r)
+
+
 def cmd_status(a):
     rows = reports()
     out({"games": len(rows), "last_game": rows[-1]["_date"] if rows else None,
@@ -335,6 +346,7 @@ def main():
     x = s.add_parser("game"); x.add_argument("id")
     x = s.add_parser("card"); x.add_argument("text")
     s.add_parser("findings")
+    x = s.add_parser("habits"); x.add_argument("--days", type=int, default=60)
     x = s.add_parser("cards"); x.add_argument("--text"); x.add_argument("--color"); x.add_argument("--type")
     x.add_argument("--cost-max", type=int); x.add_argument("--class", dest="cls"); x.add_argument("--limit", type=int, default=40)
     x = s.add_parser("cardstats"); x.add_argument("--days", type=int, default=0); x.add_argument("--min-games", type=int, default=3)
