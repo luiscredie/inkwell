@@ -80,7 +80,7 @@ h2{font:700 13px/1 var(--display);text-transform:uppercase;letter-spacing:.09em;
 .team{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;font-size:14px}
 .tag{display:inline-block;font:700 11px/1 var(--display);letter-spacing:.04em;padding:4px 7px;border-radius:5px;color:#fff;min-width:54px;text-align:center}
 .team .meta{color:var(--muted);text-align:right}
-.controls{background:var(--bg);padding-block:10px;display:grid;gap:8px;border-bottom:1px solid var(--line)}
+.controls{background:var(--bg);padding-block:10px;display:grid;grid-template-columns:minmax(0,1fr);gap:8px;border-bottom:1px solid var(--line)}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 input[type=search],select{font:inherit;font-size:16px;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
 input[type=search]{flex:1 1 200px;min-width:0}
@@ -90,6 +90,8 @@ input[type=search]{flex:1 1 200px;min-width:0}
 .seg button{font:600 13px var(--body);background:var(--panel);color:var(--fg);border:0;padding:8px 12px;cursor:pointer}
 .seg button+button{border-left:1px solid var(--line)}
 .seg button[aria-pressed="true"]{background:var(--fg);color:var(--bg)}
+#rounds{max-width:100%;min-width:0;overflow-x:auto;-webkit-overflow-scrolling:touch}
+#rounds button{flex:none}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .count{font-size:13px;color:var(--muted)}
 @media (min-width:641px){.controls{position:sticky;top:env(safe-area-inset-top,0px);z-index:5}}
@@ -182,6 +184,7 @@ code{font-family:var(--mono);font-size:12.5px}
     <a class="pill" href="../confrontos/" style="text-decoration:none;color:var(--fg);font-weight:600">Confrontos por deck →</a>
     <a class="pill" href="../decks/" style="text-decoration:none;color:var(--fg);font-weight:600">Batalha de decks →</a>
     <a class="pill" href="../top8/" style="text-decoration:none;color:var(--fg);font-weight:600">Top 8 e chave →</a>
+    <a class="pill" href="../me2/brasileiros/" style="text-decoration:none;color:var(--fg);font-weight:600">Main Event 2 →</a>
     <a class="pill" href="../analise/" style="text-decoration:none;color:var(--fg);font-weight:600">Análise dos jogadores →</a>
   </div>
 </header>
@@ -230,7 +233,7 @@ code{font-family:var(--mono);font-size:12.5px}
 </div>
 
 <script>
-let DATA = {"fetched_at": "2026-12-18T13:44:36Z", "last_round": 0, "live_round": null, "event_status": "upcoming", "total": 1504, "players": [{"team": "TZ", "name": "Caique Barral", "username": "Caique Barral", "legal": "Caique Barral", "pid": null, "rounds": {}, "status": "COMPLETE", "inks": null, "live": null, "history": {}, "d2": false, "ana": null}, {"team": "TZ", "name": "Vanessa Barral", "username": "Vanessa Barral", "legal": "Vanessa Barral", "pid": null, "rounds": {}, "status": "COMPLETE", "inks": null, "live": null, "history": {}, "d2": false, "ana": null}, {"team": "RL", "name": "Inglês", "username": "[RL] Inglês", "legal": "[RL] Inglês", "pid": null, "rounds": {}, "status": "COMPLETE", "inks": null, "live": null, "history": {}, "d2": false, "ana": null}, {"team": "RL", "name": "Daniel Kabra da Peste", "username": "[RL] Daniel Kabra da Peste", "legal": "[RL] Daniel Kabra da Peste", "pid": null, "rounds": {}, "status": "COMPLETE", "inks": null, "live": null, "history": {}, "d2": false, "ana": null}], "decks": {}, "mu": {}, "day2_started": false, "swiss1": 8, "swiss_total": 15, "cut8": null, "race": null, "bracket": null, "pts_hist": {}};
+let DATA = {"fetched_at": "2026-12-18T14:45:24Z", "last_round": 0, "live_round": null, "event_status": "upcoming", "total": 1511, "players": [{"team": "TZ", "name": "Caique Barral", "username": "Caique Barral", "legal": "Caique Barral", "pid": null, "rounds": {}, "status": "COMPLETE", "inks": null, "live": null, "history": {}, "d2": false, "ana": null}, {"team": "TZ", "name": "Vanessa Barral", "username": "Vanessa Barral", "legal": "Vanessa Barral", "pid": null, "rounds": {}, "status": "COMPLETE", "inks": null, "live": null, "history": {}, "d2": false, "ana": null}, {"team": "RL", "name": "Inglês", "username": "[RL] Inglês", "legal": "[RL] Inglês", "pid": null, "rounds": {}, "status": "COMPLETE", "inks": null, "live": null, "history": {}, "d2": false, "ana": null}, {"team": "RL", "name": "Daniel Kabra da Peste", "username": "[RL] Daniel Kabra da Peste", "legal": "[RL] Daniel Kabra da Peste", "pid": null, "rounds": {}, "status": "COMPLETE", "inks": null, "live": null, "history": {}, "d2": false, "ana": null}], "decks": {}, "mu": {}, "day2_started": false, "swiss1": 8, "swiss_total": 15, "cut8": null, "race": null, "bracket": null, "ink_best": [], "pts_hist": {}};
 const DATA_URL = "https://raw.githubusercontent.com/luiscredie/inkwell/dlc-tampa-data/dlc-tampa.json";
 const TEAMS = {TZ:{c:"--t-tz",n:"TZ · Tuzzy"},pimp:{c:"--t-pimp",n:"pimp"},NekoDan:{c:"--t-neko",n:"NekoDan"},RL:{c:"--t-rl",n:"RL"},INKRJ:{c:"--t-inkrj",n:"INKRJ"},BR:{c:"--t-br",n:"BR"}};
 const INKS={amber:["Âmbar","#e9a920"],amethyst:["Ametista","#8a3f9e"],emerald:["Esmeralda","#2a9a4a"],ruby:["Rubi","#d3283f"],sapphire:["Safira","#1a8fd0"],steel:["Aço","#8f9aa6"]};
