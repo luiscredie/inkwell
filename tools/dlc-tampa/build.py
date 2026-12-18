@@ -22,7 +22,7 @@ CONF = {
                 sched="<b>sex 18/12, 12h</b> dia 1 · <b>sáb 19/12, 11h</b> dia 2 · <b>dom 20/12, 11h</b> top 8",
                 players=[("TZ", "Caique Barral", "Caique Barral"), ("TZ", "Vanessa Barral", "Vanessa Barral"),
                          ("RL", "Inglês", "[RL] Inglês"), ("RL", "Daniel Kabra da Peste", "[RL] Daniel Kabra da Peste"),
-                         ("RL", "Doutor", "(RL)  doutor"), ("BR", "Rafael Yuiti", "rafaelyuiti")]),
+                         ("RL", "Ralph Abou Hala (Doutor)", "(RL)  doutor"), ("BR", "Rafael Yuiti", "rafaelyuiti")]),
     "me2": dict(event=1325863, label="Main Event 2", dir="dlc-tampa/me2", json="dlc-tampa-me2.json", d2=3,
                 sched="<b>sáb 19/12, 11h30</b> dia 1 · <b>dom 20/12, 11h30</b> dia 2",
                 players=[("RL", "jeh_teixeira", "[RL] jeh_teixeira 🇧🇷")]),
