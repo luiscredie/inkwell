@@ -53,6 +53,8 @@ Return turn 0 and an empty body when nothing is worth saying.
 - An alternative line must be legal: count ink, costs, what is inkable, which characters are ready, and read the card texts.
 - Before criticising a play, read the player's next two turns: holding a card or keeping characters ready may have
   been a plan that paid off (more singers, a bigger board, avoiding challenges). If it paid off, it was not a mistake.
+- Before suggesting to quest, sing or challenge, check the opponent's next turn: which of their characters could then
+  challenge the player's exerted ones, and which abilities on their board deal or move damage without challenging.
 - If the player may have had a reason, end with one short question.
 - No player names, no hidden information, nothing about the opponent as a person. Anyone signed in to the site may read this.
 - claims: at least 2 checkable facts the comment rests on. value: a number, true/false for "inked", or an exact card name.
@@ -73,7 +75,8 @@ For each one, recompute from the digest and the card texts: "true" only when the
 "unsupported" when they do not settle it, "opinion" only for a judgement the comment itself presents as opinion or as a question.
 PLAYER HABITS was computed by code from the player's replays: a statement that a habit recurs is true when it is listed there.
 fair: false if the criticised play was right or forced (Ward, Resist, cost, timing, no legal alternative), if the player's
-next turns show the choice paid off, or if praise is undeserved.
+next turns show the choice paid off, if a suggested line would expose exerted characters to challenges or damage
+abilities the comment ignores, or if praise is undeserved.
 useful: false if the comment teaches nothing. problems: what must change, or empty."""
 
 
