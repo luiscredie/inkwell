@@ -65,8 +65,15 @@ def sign_in():
     token = call("/auth/v1/token?grant_type=password", body={"email": EMAIL, "password": PASSWORD.read_text().rstrip("\r\n")})["access_token"]
     me = call("/auth/v1/user", token)["id"]
     linked = {r["owner_id"] for r in call("/rest/v1/coach_links?select=owner_id&coach_email=eq." + urllib.parse.quote(EMAIL), token)}
-    allowed = {r["user_id"] for r in call("/rest/v1/ai_coach_access?select=user_id&enabled=eq.true", token)}
-    return token, me, linked & allowed  # players who added the coach and whom an admin gave the AI coach
+    allowed = {r["user_id"]: datetime.datetime.fromisoformat(r["since"]) for r in call("/rest/v1/ai_coach_access?select=user_id,since&enabled=eq.true", token)}
+    return token, me, {o: s for o, s in allowed.items() if o in linked}  # added the coach, and an admin gave the AI coach: {player: since}
+
+
+def site_games(owner, since, token=None):
+    """The player's games on the site played from `since` on, as {game_id, played_at, log}, that the coach can read."""
+    token = token or sign_in()[0]
+    q = urllib.parse.quote(since.isoformat())
+    return call(f"/rest/v1/game_logs?select=game_id,played_at,log&user_id=eq.{owner}&played_at=gte.{q}&order=played_at", token)
 
 
 def thread(game_ids):
@@ -94,7 +101,7 @@ def publish(since, notes):
         if len(found) != 1:
             raise SystemExit(f"{n['game_id']}: {len(found)} readable games, nothing published")
         g = found[0]
-        if datetime.datetime.fromisoformat(g["played_at"].replace("Z", "+00:00")) < since:
+        if datetime.datetime.fromisoformat(g["played_at"].replace("Z", "+00:00")) < max(since, owners[g["user_id"]]):
             raise SystemExit(f"{n['game_id']}: played before {since}, nothing published")
         if not any(t.get("number") == n["anchor"]["turn"] and t.get("player") == "p1" for t in g["turns"] or []):
             raise SystemExit(f"{n['game_id']}: turn {n['anchor']['turn']} is not the player's on the site, nothing published")

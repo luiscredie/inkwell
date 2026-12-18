@@ -4,7 +4,11 @@
   coach_auto.py              one pass over the games that have no comment yet (called by reflect.sh --watch)
   coach_auto.py --status     what happened to each game
   coach_auto.py --try ID     write and review one game, print the outcome, publish and record nothing
+  coach_auto.py --try ID --site   the same from the site log, as the other players' games are read
   coach_auto.py --cost       what the model calls cost so far (tokens, and US$ at API prices)
+
+Other players with the AI coach (public.ai_coach_access, set by an admin, and who added the Inkkeeper as their coach)
+have no replays here: their games come from the site log (site_games.py), from the day their access started.
 
 After the comments, the same pass answers the player's replies on the site: the latest note of the player on a
 turn the Inkkeeper commented, with no answer after it, gets one answer, checked and reviewed the same way.
@@ -13,11 +17,11 @@ For each new game: the replay becomes a digest (only what the player could see),
 with checkable claims, this script checks the claims against the replay, a second call reviews every statement,
 and only a comment that passes everything is published (coach_publish.py). Two failed versions: no comment.
 """
-import argparse, contextlib, copy, datetime, fcntl, io, json, os, pathlib, re, subprocess, sys, tempfile
+import argparse, contextlib, copy, datetime, fcntl, io, json, os, pathlib, re, subprocess, sys, tempfile, urllib.parse
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parents[1] / "src")]
-import coach_publish
+import coach_publish, site_games
 from strategic_v4_replay import read_replays, replay_frames, undo_target
 import habits
 
@@ -263,6 +267,8 @@ def check_claims(c, facts):
         f, v = facts.get(x["turn"]), x["value"].strip()
         if f is None:
             bad.append(f"claim about turn {x['turn']}, not a turn of the player")
+        elif x["fact"].removesuffix("_has") not in f:
+            bad.append(f"turn {x['turn']}: {x['fact']} is not known for this game")
         elif x["fact"].endswith("_has") or x["fact"] == "played":
             if v not in f[x["fact"].removesuffix("_has")]:
                 bad.append(f"turn {x['turn']}: {v} not in {x['fact']}")
@@ -294,6 +300,9 @@ def habit_notes(g):
 
 
 def game_text(g):
+    if "site" in g:  # a game another player sent to the site: no hand, no habits
+        text, facts, seen, inkable = site_games.digest(g["site"])
+        return facts, f"{site_games.RULES}\n\nCARD TEXTS\n{card_texts(seen, inkable)}\n\nGAME DIGEST\n{text}"
     text, facts, seen, inkable = digest(g)
     notes = habit_notes(g)
     return facts, f"{RULES}\n\nCARD TEXTS\n{card_texts(seen, inkable)}\n\nGAME DIGEST\n{text}" + (f"\n\nPLAYER HABITS\n{notes}" if notes else "")
@@ -393,7 +402,12 @@ def played_at(gid):  # the id is a UUIDv7: its first 48 bits are the time
     return datetime.datetime.fromtimestamp(int(gid.replace("-", "")[:12], 16) / 1000, datetime.timezone.utc)
 
 
+SITE = {}  # game id -> {"site": log} for the players whose replays are not on this PC, filled by run()
+
+
 def load_game(gid):
+    if gid in SITE:
+        return SITE[gid]
     for p in REPLAYS.glob(f"*{gid}*.replay.gz"):
         for g in read_replays(p):
             if g["gameId"] == gid:
@@ -420,6 +434,31 @@ def load_state():
     return st
 
 
+def other_players(local_ids, games):
+    """Game ids of the other players with the AI coach, from their games on the site (since their start day).
+    The player whose replays are on this PC is left out: their replays give a better digest."""
+    token, me, owners = coach_publish.sign_in()
+    local = set()
+    if local_ids:
+        q = urllib.parse.quote("(" + ",".join(f'"duels-{i}"' for i in local_ids[-20:]) + ")")
+        local = {r["user_id"] for r in coach_publish.call(f"/rest/v1/game_logs?select=user_id&game_id=in.{q}", token)}
+    out = []
+    for owner, since in owners.items():
+        if owner in local:
+            continue
+        for r in coach_publish.site_games(owner, since, token):
+            gid = r["game_id"].removeprefix("duels-")
+            if not uuid_re.fullmatch(gid):
+                continue  # only Duels games have turn numbers the site and the log agree on
+            SITE[gid] = {"site": r["log"], "gameId": gid}
+            games.setdefault(gid, {"status": "new", "tries": 0, "owner": owner, "source": "site"})
+            out.append(gid)
+    return out
+
+
+uuid_re = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
+
+
 def run():
     lock = open(LAB / "coach-auto.lock", "w")
     try:
@@ -430,7 +469,12 @@ def run():
     games = st["games"]
     uuid = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
     ids = sorted({m.group() for p in REPLAYS.glob("*.replay.gz") if (m := uuid.search(p.name)) and played_at(m.group()) >= SINCE})
-    todo = [i for i in ids if games.get(i, {"status": "new"})["status"] in ("new", "error")][:MAX_GAMES]
+    try:
+        others = other_players(ids, games)
+    except (SystemExit, OSError, ValueError, KeyError) as e:  # site down or password: this PC's own games still go on
+        print(f"other players: {str(e)[:200]}")
+        others = []
+    todo = [i for i in ids + others if games.get(i, {"status": "new"})["status"] in ("new", "error")][:MAX_GAMES]
     for gid in todo:
         x = games.setdefault(gid, {"status": "new", "tries": 0})
         x["tries"] = x.get("tries", 0) + 1
@@ -439,7 +483,7 @@ def run():
             g = load_game(gid)
             if g is None:
                 raise RuntimeError("replay has no such game")
-            recent = [games[i]["body"] for i in sorted(games) if games[i].get("body")][-8:]
+            recent = [games[i]["body"] for i in sorted(games) if games[i].get("body") and games[i].get("owner") == x.get("owner")][-8:]
             c, why = write_comment(g, recent)
             x.update({"status": "ready", **c} if c else {"status": "none", "why": why})
         except Unavailable as e:  # the same for every game: stop this pass, no try counted
@@ -487,6 +531,7 @@ def main():
     p.add_argument("--try", dest="one", metavar="ID")
     p.add_argument("--digest", metavar="ID", help="print what the model would read")
     p.add_argument("--cost", action="store_true")
+    p.add_argument("--site", action="store_true", help="with --try or --digest: read the game from the site log, as for other players")
     a = p.parse_args()
     if a.cost:
         st = load_state()
@@ -497,12 +542,16 @@ def main():
         for gid, x in sorted(load_state()["games"].items()):
             print(gid, x["status"], x.get("turn", ""), x.get("why", ""))
     elif a.one or a.digest:
-        g = load_game(a.one or a.digest)
+        gid = a.one or a.digest
+        if a.site:
+            token = coach_publish.sign_in()[0]
+            rows = coach_publish.call(f"/rest/v1/game_logs?select=log&game_id=eq.duels-{urllib.parse.quote(gid)}", token)
+            SITE[gid] = {"site": rows[0]["log"], "gameId": gid} if rows else None
+        g = load_game(gid)
         if g is None:
             raise SystemExit("no such replay")
         if a.digest:
-            text, facts, seen, ink = digest(g)
-            print(card_texts(seen, ink), text, sep="\n\n")
+            print(game_text(g)[1])
         else:
             c, why = write_comment(g, [])
             print(json.dumps({"comment": c, "why": why, "cost": SPENT}, ensure_ascii=False, indent=1))
