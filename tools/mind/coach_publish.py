@@ -6,7 +6,8 @@
   coach_publish.py DRAFTS.json --publish  post the comments that are not there yet
 
 DRAFTS.json: {"since": ISO time, "notes": [{"game_id", "anchor": {"kind": "turn", "turn": n}, "body"}]}.
-Only these fields leave the PC. The site's own rules decide what the account may read and write.
+Only these fields leave the PC. The site's own rules decide what the account may read and write; only players
+with the AI coach enabled (public.ai_coach_access, set by an admin) get notes, and the database enforces it too.
 """
 import argparse, datetime, getpass, json, os, pathlib, sys, urllib.error, urllib.parse, urllib.request
 
@@ -63,8 +64,9 @@ def sign_in():
         raise SystemExit("no password saved: run coach_publish.py --save-password")
     token = call("/auth/v1/token?grant_type=password", body={"email": EMAIL, "password": PASSWORD.read_text().rstrip("\r\n")})["access_token"]
     me = call("/auth/v1/user", token)["id"]
-    owners = {r["owner_id"] for r in call("/rest/v1/coach_links?select=owner_id&coach_email=eq." + urllib.parse.quote(EMAIL), token)}
-    return token, me, owners
+    linked = {r["owner_id"] for r in call("/rest/v1/coach_links?select=owner_id&coach_email=eq." + urllib.parse.quote(EMAIL), token)}
+    allowed = {r["user_id"] for r in call("/rest/v1/ai_coach_access?select=user_id&enabled=eq.true", token)}
+    return token, me, linked & allowed  # players who added the coach and whom an admin gave the AI coach
 
 
 def thread(game_ids):
