@@ -112,6 +112,17 @@ jobs:
             | tail -n 40
           echo "### Build $BUILD_NUMBER enviado ao App Store Connect" >> "$GITHUB_STEP_SUMMARY"
           echo "Aparece em TestFlight depois do processamento da Apple (normalmente 5 a 30 min)." >> "$GITHUB_STEP_SUMMARY"
+      - name: Prepare the App Store version (name, What's New, build)
+        # creates the version from MARKETING_VERSION if needed and attaches this build; never submits for review
+        continue-on-error: true
+        timeout-minutes: 50
+        env:
+          APP_ID: '6847866395'
+          APP_NAME: Inkwell Brasil
+          WHATS_NEW: "Novo nome: Inkwell Brasil. Melhorias e correções."
+        run: |
+          export MARKETING_VERSION=$(grep -m1 'MARKETING_VERSION = ' ios/App/App.xcodeproj/project.pbxproj | sed -E 's/.*= ([^;]+);/\1/')
+          python3 ../.github/scripts/asc_prepare_version.py
       - name: Remove key file
         if: always()
         run: rm -f "$RUNNER_TEMP"/AuthKey_*.p8
