@@ -29,8 +29,9 @@ function mobileBinder(){return window.matchMedia('(max-width:850px)').matches}
 function binderPageSize(){return mobileBinder()?9:18}
 function binderPageCount(){return Math.max(1,Math.ceil(visibleCards().length/binderPageSize()))}
 
-function openBinder(){if(binderOpen)return;let cover=document.querySelector('.binder-cover');if(!cover){binderOpen=true;render();return}cover.classList.add('is-opening');if(window.matchMedia('(prefers-reduced-motion:reduce)').matches){binderOpen=true;updateTiles();return}window.setTimeout(()=>{if(screen==='Coleção'&&collectionView==='fichario'){binderOpen=true;updateTiles()}},280)}
-function closeBinder(){binderOpen=false;binderPage=0;updateTiles()}
+let binderOpeningTimer=null;
+function openBinder(){if(binderOpen||binderOpeningTimer!==null)return;let cover=document.querySelector('.binder-cover');if(!cover){binderOpen=true;render();return}cover.classList.add('is-opening');if(window.matchMedia('(prefers-reduced-motion:reduce)').matches){binderOpen=true;updateTiles();return}binderOpeningTimer=window.setTimeout(()=>{binderOpeningTimer=null;if(screen==='Coleção'&&collectionView==='fichario'&&!binderOpen){binderOpen=true;updateTiles()}},280)}
+function closeBinder(){if(binderOpeningTimer!==null){window.clearTimeout(binderOpeningTimer);binderOpeningTimer=null}binderOpen=false;binderPage=0;updateTiles()}
 let binderTouchY=null,binderGestureAt=0;
 function binderGestureStart(e){
   if(!binderOpen||binderTurning)return;
