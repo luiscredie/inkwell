@@ -3,8 +3,11 @@
 // It reads what to send through push_payload(id, key) — the key lives in the vault — and drops devices
 // the push service says are gone (404/410).
 // VAPID: the public key is below and in src/site/shell.js; the private one comes from the vault with the payload.
+// iPhone app (supabase/push_apns.sql): the payload's "apns" tokens go to Apple (APNs) with a token-based key kept in
+// the secrets APNS_KEY_ID, APNS_TEAM_ID and APNS_PRIVATE_KEY (the .p8 contents); tokens Apple calls gone are dropped.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import webpush from "npm:web-push@3.6.7";
+import { importPKCS8, SignJWT } from "npm:jose@5.9.6";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;   // these RPCs are granted to service_role only (hardening.sql)
@@ -13,6 +16,33 @@ const SITE = (Deno.env.get("SITE_URL") || "https://luiscredie.github.io/inkwell/
 const VAPID_PUBLIC = "BLvoLCTQgS3n-1MGGoQXBZ3OO50n_-mWuhLqRbWFVK38DvLNVEK3IOO_CCSMxDkq2AoRCiInC9R4mrEM23pWQdk";
 
 type Json = Record<string, any>;
+
+// APNs: one signed token, reused for up to 50 minutes (Apple wants it renewed within an hour, at most every 20 min)
+const APNS_TOPIC = Deno.env.get("APNS_TOPIC") || "br.com.inkwell.app";
+const APNS_HOST = Deno.env.get("APNS_HOST") || "https://api.push.apple.com";   // TestFlight and App Store use production
+let apnsJwt = { tok: "", at: 0 };
+async function apnsToken() {
+  const kid = Deno.env.get("APNS_KEY_ID"), iss = Deno.env.get("APNS_TEAM_ID"), pem = Deno.env.get("APNS_PRIVATE_KEY");
+  if (!kid || !iss || !pem) return "";
+  if (apnsJwt.tok && Date.now() - apnsJwt.at < 50 * 60_000) return apnsJwt.tok;
+  const body = pem.replace(/\\n/g, "\n").replace(/-----[A-Z ]+-----/g, "").replace(/[^A-Za-z0-9+/=]/g, "");
+  const key = await importPKCS8(`-----BEGIN PRIVATE KEY-----\n${body.match(/.{1,64}/g)!.join("\n")}\n-----END PRIVATE KEY-----`, "ES256");
+  apnsJwt = { tok: await new SignJWT({}).setProtectedHeader({ alg: "ES256", kid }).setIssuer(iss).setIssuedAt().sign(key), at: Date.now() };
+  return apnsJwt.tok;
+}
+async function apnsSend(token: string, m: Json, id: string) {
+  const jwt = await apnsToken();
+  if (!jwt) throw Object.assign(new Error("no APNs key"), { status: 0 });
+  const r = await fetch(`${APNS_HOST}/3/device/${token}`, {
+    method: "POST",
+    headers: { authorization: `bearer ${jwt}`, "apns-topic": APNS_TOPIC, "apns-push-type": "alert", "apns-priority": "10",
+      "apns-expiration": String(Math.floor(Date.now() / 1000) + 24 * 3600), "apns-collapse-id": `iw-${id}`.slice(0, 64), "content-type": "application/json" },
+    body: JSON.stringify({ aps: { alert: { title: m.title, body: m.body }, sound: "default" }, url: m.url }),
+  });
+  if (r.ok) return;
+  const why = (await r.json().catch(() => ({})))?.reason || "";
+  throw Object.assign(new Error(`APNs ${r.status} ${why}`), { status: r.status, reason: why });
+}
 const rpc = async (name: string, body: Json) => {
   const r = await fetch(`${URL_}/rest/v1/rpc/${name}`, { method: "POST", headers: { apikey: KEY, Authorization: `Bearer ${KEY}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
   if (!r.ok) throw new Error(`${name} ${r.status}`);
@@ -53,6 +83,9 @@ Deno.serve(async (req) => {
       return Response.json({ ok: true, bytes: d.body?.length || 0 });
     } catch (e) { return Response.json({ ok: false, error: String((e as Error)?.message || e).slice(0, 200) }, { status: 500 }); }
   }
+  if (req.method === "GET" && new URL(req.url).searchParams.has("apnstest")) {   // is the APNs key usable? (signs, sends nothing)
+    try { return Response.json({ ok: !!(await apnsToken()) }); } catch (e) { return Response.json({ ok: false, error: String((e as Error)?.message || e).slice(0, 120) }, { status: 500 }); }
+  }
   if (req.method !== "POST") return new Response("POST only", { status: 405 });
   const key = req.headers.get("x-push-key") || "";
   let id = "";
@@ -60,10 +93,20 @@ Deno.serve(async (req) => {
   if (!/^[0-9a-f-]{36}$/i.test(id) || !key) return new Response("bad request", { status: 400 });
   let p: Json | null;
   try { p = await rpc("push_payload", { p_id: id, p_key: key }); } catch (e) { return new Response(String((e as Error).message), { status: 403 }); }
-  if (!p || !(p.subs || []).length) return Response.json({ sent: 0 });
+  if (!p || !((p.subs || []).length || (p.apns || []).length)) return Response.json({ sent: 0 });
+  const m = message(p);
+  let apns = 0;
+  await Promise.all((p.apns || []).map(async (t: string) => {
+    try { await apnsSend(t, m, id); apns++; }
+    catch (e) {
+      const { status, reason } = e as Json;
+      if (status === 410 || (status === 400 && /BadDeviceToken|DeviceTokenNotForTopic/.test(reason))) await rpc("push_device_gone", { p_token: t, p_key: key }).catch(() => {});
+      else console.error("apns failed", String((e as Error)?.message || e).slice(0, 200));
+    }
+  }));
+  if (!(p.subs || []).length) return Response.json({ sent: 0, apns });
   if (!p.vapid || /HERE/.test(p.vapid)) return new Response("no vapid key", { status: 500 });
   webpush.setVapidDetails(SITE, VAPID_PUBLIC, p.vapid);
-  const m = message(p);
   const payload = JSON.stringify({ ...m, tag: `iw-${id}`, badge: Number(p.unread) || 0 });
   let sent = 0, gone = 0;
   await Promise.all(p.subs.map(async (s: Json) => {
@@ -76,5 +119,5 @@ Deno.serve(async (req) => {
       else console.error("push failed", code, String((e as Error)?.message || e).slice(0, 200));
     }
   }));
-  return Response.json({ sent, gone });
+  return Response.json({ sent, gone, apns });
 });

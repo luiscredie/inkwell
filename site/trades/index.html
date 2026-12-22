@@ -349,6 +349,9 @@ window.INKWELL_CLOUD = (() => {
     async passkeyDelete(id) { const tok = await token(); if (tok) await auth(`passkeys/${encodeURIComponent(id)}`, { method: "DELETE", tok }); },
     signOut() {
       const old = sess; store(null);
+      // the iPhone app's notices belong to the person signed in: the device stops getting them on sign-out (push_apns.sql)
+      let apns = null; try { apns = localStorage.getItem("inkwell-apns-token"); } catch { /* */ }
+      if (old && apns) fetch(`${cfg.url}/rest/v1/rpc/delete_push_device`, { method: "POST", headers: headers(old.access_token), body: JSON.stringify({ p_token: apns }), keepalive: true }).catch(() => {});
       if (old) fetch(`${cfg.url}/auth/v1/logout`, { method: "POST", headers: headers(old.access_token) }).catch(() => {});
     },
     async send(logs) {
@@ -1221,6 +1224,53 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","sets":[{"code":"D100"
     }).catch(quiet);
   }
 
+  // Notices on the phone (sininho, Luis 22/12/2026): the app has no web push, so it asks Apple for a device token and
+  // keeps it in push_devices (supabase/push_apns.sql); push-send sends the bell's notices there. Tapping one opens its
+  // page. iPhone only: Android would need Firebase, which the app doesn't have. shell.js shows the switch in the bell.
+  const PN = plug("PushNotifications");
+  if (PN && typeof CAP.getPlatform === "function" && CAP.getPlatform() === "ios") {
+    const TOK = "inkwell-apns-token", SAW = "inkwell-apns-seen";
+    const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* */ } } };
+    const cloud = () => window.INKWELL_CLOUD;
+    let waiting = null;
+    const save = (tok) => cloud()?.api("rpc/save_push_device", { method: "POST", body: { p_token: tok } });
+    PN.addListener("registration", async (r) => {
+      const tok = String(r?.value || "").toLowerCase();
+      if (!/^[0-9a-f]{64,200}$/.test(tok)) { waiting?.no(new Error("bad token")); waiting = null; return; }
+      store.set(TOK, tok);
+      try { await save(tok); waiting?.ok(tok); } catch (e) { waiting?.no(e); }
+      waiting = null;
+    }).catch(quiet);
+    PN.addListener("registrationError", (e) => { waiting?.no(new Error(e?.error || "registration failed")); waiting = null; }).catch(quiet);
+    // a tapped notice: its page inside the app (push-send sends the site's address; the app has its own copy)
+    PN.addListener("pushNotificationActionPerformed", (a) => {
+      const u = a?.notification?.data?.url; if (!u) return;
+      try { const x = new URL(u); location.href = new URL(x.pathname.replace(/^\/inkwell\//, "/") + x.search + x.hash, location.origin).href; } catch { /* */ }
+    }).catch(quiet);
+    const register = () => new Promise((ok, no) => { waiting = { ok, no }; PN.register().catch(no); setTimeout(() => no(new Error("timeout")), 20000); });
+    const perm = async () => (await PN.checkPermissions()).receive;   // "granted" | "denied" | "prompt" | "prompt-with-rationale"
+    window.INKWELL_APNS = {
+      async state() { const p = await perm().catch(() => "prompt"); return p === "denied" ? "denied" : p === "granted" && store.get(TOK) && store.get(SAW) !== "off" ? "on" : "off"; },
+      async on() {
+        let p = await perm(); if (p !== "granted" && p !== "denied") p = (await PN.requestPermissions()).receive;
+        if (p !== "granted") return false;
+        await register(); store.set(SAW, "on"); return true;
+      },
+      async off() {
+        const tok = store.get(TOK); store.set(SAW, "off");
+        if (tok) await cloud()?.api("rpc/delete_push_device", { method: "POST", body: { p_token: tok } }).catch(quiet);
+        await PN.unregister().catch(quiet); store.set(TOK, null);
+      },
+    };
+    // already on: refresh the token once per app launch (Apple can change it; it also follows the person signed in)
+    try {
+      if (!sessionStorage.getItem("inkwell-apns-refreshed") && store.get(SAW) !== "off") {
+        sessionStorage.setItem("inkwell-apns-refreshed", "1");
+        setTimeout(() => perm().then((p) => { if (p === "granted" && cloud()?.status?.().signedIn) return register(); }).catch(quiet), 1500);
+      }
+    } catch { /* */ }
+  }
+
   // 5. YouTube (Músicas, the counter's song pads): YouTube refuses to play inside a page that isn't on http(s)
   //    ("error 153", seen on the iPhone 16/12). In the app the video plays inside site/player/ on inkwell.com.br:
   //    a plain embed for Músicas, or a player driven by messages for the pads (same calls as YT.Player).
@@ -1834,13 +1884,15 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","sets":[{"code":"D100"
     // state(): "on" | "off" | "denied" | "ios" (needs the Home Screen app) | "unsupported"; on()/off() throw on failure
     async function pushSub() { try { return await (await navigator.serviceWorker.getRegistration("../push/"))?.pushManager.getSubscription() || null; } catch { return null; } }
     async function pushState() {
-      if (window.INKWELL_NATIVE) return "app";   // the iPhone app: web push does not exist there; native notices come later
+      if (window.INKWELL_APNS) return window.INKWELL_APNS.state();   // the iPhone app: Apple's notices (native.js), not web push
+      if (window.INKWELL_NATIVE) return "app";   // the Android app: no notices on the phone yet
       if (iosBrowser) return "ios";
       if (!pushOk) return "unsupported";
       if (Notification.permission === "denied") return "denied";
       return (await pushSub()) ? "on" : "off";
     }
     async function pushOn() {
+      if (window.INKWELL_APNS) return window.INKWELL_APNS.on();
       if ((await Notification.requestPermission()) !== "granted") return false;
       const reg = await pushReg();   // not .ready: this page isn't in the worker's scope, so .ready never settles
       const w = reg.installing || reg.waiting;
@@ -1851,6 +1903,7 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","sets":[{"code":"D100"
       return true;
     }
     async function pushOff() {
+      if (window.INKWELL_APNS) return window.INKWELL_APNS.off();
       const sub = await pushSub(); if (!sub) return;
       await CLOUD.api("rpc/delete_push_sub", { method: "POST", body: { p_endpoint: sub.endpoint } }).catch(() => {});
       await sub.unsubscribe();
@@ -1859,8 +1912,9 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","sets":[{"code":"D100"
     const PUSH_TEXT = {
       ios: () => T("Para receber avisos no iPhone: toque em Compartilhar → Adicionar à Tela de Início, abra o Inkwell por lá e ative aqui.", "To get notices on iPhone: Share → Add to Home Screen, open Inkwell from there and turn them on here."),
       unsupported: () => T("Este navegador não recebe avisos.", "This browser can't receive notices."),
-      app: () => T("No app, os avisos no celular chegam numa próxima versão. Por enquanto eles aparecem no sino.", "In the app, phone notices come in a later version. For now they show in the bell."),
-      denied: () => T("Os avisos estão bloqueados nas configurações do navegador para este site.", "Notices are blocked for this site in the browser settings."),
+      app: () => T("No app Android, os avisos no celular chegam numa próxima versão. Por enquanto eles aparecem no sino.", "In the Android app, phone notices come in a later version. For now they show in the bell."),
+      denied: () => window.INKWELL_APNS ? T("Os avisos do Inkwell estão desligados nos Ajustes do iPhone (Ajustes → Notificações → Inkwell Brasil).", "Inkwell notices are off in the iPhone Settings (Settings → Notifications → Inkwell).")
+        : T("Os avisos estão bloqueados nas configurações do navegador para este site.", "Notices are blocked for this site in the browser settings."),
     };
     async function drawPush() {
       const el = $("iwPush"); if (!el) return;
