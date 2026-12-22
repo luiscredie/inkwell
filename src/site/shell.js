@@ -466,7 +466,14 @@
     $("iwPkYes").onclick = async (ev) => {
       const b = ev.currentTarget; b.setAttribute("aria-busy", "true"); b.disabled = true;
       try { await CLOUD.passkeyRegister(); window.INKWELL_TRACK("passkey_created"); done("yes"); }
-      catch (err) { b.removeAttribute("aria-busy"); b.disabled = false; $("iwSiMsg").textContent = err?.name === "NotAllowedError" ? T("Cancelado. Você pode criar depois em Perfil.", "Cancelled. You can create one later in Profile.") : T("Não foi possível criar agora. Você pode tentar depois em Perfil.", "Couldn't create it now. You can try later in Profile.") + (window.INKWELL_NATIVE && err?.name !== "NotAllowedError" ? ` (${String(err?.code || err?.status || "")} ${String(err?.message || err || "").slice(0, 160)})` : ""); }
+      catch (err) {
+        if (err?.code === "exists") {   // nothing to create: say so, and don't offer again on this device
+          try { localStorage.setItem(PK_ASKED, "yes"); } catch { /* */ }
+          $("iwSiMsg").textContent = T("Este aparelho já tem uma passkey do Inkwell. Da próxima vez, toque em “Entrar com passkey”.", "This device already has an Inkwell passkey. Next time, tap “Sign in with a passkey”.");
+          $("iwPkNo").remove(); b.removeAttribute("aria-busy"); b.disabled = false; b.textContent = T("Ok", "OK"); b.onclick = () => sheet.close();
+          return;
+        }
+        b.removeAttribute("aria-busy"); b.disabled = false; $("iwSiMsg").textContent = err?.name === "NotAllowedError" ? T("Cancelado. Você pode criar depois em Perfil.", "Cancelled. You can create one later in Profile.") : T("Não foi possível criar agora. Você pode tentar depois em Perfil.", "Couldn't create it now. You can try later in Profile.") + (window.INKWELL_NATIVE && err?.name !== "NotAllowedError" ? ` (${String(err?.code || err?.status || "")} ${String(err?.message || err || "").slice(0, 160)})` : ""); }
     };
     return true;
   }

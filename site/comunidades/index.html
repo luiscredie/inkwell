@@ -327,7 +327,12 @@ window.INKWELL_CLOUD = (() => {
     async passkeyRegister() {
       const tok = await token(); if (!tok) throw Object.assign(new Error("signed out"), { code: "auth" });
       const o = await auth("passkeys/registration/options", { body: {}, tok });
-      const cred = await navigator.credentials.create({ publicKey: pkCreate(o.options || o) });
+      let cred;
+      try { cred = await navigator.credentials.create({ publicKey: pkCreate(o.options || o) }); }
+      catch (e) {   // this device already holds a passkey for the account (it was in excludeCredentials): browsers say InvalidStateError, the iOS app AuthorizationError 1006
+        if (e?.name === "InvalidStateError" || /\b1006\b|matchedexcludedcredential/i.test(String(e?.message || e?.code || e))) throw Object.assign(new Error("passkey already on this device"), { name: "InvalidStateError", code: "exists" });
+        throw e;
+      }
       if (!cred) throw Object.assign(new Error("passkey cancelled"), { code: "cancelled" });
       return auth("passkeys/registration/verify", { body: { challenge_id: o.challenge_id, credential: pkJSON(cred) }, tok });
     },
@@ -1752,7 +1757,14 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","sets":[{"code":"D100"
     $("iwPkYes").onclick = async (ev) => {
       const b = ev.currentTarget; b.setAttribute("aria-busy", "true"); b.disabled = true;
       try { await CLOUD.passkeyRegister(); window.INKWELL_TRACK("passkey_created"); done("yes"); }
-      catch (err) { b.removeAttribute("aria-busy"); b.disabled = false; $("iwSiMsg").textContent = err?.name === "NotAllowedError" ? T("Cancelado. Você pode criar depois em Perfil.", "Cancelled. You can create one later in Profile.") : T("Não foi possível criar agora. Você pode tentar depois em Perfil.", "Couldn't create it now. You can try later in Profile.") + (window.INKWELL_NATIVE && err?.name !== "NotAllowedError" ? ` (${String(err?.code || err?.status || "")} ${String(err?.message || err || "").slice(0, 160)})` : ""); }
+      catch (err) {
+        if (err?.code === "exists") {   // nothing to create: say so, and don't offer again on this device
+          try { localStorage.setItem(PK_ASKED, "yes"); } catch { /* */ }
+          $("iwSiMsg").textContent = T("Este aparelho já tem uma passkey do Inkwell. Da próxima vez, toque em “Entrar com passkey”.", "This device already has an Inkwell passkey. Next time, tap “Sign in with a passkey”.");
+          $("iwPkNo").remove(); b.removeAttribute("aria-busy"); b.disabled = false; b.textContent = T("Ok", "OK"); b.onclick = () => sheet.close();
+          return;
+        }
+        b.removeAttribute("aria-busy"); b.disabled = false; $("iwSiMsg").textContent = err?.name === "NotAllowedError" ? T("Cancelado. Você pode criar depois em Perfil.", "Cancelled. You can create one later in Profile.") : T("Não foi possível criar agora. Você pode tentar depois em Perfil.", "Couldn't create it now. You can try later in Profile.") + (window.INKWELL_NATIVE && err?.name !== "NotAllowedError" ? ` (${String(err?.code || err?.status || "")} ${String(err?.message || err || "").slice(0, 160)})` : ""); }
     };
     return true;
   }
