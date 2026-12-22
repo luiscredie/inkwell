@@ -202,7 +202,7 @@ test('binder: rotated cards only in Infinity, reprints marked, tap shows the car
   expect(w).toBeLessThan(60);   // small image in the row, at desktop size too
   await page.locator('[data-bopen="LOR7-41"]').click();
   await expect(page.locator('#cardSheet .thumb.big')).toBeVisible();
-  await expect(page.locator('[data-testid="card-format"]')).toHaveText('Só no Infinito: não tem reimpressão em set do Core.');
+  await expect(page.locator('[data-testid="card-format"]')).toHaveText('Só no Infinity: não tem reimpressão em set do Core.');
   await page.keyboard.press('Escape');
   await expect(page.locator('[data-testid="binder-page"]')).toBeVisible();
 });
