@@ -365,12 +365,17 @@ window.INKWELL_CLOUD = (() => {
     async passkeyRegister() {
       const tok = await token(); if (!tok) throw Object.assign(new Error("signed out"), { code: "auth" });
       const o = await auth("passkeys/registration/options", { body: {}, tok });
+      // this device already holds a passkey for the account (it was in excludeCredentials): browsers say InvalidStateError, the iOS app AuthorizationError 1006
+      const exists = (e) => e?.name === "InvalidStateError" || /\b1006\b|matchedexcludedcredential/i.test(String(e?.message || e?.code || e));
+      const already = () => Object.assign(new Error("passkey already on this device"), { name: "InvalidStateError", code: "exists" });
       let credential;
       if (nativePk()) {
         try { credential = await nativePk().create({ options: o.options || o }); }
-        catch (e) { if (nativeCancel(e)) throw Object.assign(new Error("passkey cancelled"), { code: "cancelled" }); throw e; }
+        catch (e) { if (nativeCancel(e)) throw Object.assign(new Error("passkey cancelled"), { code: "cancelled" }); if (exists(e)) throw already(); throw e; }
       } else {
-        const cred = await navigator.credentials.create({ publicKey: pkCreate(o.options || o) });
+        let cred;
+        try { cred = await navigator.credentials.create({ publicKey: pkCreate(o.options || o) }); }
+        catch (e) { if (exists(e)) throw already(); throw e; }
         if (!cred) throw Object.assign(new Error("passkey cancelled"), { code: "cancelled" });
         credential = pkJSON(cred);
       }
@@ -1029,7 +1034,14 @@ window.INKWELL_CLOUD = (() => {
     $("iwPkYes").onclick = async (ev) => {
       const b = ev.currentTarget; b.setAttribute("aria-busy", "true"); b.disabled = true;
       try { await CLOUD.passkeyRegister(); window.INKWELL_TRACK("passkey_created"); done("yes"); }
-      catch (err) { b.removeAttribute("aria-busy"); b.disabled = false; $("iwSiMsg").textContent = err?.name === "NotAllowedError" ? T("Cancelado. Você pode criar depois em Perfil.", "Cancelled. You can create one later in Profile.") : T("Não foi possível criar agora. Você pode tentar depois em Perfil.", "Couldn't create it now. You can try later in Profile.") + (window.INKWELL_NATIVE && err?.name !== "NotAllowedError" ? ` (${String(err?.code || err?.status || "")} ${String(err?.message || err || "").slice(0, 160)})` : ""); }
+      catch (err) {
+        if (err?.code === "exists") {   // nothing to create: say so, and don't offer again on this device
+          try { localStorage.setItem(PK_ASKED, "yes"); } catch { /* */ }
+          $("iwSiMsg").textContent = T("Este aparelho já tem uma passkey do Inkwell. Da próxima vez, toque em “Entrar com passkey”.", "This device already has an Inkwell passkey. Next time, tap “Sign in with a passkey”.");
+          $("iwPkNo").remove(); b.removeAttribute("aria-busy"); b.disabled = false; b.textContent = T("Ok", "OK"); b.onclick = () => sheet.close();
+          return;
+        }
+        b.removeAttribute("aria-busy"); b.disabled = false; $("iwSiMsg").textContent = err?.name === "NotAllowedError" ? T("Cancelado. Você pode criar depois em Perfil.", "Cancelled. You can create one later in Profile.") : T("Não foi possível criar agora. Você pode tentar depois em Perfil.", "Couldn't create it now. You can try later in Profile.") + (window.INKWELL_NATIVE && err?.name !== "NotAllowedError" ? ` (${String(err?.code || err?.status || "")} ${String(err?.message || err || "").slice(0, 160)})` : ""); }
     };
     return true;
   }
@@ -1120,8 +1132,8 @@ window.INKWELL_CLOUD = (() => {
       community_invite: ["convidou você para uma comunidade", "invited you to a community"], join_request: ["pediu para entrar", "asked to join"], join_accepted: ["aceitou seu pedido", "accepted your request"],
       event_soon: ["é amanhã ou hoje", "is coming up"], share_accepted: ["aceitou dividir a sua coleção", "joined your shared collection"],
       loan_request: ["pediu cartas emprestadas", "asked to borrow cards"], loan_offer: ["quer emprestar cartas para você", "offered to lend you cards"],
-      trade_proposal: ["propôs uma troca", "proposed a trade"] };
-    const noteHref = (n) => n.kind === "feedback" ? "../admin/?tab=feedback" : /^loan_/.test(n.kind) ? "../trades/" : n.kind === "trade_proposal" ? "../trades/?tab=trades" : n.kind === "share_accepted" ? "../colecao/" : (n.kind === "event_soon" && n.ref?.rph) || /^event_near/.test(n.kind) ? "../eventos/" : n.ref?.post ? `../feed/#post-${encodeURIComponent(n.ref.post)}` : n.ref?.slug ? `../comunidades/?c=${encodeURIComponent(n.ref.slug)}${["event", "rsvp", "event_soon"].includes(n.kind) ? "#mesas" : ""}` : "../feed/";
+      trade_proposal: ["propôs uma troca", "proposed a trade"], game_note: ["comentou sua partida", "commented on your game"] };
+    const noteHref = (n) => n.kind === "game_note" ? `../coach/${n.ref?.game ? `?game=${encodeURIComponent(n.ref.game)}` : ""}` : n.kind === "feedback" ? "../admin/?tab=feedback" : /^loan_/.test(n.kind) ? "../trades/" : n.kind === "trade_proposal" ? "../trades/?tab=trades" : n.kind === "share_accepted" ? "../colecao/" : (n.kind === "event_soon" && n.ref?.rph) || /^event_near/.test(n.kind) ? "../eventos/" : n.ref?.post ? `../feed/#post-${encodeURIComponent(n.ref.post)}` : n.ref?.slug ? `../comunidades/?c=${encodeURIComponent(n.ref.slug)}${["event", "rsvp", "event_soon"].includes(n.kind) ? "#mesas" : ""}` : "../feed/";
     // the number on the app icon (installed app): the unread count, cleared when read
     const appBadge = (n) => { try { if (n && navigator.setAppBadge) navigator.setAppBadge(n).catch(() => {}); else if (navigator.clearAppBadge) navigator.clearAppBadge().catch(() => {}); } catch { /* */ } };
     const showBell = () => { const b = $("iwBell"), c = $("iwBellN"); if (!b || !notes) return; b.hidden = false; const n = notes.filter((x) => x.unread).length; c.hidden = !n; c.textContent = n > 9 ? "9+" : String(n); appBadge(n);
@@ -1186,7 +1198,7 @@ window.INKWELL_CLOUD = (() => {
       }
       openMenu(e.currentTarget, `<div class="menu-label">${T("Notificações", "Notifications")}</div>${list.length ? list.map((n) => `<a class="menu-item${n.unread ? " unread" : ""}" role="menuitem" href="${noteHref(n)}"><span>${n.kind === "event_near" ? `<b>${T("Evento novo perto de você", "New event near you")}:</b> ${esc(n.ref?.text || "")}${n.ref?.store || n.ref?.at ? `<small>${esc([n.ref.store, n.ref.at ? new Date(n.ref.at).toLocaleString(lang === "en" ? "en" : "pt-BR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : ""].filter(Boolean).join(" · "))}</small>` : ""}`
         : n.kind === "event_near_many" ? `<b>${esc(T(`${n.ref?.n || "Vários"} eventos novos perto de você`, `${n.ref?.n || "Several"} new events near you`))}</b>${n.ref?.text ? ` ${esc(T("em", "in"))} ${esc(n.ref.text)}` : ""}`
-        : n.kind === "event_soon" ? `<b>${T("Lembrete", "Reminder")}:</b> ${esc(n.ref?.text || T("seu evento", "your event"))} ${esc(T(...NK.event_soon))}` : n.kind === "comment_like" && n.others ? `<b>${esc(n.name || T("Alguém", "Someone"))}</b> ${esc(T(`e mais ${n.others} curtiram seu comentário`, `and ${n.others} more liked your comment`))}` : `<b>${esc(n.name || T("Alguém", "Someone"))}</b> ${esc(T(...(NK[n.kind] || ["", ""])))}`}${!/^event_(soon|near)/.test(n.kind) && (n.ref?.text || n.ref?.name) ? `<small>${esc(n.ref.text || n.ref.name)}</small>` : ""}<small>${esc(new Date(n.at).toLocaleString(lang === "en" ? "en" : "pt-BR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}</small></span></a>`).join("") : `<div class="menu-item" style="pointer-events:none"><span class="small">${T("Nada por aqui ainda.", "Nothing here yet.")}</span></div>`}<div class="push-row" id="iwPush"></div>`, "notif");
+        : n.kind === "event_soon" ? `<b>${T("Lembrete", "Reminder")}:</b> ${esc(n.ref?.text || T("seu evento", "your event"))} ${esc(T(...NK.event_soon))}` : n.kind === "comment_like" && n.others ? `<b>${esc(n.name || T("Alguém", "Someone"))}</b> ${esc(T(`e mais ${n.others} curtiram seu comentário`, `and ${n.others} more liked your comment`))}` : `<b>${esc(n.name || T("Alguém", "Someone"))}</b> ${esc(n.kind === "game_note" && n.ref?.n > 1 ? T(`comentou ${n.ref.n} partidas suas`, `commented on ${n.ref.n} of your games`) : T(...(NK[n.kind] || ["", ""])))}`}${!/^event_(soon|near)/.test(n.kind) && (n.ref?.text || n.ref?.name) ? `<small>${esc(n.ref.text || n.ref.name)}</small>` : ""}<small>${esc(new Date(n.at).toLocaleString(lang === "en" ? "en" : "pt-BR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}</small></span></a>`).join("") : `<div class="menu-item" style="pointer-events:none"><span class="small">${T("Nada por aqui ainda.", "Nothing here yet.")}</span></div>`}<div class="push-row" id="iwPush"></div>`, "notif");
       drawPush();
       if (list.some((n) => n.unread)) CLOUD.api("rpc/read_notifications", { method: "POST", body: {} }).then(() => { [...list, ...(notes || [])].forEach((n) => { n.unread = false; }); showBell(); }).catch(() => {});
     });

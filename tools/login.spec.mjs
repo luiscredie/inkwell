@@ -185,6 +185,23 @@ test('after the code, a passkey can be created; next time "Entrar com passkey" s
   expect(calls.otp).toBe(1);                                                    // no second e-mail
 });
 
+test('a passkey already on this device (iOS error 1006): says so, closes with Ok, and is not offered again', async ({ page }) => {
+  await virtualAuthenticator(page);
+  await page.addInitScript(() => { navigator.credentials.create = async () => { throw new Error('The operation couldn’t be completed. (com.apple.AuthenticationServices.AuthorizationError error 1006.)'); }; });
+  await setup(page, { passkeyAsked: false });
+  const got = await passkeyServer(page);
+  const sheet = await toCode(page);
+  await sheet.getByLabel('Código do e-mail').fill('12345678');
+  await sheet.getByTestId('passkey-create').click();
+  await expect(sheet.locator('#iwSiMsg')).toContainText('Este aparelho já tem uma passkey do Inkwell');
+  await expect(sheet.locator('#iwSiMsg')).not.toContainText('1006');
+  await expect(sheet.getByRole('button', { name: 'Agora não' })).toHaveCount(0);
+  await sheet.getByTestId('passkey-create').click();
+  await expect(page.locator('#iwSignSheet')).toBeHidden();
+  expect(got.map((g) => g.path)).toEqual(['passkeys/registration/options']);
+  expect(await page.evaluate(() => localStorage.getItem('inkwell-passkey-offer'))).toBe('yes');
+});
+
 test('"Agora não" after the code: signed in, and the offer does not come back on this device', async ({ page }) => {
   await setup(page, { passkeyAsked: false });
   const sheet = await toCode(page);

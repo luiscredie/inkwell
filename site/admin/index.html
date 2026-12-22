@@ -358,12 +358,17 @@ window.INKWELL_CLOUD = (() => {
     async passkeyRegister() {
       const tok = await token(); if (!tok) throw Object.assign(new Error("signed out"), { code: "auth" });
       const o = await auth("passkeys/registration/options", { body: {}, tok });
+      // this device already holds a passkey for the account (it was in excludeCredentials): browsers say InvalidStateError, the iOS app AuthorizationError 1006
+      const exists = (e) => e?.name === "InvalidStateError" || /\b1006\b|matchedexcludedcredential/i.test(String(e?.message || e?.code || e));
+      const already = () => Object.assign(new Error("passkey already on this device"), { name: "InvalidStateError", code: "exists" });
       let credential;
       if (nativePk()) {
         try { credential = await nativePk().create({ options: o.options || o }); }
-        catch (e) { if (nativeCancel(e)) throw Object.assign(new Error("passkey cancelled"), { code: "cancelled" }); throw e; }
+        catch (e) { if (nativeCancel(e)) throw Object.assign(new Error("passkey cancelled"), { code: "cancelled" }); if (exists(e)) throw already(); throw e; }
       } else {
-        const cred = await navigator.credentials.create({ publicKey: pkCreate(o.options || o) });
+        let cred;
+        try { cred = await navigator.credentials.create({ publicKey: pkCreate(o.options || o) }); }
+        catch (e) { if (exists(e)) throw already(); throw e; }
         if (!cred) throw Object.assign(new Error("passkey cancelled"), { code: "cancelled" });
         credential = pkJSON(cred);
       }
@@ -432,6 +437,9 @@ window.INKWELL_CLOUD = (() => {
     "Sign in": "Entrar", "Sign in with an admin account.": "Entre com uma conta de administrador.", "Not allowed": "Sem permissão", "This page is only for administrators.": "Esta página é só para administradores.",
     "Couldn't load.": "Não foi possível carregar.", "Try again": "Tentar de novo", "example": "exemplo", "public": "público", "private": "privado", "hidden": "oculto", "admin": "admin", "18+": "18+",
     "{n} games": "{n} jogos", "{n} open reports": "{n} denúncias abertas", "joined {d}": "entrou em {d}", "last sign-in {d}": "último acesso {d}", "never signed in": "nunca entrou",
+    "Give the Inkkeeper": "Liberar o Inkkeeper", "Remove the Inkkeeper": "Retirar o Inkkeeper", "Inkkeeper since {d}": "Inkkeeper desde {d}",
+    "hasn't added the Inkkeeper yet": "ainda não adicionou o Inkkeeper",
+    "Inkkeeper (AI coach): a member you give it gets comments and answers on the games they send from that day on, once they also add inkkeeper@inkwell.com.br as their coach on the Games page.": "Inkkeeper (coach de IA): quem você liberar recebe comentários e respostas nos jogos que enviar a partir daquele dia, depois de também adicionar inkkeeper@inkwell.com.br como coach na página Jogos.",
     "Hide profile": "Ocultar perfil", "Show profile": "Mostrar perfil", "Sign out everywhere": "Desconectar de tudo", "Delete account": "Excluir conta",
     "Tap again to confirm": "Toque de novo para confirmar", "Done": "Feito", "Couldn't do it: {e}": "Não foi possível: {e}",
     "No reports.": "Nenhuma denúncia.", "Mark as handled": "Marcar como resolvida", "Hide the post": "Esconder o post", "open": "aberta", "handled": "resolvida", "by {n}": "por {n}", "about {n}": "sobre {n}", "See profile": "Ver perfil",
@@ -468,10 +476,11 @@ window.INKWELL_CLOUD = (() => {
   const CLOUD = window.INKWELL_CLOUD, me = CLOUD?.user();
   const rpc = (name, body = {}) => CLOUD.api(`rpc/${name}`, { method: "POST", body });
   let feedback = [], fbFilter = "open";
+  let ai = {};   // user id -> AI coach access (supabase/ai_coach_access.sql); empty when the function is missing
   let users = [], reports = [], comms = [], storeLinks = [], manual = {}, tab = new URLSearchParams(location.search).get("tab") === "feedback" ? "feedback" : "stats", q = "", armed = null, stats = null, statDays = 14, statErr = "";
 
   function emptyBox(img, title, text, extra = "") { return `<div class="empty">\u003Cimg src="../ui/assets/empty/${img}.svg" alt=""><b>${esc(title)}</b><p>${esc(text)}</p>${extra}</div>`; }
-  async function load() { [users, reports, comms, feedback] = await Promise.all([rpc("admin_users"), rpc("admin_reports"), rpc("admin_communities").catch(() => []), rpc("admin_feedback").catch(() => null)]); storeLinks = (await rpc("admin_community_stores", { p_status: "pending" }).catch(() => [])) || []; checkStores(); users = users || []; reports = reports || []; comms = comms || []; }
+  async function load() { [users, reports, comms, feedback] = await Promise.all([rpc("admin_users"), rpc("admin_reports"), rpc("admin_communities").catch(() => []), rpc("admin_feedback").catch(() => null)]); ai = Object.fromEntries(((await rpc("admin_ai_coach").catch(() => [])) || []).map((x) => [x.user_id, x])); storeLinks = (await rpc("admin_community_stores", { p_status: "pending" }).catch(() => [])) || []; checkStores(); users = users || []; reports = reports || []; comms = comms || []; }
   // ---------- Feedback: supabase/feedback.sql ----------
   const FB_KIND = { bug: ["Bug", "late"], idea: ["Idea", "info"], other: ["Other", ""] };
   function feedbackHtml() {
@@ -495,13 +504,14 @@ window.INKWELL_CLOUD = (() => {
         <button type="button" class="tab" role="tab" data-tab="feedback" aria-selected="${tab === "feedback"}">${Tx("Feedback")} ${(feedback || []).filter((f) => f.status === "open").length ? `<span class="count">${feedback.filter((f) => f.status === "open").length}</span>` : ""}</button>
         <button type="button" class="tab" role="tab" data-tab="comms" aria-selected="${tab === "comms"}">${Tx("Communities")} ${storeLinks.length ? `<span class="count">${storeLinks.length}</span>` : `<span class="count quiet">${comms.length}</span>`}</button></div>
       ${tab === "stats" ? statsHtml() : tab === "feedback" ? feedbackHtml() : tab === "users" ? `
+        <p class="small muted">${Tx("Inkkeeper (AI coach): a member you give it gets comments and answers on the games they send from that day on, once they also add inkkeeper@inkwell.com.br as their coach on the Games page.")}</p>
         <p class="small muted">${Tx("There is no password to reset: members sign in with a code sent to their e-mail. \"Sign out everywhere\" ends every session; they sign in again with a new code.")} ${Tx("Deleting removes the account and all its data (collection, decks, games, posts). It cannot be undone.")}</p>
         ${mocks.length ? `<section class="card" style="margin:var(--sp-3) 0"><b>${Tx("Example accounts")}</b><p class="small muted" style="margin:4px 0 var(--sp-3)">${mocks.map((u) => "@" + esc(u.handle || u.email)).join(", ")}</p><button type="button" class="btn small danger" data-act="delmocks">${armed === "delmocks" ? Tx("Tap again to confirm") : Tx("Delete all example accounts")}</button></section>` : ""}
         <span class="search" style="display:block;margin:var(--sp-3) 0"><i class="ic i-search"></i><input type="search" id="q" value="${esc(q)}" placeholder="${Tx("Search by name or e-mail")}" aria-label="${Tx("Search by name or e-mail")}"></span>
         <div data-testid="users">${list.map((u) => `<div class="adm-row" data-user="${esc(u.id)}"><div class="t"><b>${esc(u.display_name || u.email || u.id)}</b><span class="small muted">${esc(u.email || "")}${u.handle ? ` · @${esc(u.handle)}` : ""}</span>
-            <div class="tags">${u.is_mock ? `<span class="tag accent">${Tx("example")}</span>` : ""}${u.is_admin ? `<span class="tag info">${Tx("admin")}</span>` : ""}<span class="tag ${u.is_public ? "match" : ""}">${Tx(u.is_public ? "public" : "private")}</span>${u.hidden ? `<span class="tag warn">${Tx("hidden")}</span>` : ""}${u.adult ? `<span class="tag">${Tx("18+")}</span>` : ""}${u.open_reports ? `<span class="tag late">${esc(Tx("{n} open reports", { n: u.open_reports }))}</span>` : ""}</div>
+            <div class="tags">${u.is_mock ? `<span class="tag accent">${Tx("example")}</span>` : ""}${u.is_admin ? `<span class="tag info">${Tx("admin")}</span>` : ""}<span class="tag ${u.is_public ? "match" : ""}">${Tx(u.is_public ? "public" : "private")}</span>${u.hidden ? `<span class="tag warn">${Tx("hidden")}</span>` : ""}${u.adult ? `<span class="tag">${Tx("18+")}</span>` : ""}${u.open_reports ? `<span class="tag late">${esc(Tx("{n} open reports", { n: u.open_reports }))}</span>` : ""}${ai[u.id]?.enabled ? `<span class="tag info" data-testid="ai-on">${esc(Tx("Inkkeeper since {d}", { d: dt(ai[u.id].since) }))}</span>${ai[u.id].linked ? "" : `<span class="tag warn">${Tx("hasn't added the Inkkeeper yet")}</span>`}` : ""}</div>
             <span class="small faint">${esc([Tx("joined {d}", { d: dt(u.created_at) }), u.last_sign_in_at ? Tx("last sign-in {d}", { d: dt(u.last_sign_in_at) }) : Tx("never signed in"), Tx("{n} games", { n: u.games })].join(" · "))}</span></div>
-          <div class="adm-acts">${u.handle && u.is_public ? `<a class="btn small ghost" href="../perfil/?u=${esc(u.handle)}">${Tx("See profile")}</a>` : ""}${btn(u, u.hidden ? "unhide" : "hide", u.hidden ? "Show profile" : "Hide profile")}${btn(u, "signout", "Sign out everywhere")}${btn(u, "delete", "Delete account", "danger")}</div></div>`).join("")}</div>`
+          <div class="adm-acts">${u.handle && u.is_public ? `<a class="btn small ghost" href="../perfil/?u=${esc(u.handle)}">${Tx("See profile")}</a>` : ""}${u.id in ai ? `<button type="button" class="btn small ${ai[u.id].enabled ? "ghost" : ""}" data-ai="${esc(u.id)}" data-v="${!ai[u.id].enabled}">${Tx(ai[u.id].enabled ? "Remove the Inkkeeper" : "Give the Inkkeeper")}</button>` : ""}${btn(u, u.hidden ? "unhide" : "hide", u.hidden ? "Show profile" : "Hide profile")}${btn(u, "signout", "Sign out everywhere")}${btn(u, "delete", "Delete account", "danger")}</div></div>`).join("")}</div>`
       : tab === "comms" ? `${storeLinks.length ? `<section class="card" data-testid="admin-store-links" style="margin-bottom:var(--sp-3)"><b>${Tx("Store links to check")}</b><p class="small muted" style="margin:4px 0 var(--sp-2)">${Tx("Check on the Play Hub that this community represents the store before approving.")}</p>
           ${storeLinks.map(storeLinkRow).join("")}</section>` : ""}<div data-testid="admin-comms">${comms.length ? comms.map((c) => `<div class="adm-row"><div class="t"><b>${esc(c.name)}</b><span class="small muted">${esc([c.city, c.owner ? Tx("by {n}", { n: c.owner }) : ""].filter(Boolean).join(" · "))}</span>
             <div class="tags">${c.mock ? `<span class="tag accent">${Tx("example")}</span>` : ""}${c.hidden ? `<span class="tag warn">${Tx("hidden")}</span>` : ""}<span class="tag">${esc(Tx("{n} members", { n: c.members }))}</span><span class="tag">${esc(Tx("{n} posts", { n: c.posts }))}</span></div></div>
@@ -516,6 +526,7 @@ window.INKWELL_CLOUD = (() => {
     if (tab === "stats" && !stats && !statErr && !statLoading) loadStats();
     $("q")?.addEventListener("input", (e) => { q = e.target.value; render(); $("q").focus(); $("q").setSelectionRange(q.length, q.length); });
     document.querySelectorAll("[data-act]").forEach((b) => b.onclick = () => act(b.dataset.act, b.dataset.u));
+    document.querySelectorAll("[data-ai]").forEach((b) => b.onclick = () => run(() => rpc("admin_set_ai_coach", { p_user: b.dataset.ai, p_enabled: b.dataset.v === "true" })));   // the function checks the admin again
     document.querySelectorAll("[data-cact]").forEach((b) => b.onclick = () => {
       const a = b.dataset.cact, id = b.dataset.c;
       if (a === "delete" && armed !== `cdel:${id}`) { armed = `cdel:${id}`; render(); return; }
@@ -1361,7 +1372,14 @@ window.INKWELL_CLOUD = (() => {
     $("iwPkYes").onclick = async (ev) => {
       const b = ev.currentTarget; b.setAttribute("aria-busy", "true"); b.disabled = true;
       try { await CLOUD.passkeyRegister(); window.INKWELL_TRACK("passkey_created"); done("yes"); }
-      catch (err) { b.removeAttribute("aria-busy"); b.disabled = false; $("iwSiMsg").textContent = err?.name === "NotAllowedError" ? T("Cancelado. Você pode criar depois em Perfil.", "Cancelled. You can create one later in Profile.") : T("Não foi possível criar agora. Você pode tentar depois em Perfil.", "Couldn't create it now. You can try later in Profile.") + (window.INKWELL_NATIVE && err?.name !== "NotAllowedError" ? ` (${String(err?.code || err?.status || "")} ${String(err?.message || err || "").slice(0, 160)})` : ""); }
+      catch (err) {
+        if (err?.code === "exists") {   // nothing to create: say so, and don't offer again on this device
+          try { localStorage.setItem(PK_ASKED, "yes"); } catch { /* */ }
+          $("iwSiMsg").textContent = T("Este aparelho já tem uma passkey do Inkwell. Da próxima vez, toque em “Entrar com passkey”.", "This device already has an Inkwell passkey. Next time, tap “Sign in with a passkey”.");
+          $("iwPkNo").remove(); b.removeAttribute("aria-busy"); b.disabled = false; b.textContent = T("Ok", "OK"); b.onclick = () => sheet.close();
+          return;
+        }
+        b.removeAttribute("aria-busy"); b.disabled = false; $("iwSiMsg").textContent = err?.name === "NotAllowedError" ? T("Cancelado. Você pode criar depois em Perfil.", "Cancelled. You can create one later in Profile.") : T("Não foi possível criar agora. Você pode tentar depois em Perfil.", "Couldn't create it now. You can try later in Profile.") + (window.INKWELL_NATIVE && err?.name !== "NotAllowedError" ? ` (${String(err?.code || err?.status || "")} ${String(err?.message || err || "").slice(0, 160)})` : ""); }
     };
     return true;
   }
@@ -1452,8 +1470,8 @@ window.INKWELL_CLOUD = (() => {
       community_invite: ["convidou você para uma comunidade", "invited you to a community"], join_request: ["pediu para entrar", "asked to join"], join_accepted: ["aceitou seu pedido", "accepted your request"],
       event_soon: ["é amanhã ou hoje", "is coming up"], share_accepted: ["aceitou dividir a sua coleção", "joined your shared collection"],
       loan_request: ["pediu cartas emprestadas", "asked to borrow cards"], loan_offer: ["quer emprestar cartas para você", "offered to lend you cards"],
-      trade_proposal: ["propôs uma troca", "proposed a trade"] };
-    const noteHref = (n) => n.kind === "feedback" ? "../admin/?tab=feedback" : /^loan_/.test(n.kind) ? "../trades/" : n.kind === "trade_proposal" ? "../trades/?tab=trades" : n.kind === "share_accepted" ? "../colecao/" : (n.kind === "event_soon" && n.ref?.rph) || /^event_near/.test(n.kind) ? "../eventos/" : n.ref?.post ? `../feed/#post-${encodeURIComponent(n.ref.post)}` : n.ref?.slug ? `../comunidades/?c=${encodeURIComponent(n.ref.slug)}${["event", "rsvp", "event_soon"].includes(n.kind) ? "#mesas" : ""}` : "../feed/";
+      trade_proposal: ["propôs uma troca", "proposed a trade"], game_note: ["comentou sua partida", "commented on your game"] };
+    const noteHref = (n) => n.kind === "game_note" ? `../coach/${n.ref?.game ? `?game=${encodeURIComponent(n.ref.game)}` : ""}` : n.kind === "feedback" ? "../admin/?tab=feedback" : /^loan_/.test(n.kind) ? "../trades/" : n.kind === "trade_proposal" ? "../trades/?tab=trades" : n.kind === "share_accepted" ? "../colecao/" : (n.kind === "event_soon" && n.ref?.rph) || /^event_near/.test(n.kind) ? "../eventos/" : n.ref?.post ? `../feed/#post-${encodeURIComponent(n.ref.post)}` : n.ref?.slug ? `../comunidades/?c=${encodeURIComponent(n.ref.slug)}${["event", "rsvp", "event_soon"].includes(n.kind) ? "#mesas" : ""}` : "../feed/";
     // the number on the app icon (installed app): the unread count, cleared when read
     const appBadge = (n) => { try { if (n && navigator.setAppBadge) navigator.setAppBadge(n).catch(() => {}); else if (navigator.clearAppBadge) navigator.clearAppBadge().catch(() => {}); } catch { /* */ } };
     const showBell = () => { const b = $("iwBell"), c = $("iwBellN"); if (!b || !notes) return; b.hidden = false; const n = notes.filter((x) => x.unread).length; c.hidden = !n; c.textContent = n > 9 ? "9+" : String(n); appBadge(n);
@@ -1518,7 +1536,7 @@ window.INKWELL_CLOUD = (() => {
       }
       openMenu(e.currentTarget, `<div class="menu-label">${T("Notificações", "Notifications")}</div>${list.length ? list.map((n) => `<a class="menu-item${n.unread ? " unread" : ""}" role="menuitem" href="${noteHref(n)}"><span>${n.kind === "event_near" ? `<b>${T("Evento novo perto de você", "New event near you")}:</b> ${esc(n.ref?.text || "")}${n.ref?.store || n.ref?.at ? `<small>${esc([n.ref.store, n.ref.at ? new Date(n.ref.at).toLocaleString(lang === "en" ? "en" : "pt-BR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : ""].filter(Boolean).join(" · "))}</small>` : ""}`
         : n.kind === "event_near_many" ? `<b>${esc(T(`${n.ref?.n || "Vários"} eventos novos perto de você`, `${n.ref?.n || "Several"} new events near you`))}</b>${n.ref?.text ? ` ${esc(T("em", "in"))} ${esc(n.ref.text)}` : ""}`
-        : n.kind === "event_soon" ? `<b>${T("Lembrete", "Reminder")}:</b> ${esc(n.ref?.text || T("seu evento", "your event"))} ${esc(T(...NK.event_soon))}` : n.kind === "comment_like" && n.others ? `<b>${esc(n.name || T("Alguém", "Someone"))}</b> ${esc(T(`e mais ${n.others} curtiram seu comentário`, `and ${n.others} more liked your comment`))}` : `<b>${esc(n.name || T("Alguém", "Someone"))}</b> ${esc(T(...(NK[n.kind] || ["", ""])))}`}${!/^event_(soon|near)/.test(n.kind) && (n.ref?.text || n.ref?.name) ? `<small>${esc(n.ref.text || n.ref.name)}</small>` : ""}<small>${esc(new Date(n.at).toLocaleString(lang === "en" ? "en" : "pt-BR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}</small></span></a>`).join("") : `<div class="menu-item" style="pointer-events:none"><span class="small">${T("Nada por aqui ainda.", "Nothing here yet.")}</span></div>`}<div class="push-row" id="iwPush"></div>`, "notif");
+        : n.kind === "event_soon" ? `<b>${T("Lembrete", "Reminder")}:</b> ${esc(n.ref?.text || T("seu evento", "your event"))} ${esc(T(...NK.event_soon))}` : n.kind === "comment_like" && n.others ? `<b>${esc(n.name || T("Alguém", "Someone"))}</b> ${esc(T(`e mais ${n.others} curtiram seu comentário`, `and ${n.others} more liked your comment`))}` : `<b>${esc(n.name || T("Alguém", "Someone"))}</b> ${esc(n.kind === "game_note" && n.ref?.n > 1 ? T(`comentou ${n.ref.n} partidas suas`, `commented on ${n.ref.n} of your games`) : T(...(NK[n.kind] || ["", ""])))}`}${!/^event_(soon|near)/.test(n.kind) && (n.ref?.text || n.ref?.name) ? `<small>${esc(n.ref.text || n.ref.name)}</small>` : ""}<small>${esc(new Date(n.at).toLocaleString(lang === "en" ? "en" : "pt-BR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}</small></span></a>`).join("") : `<div class="menu-item" style="pointer-events:none"><span class="small">${T("Nada por aqui ainda.", "Nothing here yet.")}</span></div>`}<div class="push-row" id="iwPush"></div>`, "notif");
       drawPush();
       if (list.some((n) => n.unread)) CLOUD.api("rpc/read_notifications", { method: "POST", body: {} }).then(() => { [...list, ...(notes || [])].forEach((n) => { n.unread = false; }); showBell(); }).catch(() => {});
     });

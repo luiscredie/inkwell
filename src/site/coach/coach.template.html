@@ -225,6 +225,10 @@ window.INKWELL_NO_STORE_MSG = "Your games appear here after you sign in.";
     "You're coaching {name}: you can read their games and comment.": "Você é coach de {name}: pode ler os jogos e comentar.",
     "My coaches ({n})": "Meus coaches ({n})",
     "A coach you add, after signing in with that email, sees the games you share with them (\"Who can see this game\") and can comment.": "Um coach adicionado, depois de entrar com esse e-mail, vê os jogos que você compartilhar com ele (\"Quem pode ver este jogo\") e pode comentar.",
+    "Inkkeeper, the AI coach": "Inkkeeper, o coach de IA",
+    "On: the Inkkeeper comments your duels.ink games from {date} on. Its comments show up on the game and in your notifications.": "Ativo: o Inkkeeper comenta seus jogos do duels.ink a partir de {date}. Os comentários aparecem no jogo e nas suas notificações.",
+    "You were given the Inkkeeper. Turn it on and it comments your duels.ink games from {date} on, private ones included (only you see the comments). It needs duels.ink connected above.": "Você ganhou acesso ao Inkkeeper. Ative e ele comenta seus jogos do duels.ink a partir de {date}, inclusive os privados (só você vê os comentários). Precisa do duels.ink conectado acima.",
+    "Turn on the Inkkeeper": "Ativar o Inkkeeper", "Turn off": "Desativar", "Couldn't change it. Try again.": "Não foi possível mudar. Tente de novo.",
     "Remove": "Remover", "Confirm remove": "Confirmar", "Coach's email": "E-mail do coach", "Add": "Adicionar",
     "Enter your coach's email.": "Digite o e-mail do coach.", "Couldn't add the coach. Try again.": "Não foi possível adicionar o coach. Tente de novo.",
     "duels.ink sync is off.": "A sincronização com o duels.ink está desligada.",
@@ -296,6 +300,18 @@ window.INKWELL_NO_STORE_MSG = "Your games appear here after you sign in.";
   if (me && urlPlayer && /^[0-9a-f-]{36}$/i.test(urlPlayer)) player = urlPlayer;
   const COMMUNITY = "community";  // the "player" value for the feed of everyone's public games
   let links = [];                 // coach_links rows visible to me (mine as player, and players who added me)
+  let aiCoach = null;             // my public.ai_coach_access row (an admin gave me the Inkkeeper), or null
+  const INKKEEPER = "inkkeeper@inkwell.com.br";
+  // the Inkkeeper box: only for a player an admin gave it; turning it on adds the Inkkeeper as a coach (coach_links)
+  const aiBox = () => {
+    if (!aiCoach) return "";
+    const on = links.some((l) => l.owner_id === me.id && String(l.coach_email).toLowerCase() === INKKEEPER);
+    const date = new Date(aiCoach.since).toLocaleDateString(LOC, { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "America/Sao_Paulo" });
+    return `<div class="aicoach" data-testid="aicoach"><b>${Tx("Inkkeeper, the AI coach")}</b>
+      <span class="small muted">${esc(Tx(on ? "On: the Inkkeeper comments your duels.ink games from {date} on. Its comments show up on the game and in your notifications." : "You were given the Inkkeeper. Turn it on and it comments your duels.ink games from {date} on, private ones included (only you see the comments). It needs duels.ink connected above.", { date }))}</span>
+      <div class="row2"><button type="button" class="btn small ${on ? "ghost" : "primary"}" id="aiCoach" data-on="${on ? 1 : 0}">${Tx(on ? "Turn off" : "Turn on the Inkkeeper")}</button></div>
+      <span class="small" id="aiMsg" aria-live="polite"></span></div>`;
+  };
   let duelsSync = null;           // my automatic duels.ink sync, if set up
   const names = new Map();        // user id -> display name (public.profiles)
   let groups = [];                // my friend groups, for "who sees this game"
@@ -382,12 +398,14 @@ window.INKWELL_NO_STORE_MSG = "Your games appear here after you sign in.";
   async function load() {
     if (!player) return;
     const community = player === COMMUNITY;
-    const [g, l, sync] = await Promise.all([
+    const [g, l, sync, ai] = await Promise.all([
       community ? games("visibility=eq.public&order=played_at.desc.nullslast&limit=300")
         : games(`user_id=eq.${enc(player)}&order=played_at.desc.nullslast&limit=5000`),
       CLOUD.api("coach_links?select=owner_id,owner_email,coach_email,created_at&order=created_at"),
       player === me.id ? CLOUD.api("rpc/my_duels_sync", { method: "POST", body: {} }).catch(() => null) : Promise.resolve(null),
+      player === me.id ? CLOUD.api(`ai_coach_access?select=enabled,since&user_id=eq.${enc(me.id)}`).catch(() => null) : Promise.resolve(null),
     ]);
+    aiCoach = ai?.[0]?.enabled ? ai[0] : null;
     let n = [];
     if (community) {     // comments on the games in the feed, matched by (player, game)
       const pairs = new Set((g || []).map((r) => `${r.user_id}|${r.game_id}`));
@@ -644,6 +662,7 @@ window.INKWELL_NO_STORE_MSG = "Your games appear here after you sign in.";
     const setup = document.getElementById("setupPanel");
     if (setup) setup.innerHTML = `<div class="acct setup" data-testid="setup"><span class="cap">${Tx("Connections and coaches")}</span>
       ${player === me.id ? duelsBox() : ""}
+      ${player === me.id ? aiBox() : ""}
       <details class="coaches" ${coachesOpen ? "open" : ""}><summary>${Tx("Coaches and your name")} · ${mine.length}</summary>
         ${!names.has(me.id) ? `<div class="row2"><input id="dispName" maxlength="40" placeholder="${Tx("Your name for public games and comments")}" aria-label="${Tx("Your name for public games and comments")}"><button type="button" class="btn small" id="dispSave">${Tx("Save")}</button></div>`
           : `<span class="small muted">${esc(Tx("Your name: {name}", { name: names.get(me.id) }))} · <button type="button" class="linkbtn" id="dispEdit">${Tx("Change")}</button></span>`}
@@ -655,6 +674,15 @@ window.INKWELL_NO_STORE_MSG = "Your games appear here after you sign in.";
     </div>`;
     setup?.querySelector("details.coaches:not(#duelsBox)")?.addEventListener("toggle", (e) => { coachesOpen = e.target.open; });
     duelsWire();
+    setup?.querySelector("#aiCoach")?.addEventListener("click", async (ev) => {
+      const b = ev.currentTarget, on = b.dataset.on === "1";
+      b.disabled = true;
+      try {
+        if (on) await CLOUD.api(`coach_links?owner_id=eq.${enc(me.id)}&coach_email=eq.${enc(INKKEEPER)}`, { method: "DELETE" });
+        else await CLOUD.api("coach_links", { method: "POST", prefer: "resolution=ignore-duplicates,return=minimal", body: [{ coach_email: INKKEEPER }] });
+        await reload();
+      } catch { b.disabled = false; const m = setup.querySelector("#aiMsg"); if (m) m.textContent = Tx("Couldn't change it. Try again."); }
+    });
     const saveName = async (v) => {
       v = String(v || "").trim();
       if (v.length < 2) { document.getElementById("dispMsg").textContent = Tx("Use at least 2 characters."); return; }
@@ -716,6 +744,7 @@ table.mt tr.noinks > td { border-top: 1px dashed var(--line-strong); }
 .acct .viewrow { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
 .acct .viewrow select { flex: 1; min-width: 0; }
 .acct details.coaches { background: var(--surface-1); border-radius: var(--r-md); padding: var(--sp-2) var(--sp-3); box-shadow: var(--e1); }
+.acct .aicoach { display: flex; flex-direction: column; gap: var(--sp-1); background: var(--surface-1); border-radius: var(--r-md); padding: var(--sp-2) var(--sp-3); box-shadow: var(--e1); }
 .acct details.coaches > summary { cursor: pointer; min-height: 36px; display: flex; align-items: center; color: var(--text-2); font-weight: 600; font-size: var(--fs-small); }
 .acct details.coaches[open] { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-2); }
 .acct .row2 { display: flex; gap: var(--sp-2); align-items: center; justify-content: space-between; }

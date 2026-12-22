@@ -97,7 +97,7 @@ jobs:
       - name: Song sampler (MP3 3s, blocked sources, fallback)
         run: node --test tools/song-sampler.test.mjs
       - name: duels.ink sync (#241) — window, cursor, filters, late replays, no duplicates
-        run: node tools/duels-sync.test.mjs && node tools/duels-match.test.mjs && node tools/duels-opening.test.mjs && node tools/duels-deck.test.mjs
+        run: node tools/duels-sync.test.mjs && node tools/coach-replays.test.mjs && node tools/duels-match.test.mjs && node tools/duels-opening.test.mjs && node tools/duels-deck.test.mjs
   python:
     runs-on: ubuntu-latest
     steps:
@@ -152,7 +152,7 @@ jobs:
       - name: Serve site
         run: (cd site && python3 -m http.server 8080 &) && sleep 2
       - name: Browser smoke
-        run: INKWELL_URL=http://localhost:8080/index.html npx playwright test --project=chromium tools/smoke.spec.mjs tools/home.spec.mjs tools/journeys.spec.mjs tools/login.spec.mjs tools/decks.spec.mjs tools/colecao.spec.mjs tools/precos.spec.mjs tools/perfil.spec.mjs tools/comunidades.spec.mjs tools/trades.spec.mjs tools/coach.spec.mjs tools/coach-inks.spec.mjs tools/coach-opening.spec.mjs tools/coach-threat.spec.mjs tools/no-double-tap-zoom.spec.mjs tools/pagescan.spec.mjs tools/pagescan-a3.spec.mjs tools/scan-session.spec.mjs tools/scan-review-scroll.spec.mjs tools/meta-scout-ui.spec.mjs tools/counter.spec.mjs tools/counter-wake.spec.mjs tools/overview.spec.mjs tools/sharedeck.spec.mjs tools/deckbuilder.spec.mjs tools/precos-valor.spec.mjs tools/handlab.spec.mjs tools/song-sampler.spec.mjs
+        run: INKWELL_URL=http://localhost:8080/index.html npx playwright test --project=chromium tools/smoke.spec.mjs tools/home.spec.mjs tools/journeys.spec.mjs tools/login.spec.mjs tools/decks.spec.mjs tools/colecao.spec.mjs tools/precos.spec.mjs tools/perfil.spec.mjs tools/comunidades.spec.mjs tools/trades.spec.mjs tools/coach.spec.mjs tools/coach-inks.spec.mjs tools/coach-opening.spec.mjs tools/coach-threat.spec.mjs tools/no-double-tap-zoom.spec.mjs tools/pagescan.spec.mjs tools/pagescan-a3.spec.mjs tools/scan-session.spec.mjs tools/scan-review-scroll.spec.mjs tools/meta-scout-ui.spec.mjs tools/counter.spec.mjs tools/counter-wake.spec.mjs tools/overview.spec.mjs tools/sharedeck.spec.mjs tools/deckbuilder.spec.mjs tools/precos-valor.spec.mjs tools/handlab.spec.mjs tools/song-sampler.spec.mjs tools/admin-ai.spec.mjs tools/coach-ai.spec.mjs
       - name: Escanear lote (beta) in the browser (site/lote, as published)
         run: LOTE_URL=http://localhost:8080/lote/index.html npx playwright test --project=chromium tools/lote-beta.spec.mjs
 
