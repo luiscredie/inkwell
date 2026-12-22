@@ -1,0 +1,19 @@
+name: LigaLorcana WAF classification - one request
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  classify:
+    if: github.head_ref == 'fix/ligalorcana-stale-monitor-20261208'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Read single public response headers and challenge indicators
+        run: python tools/ligalorcana_cf_fingerprint.py

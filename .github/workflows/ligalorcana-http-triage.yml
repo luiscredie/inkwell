@@ -1,0 +1,28 @@
+name: LigaLorcana HTTP triage - no scraping
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public_nodes_once:
+    if: github.event_name == 'workflow_dispatch' || github.head_ref == 'fix/ligalorcana-stale-monitor-20261208'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: One public homepage HTTP check per node
+        run: python tools/ligalorcana_http_triage.py
+      - name: One public cards-listing HTTP check from Brazil
+        run: python tools/ligalorcana_http_triage.py --listing
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ligalorcana-http-triage
+          path: |
+            ${{ runner.temp }}/ligalorcana-http-triage.json
+            ${{ runner.temp }}/ligalorcana-listing-triage.json
+          retention-days: 14

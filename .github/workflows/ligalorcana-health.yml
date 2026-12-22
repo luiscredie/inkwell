@@ -1,0 +1,72 @@
+name: LigaLorcana - monitor de coleta
+on:
+  schedule:
+    - cron: "29 */6 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: ligalorcana-health
+  cancel-in-progress: false
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/ligalorcana-review-pipeline
+          path: chrome-source
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Unit tests
+        run: python -m unittest discover -s tools -p 'test_ligalorcana_health.py' -v
+      - name: Inspect immutable collection snapshots
+        id: health
+        run: |
+          python tools/ligalorcana_health.py \
+            --source chrome-source/coletas/ligalorcana/coleta \
+            --max-age-hours 24 --output /tmp/ligalorcana-health.json
+          cat /tmp/ligalorcana-health.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Open one incident, or close it on recovery
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          r=json.loads(Path('/tmp/ligalorcana-health.json').read_text())
+          body=("Monitor automático (somente leitura). O último snapshot recebido do coletor não está atualizado.\n\n"
+                +"**Estado:** `"+r['status']+"`\n"
+                +"**Último snapshot:** `"+str(r['snapshot'])+"`\n"
+                +"**Data de exportação (UTC):** `"+str(r['exported_at'])+"`\n"
+                +"**Idade em horas:** `"+str(r['age_hours'])+"`\n"
+                +"**Cartas salvas:** `"+str(r['total'])+"`\n\n"
+                +"O monitor não sabe se o Chrome está fechado, se a coleta foi pausada, se o upload falhou ou se há CAPTCHA. "
+                +"Verificar no PC quando disponível; não reiniciar nem zerar checkpoints automaticamente.\n"
+                +"As atualizações do TCGplayer são independentes.\n")
+          Path('/tmp/ligalorcana-issue.md').write_text(body)
+          PY
+          title='[LigaLorcana] Coleta sem novos snapshots — alerta automático'
+          number=$(gh issue list --repo "$GITHUB_REPOSITORY" --state all --limit 100 --json number,title,state --jq ".[] | select(.title == \"$title\") | .number" | head -1)
+          if [ "${{ steps.health.outputs.state }}" = 'fresh' ]; then
+            if [ -n "$number" ]; then
+              state=$(gh issue view "$number" --repo "$GITHUB_REPOSITORY" --json state --jq .state)
+              if [ "$state" = OPEN ]; then
+                gh issue comment "$number" --repo "$GITHUB_REPOSITORY" --body 'Coleta voltou a enviar snapshots válidos e recentes. Incidente encerrado automaticamente.'
+                gh issue close "$number" --repo "$GITHUB_REPOSITORY"
+              fi
+            fi
+          else
+            echo "::warning::LigaLorcana collection unhealthy: ${{ steps.health.outputs.state }}"
+            if [ -z "$number" ]; then
+              gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body-file /tmp/ligalorcana-issue.md
+            fi
+          fi
