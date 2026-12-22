@@ -119,7 +119,7 @@ jobs:
         env:
           APP_ID: '6847866395'
           APP_NAME: Inkwell Brasil
-          WHATS_NEW: "Criar passkey ficou mais claro quando o aparelho já tem uma. Melhorias e correções."
+          WHATS_NEW: "Avisos no celular: ligue no sininho e receba curtidas, comentários, convites e lembretes de evento. Melhorias e correções."
         run: |
           export MARKETING_VERSION=$(grep -m1 'MARKETING_VERSION = ' ios/App/App.xcodeproj/project.pbxproj | sed -E 's/.*= ([^;]+);/\1/')
           python3 ../.github/scripts/asc_prepare_version.py
