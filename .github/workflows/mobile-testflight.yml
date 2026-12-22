@@ -93,6 +93,7 @@ jobs:
           APP=$(ls -d "$RUNNER_TEMP"/Inkwell.xcarchive/Products/Applications/*.app | head -n 1)
           codesign -d --entitlements - --xml "$APP" 2>/dev/null | plutil -p - || codesign -d --entitlements - "$APP"
           codesign -d --entitlements - --xml "$APP" 2>/dev/null | grep -q "webcredentials:inkwell.com.br" && echo "OK: webcredentials:inkwell.com.br" || echo "::warning::webcredentials:inkwell.com.br is missing from the signed app"
+          codesign -d --entitlements - --xml "$APP" 2>/dev/null | grep -q "aps-environment" && echo "OK: aps-environment (push)" || echo "::warning::aps-environment is missing: phone notices won't register"
       - name: Export and upload to TestFlight
         run: |
           set -o pipefail
