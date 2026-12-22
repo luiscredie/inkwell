@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://raw.githubusercontent.com; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#121216">
+<link rel="icon" href="../../ink/icon-192.png">
+<link rel="apple-touch-icon" href="../../ink/icon-192.png">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>Brasileiros no DLC Tampa · Inkwell</title>
+<meta name="description" content="Campanhas, posições e decks oficiais dos brasileiros no DLC Tampa Main Event 1.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:site_name" content="Inkwell">
+<meta property="og:title" content="Brasileiros no DLC Tampa · ao vivo">
+<meta property="og:description" content="Campanha, posição, decks e corrida pro Dia 2 dos brasileiros no DLC Tampa Main Event 1, com dados oficiais do Play Hub.">
+<meta property="og:url" content="https://luiscredie.github.io/inkwell/dlc-tampa/brasileiros/">
+<meta property="og:image" content="https://luiscredie.github.io/inkwell/dlc-tampa/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Brasileiros no DLC Tampa, acompanhamento ao vivo">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Brasileiros no DLC Tampa · ao vivo">
+<meta name="twitter:image" content="https://luiscredie.github.io/inkwell/dlc-tampa/og.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* Layout: placar compacto no topo, filtros fixos ao rolar, lista de jogadores em cartões-linha que viram tabela no desktop */
+:root{
+  --bg:#f3f2ef; --panel:#ffffff; --line:#dedbd3; --fg:#17161a; --muted:#6a6772;
+  --gold:#a8790f; --gold-bg:#fbf1d6; --win:#1f8a4c; --loss:#b8433a; --draw:#7b7686;
+  --t-tz:#5b5bd6; --t-pimp:#d6408f; --t-neko:#2f9a5c; --t-rl:#9a6b1f; --t-inkrj:#1a9aa0; --t-br:#7b7a80;
+  --display:"Archivo",system-ui,sans-serif; --body:"IBM Plex Sans",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#121216; --panel:#1b1b21; --line:#2c2c35; --fg:#ecebf0; --muted:#9592a0;
+  --gold:#e3b341; --gold-bg:#2e2615; --win:#4cc282; --loss:#ef7167; --draw:#a6a1b3;
+  --t-tz:#8c8cf5; --t-pimp:#f07bb8; --t-neko:#5fcf8c; --t-rl:#d6a254; --t-inkrj:#4fc9cf; --t-br:#a9a8ae; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#121216; --panel:#1b1b21; --line:#2c2c35; --fg:#ecebf0; --muted:#9592a0;
+  --gold:#e3b341; --gold-bg:#2e2615; --win:#4cc282; --loss:#ef7167; --draw:#a6a1b3;
+  --t-tz:#8c8cf5; --t-pimp:#f07bb8; --t-neko:#5fcf8c; --t-rl:#d6a254; --t-inkrj:#4fc9cf; --t-br:#a9a8ae; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.45 var(--body);font-variant-numeric:tabular-nums}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.wrap{max-width:980px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 48px;display:grid;gap:20px}
+.inks{display:flex;height:4px;border-radius:2px;overflow:hidden}
+.inks i{flex:1}
+header h1{font:800 clamp(26px,6vw,38px)/1.05 var(--display);margin:10px 0 4px;letter-spacing:-.01em;text-wrap:balance}
+header p{margin:0;color:var(--muted)}
+.status{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:4px 10px;font-size:13px}
+.pill b{font-weight:600}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--win)}
+.dot.live{background:var(--loss);animation:pulse 1.6s infinite}
+@keyframes pulse{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.dot.live{animation:none}}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+@media (max-width:640px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;min-width:0}
+.kpi .l{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+.kpi .v{font:700 26px/1.1 var(--display);margin-top:4px}
+.kpi .s{font-size:13px;color:var(--muted);margin-top:2px;overflow-wrap:anywhere}
+.kpi.gold{background:var(--gold-bg);border-color:var(--gold)}
+.kpi.gold .v{color:var(--gold)}
+h2{font:700 13px/1 var(--display);text-transform:uppercase;letter-spacing:.09em;color:var(--muted);margin:0 0 10px}
+.dist{display:grid;gap:8px}
+.bar{display:grid;grid-template-columns:52px 1fr 28px;align-items:center;gap:10px;font-size:14px}
+.bar .track{height:12px;background:var(--line);border-radius:6px;overflow:hidden}
+.bar .fill{height:100%;border-radius:6px;background:var(--muted)}
+.bar .rec{font-family:var(--mono);font-weight:500}
+.bar .n{text-align:right;font-weight:600}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+@media (max-width:640px){.two{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+.teams{display:grid;gap:6px}
+.team{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;font-size:14px}
+.tag{display:inline-block;font:700 11px/1 var(--display);letter-spacing:.04em;padding:4px 7px;border-radius:5px;color:#fff;min-width:54px;text-align:center}
+.team .meta{color:var(--muted);text-align:right}
+.controls{background:var(--bg);padding-block:10px;display:grid;grid-template-columns:minmax(0,1fr);gap:8px;border-bottom:1px solid var(--line)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+input[type=search],select{font:inherit;font-size:16px;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+input[type=search]{flex:1 1 200px;min-width:0}
+.chip{font:600 13px var(--body);border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:999px;padding:6px 11px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{font:600 13px var(--body);background:var(--panel);color:var(--fg);border:0;padding:8px 12px;cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--fg);color:var(--bg)}
+#rounds{max-width:100%;min-width:0;overflow-x:auto;-webkit-overflow-scrolling:touch}
+#rounds button{flex:none}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.count{font-size:13px;color:var(--muted)}
+@media (min-width:641px){.controls{position:sticky;top:env(safe-area-inset-top,0px);z-index:5}}
+.list{display:grid;gap:6px}
+.p{display:grid;grid-template-columns:34px 1fr auto;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--tc);border-radius:10px;padding:10px 12px}
+.p.unb{background:var(--gold-bg);border-color:var(--gold);border-left-color:var(--gold)}
+.p .br{font:800 18px var(--display);color:var(--muted);text-align:center}
+.p.unb .br{color:var(--gold)}
+.p .who{min-width:0}
+.p .nm{font-weight:600;font-size:16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.p .sub{font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
+.p .res{text-align:right}
+.rec3{font:500 18px var(--mono);letter-spacing:.02em}
+.rec3 .w{color:var(--win)} .rec3 .l{color:var(--loss)} .rec3 .d{color:var(--draw)}
+.rank{font-size:12.5px;color:var(--muted)}
+.rank b{color:var(--fg);font-weight:600}
+.trend{font-size:12px;font-weight:600}
+.up{color:var(--win)} .down{color:var(--loss)}
+.badge{font:700 10.5px var(--body);letter-spacing:.05em;text-transform:uppercase;padding:2px 6px;border-radius:4px;border:1px solid currentColor}
+.badge.g{color:var(--gold)} .badge.x{color:var(--loss)}
+.path{display:flex;gap:3px;margin-top:4px}
+.path span{width:16px;max-width:calc((100% - 42px)/15);height:6px;border-radius:2px;background:var(--line)}
+.path .W{background:var(--win)} .path .L{background:var(--loss)} .path .D{background:var(--draw)}
+.ink{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;font-weight:500;color:var(--fg);white-space:nowrap}
+.ink i{width:11px;height:11px;border-radius:50%;transform:rotate(45deg);border-radius:2px;display:inline-block}
+.inks2{display:inline-flex;gap:8px;flex-wrap:wrap}
+.live{margin-top:6px;font-size:12.5px;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;padding-top:6px;border-top:1px dashed var(--line)}
+.live .st{font-weight:700;font-size:11px;letter-spacing:.04em;text-transform:uppercase;padding:2px 6px;border-radius:4px}
+.st.W{background:var(--win);color:var(--bg)} .st.L{background:var(--loss);color:var(--bg)} .st.D{background:var(--draw);color:var(--bg)} .st.P{border:1px solid var(--muted);color:var(--muted)}
+.live .opp{color:var(--muted);overflow-wrap:anywhere}
+.live .opp b{color:var(--fg);font-weight:600}
+.live i{width:9px;height:9px;border-radius:2px;transform:rotate(45deg);display:inline-block;margin:0 1px}
+.liveBox{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+.liveBox .n{font:700 22px var(--display)}
+.liveBox .w{color:var(--win)} .liveBox .l{color:var(--loss)} .liveBox .pend{color:var(--muted)}
+.refresh{font:600 13px var(--body);border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:999px;padding:4px 12px;cursor:pointer}
+.refresh[disabled]{opacity:.6;cursor:progress}
+.p{cursor:pointer}
+.p:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.p .chev{font-size:11px;color:var(--muted);margin-left:auto}
+.det{grid-column:1/-1;border-top:1px solid var(--line);padding-top:8px;margin-top:4px;display:grid;gap:6px}
+.hr{display:grid;grid-template-columns:28px auto minmax(0,1fr);gap:8px;align-items:center;font-size:13px}
+.hr .st,.live .st{white-space:nowrap;font-weight:700;font-size:11px;letter-spacing:.04em;text-transform:uppercase;padding:2px 6px;border-radius:4px}
+.hr .rn{font:700 12px var(--display);color:var(--muted)}
+.hr .opp{min-width:0;overflow-wrap:anywhere;color:var(--muted)}
+.hr .opp b{color:var(--fg);font-weight:600}
+.hr i{width:9px;height:9px;border-radius:2px;transform:rotate(45deg);display:inline-block;margin:0 1px}
+.hr.now{background:var(--gold-bg);border-radius:6px;padding:4px}
+.det .foot{font-size:12px;color:var(--muted)}
+.liveBox button{font:inherit;background:none;border:1px solid var(--line);border-radius:8px;padding:4px 10px;cursor:pointer;color:var(--fg)}
+.liveBox button[aria-pressed="true"]{border-color:var(--fg);box-shadow:inset 0 0 0 1px var(--fg)}
+.ago{font-size:12px;color:var(--muted)}
+.empty{padding:24px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:10px}
+.notes{font-size:13.5px;color:var(--muted);display:grid;gap:6px}
+.notes p{margin:0;max-width:70ch}
+.notes a{color:var(--fg)}
+code{font-family:var(--mono);font-size:12.5px}
+.d2{display:grid;gap:12px}
+.d2g{display:grid;gap:6px}
+.d2g h3{margin:0;font:700 12px/1 var(--display);letter-spacing:.05em;text-transform:uppercase;display:flex;gap:8px;align-items:center}
+.d2g h3 .c{font:700 12px var(--mono);color:var(--muted)}
+.d2g.ok h3{color:var(--win)} .d2g.race h3{color:var(--gold)} .d2g.out h3{color:var(--muted)}
+.d2l{display:flex;flex-wrap:wrap;gap:6px}
+.d2p{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 6px;max-width:100%;border:1px solid var(--line);border-left:3px solid var(--tc);border-radius:8px;padding:5px 8px;font-size:13px;background:var(--bg)}
+.d2p b{font-weight:600}
+.d2p .nd{color:var(--muted);font-size:12px;white-space:nowrap}
+.d2p .nd.k{color:var(--loss)} .d2p .nd.g{color:var(--win)}
+.d2p .st{white-space:nowrap;font-size:10px;padding:1px 5px;border-radius:4px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.d2note{font-size:12.5px;color:var(--muted);margin:0}
+.spark{width:100%;height:auto;display:block;overflow:visible}
+.spark .ln{fill:none;stroke:var(--tc);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.spark .gd{stroke:var(--line);stroke-width:1}
+.spark text{font:600 10.5px var(--mono);fill:var(--muted)}
+.spark .pt{fill:var(--panel);stroke:var(--tc);stroke-width:2}
+.spark .cut{stroke:var(--gold);stroke-dasharray:3 3;stroke-width:1}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+
+  <div class="inks" aria-hidden="true"><i style="background:#f2b01e"></i><i style="background:#8a3f9e"></i><i style="background:#2a8a3e"></i><i style="background:#d33a2c"></i><i style="background:#1f6fb5"></i><i style="background:#9aa3ad"></i></div>
+  <h1>Brasileiros no DLC Tampa</h1>
+  <p>DLC Tampa · Main Event 1 · Pastimes · <span id="tot"></span> jogadores · Core Constructed · 8 rodadas suíças</p>
+  <p style="font-size:13px;color:var(--muted);margin:6px 0 0">Horário de Brasília (programação da Pastimes): <b>sex 18/12, 12h</b> dia 1 · <b>sáb 19/12, 11h</b> dia 2 · <b>dom 20/12, 11h</b> top 8. Corte do dia 2: 18 pontos. <a href="https://www.twitch.tv/disneylorcana" target="_blank" rel="noopener" style="color:inherit">Transmissão oficial na Twitch ↗</a></p>
+  <div class="status">
+    <span class="pill"><span class="dot"></span>Resultados confirmados até a <b id="lastR"></b></span>
+    <span class="pill" id="liveP"><span class="dot live"></span><span id="liveR"></span></span>
+    <span class="pill" id="upd"></span>
+    <a class="pill" href="../confrontos/" style="text-decoration:none;color:var(--fg);font-weight:600">Confrontos por deck →</a>
+    <a class="pill" href="../decks/" style="text-decoration:none;color:var(--fg);font-weight:600">Batalha de decks →</a>
+    <a class="pill" href="../top8/" style="text-decoration:none;color:var(--fg);font-weight:600">Top 8 e chave →</a>
+    <a class="pill" href="../me2/brasileiros/" style="text-decoration:none;color:var(--fg);font-weight:600">Main Event 2 →</a>
+    <a class="pill" href="../analise/" style="text-decoration:none;color:var(--fg);font-weight:600">Análise dos jogadores →</a>
+  </div>
+</header>
+
+<section class="kpis" id="kpis"></section>
+<section class="card" id="brNum"></section>
+<section class="card" id="liveCard" hidden><h2 id="liveTitle"></h2><div class="liveBox" id="liveBox"></div></section>
+
+<section class="card" id="d2Card"><h2 id="d2Title">Corrida pro Dia 2</h2><div class="d2" id="d2"></div></section>
+
+<section class="two">
+  <div class="card"><h2 id="distTitle">Campanhas</h2><div class="dist" id="dist"></div></div>
+  <div class="card"><h2>Por equipe</h2><div class="teams" id="teams"></div></div>
+</section>
+<section class="card"><h2>Decks dos brasileiros</h2><div class="dist" id="decks"></div></section>
+
+<section>
+  <div class="controls">
+    <div class="row">
+      <input type="search" id="q" placeholder="Buscar jogador ou username" aria-label="Buscar jogador">
+      <div class="seg" role="group" aria-label="Rodada exibida" id="rounds"></div>
+    </div>
+    <div class="row" id="teamChips" role="group" aria-label="Filtrar por equipe"></div>
+    <div class="row">
+      <select id="rec" aria-label="Filtrar por campanha"></select>
+      <select id="sort" aria-label="Ordenação">
+        <option value="asc">Classificação: melhor primeiro</option>
+        <option value="desc">Classificação: pior primeiro</option>
+        <option value="name">Nome (A–Z)</option>
+      </select>
+      <select id="deck" aria-label="Filtrar por deck"></select>
+      <select id="liveF" aria-label="Filtrar pela rodada em andamento"></select>
+      <span class="count" id="count"></span>
+    </div>
+  </div>
+  <div class="list" id="list" style="margin-top:10px"></div>
+</section>
+
+<section class="card notes">
+  <h2>Fonte e leitura dos dados</h2>
+  <p><b>Campanha</b> no formato do Play Hub: <code>vitórias-derrotas-empates</code>. Ex.: <code>1-1-1</code> = 1 vitória, 1 derrota, 1 empate (4 pontos). Vitória vale 3, empate 1.</p>
+  <p><b>Posição geral</b> é o <code>rank</code> oficial dos standings da rodada selecionada, entre todos os inscritos. A seta compara com a rodada anterior. A rodada em andamento não entra até ser concluída.</p>
+  <p><b>Deck (cores):</b> tintas registradas no Play Hub para cada partida (<code>deck_descriptor_label</code>). Conferido em todas as rodadas jogadas: cada jogador usou o mesmo deck em todas elas.</p>
+  <p>Fonte: standings oficiais de cada rodada concluída (API pública do Play Hub, endpoint <code>tournament-rounds/{id}/standings</code>), conferidos jogador a jogador pelo username. <a href="https://tcg.ravensburgerplay.com/events/1323660" target="_blank" rel="noopener">Abrir evento no Play Hub</a>.</p>
+  <p>Os dados são coletados do Play Hub a cada 5 minutos (o agendador do GitHub às vezes atrasa alguns minutos) e esta página procura a versão mais nova a cada minuto, sem precisar recarregar. Toque num jogador para ver todas as rodadas dele. O horário acima mostra a coleta. Resultados da rodada em andamento aparecem jogador a jogador assim que são reportados no Play Hub; posição e campanha oficiais só mudam quando a rodada termina.</p>
+</section>
+</div>
+
+<script>
+let DATA = {"fetched_at": "2026-12-18T18:04:47Z", "last_round": 2, "live_round": 3, "event_status": "inProgress", "total": 1515, "players": [{"team": "TZ", "name": "Caique Barral", "username": "Caique Barral", "legal": "Caique B", "pid": 40866, "src": "confirmado", "rounds": {"1": {"rank": 249, "rec": "1-0-0", "pts": 3}, "2": {"rank": 435, "rec": "1-1-0", "pts": 3}}, "status": "COMPLETE", "inks": ["amber", "sapphire"], "live": {"table": 473, "status": "IN_PROGRESS", "opp": "Kristen", "opp_rec": "1-1-0", "opp_inks": ["emerald", "ruby"], "result": null, "score": null}, "history": {"1": {"table": 16, "status": "COMPLETE", "opp": "Disney Nerd Jay", "opp_rec": null, "opp_inks": ["amber", "emerald"], "result": "W", "score": "2-0"}, "2": {"table": 197, "status": "COMPLETE", "opp": "RayZ", "opp_rec": "1-0-0", "opp_inks": ["amber", "emerald"], "result": "L", "score": "2-0"}, "3": {"table": 473, "status": "IN_PROGRESS", "opp": "Kristen", "opp_rec": "1-1-0", "opp_inks": ["emerald", "ruby"], "result": null, "score": null}}, "d2": false, "ana": {"sos": 0.75, "sos_pct": 0.761, "exp": 0.76, "act": 1, "games": {"w20": 1, "w21": 0, "l12": 0, "l02": 1, "d": 0}, "rows": [{"r": 1, "res": "W", "g": [2, 0], "opp": "Disney Nerd Jay", "deck": "amber+emerald", "opp_final": "1-1-0", "opp_apr": 0.5, "p": 0.381, "before": 0, "must": false}, {"r": 2, "res": "L", "g": [0, 2], "opp": "RayZ", "deck": "amber+emerald", "opp_final": "2-0-0", "opp_apr": 1.0, "p": 0.381, "before": 3, "must": false}]}}, {"team": "TZ", "name": "Vanessa Barral", "username": "Vanessa Barral", "legal": "Vanessa B", "pid": 213383, "src": "confirmado", "rounds": {"1": {"rank": 1126, "rec": "0-1-0", "pts": 0}, "2": {"rank": 1224, "rec": "0-2-0", "pts": 0}}, "status": "COMPLETE", "inks": ["amber", "sapphire"], "live": {"table": 646, "status": "IN_PROGRESS", "opp": "Fermin", "opp_rec": "0-2-0", "opp_inks": ["amber", "sapphire"], "result": null, "score": null}, "history": {"1": {"table": 219, "status": "COMPLETE", "opp": "El Machops", "opp_rec": null, "opp_inks": ["amber", "steel"], "result": "L", "score": "2-0"}, "2": {"table": 553, "status": "COMPLETE", "opp": "Santana", "opp_rec": "0-1-0", "opp_inks": ["amber", "sapphire"], "result": "L", "score": "2-0"}, "3": {"table": 646, "status": "IN_PROGRESS", "opp": "Fermin", "opp_rec": "0-2-0", "opp_inks": ["amber", "sapphire"], "result": null, "score": null}}, "d2": false, "ana": {"sos": 0.75, "sos_pct": 0.761, "exp": 1.04, "act": 0, "games": {"w20": 0, "w21": 0, "l12": 0, "l02": 2, "d": 0}, "rows": [{"r": 1, "res": "L", "g": [0, 2], "opp": "El Machops", "deck": "amber+steel", "opp_final": "2-0-0", "opp_apr": 1.0, "p": 0.545, "before": 0, "must": false}, {"r": 2, "res": "L", "g": [0, 2], "opp": "Santana", "deck": "amber+sapphire", "opp_final": "1-1-0", "opp_apr": 0.5, "p": 0.5, "before": 0, "must": false}]}}, {"team": "RL", "name": "Inglês", "username": "[RL] Inglês", "legal": "Andre F", "pid": 284894, "src": "confirmado", "rounds": {"1": {"rank": 667, "rec": "1-0-0", "pts": 3}, "2": {"rank": 539, "rec": "1-1-0", "pts": 3}}, "status": "COMPLETE", "inks": ["amber", "emerald"], "live": {"table": 376, "status": "IN_PROGRESS", "opp": "SbV", "opp_rec": "1-1-0", "opp_inks": ["emerald", "ruby"], "result": null, "score": null}, "history": {"1": {"table": 513, "status": "COMPLETE", "opp": "[RL] Annibal", "opp_rec": null, "opp_inks": ["amber", "sapphire"], "result": "W", "score": "2-1"}, "2": {"table": 176, "status": "COMPLETE", "opp": "PidgeyPotPie", "opp_rec": "1-0-0", "opp_inks": ["amethyst", "emerald"], "result": "L", "score": "2-0"}, "3": {"table": 376, "status": "IN_PROGRESS", "opp": "SbV", "opp_rec": "1-1-0", "opp_inks": ["emerald", "ruby"], "result": null, "score": null}}, "d2": false, "ana": {"sos": 0.75, "sos_pct": 0.761, "exp": 1.06, "act": 1, "games": {"w20": 0, "w21": 1, "l12": 0, "l02": 1, "d": 0}, "rows": [{"r": 1, "res": "W", "g": [2, 1], "opp": "[RL] Annibal", "deck": "amber+sapphire", "opp_final": "1-1-0", "opp_apr": 0.5, "p": 0.619, "before": 0, "must": false}, {"r": 2, "res": "L", "g": [0, 2], "opp": "PidgeyPotPie", "deck": "amethyst+emerald", "opp_final": "2-0-0", "opp_apr": 1.0, "p": 0.443, "before": 3, "must": false}]}}, {"team": "RL", "name": "Daniel Kabra da Peste", "username": "[RL] Daniel Kabra da Peste", "legal": "Daniel D", "pid": 281021, "src": "confirmado", "rounds": {"1": {"rank": 180, "rec": "1-0-0", "pts": 3}, "2": {"rank": 574, "rec": "1-1-0", "pts": 3}}, "status": "COMPLETE", "inks": ["amber", "emerald"], "live": {"table": 407, "status": "IN_PROGRESS", "opp": "JZ92", "opp_rec": "1-1-0", "opp_inks": ["amber", "sapphire"], "result": null, "score": null}, "history": {"1": {"table": 593, "status": "COMPLETE", "opp": "Mavi", "opp_rec": null, "opp_inks": ["amber", "emerald"], "result": "W", "score": "2-0"}, "2": {"table": 340, "status": "COMPLETE", "opp": "TwoGaming", "opp_rec": "1-0-0", "opp_inks": ["amber", "amethyst"], "result": "L", "score": "2-1"}, "3": {"table": 407, "status": "IN_PROGRESS", "opp": "JZ92", "opp_rec": "1-1-0", "opp_inks": ["amber", "sapphire"], "result": null, "score": null}}, "d2": false, "ana": {"sos": 0.5, "sos_pct": 0.281, "exp": 0.9, "act": 1, "games": {"w20": 1, "w21": 0, "l12": 1, "l02": 0, "d": 0}, "rows": [{"r": 1, "res": "W", "g": [2, 0], "opp": "Mavi", "deck": "amber+emerald", "opp_final": "0-2-0", "opp_apr": 0.0, "p": 0.5, "before": 0, "must": false}, {"r": 2, "res": "L", "g": [1, 2], "opp": "TwoGaming", "deck": "amber+amethyst", "opp_final": "2-0-0", "opp_apr": 1.0, "p": 0.4, "before": 3, "must": false}]}}, {"team": "RL", "name": "Ralph Abou Hala (Doutor)", "username": "(RL)  doutor", "legal": "Ralph F", "pid": 465124, "src": "confirmado", "rounds": {"1": {"rank": 648, "rec": "1-0-0", "pts": 3}, "2": {"rank": 276, "rec": "2-0-0", "pts": 6}}, "status": "COMPLETE", "inks": ["amber", "amethyst"], "live": {"table": 8, "status": "IN_PROGRESS", "opp": "Treadeasy", "opp_rec": "2-0-0", "opp_inks": ["amber", "sapphire"], "result": null, "score": null}, "history": {"1": {"table": 428, "status": "COMPLETE", "opp": "KISHAPIG", "opp_rec": null, "opp_inks": ["amber", "amethyst"], "result": "W", "score": "2-1"}, "2": {"table": 317, "status": "COMPLETE", "opp": "🚫🖋️ JCho", "opp_rec": "1-0-0", "opp_inks": ["amber", "sapphire"], "result": "W", "score": "2-0"}, "3": {"table": 8, "status": "IN_PROGRESS", "opp": "Treadeasy", "opp_rec": "2-0-0", "opp_inks": ["amber", "sapphire"], "result": null, "score": null}}, "d2": false, "ana": {"sos": 0.25, "sos_pct": 0.005, "exp": 0.95, "act": 2, "games": {"w20": 1, "w21": 1, "l12": 0, "l02": 0, "d": 0}, "rows": [{"r": 1, "res": "W", "g": [2, 1], "opp": "KISHAPIG", "deck": "amber+amethyst", "opp_final": "0-2-0", "opp_apr": 0.0, "p": 0.5, "before": 0, "must": false}, {"r": 2, "res": "W", "g": [2, 0], "opp": "🚫🖋️ JCho", "deck": "amber+sapphire", "opp_final": "1-1-0", "opp_apr": 0.5, "p": 0.447, "before": 3, "must": false}]}}, {"team": "BR", "name": "Rafael Yuiti", "username": "rafaelyuiti", "legal": "rafael y", "pid": 353690, "src": "confirmado", "rounds": {"1": {"rank": 286, "rec": "1-0-0", "pts": 3}, "2": {"rank": 253, "rec": "2-0-0", "pts": 6}}, "status": "COMPLETE", "inks": ["amber", "emerald"], "live": {"table": 91, "status": "IN_PROGRESS", "opp": "Lorcana_Dad_1123", "opp_rec": "2-0-0", "opp_inks": ["amber", "emerald"], "result": null, "score": null}, "history": {"1": {"table": 346, "status": "COMPLETE", "opp": "Sgibson", "opp_rec": null, "opp_inks": null, "result": "W", "score": "2-0"}, "2": {"table": 275, "status": "COMPLETE", "opp": "Treeborn Stitch", "opp_rec": "1-0-0", "opp_inks": ["amber", "steel"], "result": "W", "score": "2-1"}, "3": {"table": 91, "status": "IN_PROGRESS", "opp": "Lorcana_Dad_1123", "opp_rec": "2-0-0", "opp_inks": ["amber", "emerald"], "result": null, "score": null}}, "d2": false, "ana": {"sos": 0.25, "sos_pct": 0.005, "exp": 1.12, "act": 2, "games": {"w20": 1, "w21": 1, "l12": 0, "l02": 0, "d": 0}, "rows": [{"r": 1, "res": "W", "g": [2, 0], "opp": "Sgibson", "deck": "none", "opp_final": "0-1-0", "opp_apr": 0.0, "p": 0.5, "before": 0, "must": false}, {"r": 2, "res": "W", "g": [2, 1], "opp": "Treeborn Stitch", "deck": "amber+steel", "opp_final": "1-1-0", "opp_apr": 0.5, "p": 0.62, "before": 3, "must": false}]}}, {"team": "RL", "name": "Annibal", "username": "[RL] Annibal", "legal": "Ricardo A", "pid": 235408, "src": "confirmado", "rounds": {"1": {"rank": 1019, "rec": "0-1-0", "pts": 0}, "2": {"rank": 941, "rec": "1-1-0", "pts": 3}}, "status": "COMPLETE", "inks": ["amber", "sapphire"], "live": {"table": 479, "status": "IN_PROGRESS", "opp": "ArcaneArchimedes", "opp_rec": "1-1-0", "opp_inks": ["amber", "steel"], "result": null, "score": null}, "history": {"1": {"table": 513, "status": "COMPLETE", "opp": "[RL] Inglês", "opp_rec": null, "opp_inks": ["amber", "emerald"], "result": "L", "score": "2-1"}, "2": {"table": 501, "status": "COMPLETE", "opp": "TPL_Wonderboy", "opp_rec": "0-1-0", "opp_inks": ["amber", "ruby"], "result": "W", "score": "2-0"}, "3": {"table": 479, "status": "IN_PROGRESS", "opp": "ArcaneArchimedes", "opp_rec": "1-1-0", "opp_inks": ["amber", "steel"], "result": null, "score": null}}, "d2": false, "ana": {"sos": 0.25, "sos_pct": 0.005, "exp": 0.86, "act": 1, "games": {"w20": 1, "w21": 0, "l12": 1, "l02": 0, "d": 0}, "rows": [{"r": 1, "res": "L", "g": [1, 2], "opp": "[RL] Inglês", "deck": "amber+emerald", "opp_final": "1-1-0", "opp_apr": 0.5, "p": 0.381, "before": 0, "must": false}, {"r": 2, "res": "W", "g": [2, 0], "opp": "TPL_Wonderboy", "deck": "amber+ruby", "opp_final": "0-2-0", "opp_apr": 0.0, "p": 0.476, "before": 0, "must": false}]}}, {"team": "BR", "name": "Cassiano (Chuck)", "username": "Chuck :)", "legal": "Cassiano M", "pid": 243502, "src": "confirmado", "rounds": {"1": {"rank": 67, "rec": "1-0-0", "pts": 3}, "2": {"rank": 414, "rec": "1-1-0", "pts": 3}}, "status": "COMPLETE", "inks": ["amber", "sapphire"], "live": {"table": 422, "status": "IN_PROGRESS", "opp": "Femennenly", "opp_rec": "1-1-0", "opp_inks": ["ruby", "sapphire"], "result": null, "score": null}, "history": {"1": {"table": 194, "status": "COMPLETE", "opp": "Dodd", "opp_rec": null, "opp_inks": ["amber", "emerald"], "result": "W", "score": "2-0"}, "2": {"table": 329, "status": "COMPLETE", "opp": "Saytayday", "opp_rec": "1-0-0", "opp_inks": ["amethyst", "steel"], "result": "L", "score": "2-1"}, "3": {"table": 422, "status": "IN_PROGRESS", "opp": "Femennenly", "opp_rec": "1-1-0", "opp_inks": ["ruby", "sapphire"], "result": null, "score": null}}, "d2": false, "ana": {"sos": 0.75, "sos_pct": 0.761, "exp": 0.87, "act": 1, "games": {"w20": 1, "w21": 0, "l12": 1, "l02": 0, "d": 0}, "rows": [{"r": 1, "res": "W", "g": [2, 0], "opp": "Dodd", "deck": "amber+emerald", "opp_final": "1-1-0", "opp_apr": 0.5, "p": 0.381, "before": 0, "must": false}, {"r": 2, "res": "L", "g": [1, 2], "opp": "Saytayday", "deck": "amethyst+steel", "opp_final": "2-0-0", "opp_apr": 1.0, "p": 0.491, "before": 3, "must": false}]}}, {"team": "BR", "name": "FelipeSC95", "username": "FelipeSC95", "legal": "Felipe C", "pid": 462341, "src": "confirmado", "rounds": {"1": {"rank": 705, "rec": "1-0-0", "pts": 3}, "2": {"rank": 891, "rec": "1-1-0", "pts": 3}}, "status": "COMPLETE", "inks": ["amber", "emerald"], "live": {"table": 402, "status": "IN_PROGRESS", "opp": "Old King Cole", "opp_rec": "1-1-0", "opp_inks": ["amber", "sapphire"], "result": null, "score": null}, "history": {"1": {"table": 28, "status": "COMPLETE", "opp": "DizcoQueen", "opp_rec": null, "opp_inks": ["amber", "emerald"], "result": "W", "score": "2-1"}, "2": {"table": 21, "status": "COMPLETE", "opp": "GaryStrudel", "opp_rec": "1-0-0", "opp_inks": ["emerald", "steel"], "result": "L", "score": "2-0"}, "3": {"table": 402, "status": "IN_PROGRESS", "opp": "Old King Cole", "opp_rec": "1-1-0", "opp_inks": ["amber", "sapphire"], "result": null, "score": null}}, "d2": false, "ana": {"sos": 0.5, "sos_pct": 0.281, "exp": 0.93, "act": 1, "games": {"w20": 0, "w21": 1, "l12": 0, "l02": 1, "d": 0}, "rows": [{"r": 1, "res": "W", "g": [2, 1], "opp": "DizcoQueen", "deck": "amber+emerald", "opp_final": "0-2-0", "opp_apr": 0.0, "p": 0.5, "before": 0, "must": false}, {"r": 2, "res": "L", "g": [0, 2], "opp": "GaryStrudel", "deck": "emerald+steel", "opp_final": "2-0-0", "opp_apr": 1.0, "p": 0.429, "before": 3, "must": false}]}}, {"team": "BR", "name": "OT Demarchi", "username": "OT Demarchi", "legal": "Otaner D", "pid": 509784, "src": "confirmado", "rounds": {"1": {"rank": 610, "rec": "1-0-0", "pts": 3}, "2": {"rank": 525, "rec": "1-1-0", "pts": 3}}, "status": "COMPLETE", "inks": ["amber", "steel"], "live": {"table": 411, "status": "IN_PROGRESS", "opp": "CS_Brad", "opp_rec": "1-1-0", "opp_inks": ["amber", "sapphire"], "result": null, "score": null}, "history": {"1": {"table": 42, "status": "COMPLETE", "opp": "NightShadows", "opp_rec": null, "opp_inks": ["amber", "emerald"], "result": "W", "score": "2-1"}, "2": {"table": 245, "status": "COMPLETE", "opp": "Alexa play lorcana", "opp_rec": "1-0-0", "opp_inks": ["amethyst", "ruby"], "result": "L", "score": "2-0"}, "3": {"table": 411, "status": "IN_PROGRESS", "opp": "CS_Brad", "opp_rec": "1-1-0", "opp_inks": ["amber", "sapphire"], "result": null, "score": null}}, "d2": false, "ana": {"sos": 0.75, "sos_pct": 0.761, "exp": 0.67, "act": 1, "games": {"w20": 0, "w21": 1, "l12": 0, "l02": 1, "d": 0}, "rows": [{"r": 1, "res": "W", "g": [2, 1], "opp": "NightShadows", "deck": "amber+emerald", "opp_final": "1-1-0", "opp_apr": 0.5, "p": 0.38, "before": 0, "must": false}, {"r": 2, "res": "L", "g": [0, 2], "opp": "Alexa play lorcana", "deck": "amethyst+ruby", "opp_final": "2-0-0", "opp_apr": 1.0, "p": 0.294, "before": 3, "must": false}]}}, {"team": "BR", "name": "DEMARCHI CI", "username": "DEMARCHI CI", "legal": "Cecilia D", "pid": 571936, "src": "confirmado", "rounds": {"1": {"rank": 1255, "rec": "0-1-0", "pts": 0}, "2": {"rank": 1104, "rec": "0-1-0", "pts": 0}}, "status": "DROPPED", "inks": ["amber", "steel"], "live": null, "history": {"1": {"table": 129, "status": "COMPLETE", "opp": "Hakuna Mataco", "opp_rec": null, "opp_inks": ["amethyst", "ruby"], "result": "L", "score": "2-0"}}, "d2": false, "ana": {"sos": 1.0, "sos_pct": 0.966, "exp": 0.29, "act": 0, "games": {"w20": 0, "w21": 0, "l12": 0, "l02": 1, "d": 0}, "rows": [{"r": 1, "res": "L", "g": [0, 2], "opp": "Hakuna Mataco", "deck": "amethyst+ruby", "opp_final": "2-0-0", "opp_apr": 1.0, "p": 0.294, "before": 0, "must": false}]}}, {"team": "BR", "name": "Eduardo Battendieri", "username": "Eduardo Battendieri", "legal": "Eduardo B", "pid": 403909, "src": "confirmado", "rounds": {"1": {"rank": 1287, "rec": "0-1-0", "pts": 0}, "2": {"rank": 1463, "rec": "0-2-0", "pts": 0}}, "status": "COMPLETE", "inks": ["amber", "emerald"], "live": {"table": 651, "status": "IN_PROGRESS", "opp": "Emilyly", "opp_rec": "0-2-0", "opp_inks": ["amber", "sapphire"], "result": null, "score": null}, "history": {"1": {"table": 210, "status": "COMPLETE", "opp": "Strenuous", "opp_rec": null, "opp_inks": ["amber", "amethyst"], "result": "L", "score": "2-0"}, "2": {"table": 679, "status": "COMPLETE", "opp": "ShadowTheFox", "opp_rec": "0-1-0", "opp_inks": ["amethyst", "steel"], "result": "L", "score": "2-0"}, "3": {"table": 651, "status": "IN_PROGRESS", "opp": "Emilyly", "opp_rec": "0-2-0", "opp_inks": ["amber", "sapphire"], "result": null, "score": null}}, "d2": false, "ana": {"sos": 0.5, "sos_pct": 0.281, "exp": 0.87, "act": 0, "games": {"w20": 0, "w21": 0, "l12": 0, "l02": 2, "d": 0}, "rows": [{"r": 1, "res": "L", "g": [0, 2], "opp": "Strenuous", "deck": "amber+amethyst", "opp_final": "1-1-0", "opp_apr": 0.5, "p": 0.4, "before": 0, "must": false}, {"r": 2, "res": "L", "g": [0, 2], "opp": "ShadowTheFox", "deck": "amethyst+steel", "opp_final": "1-1-0", "opp_apr": 0.5, "p": 0.468, "before": 0, "must": false}]}}, {"team": "BR", "name": "Mavi", "username": "Mavi", "legal": "Maria Victória L", "pid": 465005, "src": "confirmado", "rounds": {"1": {"rank": 1237, "rec": "0-1-0", "pts": 0}, "2": {"rank": 1399, "rec": "0-2-0", "pts": 0}}, "status": "COMPLETE", "inks": ["amber", "emerald"], "live": {"table": 577, "status": "IN_PROGRESS", "opp": "Weeb Box Games", "opp_rec": "0-2-0", "opp_inks": null, "result": null, "score": null}, "history": {"1": {"table": 593, "status": "COMPLETE", "opp": "[RL] Daniel Kabra da Peste", "opp_rec": null, "opp_inks": ["amber", "emerald"], "result": "L", "score": "2-0"}, "2": {"table": 630, "status": "COMPLETE", "opp": "NOT MICHELL", "opp_rec": "0-1-0", "opp_inks": ["amethyst", "steel"], "result": "L", "score": "2-0"}, "3": {"table": 577, "status": "IN_PROGRESS", "opp": "Weeb Box Games", "opp_rec": "0-2-0", "opp_inks": null, "result": null, "score": null}}, "d2": false, "ana": {"sos": 0.5, "sos_pct": 0.281, "exp": 0.97, "act": 0, "games": {"w20": 0, "w21": 0, "l12": 0, "l02": 2, "d": 0}, "rows": [{"r": 1, "res": "L", "g": [0, 2], "opp": "[RL] Daniel Kabra da Peste", "deck": "amber+emerald", "opp_final": "1-1-0", "opp_apr": 0.5, "p": 0.5, "before": 0, "must": false}, {"r": 2, "res": "L", "g": [0, 2], "opp": "NOT MICHELL", "deck": "amethyst+steel", "opp_final": "1-1-0", "opp_apr": 0.5, "p": 0.468, "before": 0, "must": false}]}}], "decks": {"amber+steel": {"players": 81, "active": 77, "d2": 0, "w": 68, "l": 90, "d": 1}, "amethyst+steel": {"players": 146, "active": 144, "d2": 0, "w": 153, "l": 132, "d": 6}, "emerald+steel": {"players": 115, "active": 113, "d2": 0, "w": 129, "l": 97, "d": 0}, "amber+emerald": {"players": 342, "active": 338, "d2": 0, "w": 358, "l": 309, "d": 13}, "amber+sapphire": {"players": 231, "active": 229, "d2": 0, "w": 227, "l": 221, "d": 12}, "amber+amethyst": {"players": 125, "active": 123, "d2": 0, "w": 140, "l": 103, "d": 5}, "amethyst+emerald": {"players": 84, "active": 84, "d2": 0, "w": 95, "l": 68, "d": 5}, "none": {"players": 124, "active": 4, "d2": 0, "w": 2, "l": 123, "d": 7}, "ruby+sapphire": {"players": 15, "active": 15, "d2": 0, "w": 9, "l": 21, "d": 0}, "emerald+sapphire": {"players": 28, "active": 28, "d2": 0, "w": 18, "l": 37, "d": 1}, "emerald+ruby": {"players": 77, "active": 77, "d2": 0, "w": 79, "l": 64, "d": 11}, "amber+ruby": {"players": 25, "active": 24, "d2": 0, "w": 20, "l": 24, "d": 5}, "amethyst+ruby": {"players": 53, "active": 53, "d2": 0, "w": 50, "l": 50, "d": 6}, "ruby+steel": {"players": 19, "active": 19, "d2": 0, "w": 9, "l": 28, "d": 1}, "amethyst+sapphire": {"players": 21, "active": 20, "d2": 0, "w": 24, "l": 17, "d": 0}, "sapphire+steel": {"players": 25, "active": 25, "d2": 0, "w": 26, "l": 23, "d": 1}}, "mu": {"amber+steel|amethyst+steel": [9, 11, 0], "amethyst+steel|amber+steel": [11, 9, 0], "emerald+steel|amber+emerald": [31, 22, 0], "amber+emerald|emerald+steel": [22, 31, 0], "amethyst+steel|amber+emerald": [35, 30, 2], "amber+emerald|amethyst+steel": [30, 35, 2], "amber+emerald|ruby+sapphire": [2, 1, 0], "ruby+sapphire|amber+emerald": [1, 2, 0], "amber+emerald|amber+sapphire": [68, 40, 0], "amber+sapphire|amber+emerald": [40, 68, 0], "amber+amethyst|emerald+sapphire": [5, 2, 0], "emerald+sapphire|amber+amethyst": [2, 5, 0], "amber+steel|amber+emerald": [14, 26, 0], "amber+emerald|amber+steel": [26, 14, 0], "emerald+steel|amethyst+steel": [9, 11, 0], "amethyst+steel|emerald+steel": [11, 9, 0], "emerald+ruby|amber+emerald": [17, 19, 5], "amber+emerald|emerald+ruby": [19, 17, 5], "amber+ruby|amethyst+emerald": [0, 3, 1], "amethyst+emerald|amber+ruby": [3, 0, 1], "amber+steel|amber+amethyst": [4, 4, 0], "amber+amethyst|amber+steel": [4, 4, 0], "amber+amethyst|amethyst+steel": [12, 4, 2], "amethyst+steel|amber+amethyst": [4, 12, 2], "amethyst+steel|emerald+ruby": [6, 10, 1], "emerald+ruby|amethyst+steel": [10, 6, 1], "amber+amethyst|amber+sapphire": [16, 21, 0], "amber+sapphire|amber+amethyst": [21, 16, 0], "amethyst+ruby|emerald+ruby": [2, 7, 0], "emerald+ruby|amethyst+ruby": [7, 2, 0], "amethyst+steel|amber+sapphire": [24, 23, 1], "amber+sapphire|amethyst+steel": [23, 24, 1], "ruby+steel|amber+sapphire": [1, 3, 0], "amber+sapphire|ruby+steel": [3, 1, 0], "amethyst+emerald|amethyst+steel": [7, 5, 0], "amethyst+steel|amethyst+emerald": [5, 7, 0], "ruby+sapphire|emerald+sapphire": [2, 2, 0], "emerald+sapphire|ruby+sapphire": [2, 2, 0], "amber+emerald|amethyst+emerald": [14, 19, 1], "amethyst+emerald|amber+emerald": [19, 14, 1], "ruby+steel|emerald+steel": [0, 3, 0], "emerald+steel|ruby+steel": [3, 0, 0], "sapphire+steel|amber+emerald": [7, 6, 0], "amber+emerald|sapphire+steel": [6, 7, 0], "emerald+sapphire|amber+emerald": [4, 4, 0], "amber+emerald|emerald+sapphire": [4, 4, 0], "sapphire+steel|emerald+ruby": [1, 2, 0], "emerald+ruby|sapphire+steel": [2, 1, 0], "amber+emerald|amber+ruby": [8, 4, 1], "amber+ruby|amber+emerald": [4, 8, 1], "amber+emerald|amethyst+sapphire": [10, 5, 0], "amethyst+sapphire|amber+emerald": [5, 10, 0], "emerald+steel|amethyst+ruby": [2, 3, 0], "amethyst+ruby|emerald+steel": [3, 2, 0], "amethyst+ruby|amethyst+emerald": [3, 8, 0], "amethyst+emerald|amethyst+ruby": [8, 3, 0], "sapphire+steel|amethyst+sapphire": [0, 1, 0], "amethyst+sapphire|sapphire+steel": [1, 0, 0], "amber+sapphire|emerald+sapphire": [12, 1, 0], "emerald+sapphire|amber+sapphire": [1, 12, 0], "emerald+ruby|amber+sapphire": [11, 11, 3], "amber+sapphire|emerald+ruby": [11, 11, 3], "amethyst+emerald|amber+sapphire": [16, 12, 0], "amber+sapphire|amethyst+emerald": [12, 16, 0], "amber+emerald|amber+amethyst": [23, 37, 0], "amber+amethyst|amber+emerald": [37, 23, 0], "amber+sapphire|amber+ruby": [4, 5, 2], "amber+ruby|amber+sapphire": [5, 4, 2], "amber+sapphire|ruby+sapphire": [7, 2, 0], "ruby+sapphire|amber+sapphire": [2, 7, 0], "emerald+steel|amber+sapphire": [22, 21, 0], "amber+sapphire|emerald+steel": [21, 22, 0], "sapphire+steel|amber+amethyst": [2, 4, 0], "amber+amethyst|sapphire+steel": [4, 2, 0], "amethyst+emerald|amber+amethyst": [10, 9, 0], "amber+amethyst|amethyst+emerald": [9, 10, 0], "amethyst+emerald|amber+steel": [6, 8, 0], "amber+steel|amethyst+emerald": [8, 6, 0], "amethyst+emerald|emerald+ruby": [3, 2, 1], "emerald+ruby|amethyst+emerald": [2, 3, 1], "amethyst+ruby|amber+sapphire": [4, 6, 2], "amber+sapphire|amethyst+ruby": [6, 4, 2], "amber+amethyst|amethyst+ruby": [3, 3, 0], "amethyst+ruby|amber+amethyst": [3, 3, 0], "amber+steel|amethyst+ruby": [0, 7, 0], "amethyst+ruby|amber+steel": [7, 0, 0], "amber+sapphire|amethyst+sapphire": [1, 6, 0], "amethyst+sapphire|amber+sapphire": [6, 1, 0], "amethyst+steel|amber+ruby": [3, 3, 0], "amber+ruby|amethyst+steel": [3, 3, 0], "amethyst+steel|emerald+sapphire": [5, 4, 0], "emerald+sapphire|amethyst+steel": [4, 5, 0], "amethyst+steel|ruby+steel": [5, 1, 0], "ruby+steel|amethyst+steel": [1, 5, 0], "amber+amethyst|emerald+ruby": [6, 8, 0], "emerald+ruby|amber+amethyst": [8, 6, 0], "amethyst+emerald|emerald+steel": [3, 6, 0], "emerald+steel|amethyst+emerald": [6, 3, 0], "amber+emerald|amethyst+ruby": [12, 16, 2], "amethyst+ruby|amber+emerald": [16, 12, 2], "emerald+steel|amber+amethyst": [10, 13, 0], "amber+amethyst|emerald+steel": [13, 10, 0], "amethyst+sapphire|emerald+steel": [1, 3, 0], "emerald+steel|amethyst+sapphire": [3, 1, 0], "emerald+steel|amber+steel": [9, 6, 0], "amber+steel|emerald+steel": [6, 9, 0], "sapphire+steel|amber+sapphire": [4, 4, 0], "amber+sapphire|sapphire+steel": [4, 4, 0], "amber+sapphire|amber+steel": [13, 10, 0], "amber+steel|amber+sapphire": [10, 13, 0], "emerald+ruby|amber+ruby": [0, 1, 1], "amber+ruby|emerald+ruby": [1, 0, 1], "emerald+ruby|amber+steel": [4, 3, 0], "amber+steel|emerald+ruby": [3, 4, 0], "amber+ruby|amber+steel": [2, 1, 0], "amber+steel|amber+ruby": [1, 2, 0], "amber+ruby|amethyst+ruby": [0, 1, 0], "amethyst+ruby|amber+ruby": [1, 0, 0], "emerald+sapphire|amber+steel": [0, 2, 0], "amber+steel|emerald+sapphire": [2, 0, 0], "amethyst+emerald|sapphire+steel": [1, 2, 0], "sapphire+steel|amethyst+emerald": [2, 1, 0], "amber+ruby|amber+amethyst": [1, 1, 0], "amber+amethyst|amber+ruby": [1, 1, 0], "emerald+ruby|emerald+steel": [3, 4, 0], "emerald+steel|emerald+ruby": [4, 3, 0], "amethyst+steel|amethyst+sapphire": [0, 3, 0], "amethyst+sapphire|amethyst+steel": [3, 0, 0], "ruby+sapphire|amber+steel": [0, 2, 0], "amber+steel|ruby+sapphire": [2, 0, 0], "ruby+steel|amber+emerald": [5, 10, 0], "amber+emerald|ruby+steel": [10, 5, 0], "amethyst+emerald|ruby+sapphire": [2, 0, 0], "ruby+sapphire|amethyst+emerald": [0, 2, 0], "amethyst+steel|sapphire+steel": [4, 2, 0], "sapphire+steel|amethyst+steel": [2, 4, 0], "sapphire+steel|amber+steel": [1, 0, 0], "amber+steel|sapphire+steel": [0, 1, 0], "amethyst+ruby|amethyst+steel": [3, 11, 0], "amethyst+steel|amethyst+ruby": [11, 3, 0], "emerald+steel|amber+ruby": [1, 1, 0], "amber+ruby|emerald+steel": [1, 1, 0], "emerald+sapphire|amethyst+emerald": [1, 2, 0], "amethyst+emerald|emerald+sapphire": [2, 1, 0], "emerald+steel|emerald+sapphire": [3, 0, 0], "emerald+sapphire|emerald+steel": [0, 3, 0], "emerald+steel|ruby+sapphire": [1, 0, 0], "ruby+sapphire|emerald+steel": [0, 1, 0], "amber+steel|ruby+steel": [1, 0, 0], "ruby+steel|amber+steel": [0, 1, 0], "amber+steel|amethyst+sapphire": [0, 3, 0], "amethyst+sapphire|amber+steel": [3, 0, 0], "amber+amethyst|ruby+steel": [3, 0, 1], "ruby+steel|amber+amethyst": [0, 3, 1], "ruby+sapphire|amethyst+steel": [1, 0, 0], "amethyst+steel|ruby+sapphire": [0, 1, 0], "ruby+sapphire|amber+amethyst": [1, 3, 0], "amber+amethyst|ruby+sapphire": [3, 1, 0], "amethyst+emerald|amethyst+sapphire": [1, 1, 0], "amethyst+sapphire|amethyst+emerald": [1, 1, 0], "amethyst+sapphire|emerald+ruby": [1, 0, 0], "emerald+ruby|amethyst+sapphire": [0, 1, 0], "sapphire+steel|amber+ruby": [2, 0, 0], "amber+ruby|sapphire+steel": [0, 2, 0], "amethyst+sapphire|amber+amethyst": [1, 2, 0], "amber+amethyst|amethyst+sapphire": [2, 1, 0], "amethyst+ruby|sapphire+steel": [0, 0, 1], "sapphire+steel|amethyst+ruby": [0, 0, 1], "emerald+sapphire|sapphire+steel": [0, 1, 0], "sapphire+steel|emerald+sapphire": [1, 0, 0], "amethyst+emerald|ruby+steel": [1, 0, 0], "ruby+steel|amethyst+emerald": [0, 1, 0], "emerald+ruby|ruby+sapphire": [2, 0, 0], "ruby+sapphire|emerald+ruby": [0, 2, 0], "ruby+steel|amethyst+ruby": [0, 1, 0], "amethyst+ruby|ruby+steel": [1, 0, 0], "amethyst+ruby|emerald+sapphire": [0, 0, 1], "emerald+sapphire|amethyst+ruby": [0, 0, 1], "emerald+ruby|emerald+sapphire": [0, 1, 0], "emerald+sapphire|emerald+ruby": [1, 0, 0], "ruby+steel|emerald+ruby": [0, 1, 0], "emerald+ruby|ruby+steel": [1, 0, 0], "sapphire+steel|emerald+steel": [1, 0, 0], "emerald+steel|sapphire+steel": [0, 1, 0]}, "day2_started": false, "swiss1": 8, "swiss_total": 15, "cut8": null, "race": null, "bracket": null, "ink_best": [{"deck": "amethyst+sapphire", "name": "TSD_Clueless", "rank": 1, "rec": "2-0-0", "pts": 6, "dropped": false, "br": false}, {"deck": "emerald+ruby", "name": "vVonderland", "rank": 2, "rec": "2-0-0", "pts": 6, "dropped": false, "br": false}, {"deck": "amber+emerald", "name": "Jsparky", "rank": 3, "rec": "2-0-0", "pts": 6, "dropped": false, "br": false}, {"deck": "amber+sapphire", "name": "🚫🖋️Q", "rank": 5, "rec": "2-0-0", "pts": 6, "dropped": false, "br": false}, {"deck": "sapphire+steel", "name": "Ryno22", "rank": 7, "rec": "2-0-0", "pts": 6, "dropped": false, "br": false}, {"deck": "amethyst+ruby", "name": "Keetonpotatoes", "rank": 8, "rec": "2-0-0", "pts": 6, "dropped": false, "br": false}, {"deck": "amber+amethyst", "name": "CJ Penna", "rank": 9, "rec": "2-0-0", "pts": 6, "dropped": false, "br": false}, {"deck": "emerald+steel", "name": "Coleslaw", "rank": 11, "rec": "2-0-0", "pts": 6, "dropped": false, "br": false}, {"deck": "amethyst+steel", "name": "Jesse ATLUS", "rank": 13, "rec": "2-0-0", "pts": 6, "dropped": false, "br": false}, {"deck": "ruby+steel", "name": "Ediiga", "rank": 21, "rec": "2-0-0", "pts": 6, "dropped": false, "br": false}, {"deck": "amber+steel", "name": "Breyer626", "rank": 31, "rec": "2-0-0", "pts": 6, "dropped": false, "br": false}, {"deck": "amethyst+emerald", "name": "Scott Markeson", "rank": 38, "rec": "2-0-0", "pts": 6, "dropped": false, "br": false}, {"deck": "amber+ruby", "name": "mattryan1508", "rank": 51, "rec": "2-0-0", "pts": 6, "dropped": false, "br": false}, {"deck": "ruby+sapphire", "name": "LinkGuy23", "rank": 83, "rec": "2-0-0", "pts": 6, "dropped": false, "br": false}, {"deck": "emerald+sapphire", "name": "AI_BBJont1", "rank": 145, "rec": "2-0-0", "pts": 6, "dropped": false, "br": false}], "pts_hist": {"6": 361, "3": 659, "4": 27, "0": 286, "2": 2, "1": 35}};
+const DATA_URL = "https://raw.githubusercontent.com/luiscredie/inkwell/dlc-tampa-data/dlc-tampa.json";
+const TEAMS = {TZ:{c:"--t-tz",n:"TZ · Tuzzy"},pimp:{c:"--t-pimp",n:"pimp"},NekoDan:{c:"--t-neko",n:"NekoDan"},RL:{c:"--t-rl",n:"RL"},INKRJ:{c:"--t-inkrj",n:"INKRJ"},BR:{c:"--t-br",n:"BR"}};
+const INKS={amber:["Âmbar","#e9a920"],amethyst:["Ametista","#8a3f9e"],emerald:["Esmeralda","#2a9a4a"],ruby:["Rubi","#d3283f"],sapphire:["Safira","#1a8fd0"],steel:["Aço","#8f9aa6"]};
+const deckKey=p=>p.inks&&p.inks.length?p.inks.join("+"):"none";
+const deckName=k=>k==="none"?"Não registrado":k.split("+").map(i=>INKS[i][0]).join(" / ");
+const inkHTML=p=>p.inks&&p.inks.length?`<span class="inks2">${p.inks.map(i=>`<span class="ink"><i style="background:${INKS[i][1]}"></i>${INKS[i][0]}</span>`).join("")}</span>`:`<span class="ink">Deck não registrado</span>`;
+let TOTAL, LAST, LIVE;
+function setGlobals(){TOTAL=DATA.total;LAST=DATA.last_round;LIVE=DATA.live_round}
+setGlobals();
+const st = {round:LAST, team:"all", rec:"all", deck:"all", live:"all", q:"", sort:"asc"};
+try{const s=JSON.parse(localStorage.getItem("dlc-br")||"{}"); if(s.sort) st.sort=s.sort;}catch(e){}
+const $ = id => document.getElementById(id);
+const fmtN = n => n>=1e9?"—":n.toLocaleString("pt-BR");
+const norm = s => s.normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase();
+// Quem não foi ao Dia 2 fica com a última classificação que teve (R8).
+const PRE={rank:1e9,rec:"0-0-0",pts:0};
+const r = (p,k=st.round) => {for(let i=k;i>0;i--)if(p.rounds[i])return p.rounds[i];return PRE};
+const NR = () => Math.max(SWISS, LAST);
+const undefeated = p => LAST>0&&r(p).rec.split("-")[1]==="0";
+const tagHTML = t => `<span class="tag" style="background:var(${TEAMS[t].c})">${t}</span>`;
+
+// Campanha parcial: a oficial da última rodada concluída mais o resultado já reportado da rodada em andamento.
+function prov(p){const x=LIVE&&p.live&&p.live.result;if(!x)return null;const c=r(p,LAST);let [w,l,d]=c.rec.split("-").map(Number);
+  if(x==="W")w++;else if(x==="L")l++;else d++;return {rec:`${w}-${l}-${d}`,pts:c.pts+(x==="W"?3:x==="D"?1:0)}}
+function recHTML(rec){const [w,l,d]=rec.split("-");return `<span class="w">${w}</span>-<span class="l">${l}</span>-<span class="d">${d}</span>`}
+function pathHTML(p){let out="";let prev={w:0,l:0,d:0};
+  for(let i=1;i<=NR();i++){ if(i>st.round||!p.rounds[i]){out+="<span></span>";continue}
+    const [w,l,d]=p.rounds[i].rec.split("-").map(Number); let c="";
+    if(w>prev.w)c="W";else if(l>prev.l)c="L";else if(d>prev.d)c="D";
+    out+=`<span class="${c}" title="R${i}: ${c==="W"?"vitória":c==="L"?"derrota":c==="D"?"empate":"sem partida"}"></span>`; prev={w,l,d};}
+  return `<div class="path" aria-hidden="true">${out}</div>`}
+
+function liveHTML(p){
+  if(!LIVE||st.round!==LAST||!p.live)return "";
+  const v=p.live, s=resTag(v);
+  const oi=v.opp_inks?v.opp_inks.map(i=>INKS[i]?`<i style="background:${INKS[i][1]}" title="${INKS[i][0]}"></i>`:"").join(""):"";
+  return `<div class="live"><b>R${LIVE}</b>${s}<span class="opp">${v.table!=null?`Mesa ${v.table} · `:""}${v.opp?`vs <b>${esc(v.opp)}</b>${v.opp_rec?` (${v.opp_rec})`:""} ${oi}`:"bye"}</span></div>`}
+const open=new Set();
+function resTag(v){if(!v)return `<span class="st P">—</span>`;
+  if(v.result==="W")return `<span class="st W">Venceu${v.score?" "+v.score:""}</span>`;
+  if(v.result==="L")return `<span class="st L">Perdeu${v.score?" "+v.score.split("-").reverse().join("-"):""}</span>`;
+  if(v.result==="D")return `<span class="st D">Empate</span>`;
+  return `<span class="st P">Em jogo</span>`}
+// Corte do Dia 2: o Play Hub não publica o critério deste evento; 18 pontos (6-2) foi o corte real do DLC Londres, com o mesmo formato de 8 rodadas.
+const CUT=18, SWISS=8;
+function renderD2(){
+  const rem=SWISS-LAST, groups={ok:[],race:[],out:[]}, real=!!DATA.day2_started;
+  if(real&&LAST>=SWISS)return renderDay2();
+  DATA.players.forEach(p=>{const c=p.rounds[LAST]; if(!c)return; const pts=c.pts;
+    if(real){(p.d2?groups.ok:groups.out).push({p,pts});return}
+    if(pts>=CUT&&p.status!=="DROPPED")groups.ok.push({p,pts});
+    else if(p.status==="DROPPED"||pts+3*rem<CUT)groups.out.push({p,pts});
+    else groups.race.push({p,pts,need:Math.ceil((CUT-pts)/3)});});
+  Object.values(groups).forEach(g=>g.sort((a,b)=>b.pts-a.pts||a.p.rounds[LAST].rank-b.p.rounds[LAST].rank));
+  const chip=x=>{const lv=LIVE&&x.p.live?resTag(x.p.live):"";
+    const needTxt=(n,r)=>n===r?`precisa vencer ${r===1?"a última":`as ${r}`}`:`precisa de ${n} vitória${n>1?"s":""} em ${r}`;
+    let nd="";
+    if(x.need!=null){const res=LIVE&&x.p.live&&x.p.live.result;
+      if(res){const pl=x.pts+(res==="W"?3:res==="D"?1:0), rl=rem-1;
+        nd=pl>=CUT?`<span class="nd g">garante se confirmado</span>`:pl+3*rl<CUT?`<span class="nd k">sem chance se confirmado</span>`:`<span class="nd">${needTxt(Math.ceil((CUT-pl)/3),rl)}</span>`;}
+      else nd=`<span class="nd">${needTxt(x.need,rem)}</span>`;}
+    const c=x.p.rounds[LAST], extra=rem>0?"":`<span class="nd">${esc(c.rec)} · #${c.rank}</span>`;
+    return `<span class="d2p" style="--tc:var(${TEAMS[x.p.team].c})"><b>${esc(x.p.name)}</b><span class="nd">${x.pts} pts</span>${extra}${nd}${lv}</span>`};
+  const grp=(k,t,g)=>g.length?`<div class="d2g ${k}"><h3>${t}<span class="c">${g.length}</span></h3><div class="d2l">${g.map(chip).join("")}</div></div>`:"";
+  const H=DATA.pts_hist||{}, nCut=Object.entries(H).reduce((a,[k,v])=>a+(+k>=CUT?v:0),0);
+  if(rem>0){
+    $("d2Title").textContent=`Corrida pro Dia 2 · ${rem>1?`faltam ${rem} rodadas`:"falta 1 rodada"}`;
+    $("d2").innerHTML=grp("ok","Já garantidos",groups.ok)+grp("race","Na briga",groups.race)+grp("out","Sem chance",groups.out)+
+     `<p class="d2note">Conta com os pontos oficiais após a R${LAST}${LIVE?`; o resultado da R${LIVE} aparece ao lado, mas só entra quando a rodada termina`:""}. Corte usado: <b>${CUT} pontos</b> em ${SWISS} rodadas (6 vitórias), o corte real do DLC Londres (mesmo formato de 8 rodadas). O Play Hub não publica o corte de Tampa, então trate como estimativa.</p>`;
+  }else if(real){
+    $("d2Title").textContent="Dia 2 · quem avançou";
+    $("d2").innerHTML=grp("ok","No Dia 2",groups.ok)+grp("out","Não avançaram",groups.out)+
+     `<p class="d2note">Lista oficial: quem aparece nos emparelhamentos do Dia 2 no Play Hub. Pontos, campanha e posição são o fechamento das ${SWISS} rodadas do dia 1.</p>`;
+  }else{
+    $("d2Title").textContent="Dia 1 encerrado · corte do Dia 2";
+    $("d2").innerHTML=grp("ok",`Com ${CUT}+ pontos`,groups.ok)+grp("out",`Abaixo de ${CUT} pontos`,groups.out)+
+     `<p class="d2note">Fechamento oficial das ${SWISS} rodadas do dia 1${nCut?`: <b>${nCut.toLocaleString("pt-BR")}</b> jogadores no evento terminaram com ${CUT}+ pontos`:""}. O corte de ${CUT} pontos é estimativa (foi o corte real do DLC Londres); a lista oficial de quem avançou aparece aqui quando o Play Hub publicar os emparelhamentos do Dia 2.</p>`;
+  }
+}
+// Dia 2: 7 rodadas suíças entre quem passou do corte; os 8 primeiros vão ao top cut.
+function renderDay2(){
+  const TOT=DATA.swiss_total||15, rem=TOT-LAST, inn=DATA.players.filter(p=>p.d2), out=DATA.players.filter(p=>!p.d2);
+  inn.sort((a,b)=>r(a,LAST).rank-r(b,LAST).rank);
+  const c8=DATA.cut8;
+  // Ninguém mais alcança o 8º: encerra a participação brasileira e aponta para a cobertura do top 8.
+  if(LAST>SWISS&&c8&&inn.every(p=>r(p,LAST).pts+3*rem<c8.pts8||(rem===0&&r(p,LAST).rank>8))) return renderClosed(inn,out,rem);
+  const chip=p=>{const c=r(p,LAST), d2=LAST>SWISS;
+    const gap=c8&&d2?(c.pts>=c8.pts8?`<span class="nd g">${c.rank<=8?"no top 8 agora":"empatado com o 8º"}</span>`:`<span class="nd">${c8.pts8-c.pts} pts atrás do 8º</span>`):"";
+    return `<span class="d2p" style="--tc:var(${TEAMS[p.team].c})"><b>${esc(p.name)}</b><span class="nd">${c.pts} pts</span><span class="nd">${esc(c.rec)} · #${c.rank}${d2&&c8?` de ${c8.n}`:""}</span>${gap}${LIVE&&p.live?resTag(p.live):""}</span>`};
+  $("d2Title").textContent=LAST<=SWISS?"Dia 2 · começou":rem>0?`Dia 2 · ${rem>1?`faltam ${rem} rodadas`:"falta 1 rodada"} pro top 8`:"Dia 2 · suíço encerrado";
+  $("d2").innerHTML=(inn.length?`<div class="d2g ok"><h3>No Dia 2<span class="c">${inn.length}</span></h3><div class="d2l">${inn.map(chip).join("")}</div></div>`:"")+
+    (c8&&LAST>SWISS?`<p class="d2note">Linha do top 8 agora: o 8º colocado tem <b>${c8.pts8} pts</b> (o 9º, ${c8.pts9}). Os 8 primeiros após a R${TOT} vão ao top cut.</p>`:"")+
+    `<p class="d2note">${out.length} brasileiros pararam no dia 1; a campanha deles segue na lista abaixo com a posição final da R${SWISS}.${LAST<=SWISS?` Os pontos do Dia 2 aparecem quando a R${SWISS+1} terminar.`:""}</p>`;
+}
+function renderClosed(inn,out,rem){
+  const TOT=DATA.swiss_total||15, all=[...DATA.players].sort((a,b)=>r(a,LAST).rank-r(b,LAST).rank);
+  const ana=DATA.players.filter(p=>p.ana).flatMap(p=>p.ana.rows.filter(x=>!x.bye));
+  const W=ana.filter(x=>x.res==="W").length,L=ana.filter(x=>x.res==="L").length,D=ana.filter(x=>x.res==="D").length;
+  const chip=p=>{const c=r(p,LAST), lv=LIVE&&p.live?resTag(p.live):"";
+    return `<span class="d2p" style="--tc:var(${TEAMS[p.team].c})"><b>${esc(p.name)}</b><span class="nd">${esc(c.rec)} · ${c.pts} pts · #${c.rank}</span>${rem>0||LIVE?`<span class="nd">${LIVE&&LIVE<=TOT?`joga a R${LIVE}`:""}</span>`:`<span class="nd g">final</span>`}${lv}</span>`};
+  $("d2Title").textContent="Participação brasileira encerrada";
+  $("d2").innerHTML=`<div class="d2g ok"><h3>No Dia 2<span class="c">${inn.length}</span></h3><div class="d2l">${inn.map(chip).join("")}</div></div>`+
+    `<p class="d2note">${DATA.players.length} brasileiros no DLC Tampa Main Event 1. ${inn.length===1?`Só ${esc(inn[0].name)} passou`:`${inn.length} passaram`} do corte de 18 pontos para o Dia 2${inn.length?`, e ${inn.length===1?"ficou":"ficaram"} fora do top 8`:""}. No dia 1 o grupo fez ${W}-${L}${D?"-"+D:""} (${Math.round((W+D/2)/(W+L+D)*100)}% de aproveitamento). Melhor colocação: ${esc(all[0].name)}, #${r(all[0],LAST).rank}.</p>`+
+    `<p class="d2note"><a href="../top8/" style="color:var(--fg);font-weight:600">A cobertura segue no Top 8 e chave →</a> classificação, chave eliminatória e raio-X dos 8 finalistas.</p>`;
+}
+function sparkHTML(p){
+  const pts=[];for(let i=1;i<=LAST;i++)if(p.rounds[i])pts.push([i,p.rounds[i].rank]);
+  if(pts.length<2)return "";
+  const W=320,H=74,px=26,py=12,ks=pts.map(x=>x[1]);let lo=Math.min(...ks),hi=Math.max(...ks);if(hi-lo<20){lo=Math.max(1,lo-10);hi=hi+10}
+  const X=i=>px+(i-1)*(W-2*px)/Math.max(1,NR()-1), Y=v=>py+(v-lo)/(hi-lo)*(H-2*py);
+  const d=pts.map((q,j)=>`${j?"L":"M"}${X(q[0]).toFixed(1)},${Y(q[1]).toFixed(1)}`).join("");
+  const lab=pts.map((q,j)=>`<circle class="pt" cx="${X(q[0])}" cy="${Y(q[1])}" r="3"/>`+((j===0||j===pts.length-1||q[1]===lo)?`<text x="${X(q[0])}" y="${Y(q[1])+(Y(q[1])<H/2?-6:14)}" text-anchor="middle">#${fmtN(q[1])}</text>`:"")).join("");
+  const ax=Array.from({length:NR()},(_,i)=>`<text x="${X(i+1)}" y="${H+10}" text-anchor="middle" opacity=".7">R${i+1}</text>`).join("");
+  return `<div><div class="foot" style="margin-bottom:4px">Posição geral rodada a rodada (mais alto = melhor)</div><svg class="spark" viewBox="0 0 ${W} ${H+14}" role="img" aria-label="Posição: ${pts.map(q=>"R"+q[0]+" #"+q[1]).join(", ")}"><line class="gd" x1="${px}" x2="${W-px}" y1="${H-py}" y2="${H-py}"/><path class="ln" d="${d}"/>${lab}${ax}</svg></div>`}
+function detHTML(p){const H=p.history||{};const ks=Object.keys(H).map(Number).sort((a,b)=>a-b);
+  if(!ks.length)return `<div class="det">${sparkHTML(p)}<div class="foot">Sem partidas registradas.</div></div>`;
+  return `<div class="det">${sparkHTML(p)}${ks.map(k=>{const v=H[k];const oi=v.opp_inks?v.opp_inks.map(i=>INKS[i]?`<i style="background:${INKS[i][1]}" title="${INKS[i][0]}"></i>`:"").join(""):"";
+    return `<div class="hr${k===LIVE?" now":""}"><span class="rn">R${k}</span>${resTag(v)}<span class="opp">${v.opp?`vs <b>${esc(v.opp)}</b>${v.opp_rec?` (${v.opp_rec})`:""} ${oi}`:"bye"}${v.table!=null?` · mesa ${v.table}`:""}</span></div>`}).join("")}
+    <div class="foot">Campanha do adversário antes da rodada. Placar em games, do ponto de vista do brasileiro.</div></div>`}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+let lastTry=null, failed=false;
+function showUpd(){const f=x=>new Date(x).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
+  const m=Math.max(0,Math.round((Date.now()-Date.parse(DATA.fetched_at))/60000));
+  $("upd").innerHTML=`Dados de <b>${f(DATA.fetched_at)}</b> <span class="ago">(há ${m} min)</span>${failed?" · sem conexão com a fonte":""}`;}
+async function refresh(manual){
+  try{const r=await fetch(DATA_URL+"?t="+Date.now(),{cache:"no-store"}); if(!r.ok)throw new Error(r.status);
+    const d=await r.json(); failed=false;
+    if(d&&d.players&&d.players.length&&Date.parse(d.fetched_at)>Date.parse(DATA.fetched_at)){
+      const wasLast=st.round===LAST; DATA=d; setGlobals(); if(wasLast||st.round>LAST)st.round=LAST; renderStatic(); render();}
+  }catch(e){failed=true}
+  showUpd();}
+function renderStatic(){
+  showUpd();
+  $("tot").textContent=fmtN(TOTAL);
+  $("lastR").textContent=`Rodada ${LAST}`;
+  $("liveP").hidden=!LIVE; if(LIVE)$("liveR").textContent=`Rodada ${LIVE} em andamento`;
+  $("rounds").innerHTML=Array.from({length:LAST},(_,i)=>i+1).map(k=>`<button type="button" data-r="${k}" aria-pressed="${k===st.round}">R${k}</button>`).join("");
+  $("rounds").onclick=e=>{const b=e.target.closest("button");if(!b)return;st.round=+b.dataset.r;st.rec="all";render()};
+  $("teamChips").innerHTML=`<button type="button" class="chip" data-t="all">Todas</button>`+Object.keys(TEAMS).filter(t=>DATA.players.some(p=>p.team===t)).map(t=>`<button type="button" class="chip" data-t="${t}">${t}</button>`).join("");
+  $("teamChips").onclick=e=>{const b=e.target.closest("button");if(!b)return;st.team=b.dataset.t;render()};
+  $("q").oninput=e=>{st.q=e.target.value;renderList()};
+  $("rec").onchange=e=>{st.rec=e.target.value;renderList()};
+  const dk={};DATA.players.forEach(p=>{const k=deckKey(p);dk[k]=(dk[k]||0)+1});
+  const dkeys=Object.keys(dk).sort((a,b)=>(a==="none")-(b==="none")||dk[b]-dk[a]||deckName(a).localeCompare(deckName(b)));
+  $("deck").innerHTML=`<option value="all">Todos os decks</option>`+dkeys.map(k=>`<option value="${k}">${deckName(k)} (${dk[k]})</option>`).join("");
+  $("deck").onchange=e=>{st.deck=e.target.value;renderList()};
+  $("liveF").onchange=e=>{st.live=e.target.value;render()};
+  $("liveBox").onclick=e=>{const x=e.target.closest("[data-lf]");if(!x)return;st.live=st.live===x.dataset.lf?"all":x.dataset.lf;render();document.getElementById("list").scrollIntoView({behavior:"smooth",block:"start"})};
+  $("list").onclick=e=>{if(e.target.closest("a"))return;const a=e.target.closest("article[data-u]");if(!a)return;const u=a.dataset.u;open.has(u)?open.delete(u):open.add(u);renderList()};
+  $("list").onkeydown=e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches("article[data-u]")){e.preventDefault();e.target.click()}};
+  const dmax=Math.max(...Object.values(dk));
+  $("decks").innerHTML=dkeys.map(k=>{const ps=DATA.players.filter(p=>deckKey(p)===k);const sw=k==="none"?"var(--muted)":`linear-gradient(90deg,${k.split("+").map(i=>INKS[i][1]).join(",")})`;
+    return `<div class="bar" style="grid-template-columns:minmax(120px,170px) 1fr 28px"><span class="ink">${k==="none"?"":k.split("+").map(i=>`<i style="background:${INKS[i][1]}"></i>`).join("")} ${deckName(k)}</span><div class="track"><div class="fill" style="width:${dk[k]/dmax*100}%;background:${sw}"></div></div><span class="n">${dk[k]}</span></div>`}).join("");
+  $("sort").value=st.sort;
+  $("sort").onchange=e=>{st.sort=e.target.value;try{localStorage.setItem("dlc-br",JSON.stringify({sort:st.sort}))}catch(_){};renderList()};
+}
+
+// Brasil em números: todas as partidas encerradas dos brasileiros, incluindo os resultados já reportados da rodada em andamento.
+function renderBrNum(){let W=0,L=0,D=0,w20=0,gw=0,gl=0,n=0;
+  DATA.players.forEach(p=>Object.values(p.history||{}).forEach(h=>{if(!h||!h.result||!h.opp)return;n++;
+    if(h.result==="W")W++;else if(h.result==="L")L++;else D++;
+    if(h.score){const [a,b]=h.score.split("-").map(Number);if(h.result==="W"){gw+=a;gl+=b;if(b===0)w20++}else if(h.result==="L"){gw+=b;gl+=a}}}));
+  if(!n){$("brNum").hidden=true;return}$("brNum").hidden=false;
+  const pc=x=>(x*100).toFixed(1).replace(".",",")+"%";
+  $("brNum").innerHTML=`<h2>Brasil em números</h2><div class="row" style="gap:18px;margin-top:6px">
+    <div><b style="font-size:22px">${pc((W+D/2)/n)}</b><div class="rank">aproveitamento</div></div>
+    <div><b style="font-size:22px">${W}-${L}-${D}</b><div class="rank">V-D-E</div></div>
+    <div><b style="font-size:22px">${w20}</b><div class="rank">vitórias por 2-0</div></div>
+    <div><b style="font-size:22px">${gw} × ${gl}</b><div class="rank">games ganhos × perdidos</div></div></div>
+    <p class="rank" style="margin-top:8px">${n} partidas com resultado (byes fora da conta)${LIVE?`, incluindo o que já foi reportado da R${LIVE}`:""}. Em jogo entre brasileiros, cada um conta a sua partida.</p>`}
+function render(){
+  document.querySelectorAll("#rounds button").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.r===st.round));
+  document.querySelectorAll("#teamChips .chip").forEach(b=>b.setAttribute("aria-pressed",b.dataset.t===st.team));
+  renderBrNum();
+  const P=DATA.players, R=st.round;
+  const byRank=[...P].sort((a,b)=>r(a).rank-r(b).rank);
+  // Na última rodada concluída com rodada em andamento, melhor brasileiro e invictos levam em conta a parcial
+  // (pontos com o resultado já reportado; desempate pela posição oficial).
+  const usePv=R===LAST&&LIVE&&P.some(p=>prov(p));
+  const cur=p=>{const v=usePv&&prov(p);return v?{rec:v.rec,pts:v.pts,pv:true}:{rec:r(p).rec,pts:r(p).pts,pv:false}};
+  const best=usePv?[...P].sort((a,b)=>cur(b).pts-cur(a).pts||r(a).rank-r(b).rank)[0]:byRank[0];
+  const unb=usePv?P.filter(p=>cur(p).rec.split("-")[1]==="0"):P.filter(undefeated);
+  const recs={};P.forEach(p=>{const k=r(p).rec;recs[k]=(recs[k]||0)+1});
+  const recKeys=Object.keys(recs).sort((a,b)=>{const pa=a.split("-").map(Number),pb=b.split("-").map(Number);return (pb[0]*3+pb[2])-(pa[0]*3+pa[2])||pa[1]-pb[1]});
+  const top512=P.filter(p=>r(p).rank<=512).length;
+  const lv=DATA.players.filter(p=>p.live), showLive=LIVE&&R===LAST&&lv.length;
+  $("liveCard").hidden=!showLive;
+  $("liveF").hidden=!showLive; if(!showLive)st.live="all";
+  if(showLive){const c=k=>lv.filter(p=>p.live.result===k).length, pend=lv.filter(p=>!p.live.result).length;
+    $("liveTitle").textContent=`Rodada ${LIVE} ao vivo · parcial`;
+    const b=(k,cls,n,lbl)=>`<button type="button" data-lf="${k}" aria-pressed="${st.live===k}"><span class="n ${cls}">${n}</span> ${lbl}</button>`;
+    $("liveBox").innerHTML=b("W","w",c("W"),"vitórias")+b("L","l",c("L"),"derrotas")+(c("D")?b("D","",c("D"),"empates"):"")+b("P","pend",pend,"em jogo")+`<span class="count">Toque num número para filtrar. Resultado aparece quando é reportado no Play Hub; não há placar durante a partida. A classificação só muda quando a rodada termina.</span>`;
+    $("liveF").dataset.x=1;$("liveF").innerHTML=`<option value="all">Rodada ${LIVE}: todos</option><option value="P">Em jogo</option><option value="W">Venceram</option><option value="L">Perderam</option>`;$("liveF").value=st.live;}
+  if(!LAST){$("kpis").innerHTML=`<div class="kpi gold"><div class="l">Brasileiros inscritos</div><div class="v">${P.length}</div><div class="s">${P.map(p=>p.name).join(", ")}</div></div>
+   <div class="kpi"><div class="l">Status</div><div class="v">${LIVE?`R${LIVE}`:"—"}</div><div class="s">${LIVE?"em jogo; a posição oficial sai quando a rodada termina":"aguardando a rodada 1"}</div></div>`;}
+  else $("kpis").innerHTML=`
+   <div class="kpi gold"><div class="l">Invictos${usePv?` · parcial R${LIVE}`:""}</div><div class="v">${unb.length}</div><div class="s">${unb.map(p=>p.name).join(", ")||"nenhum"}</div></div>
+   <div class="kpi"><div class="l">Melhor brasileiro${usePv?` · parcial R${LIVE}`:""}</div><div class="v">${usePv?`${cur(best).pts} pts`:`#${fmtN(r(best).rank)}`}</div><div class="s">${best.name} · ${cur(best).rec}${usePv?` · era #${fmtN(r(best).rank)} na R${LAST}`:""}</div></div>
+   <div class="kpi"><div class="l">No top 512</div><div class="v">${top512}</div><div class="s">de ${DATA.players.length} monitorados</div></div>
+   <div class="kpi"><div class="l">Rodada exibida</div><div class="v">R${R}</div><div class="s">${R===LAST?"última concluída":"histórico"}${LIVE?` · R${LIVE} em jogo`:""}</div></div>`;
+  const max=Math.max(...Object.values(recs));
+  $("distTitle").textContent=`Campanhas após R${R}`;
+  $("dist").innerHTML=recKeys.map(k=>{const isU=k.split("-")[1]==="0";
+    return `<div class="bar"><span class="rec">${k}</span><div class="track"><div class="fill" style="width:${recs[k]/max*100}%;background:${isU?"var(--gold)":k.startsWith("0-")?"var(--loss)":"var(--muted)"}"></div></div><span class="n">${recs[k]}</span></div>`}).join("");
+  $("teams").innerHTML=Object.keys(TEAMS).filter(t=>DATA.players.some(p=>p.team===t)).map(t=>{const m=P.filter(p=>p.team===t);const u=m.filter(undefeated).length;const b=m.sort((a,c)=>r(a).rank-r(c).rank)[0];
+    return `<div class="team">${tagHTML(t)}<span>${m.length} jogador${m.length>1?"es":""}${u?` · <b style="color:var(--gold)">${u} invicto${u>1?"s":""}</b>`:""}</span><span class="meta">melhor #${fmtN(r(b).rank)}</span></div>`}).join("");
+  const sel=$("rec");sel.innerHTML=`<option value="all">Todas as campanhas</option>`+recKeys.map(k=>`<option value="${k}">${k} (${recs[k]})</option>`).join("");sel.value=st.rec;
+  renderD2();
+  renderList();
+}
+
+function renderList(){
+  const R=st.round, q=norm(st.q.trim());
+  const brPos=new Map([...DATA.players].sort((a,b)=>r(a).rank-r(b).rank).map((p,i)=>[p.username,i+1]));
+  let L=DATA.players.filter(p=>(st.team==="all"||p.team===st.team)&&(st.rec==="all"||r(p).rec===st.rec)&&(st.deck==="all"||deckKey(p)===st.deck)&&(st.live==="all"||(p.live&&(st.live==="P"?!p.live.result:p.live.result===st.live)))&&(!q||norm(p.name+" "+p.username+" "+p.legal).includes(q)));
+  L.sort(st.sort==="name"?(a,b)=>a.name.localeCompare(b.name,"pt-BR"):st.sort==="desc"?(a,b)=>r(b).rank-r(a).rank:(a,b)=>r(a).rank-r(b).rank);
+  $("count").textContent=`${L.length} de ${DATA.players.length}`;
+  $("list").innerHTML=L.length?L.map(p=>{const cur=r(p),prev=R>1?p.rounds[R-1]:null;
+    let tr="";if(prev){const dlt=prev.rank-cur.rank;tr=dlt>0?`<span class="trend up">▲ ${fmtN(dlt)}</span>`:dlt<0?`<span class="trend down">▼ ${fmtN(-dlt)}</span>`:`<span class="trend">=</span>`}
+    const u=undefeated(p), pv=R===LAST?prov(p):null;
+    const isOpen=open.has(p.username);
+    return `<article class="p${u?" unb":""}" style="--tc:var(${TEAMS[p.team].c})" data-u="${esc(p.username)}" tabindex="0" role="button" aria-expanded="${isOpen}">
+      <div class="br" title="Posição entre os brasileiros">${brPos.get(p.username)}</div>
+      <div class="who"><div class="nm">${tagHTML(p.team)} ${p.name}${u?' <span class="badge g">Invicto</span>':""}${p.status==="DROPPED"?' <span class="badge x">Drop</span>':""}</div>
+        <div class="sub">${p.username}</div><div style="margin-top:3px">${inkHTML(p)}</div>${pathHTML(p)}${liveHTML(p)}</div>
+      <div class="res"><div class="rec3" aria-label="Campanha ${pv?pv.rec+" parcial":cur.rec}">${recHTML(pv?pv.rec:cur.rec)}</div>
+        <div class="rank">#<b>${fmtN(cur.rank)}</b> / ${fmtN(TOTAL)} ${tr}</div><div class="rank">${pv?`${pv.pts} pts · <span style="color:var(--gold)">parcial R${LIVE}</span>`:`${cur.pts} pts`}</div><div class="chev">${isOpen?"▲ fechar":"▼ rodadas"}</div></div>
+      ${isOpen?detHTML(p):""}
+    </article>`}).join(""):`<div class="empty">Nenhum jogador com esses filtros.</div>`;
+}
+renderStatic();render();
+refresh(false);
+setInterval(()=>{if(!document.hidden)refresh(false)},60*1000);
+setInterval(showUpd,30*1000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh(false)});
+</script>
+
+</body>
+</html>

@@ -342,6 +342,7 @@ window.INKWELL_CLOUD = (() => {
     async passkeyRegister() {
       const tok = await token(); if (!tok) throw Object.assign(new Error("signed out"), { code: "auth" });
       const o = await auth("passkeys/registration/options", { body: {}, tok });
+<<<<<<< HEAD
       let credential;
       if (nativePk()) {
         try { credential = await nativePk().create({ options: o.options || o }); }
@@ -352,6 +353,16 @@ window.INKWELL_CLOUD = (() => {
         credential = pkJSON(cred);
       }
       return auth("passkeys/registration/verify", { body: { challenge_id: o.challenge_id, credential }, tok });
+=======
+      let cred;
+      try { cred = await navigator.credentials.create({ publicKey: pkCreate(o.options || o) }); }
+      catch (e) {   // this device already holds a passkey for the account (it was in excludeCredentials): browsers say InvalidStateError, the iOS app AuthorizationError 1006
+        if (e?.name === "InvalidStateError" || /\b1006\b|matchedexcludedcredential/i.test(String(e?.message || e?.code || e))) throw Object.assign(new Error("passkey already on this device"), { name: "InvalidStateError", code: "exists" });
+        throw e;
+      }
+      if (!cred) throw Object.assign(new Error("passkey cancelled"), { code: "cancelled" });
+      return auth("passkeys/registration/verify", { body: { challenge_id: o.challenge_id, credential: pkJSON(cred) }, tok });
+>>>>>>> 897a31cbd10386a6e8e752109a5fde190be4e0d5
     },
     async passkeys() { const tok = await token(); return tok ? auth("passkeys", { method: "GET", tok }) : []; },
     async passkeyDelete(id) { const tok = await token(); if (tok) await auth(`passkeys/${encodeURIComponent(id)}`, { method: "DELETE", tok }); },
