@@ -406,7 +406,7 @@ test('signed out: paste a list and see the cards, the rules used and the price',
   await expect(page.getByTestId('public-issues')).toContainText('faltam 52 cartas');
   await expect(page.getByTestId('public-list').locator('.pd-row')).toHaveCount(2);
   await expect(page.getByTestId('public-prices')).toContainText('TCGplayer');
-  await page.getByRole('button', { name: 'Infinito' }).click();
+  await page.getByRole('button', { name: 'Infinity' }).click();
   await expect(page.getByTestId('public-rules')).toContainText('Infinity: todos os sets');
   expect(calls.filter((c) => c.method === 'POST')).toHaveLength(0);   // nothing is saved without an account
 });
@@ -417,8 +417,8 @@ test('signed out: a banned card is flagged per format, and Microbots / Dalmatian
   await page.getByTestId('public-text').fill('2 My Adventure Book\n8 Microbots\n2 Hiram Flaversham - Toymaker');
   await expect(page.getByTestId('public-issues')).toContainText('My Adventure Book está banida no formato Core');
   await expect(page.getByTestId('public-issues')).not.toContainText('Microbots: 8');   // out of Core (set 6), but no copy limit
-  await page.getByRole('button', { name: 'Infinito' }).click();
-  await expect(page.getByTestId('public-issues')).toContainText('Hiram Flaversham - Toymaker está banida no formato Infinito');
+  await page.getByRole('button', { name: 'Infinity' }).click();
+  await expect(page.getByTestId('public-issues')).toContainText('Hiram Flaversham - Toymaker está banida no formato Infinity');
   await expect(page.getByTestId('public-issues')).not.toContainText('My Adventure Book');
   await expect(page.getByTestId('public-issues')).not.toContainText('Microbots');
 });
