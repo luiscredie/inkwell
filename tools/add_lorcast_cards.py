@@ -131,7 +131,7 @@ def main() -> int:
             blob = get(img_url)
             (IMAGES / Path(fname).name).write_bytes(blob)
             manifest[cid] = {"display_name": name, "image_file": fname, "image_url": img_url, "status": "downloaded",
-                             "sha256": hashlib.sha256(blob).hexdigest(), "source": "lorcast"}
+                             "sha256": hashlib.sha256(blob).hexdigest(), "source": c["image_source"]}
         data["cards"].append(card)
         added.append((cid, name, "rules from " + base["card_id"] if base else "rules from Lorcast"))
 
@@ -148,17 +148,20 @@ def main() -> int:
 
 
 def fill_images() -> int:
-    """Download the Lorcast pictures that cards.json names but site/lorcana-card-images/images/ doesn't have."""
+    """Download the pictures (Lorcast or LigaLorcana) that cards.json names but site/lorcana-card-images/images/ doesn't have."""
     data = json.loads(CARDS.read_text(encoding="utf-8"))
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8")) if MANIFEST.is_file() else {}
     IMAGES.mkdir(parents=True, exist_ok=True)
     got = failed = 0
     for c in data["cards"]:
         f, url = c.get("image_file") or "", c.get("image_url") or ""
-        if c.get("image_source") != "lorcast" or not f or not url or (IMAGES / Path(f).name).is_file():
+        # lorcast, or a LigaLorcana picture (promos Lorcast doesn't list yet; address checked by hand against the card)
+        if c.get("image_source") not in ("lorcast", "ligalorcana") or not f or not url or (IMAGES / Path(f).name).is_file():
             continue
         try:
             blob = get(url)
+            if not (blob[:3] == b"\xff\xd8\xff" or blob[:8] == b"\x89PNG\r\n\x1a\n" or blob[4:12] in (b"ftypavif", b"ftypavis") or blob[8:12] == b"WEBP"):
+                raise ValueError("not a picture")
         except Exception as e:   # one bad picture must not stop the rest
             print("failed", c["card_id"], e); failed += 1; continue
         (IMAGES / Path(f).name).write_bytes(blob)
