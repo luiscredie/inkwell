@@ -15,5 +15,7 @@ const config: CapacitorConfig = {
     : { url: 'https://inkwell.com.br/feed/', errorPath: 'offline.html', allowNavigation: ['inkwell.com.br', '*.supabase.co'] },
   android: { allowMixedContent: false, backgroundColor: '#0b192c' },
   ios: { contentInset: 'never', backgroundColor: '#0b192c', limitsNavigationsToAppBoundDomains: true },
+  // a notice that arrives with the app open still shows as a banner (sininho no celular, Luis 22/12/2026)
+  plugins: { PushNotifications: { presentationOptions: ['banner', 'list', 'sound'] } },
 };
 export default config;
