@@ -580,13 +580,15 @@
     // state(): "on" | "off" | "denied" | "ios" (needs the Home Screen app) | "unsupported"; on()/off() throw on failure
     async function pushSub() { try { return await (await navigator.serviceWorker.getRegistration("../push/"))?.pushManager.getSubscription() || null; } catch { return null; } }
     async function pushState() {
-      if (window.INKWELL_NATIVE) return "app";   // the iPhone app: web push does not exist there; native notices come later
+      if (window.INKWELL_APNS) return window.INKWELL_APNS.state();   // the iPhone app: Apple's notices (native.js), not web push
+      if (window.INKWELL_NATIVE) return "app";   // the Android app: no notices on the phone yet
       if (iosBrowser) return "ios";
       if (!pushOk) return "unsupported";
       if (Notification.permission === "denied") return "denied";
       return (await pushSub()) ? "on" : "off";
     }
     async function pushOn() {
+      if (window.INKWELL_APNS) return window.INKWELL_APNS.on();
       if ((await Notification.requestPermission()) !== "granted") return false;
       const reg = await pushReg();   // not .ready: this page isn't in the worker's scope, so .ready never settles
       const w = reg.installing || reg.waiting;
@@ -597,6 +599,7 @@
       return true;
     }
     async function pushOff() {
+      if (window.INKWELL_APNS) return window.INKWELL_APNS.off();
       const sub = await pushSub(); if (!sub) return;
       await CLOUD.api("rpc/delete_push_sub", { method: "POST", body: { p_endpoint: sub.endpoint } }).catch(() => {});
       await sub.unsubscribe();
@@ -605,8 +608,9 @@
     const PUSH_TEXT = {
       ios: () => T("Para receber avisos no iPhone: toque em Compartilhar → Adicionar à Tela de Início, abra o Inkwell por lá e ative aqui.", "To get notices on iPhone: Share → Add to Home Screen, open Inkwell from there and turn them on here."),
       unsupported: () => T("Este navegador não recebe avisos.", "This browser can't receive notices."),
-      app: () => T("No app, os avisos no celular chegam numa próxima versão. Por enquanto eles aparecem no sino.", "In the app, phone notices come in a later version. For now they show in the bell."),
-      denied: () => T("Os avisos estão bloqueados nas configurações do navegador para este site.", "Notices are blocked for this site in the browser settings."),
+      app: () => T("No app Android, os avisos no celular chegam numa próxima versão. Por enquanto eles aparecem no sino.", "In the Android app, phone notices come in a later version. For now they show in the bell."),
+      denied: () => window.INKWELL_APNS ? T("Os avisos do Inkwell estão desligados nos Ajustes do iPhone (Ajustes → Notificações → Inkwell Brasil).", "Inkwell notices are off in the iPhone Settings (Settings → Notifications → Inkwell).")
+        : T("Os avisos estão bloqueados nas configurações do navegador para este site.", "Notices are blocked for this site in the browser settings."),
     };
     async function drawPush() {
       const el = $("iwPush"); if (!el) return;
