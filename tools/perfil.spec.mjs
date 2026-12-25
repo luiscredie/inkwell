@@ -817,6 +817,39 @@ test('push: turn notices on and off for this device', async ({ page }) => {
   expect(calls[1]).toEqual(['delete_push_sub', { p_endpoint: 'https://fcm.googleapis.com/fcm/send/abc' }]);
 });
 
+test('push in the iPhone app: the bell asks Apple, keeps the device token, turns off, and a tapped notice opens its page', async ({ page }) => {
+  await setup(page, { mine: { display_name: 'Luís' } });
+  await page.addInitScript(() => {
+    const ls = {}, log = (n, a) => { const l = JSON.parse(sessionStorage.getItem('pn') || '[]'); l.push([n, a ?? null]); sessionStorage.setItem('pn', JSON.stringify(l)); };
+    let perm = 'prompt';
+    window.__pnFire = (ev, d) => (ls[ev] || []).forEach((f) => f(d));
+    window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios', Plugins: { PushNotifications: {
+      addListener: async (ev, f) => { (ls[ev] ||= []).push(f); return { remove() {} }; },
+      checkPermissions: async () => ({ receive: perm }),
+      requestPermissions: async () => { log('requestPermissions'); perm = 'granted'; return { receive: perm }; },
+      register: async () => { log('register'); setTimeout(() => window.__pnFire('registration', { value: 'AB'.repeat(32) }), 50); },
+      unregister: async () => { log('unregister'); },
+    } } };
+  });
+  const calls = [];
+  const json = (route, v) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(v) });
+  await page.route('**/rest/v1/rpc/my_notifications', (r) => json(r, []));
+  await page.route('**/rest/v1/rpc/*_push_device', (r) => { calls.push([new URL(r.request().url()).pathname.split('/').pop(), JSON.parse(r.request().postData())]); return r.fulfill({ status: 204, body: '' }); });
+  await page.goto(url('colecao/'));
+  await page.locator('#iwBell').click();
+  await expect(page.locator('#iwPush')).not.toContainText('próxima versão');
+  await page.locator('[data-push="on"]').click();
+  await expect(page.locator('#iwPush')).toContainText('Avisos ligados neste aparelho');
+  expect(calls[0]).toEqual(['save_push_device', { p_token: 'ab'.repeat(32) }]);
+  expect(JSON.parse(await page.evaluate(() => sessionStorage.getItem('pn'))).map(([n]) => n)).toEqual(['requestPermissions', 'register']);
+  await page.locator('[data-push="off"]').click();
+  await expect(page.locator('[data-push="on"]')).toBeVisible();
+  expect(calls[1]).toEqual(['delete_push_device', { p_token: 'ab'.repeat(32) }]);
+  // a tapped notice: the page inside the app, from the site's address
+  await page.evaluate(() => window.__pnFire('pushNotificationActionPerformed', { notification: { data: { url: 'https://inkwell.com.br/trades/?tab=trades' } } }));
+  await expect(page).toHaveURL(/\/trades\/\?tab=trades$/);
+});
+
 test('notifications: a bell with the unread count; opening marks them read', async ({ page }) => {
   await setup(page, { mine: { display_name: 'Luís' } });
   let read = 0;

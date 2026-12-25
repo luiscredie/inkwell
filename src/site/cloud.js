@@ -323,6 +323,9 @@ window.INKWELL_CLOUD = (() => {
     async passkeyDelete(id) { const tok = await token(); if (tok) await auth(`passkeys/${encodeURIComponent(id)}`, { method: "DELETE", tok }); },
     signOut() {
       const old = sess; store(null);
+      // the iPhone app's notices belong to the person signed in: the device stops getting them on sign-out (push_apns.sql)
+      let apns = null; try { apns = localStorage.getItem("inkwell-apns-token"); } catch { /* */ }
+      if (old && apns) fetch(`${cfg.url}/rest/v1/rpc/delete_push_device`, { method: "POST", headers: headers(old.access_token), body: JSON.stringify({ p_token: apns }), keepalive: true }).catch(() => {});
       if (old) fetch(`${cfg.url}/auth/v1/logout`, { method: "POST", headers: headers(old.access_token) }).catch(() => {});
     },
     async send(logs) {
