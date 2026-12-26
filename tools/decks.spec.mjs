@@ -405,7 +405,7 @@ test('signed out: paste a list and see the cards, the rules used and the price',
   await expect(page.getByTestId('public-rules')).toContainText('Validado no formato Core: sets 9, 10, 11, 12, 13, 14');
   await expect(page.getByTestId('public-issues')).toContainText('faltam 52 cartas');
   await expect(page.getByTestId('public-list').locator('.pd-row')).toHaveCount(2);
-  await expect(page.getByTestId('public-prices')).toContainText('TCGplayer');
+  await expect(page.getByTestId('public-prices')).toContainText('Liga Lorcana');   // the prices are the Liga's (15/12/2026)
   await page.getByRole('button', { name: 'Infinity' }).click();
   await expect(page.getByTestId('public-rules')).toContainText('Infinity: todos os sets');
   expect(calls.filter((c) => c.method === 'POST')).toHaveLength(0);   // nothing is saved without an account
@@ -1361,7 +1361,8 @@ test('Faltando: each card says where its price comes from — Liga Lorcana with 
   await completion(page, { partial: true });
   await expect(page.locator('[data-miss="LOR10-1"] [data-testid="price-src"]')).toHaveText(/^Liga Lorcana · 18 de nov/);
   await expect(page.locator('[data-miss="LOR10-10"] [data-testid="price-src"]')).toHaveText('TCGplayer');
-  await expect(page.getByTestId('price-note')).toContainText('Liga Lorcana em 1 carta; nas demais, preço de mercado do TCGplayer');
+  await expect(page.getByTestId('price-note')).toContainText('Liga Lorcana em 1 carta');   // the cards the Liga lacks are N/A, not TCGplayer (15/12/2026)
+  await expect(page.getByTestId('price-note')).not.toContainText('nas demais');
 });
 
 test('Faltando: only copies actually offered count — a friend with 1 free of 4 covers 1; the board 1; the rest is to buy', async ({ page }) => {

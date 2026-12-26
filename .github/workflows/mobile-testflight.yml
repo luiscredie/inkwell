@@ -5,11 +5,12 @@ name: Inkwell iOS TestFlight
 #   ASC_KEY_ID       Key ID of the "GitHub Actions" key
 #   ASC_ISSUER_ID    Issuer ID shown on Users and Access > Integrations
 #   ASC_PRIVATE_KEY  full text of AuthKey_<KEY_ID>.p8 (BEGIN to END lines)
-# Runs on every push to the mobile branch that touches mobile/ or site/ (by hand only once this file is on main).
+# Runs on every push to the official app branch (app) that touches mobile/ or site/ (by hand only once this file is on main).
+# The App Store gets only what is merged into app (Luis, 26/12/2026); feat/mobile-capacitor is no longer built.
 on:
   workflow_dispatch:
   push:
-    branches: [ feat/mobile-capacitor ]
+    branches: [ app ]
     paths: [ 'mobile/**', 'site/**', '.github/workflows/mobile-testflight.yml' ]   # site/: the app carries its own copy of the site
 permissions:
   contents: read
@@ -120,7 +121,7 @@ jobs:
         env:
           APP_ID: '6847866395'
           APP_NAME: Inkwell Brasil
-          WHATS_NEW: "Avisos no celular: ligue no sininho e receba curtidas, comentários, convites e lembretes de evento. Imagens das promos novas e aviso mais claro ao criar passkey."
+          WHATS_NEW: "Links do Inkwell (convite, perfil, deck, coleção) abrem direto no app. Puxe a página para baixo para atualizar. O app agora funciona de pé e deitado."
         run: |
           export MARKETING_VERSION=$(grep -m1 'MARKETING_VERSION = ' ios/App/App.xcodeproj/project.pbxproj | sed -E 's/.*= ([^;]+);/\1/')
           python3 ../.github/scripts/asc_prepare_version.py
