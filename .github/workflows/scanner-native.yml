@@ -16,10 +16,15 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 50
     steps:
+      # Capacitor 8.6.2 is built with Swift 6.2: the newest Xcode 26 on the machine
+      - run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -n 1)"
       - uses: actions/checkout@v5
       - name: Core tests
         working-directory: scanner-native
-        run: swift --version && swift test 2>&1 | tail -n 60
+        run: |
+          set -o pipefail
+          ls -d /Applications/Xcode*.app; swift --version
+          swift test 2>&1 | grep -vE "^\\[[0-9]+/|started\\.$" | tail -n 80
       - name: Capacitor plugin compiles for iOS
         working-directory: scanner-native
         env: { INKWELL_PLUGIN: '1' }

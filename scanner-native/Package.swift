@@ -15,5 +15,5 @@ let package = Package(
         .target(name: "InkwellScanCore"),
         .executableTarget(name: "inkscan", dependencies: ["InkwellScanCore"]),
         .testTarget(name: "InkwellScanCoreTests", dependencies: ["InkwellScanCore"], resources: [.copy("Fixtures")]),
-    ] + (plugin ? [.target(name: "InkwellScannerPlugin", dependencies: ["InkwellScanCore", .product(name: "Capacitor", package: "capacitor-swift-pm")])] : [])
+    ] + (plugin ? [.target(name: "InkwellScannerPlugin", dependencies: ["InkwellScanCore", .product(name: "Capacitor", package: "capacitor-swift-pm"), .product(name: "Cordova", package: "capacitor-swift-pm")])] : [])
 )

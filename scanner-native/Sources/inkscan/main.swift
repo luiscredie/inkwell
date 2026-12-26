@@ -17,6 +17,10 @@ func now() -> Double { Double(DispatchTime.now().uptimeNanoseconds) / 1e6 }
 func footprint() -> Double { var i = task_vm_info_data_t(), c = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / 4); _ = withUnsafeMutablePointer(to: &i) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(c)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &c) } }; return Double(i.phys_footprint) / 1048576 }
 func sysctl(_ n: String) -> String { var s = 0; sysctlbyname(n, nil, &s, nil, 0); var b = [CChar](repeating: 0, count: max(1, s)); sysctlbyname(n, &b, &s, nil, 0); return String(cString: b) }
 
+func dist(_ a: SIMD2<Double>, _ b: SIMD2<Double>) -> Double { let d = a - b; return (d.x * d.x + d.y * d.y).squareRoot() }
+/// Mean corner distance as a part of the card's width.
+func cornerError(_ q: Quad, _ t: Quad) -> Double { var s = 0.0; for i in 0..<4 { s += dist(q.p[i], t.p[i]) }; return s / 4 / dist(t.p[0], t.p[1]) }
+
 let t0 = now(); let index = try CardIndex(Data(contentsOf: res.appendingPathComponent("card-index.bin")))
 var lim = try JSONDecoder().decode(Limits.self, from: Data(contentsOf: res.appendingPathComponent("limits.json"))); let l = opt("--limits", "").split(separator: ",").compactMap { Float($0) }; if l.count == 2 { lim = Limits(tau: l[0], rho: l[1]) }
 let mu: MLComputeUnits = ["cpu": .cpuOnly, "gpu": .cpuAndGPU, "ane": .cpuAndNeuralEngine][units] ?? .all
@@ -33,7 +37,7 @@ for p in truth.photos {
         if !warm { for _ in 0..<3 { _ = try R.read(f) }; warm = true }
         let t = now(), r = try R.read(f, quad: det == "truth" ? tq : nil), el = now() - t
         var u: Reading?; if p.id != nil { u = try R.read(f, ocr: false, quad: r.quad ?? tq, hiding: Set(p.group)) }
-        let e = r.quad.map { q in zip(q.p, tq.p).map { let d = $0 - $1; return (d * d).sum().squareRoot() }.reduce(0, +) / 4 / { let d = tq.p[0] - tq.p[1]; return (d * d).sum().squareRoot() }() }
+        let e = r.quad.map { cornerError($0, tq) }
         rows.append(Row(file: p.file, cond: p.cond, truth: p.id, group: p.group, outcome: r.outcome.rawValue, id: r.id, printings: r.printings, top: r.top, gap: r.gap, lead: r.lead, texts: r.texts, quad: r.quad, err: e, ms: r.ms, total: el, unseen: u?.outcome.rawValue, unseenGap: u?.gap))
     }
 }
