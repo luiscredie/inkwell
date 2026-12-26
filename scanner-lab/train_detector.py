@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""Card corner detector, trained only on cards DRAWN BY CODE (no Lorcana or other third-party art).
+
+    python3 scanner-lab/train_detector.py LITE0.safetensors OUT_DIR [--steps 2400] [--batch 24] [--device cpu|cuda] [--resume]
+
+Input 256 × 192 RGB (/255, normalised inside the network). Output: 4 corners TL TR BR BL in 0..1 and a presence logit.
+EfficientNet-Lite0 stages up to stride 16 -> one skip at stride 8 -> 4 heatmaps -> soft-argmax. Seeded; checkpoint every
+200 steps; writes detector.onnx, detector.json (hashes, seed, settings, validation on held-out drawn cards).
+"""
+import argparse, hashlib, json, math, time
+from pathlib import Path
+import cv2, numpy as np, torch, torch.nn as nn, torch.nn.functional as F
+import synth
+from backbone import lite0
+
+IH, IW = 256, 192
+
+
+def drawn_card(r):
+    """An invented card: frame, picture box filled with random shapes, name bar, text lines, a cost circle."""
+    w, h = 367, 512; c = np.zeros((h, w, 3), np.uint8); c[:] = r.integers(0, 60, 3) if r.random() < .6 else r.integers(0, 256, 3)
+    full = r.random() < .25; x0, y0, x1, y1 = (0, 0, w, h) if full else (int(r.integers(8, 24)), int(r.integers(10, 40)), w - int(r.integers(8, 24)), int(r.uniform(.42, .62) * h))
+    k = int(r.integers(3, 14)); a = cv2.resize(r.integers(0, 256, (k, k, 3), np.uint8), (x1 - x0, y1 - y0), interpolation=int(r.choice([cv2.INTER_CUBIC, cv2.INTER_LINEAR, cv2.INTER_NEAREST])))
+    for _ in range(int(r.integers(2, 14))):
+        p = tuple(int(v) for v in r.integers(0, 367, 2)); col = tuple(int(v) for v in r.integers(0, 256, 3)); t = int(r.choice([-1, -1, 3, 9]))
+        if r.random() < .5: cv2.ellipse(a, p, (int(r.integers(8, 120)), int(r.integers(8, 120))), int(r.integers(0, 180)), 0, 360, col, t, cv2.LINE_AA)
+        else: cv2.fillPoly(a, [r.integers(0, 367, (int(r.integers(3, 6)), 2)).astype(np.int32)], col, cv2.LINE_AA)
+    c[y0:y1, x0:x1] = cv2.GaussianBlur(a, (0, 0), r.uniform(.5, 2.5))
+    if r.random() < .9:
+        y = int(r.uniform(.5, .64) * h); col = tuple(int(v) for v in r.integers(0, 256, 3)); cv2.rectangle(c, (10, y), (w - 10, y + 44), col, -1)
+        cv2.rectangle(c, (14, y + 50), (w - 14, h - int(r.integers(12, 40))), tuple(int(v) for v in r.integers(0, 256, 3)), -1)
+        ink = (20, 20, 20) if r.random() < .6 else (235, 235, 235)
+        for i in range(int(r.integers(2, 9))): cv2.line(c, (28, y + 66 + 14 * i), (int(r.integers(120, w - 28)), y + 66 + 14 * i), ink, int(r.integers(2, 5)))
+        cv2.line(c, (24, y + 20), (int(r.integers(90, 230)), y + 20), (240, 240, 240), 11)
+    if r.random() < .8: cv2.circle(c, (34, 34), 24, tuple(int(v) for v in r.integers(0, 256, 3)), -1, cv2.LINE_AA); cv2.circle(c, (34, 34), 24, (210, 190, 130), 3, cv2.LINE_AA)
+    if r.random() < .25: cv2.rectangle(c, (0, 0), (w - 1, h - 1), tuple(int(v) for v in r.integers(150, 256, 3)), int(r.integers(4, 14)))
+    return c
+
+
+def place(cond, r):
+    """Much wider than the test photos: 25-92% of the picture's height, ±35°, tilted, off centre."""
+    W_, H_ = synth.FW, synth.FH; ch = r.uniform(.25, .92) * H_; cw = ch * 63 / 88
+    q = np.array([[-cw / 2, -ch / 2], [cw / 2, -ch / 2], [cw / 2, ch / 2], [-cw / 2, ch / 2]]); q *= 1 + r.uniform(-.09, .09, q.shape)
+    t = np.radians(r.uniform(-35, 35) if r.random() < .5 else r.uniform(-6, 6)); q = q @ np.array([[np.cos(t), np.sin(t)], [-np.sin(t), np.cos(t)]])
+    lo, hi = q.min(0), q.max(0); m = .02 * W_
+    c = np.array([r.uniform(min(m - lo[0], W_ / 2), max(W_ - m - hi[0], W_ / 2)), r.uniform(min(m - lo[1], H_ / 2), max(H_ - m - hi[1], H_ / 2))])
+    return (q + c).astype(np.float32), None
+
+
+def sample(seed):
+    r = np.random.default_rng(seed); synth.FW, synth.FH, synth.place = 384, 512, place
+    neg = r.random() < .15; cond = str(r.choice(synth.CONDS, p=np.array([1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 1, 3, 3]) / 19)); bg = synth.background(r)
+    if r.random() < .3:      # other cards lying around, further back
+        bg = cv2.GaussianBlur(bg, (3, 3), 0)
+    if neg: a, q, _ = synth.shoot(None, "clean", r, bg)
+    else: a, q, _ = synth.shoot(drawn_card(r), cond if cond != "blur" else "clean", r, bg)
+    if r.random() < .3: a = cv2.GaussianBlur(a, (0, 0), r.uniform(.4, 1.8))
+    a = cv2.resize(a, (IW, IH), interpolation=cv2.INTER_AREA)
+    return a, q / [synth.FW, synth.FH], 0. if neg else 1.
+
+
+class Set(torch.utils.data.Dataset):
+    def __init__(self, n, base): self.n, self.base = n, base
+    def __len__(self): return self.n
+    def __getitem__(self, i):
+        cv2.setNumThreads(1); a, q, p = sample([self.base, i]); return torch.from_numpy(a.transpose(2, 0, 1).copy()), torch.from_numpy(np.float32(q)), torch.tensor(p, dtype=torch.float32)
+
+
+class Net(nn.Module):
+    def __init__(self, weights=None):
+        super().__init__(); import timm
+        kw = dict(features_only=True, out_indices=(2, 3)); self.b = lite0(weights, **kw) if weights else timm.create_model("tf_efficientnet_lite0", pretrained=False, **kw)
+        cbr = lambda i, o, g=1, k=3: nn.Sequential(nn.Conv2d(i, o, k, padding=k // 2, groups=g, bias=False), nn.BatchNorm2d(o), nn.ReLU6())
+        ds = lambda i, o: nn.Sequential(cbr(i, i, i, 5), cbr(i, o, 1, 1))
+        self.top = nn.Sequential(ds(112, 96), ds(96, 96), ds(96, 64)); self.skip = cbr(40, 32, 1, 1); self.mix = nn.Sequential(ds(96, 64), ds(64, 64)); self.hm = nn.Conv2d(64, 4, 1)
+        self.pres = nn.Linear(112, 1); self.register_buffer("mu", torch.tensor([.485, .456, .406]).view(1, 3, 1, 1)); self.register_buffer("sd", torch.tensor([.229, .224, .225]).view(1, 3, 1, 1))
+        gh, gw = IH // 8, IW // 8          # the heatmap reaches a little past the picture, for corners at its edge
+        self.register_buffer("gx", ((torch.arange(gw) + .5) / gw).view(1, 1, 1, gw)); self.register_buffer("gy", ((torch.arange(gh) + .5) / gh).view(1, 1, gh, 1))
+    def forward(self, x):
+        s8, s16 = self.b((x - self.mu) / self.sd); t = F.interpolate(self.top(s16), scale_factor=2.0, mode="nearest")
+        h = self.hm(self.mix(torch.cat([t, self.skip(s8)], 1))); n, c, a, b = h.shape; p = h.flatten(2).softmax(-1).view(n, c, a, b)
+        q = torch.stack([(p * self.gx).sum((2, 3)), (p * self.gy).sum((2, 3))], -1); return q, self.pres(s16.mean((2, 3)))[:, 0], h
+
+
+def target(q, gh, gw):
+    y, x = torch.meshgrid((torch.arange(gh) + .5), (torch.arange(gw) + .5), indexing="ij"); d = (x - q[..., 0, None, None].cpu() * gw) ** 2 + (y - q[..., 1, None, None].cpu() * gh) ** 2
+    t = torch.exp(-d / 2 / .8 ** 2).flatten(2); return (t / t.sum(-1, keepdim=True).clamp(min=1e-6)).to(q.device)
+
+
+def loss_of(net, x, q, p):
+    k, s, h = net(x.float() / 255); on = p > .5; l = F.binary_cross_entropy_with_logits(s, p)
+    if on.any():
+        t = target(q[on], *h.shape[2:]); l = l + .25 * -(t * h[on].flatten(2).log_softmax(-1)).sum(-1).mean() + 20 * F.smooth_l1_loss(k[on], q[on], beta=.01)
+    return l, k, s
+
+
+@torch.no_grad()
+def validate(net, dev, n=400):
+    net.eval(); e, pr, y = [], [], []
+    for x, q, p in torch.utils.data.DataLoader(Set(n, 990001), 40):
+        k, s, _ = net(x.to(dev).float() / 255); k = k.cpu() * torch.tensor([IW, IH]); q = q * torch.tensor([IW, IH]); on = p > .5
+        e += ((k - q).norm(dim=-1).mean(-1) / (q[:, 0] - q[:, 1]).norm(dim=-1))[on].tolist(); pr += s.cpu().sigmoid().tolist(); y += p.tolist()
+    e, pr, y = np.array(e), np.array(pr), np.array(y)
+    return {"photos": n, "corner_err_median": round(float(np.median(e)), 4), "corner_err_p95": round(float(np.percentile(e, 95)), 4), "presence_acc": round(float(((pr > .5) == (y > .5)).mean()), 4)}
+
+
+def main():
+    p = argparse.ArgumentParser(); p.add_argument("weights"); p.add_argument("out", type=Path); p.add_argument("--steps", type=int, default=2400); p.add_argument("--batch", type=int, default=24)
+    p.add_argument("--device", default="cpu"); p.add_argument("--workers", type=int, default=1); p.add_argument("--seed", type=int, default=20261226); p.add_argument("--resume", action="store_true"); a = p.parse_args()
+    a.out.mkdir(parents=True, exist_ok=True); torch.manual_seed(a.seed); net = Net(a.weights).to(a.device).to(memory_format=torch.channels_last); ck = a.out / "last.pt"; start = 0
+    head = [v for k, v in net.named_parameters() if not k.startswith("b.")]; opt = torch.optim.AdamW([{"params": net.b.parameters(), "lr": 4e-4}, {"params": head, "lr": 2e-3}], weight_decay=1e-4); base = [g["lr"] for g in opt.param_groups]
+    if a.resume and ck.exists():
+        s = torch.load(ck, map_location=a.device, weights_only=True); net.load_state_dict(s["net"]); opt.load_state_dict(s["opt"]); start = s["step"]
+    dl = torch.utils.data.DataLoader(torch.utils.data.Subset(Set(a.steps * a.batch, a.seed), range(start * a.batch, a.steps * a.batch)), a.batch, num_workers=a.workers, persistent_workers=a.workers > 0, prefetch_factor=4 if a.workers else None)
+    net.train(); t0 = time.time(); log = []
+    for i, (x, q, y) in enumerate(dl, start):
+        f = min(1, (i + 1) / 100) * (.02 + .98 * .5 * (1 + math.cos(math.pi * i / a.steps)))
+        for g, b in zip(opt.param_groups, base): g["lr"] = b * f
+        l, *_ = loss_of(net, x.to(a.device, memory_format=torch.channels_last), q.to(a.device), y.to(a.device)); opt.zero_grad(); l.backward(); nn.utils.clip_grad_norm_(net.parameters(), 5.); opt.step()
+        if (i + 1) % 200 == 0 or i + 1 == a.steps:
+            v = validate(net, a.device, 160); net.train(); log.append({"step": i + 1, "loss": round(l.item(), 3), "s": round(time.time() - t0), **v}); print(json.dumps(log[-1]), flush=True)
+            torch.save({"net": net.state_dict(), "opt": opt.state_dict(), "step": i + 1}, ck)
+    net.eval().cpu(); v = validate(net, "cpu")
+    class Out(nn.Module):
+        def __init__(s): super().__init__(); s.n = net
+        def forward(s, image): q, pr, _ = s.n(image); return q, pr
+    f = a.out / "detector.onnx"; torch.onnx.export(Out().eval(), torch.rand(1, 3, IH, IW), str(f), input_names=["image"], output_names=["corners", "presence"], opset_version=17, dynamo=False)
+    h = lambda q: hashlib.sha256(Path(q).read_bytes()).hexdigest(); here = Path(__file__).parent
+    (a.out / "detector.json").write_text(json.dumps({"name": "inkwell-corners", "training_data": "procedural cards only, no third-party art", "backbone": "EfficientNet-Lite0 ImageNet, Apache-2.0", "input": [1, 3, IH, IW], "seed": a.seed, "steps": a.steps, "batch": a.batch,
+        "params": sum(x.numel() for x in net.parameters()), "bytes": f.stat().st_size, "sha256": h(f), "backbone_sha256": h(a.weights), "code_sha256": {n: h(here / n) for n in ("train_detector.py", "synth.py")}, "held_out_drawn_cards": v, "log": log}, indent=1)); print(v)
+
+
+if __name__ == "__main__":
+    main()

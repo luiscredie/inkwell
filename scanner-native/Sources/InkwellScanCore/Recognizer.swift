@@ -1,0 +1,119 @@
+import Foundation
+import CoreML
+import Vision
+import CoreVideo
+
+/// Finds the card's corners. The app uses the Core ML model; Vision's own rectangle finder is the comparison.
+public protocol CornerFinder: AnyObject { func corners(_ f: Frame) throws -> (quad: Quad, score: Float)? }
+
+/// scanner-lab/train_detector.py, converted by scanner-lab/convert_coreml.py: 256 × 192 RGB in 0...255 -> 4 corners in 0...1, presence logit.
+public final class ModelCornerFinder: CornerFinder {
+    let model: MLModel, input: MLMultiArray
+    public init(compiled url: URL, units: MLComputeUnits = .all) throws {
+        let c = MLModelConfiguration(); c.computeUnits = units; model = try MLModel(contentsOf: url, configuration: c)
+        input = try MLMultiArray(shape: [1, 3, 256, 192], dataType: .float32)
+    }
+    public func corners(_ f: Frame) throws -> (quad: Quad, score: Float)? {
+        let W = Double(f.width), H = Double(f.height)
+        guard let a = f.rectify(.rect(0, 0, W, H), 192, 256) else { return nil }
+        let p = input.dataPointer.assumingMemoryBound(to: Float32.self), n = 192 * 256
+        for i in 0..<n { p[i] = Float(a.px[i * 3]); p[n + i] = Float(a.px[i * 3 + 1]); p[2 * n + i] = Float(a.px[i * 3 + 2]) }
+        let o = try model.prediction(from: MLDictionaryFeatureProvider(dictionary: ["image": MLFeatureValue(multiArray: input)]))
+        guard let q = o.featureValue(for: "corners")?.multiArrayValue, let s = o.featureValue(for: "presence")?.multiArrayValue else { return nil }
+        let pr = 1 / (1 + exp(-s[0].floatValue)); guard pr >= 0.5 else { return nil }
+        let quad = Quad((0..<4).map { SIMD2(q[$0 * 2].doubleValue * W, q[$0 * 2 + 1].doubleValue * H) })
+        return quad.looksLikeCard ? (quad, pr) : nil
+    }
+}
+
+public final class VisionCornerFinder: CornerFinder {
+    public init() {}
+    public func corners(_ f: Frame) throws -> (quad: Quad, score: Float)? {
+        guard let cg = f.cgImage() else { return nil }
+        let r = VNDetectRectanglesRequest(); r.minimumAspectRatio = 0.5; r.maximumAspectRatio = 0.95; r.minimumSize = 0.25; r.maximumObservations = 4; r.minimumConfidence = 0.4; r.quadratureTolerance = 25
+        try VNImageRequestHandler(cgImage: cg).perform([r]); let W = Double(f.width), H = Double(f.height)
+        func q(_ o: VNRectangleObservation) -> Quad { Quad([o.topLeft, o.topRight, o.bottomRight, o.bottomLeft].map { SIMD2(Double($0.x) * W, (1 - Double($0.y)) * H) }) }
+        return (r.results ?? []).map { (q($0), $0.confidence) }.filter { $0.0.looksLikeCard }.max { $0.0.width < $1.0.width }.map { (quad: $0.0, score: $0.1) }
+    }
+}
+
+extension Frame {
+    func cgImage() -> CGImage? {
+        let info = CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.noneSkipFirst.rawValue
+        guard let d = CFDataCreate(nil, base, rowBytes * height), let p = CGDataProvider(data: d) else { return nil }
+        return CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: rowBytes, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGBitmapInfo(rawValue: info), provider: p, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
+    }
+}
+
+/// Reads the collector line with Apple Vision, on the device, only when the art exists in several printings.
+public enum CollectorReader {
+    /// Cut from the full-resolution frame, where the card really is (`placement`), enlarged, light text turned dark.
+    static func strip(_ f: Frame, _ quad: Quad, _ p: Fingerprint.Placement) -> CGImage? {
+        let F = Fingerprint.self, cw = Double(F.cropW), ch = Double(F.cropH), mx = (cw - F.cardW) / 2, my = (ch - F.cardH) / 2
+        guard let H = Homography(from: .rect(mx, my, F.cardW, F.cardH), to: quad) else { return nil }
+        let ox = cw / 2 - F.cardW / 2 * p.s + p.dx * F.cardW, oy = ch / 2 - F.cardH / 2 * p.s + p.dy * F.cardH
+        let x0 = ox + 0.01 * F.cardW * p.s, x1 = ox + 0.40 * F.cardW * p.s, y0 = oy + 0.930 * F.cardH * p.s, y1 = oy + 0.998 * F.cardH * p.s
+        let q = Quad([[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map { H.apply($0) }), w = min(1400, max(500, Int(q.width * 3))), h = Int(Double(w) * (y1 - y0) / (x1 - x0))
+        guard let a = f.rectify(q, w, h) else { return nil }
+        var g = (0..<(w * h)).map { (299 * Int(a.px[$0 * 3]) + 587 * Int(a.px[$0 * 3 + 1]) + 114 * Int(a.px[$0 * 3 + 2])) / 1000 }
+        var hist = [Int](repeating: 0, count: 256); for v in g { hist[v] += 1 }
+        func pct(_ t: Double) -> Int { var s = 0; for i in 0..<256 { s += hist[i]; if Double(s) >= t * Double(g.count) { return i } }; return 255 }
+        let lo = pct(0.05), hi = max(lo + 1, pct(0.99)); for i in g.indices { g[i] = max(0, min(255, (g[i] - lo) * 255 / (hi - lo))) }
+        guard let p = CGDataProvider(data: Data(g.map { UInt8($0) }) as CFData) else { return nil }
+        return CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 8, bytesPerRow: w, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: [], provider: p, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
+    }
+    static func read(_ f: Frame, _ quad: Quad, _ p: Fingerprint.Placement) -> [String] {
+        guard let im = strip(f, quad, p) else { return [] }
+        let r = VNRecognizeTextRequest(); r.recognitionLevel = .accurate; r.usesLanguageCorrection = false; r.recognitionLanguages = ["en-US"]; r.minimumTextHeight = 0.15
+        try? VNImageRequestHandler(cgImage: im).perform([r])
+        let lines = (r.results ?? []).map { $0.topCandidates(3).map(\.string) }
+        return lines.flatMap { $0 } + [lines.compactMap(\.first).joined(separator: " ")]   // a line Vision split in two still reads whole
+    }
+}
+
+/// Decision limits, from the calibration photos (scanner-lab/score.py). A lead, not a probability.
+public struct Limits: Codable {
+    public var tau: Float      // lead over any other art needed to accept the card
+    public var rho: Float      // lead over the other printings of the same art needed for the picture alone to pick one
+    public init(tau: Float, rho: Float) { self.tau = tau; self.rho = rho }
+}
+
+public struct Reading {
+    public enum Outcome: String, Codable { case none, unsure, choose, sure }   // no card · suggestions only · card sure, printing for the person · card and printing sure
+    public var outcome: Outcome = .none
+    public var id: String?                 // set only when sure
+    public var printings: [String] = []    // same art, closest first
+    public var top: [String] = []
+    public var gap: Float = 0, score: Float = 0
+    public var lead: Float?                // over the other printings of the same art
+    public var quad: Quad?
+    public var texts: [String] = []
+    public var ms: [String: Double] = [:]
+}
+
+/// Frame in, reading out. Holds the model and the catalog in memory; call it from one queue.
+public final class Recognizer {
+    public let index: CardIndex; public var limits: Limits
+    let finder: CornerFinder
+    public init(index: CardIndex, finder: CornerFinder, limits: Limits) { self.index = index; self.finder = finder; self.limits = limits }
+
+    /// fast: the art only (cheap, every frame). The number is read when `ocr` is true and the art has several printings.
+    public func read(_ f: Frame, ocr: Bool = true, quad given: Quad? = nil, hiding: Set<String> = []) throws -> Reading {
+        var r = Reading(), t = DispatchTime.now(); func lap(_ k: String) { let n = DispatchTime.now(); r.ms[k] = Double(n.uptimeNanoseconds - t.uptimeNanoseconds) / 1e6; t = n }
+        let q: Quad; if let g = given { q = g } else { let c = try finder.corners(f); lap("detect"); guard let c else { return r }; q = c.quad }
+        r.quad = q; let F = Fingerprint.self, mx = F.margin * F.cardW, my = F.margin * F.cardH
+        guard let H = Homography(from: .rect(mx, my, F.cardW, F.cardH), to: q) else { return r }
+        let wide = Quad([[0, 0], [Double(F.cropW), 0], [Double(F.cropW), Double(F.cropH)], [0, Double(F.cropH)]].map { H.apply($0) })
+        guard let crop = f.rectify(wide, F.cropW, F.cropH) else { return r }; lap("rectify")
+        guard let m = index.match(crop, hiding: hiding) else { return r }; lap("match")
+        r.gap = m.gap; r.score = m.score; r.printings = m.printings.map(\.id); r.top = m.top
+        guard m.gap >= limits.tau else { r.outcome = .unsure; return r }
+        if m.printings.count == 1 { r.outcome = .sure; r.id = m.id; return r }
+        let lead = m.printings[0].score - m.printings[1].score, clear = lead >= limits.rho; r.lead = lead
+        var pick: String?
+        if ocr { r.texts = CollectorReader.read(f, q, m.placement); pick = CollectorLine.decide(r.texts, among: r.printings); lap("ocr") }
+        if let p = pick, clear, p != m.id { pick = nil } else if pick == nil, clear, ocr { pick = m.id }   // number and picture disagree: the person decides
+        r.outcome = pick == nil ? .choose : .sure; r.id = pick
+        return r
+    }
+}

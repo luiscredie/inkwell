@@ -1,0 +1,41 @@
+// The native pipeline over a folder of photos (scanner-lab/synth.py or real ones), one JSON row per photo.
+//   inkscan PHOTOS RESOURCES OUT.json [--detector model|vision|truth] [--units all|cpu|gpu|ane] [--limits tau,rho]
+import Foundation
+import CoreGraphics
+import CoreML
+import ImageIO
+import InkwellScanCore
+
+struct Truth: Codable { struct P: Codable { let file: String, cond: String, id: String?, group: [String], corners: [[Double]] }; let photos: [P] }
+struct Row: Codable { let file: String, cond: String, truth: String?, group: [String], outcome: String, id: String?, printings: [String], top: [String], gap: Float, lead: Float?, texts: [String], quad: Quad?, err: Double?, ms: [String: Double], total: Double, unseen: String?, unseenGap: Float? }
+struct Out: Codable { let machine: String, os: String, detector: String, units: String, init_ms: Double, footprint_mb: Double, cards: Int, limits: Limits, rows: [Row] }
+
+let a = CommandLine.arguments; func opt(_ k: String, _ d: String) -> String { a.firstIndex(of: k).map { a[$0 + 1] } ?? d }
+guard a.count >= 4 else { print("inkscan PHOTOS RESOURCES OUT.json [--detector model|vision|truth] [--units all|cpu|gpu|ane]"); exit(2) }
+let dir = URL(fileURLWithPath: a[1]), res = URL(fileURLWithPath: a[2]), det = opt("--detector", "model"), units = opt("--units", "all")
+func now() -> Double { Double(DispatchTime.now().uptimeNanoseconds) / 1e6 }
+func footprint() -> Double { var i = task_vm_info_data_t(), c = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / 4); _ = withUnsafeMutablePointer(to: &i) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(c)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &c) } }; return Double(i.phys_footprint) / 1048576 }
+func sysctl(_ n: String) -> String { var s = 0; sysctlbyname(n, nil, &s, nil, 0); var b = [CChar](repeating: 0, count: max(1, s)); sysctlbyname(n, &b, &s, nil, 0); return String(cString: b) }
+
+let t0 = now(); let index = try CardIndex(Data(contentsOf: res.appendingPathComponent("card-index.bin")))
+var lim = try JSONDecoder().decode(Limits.self, from: Data(contentsOf: res.appendingPathComponent("limits.json"))); let l = opt("--limits", "").split(separator: ",").compactMap { Float($0) }; if l.count == 2 { lim = Limits(tau: l[0], rho: l[1]) }
+let mu: MLComputeUnits = ["cpu": .cpuOnly, "gpu": .cpuAndGPU, "ane": .cpuAndNeuralEngine][units] ?? .all
+let finder: CornerFinder = det == "model" ? try ModelCornerFinder(compiled: MLModel.compileModel(at: res.appendingPathComponent("InkwellCorners.mlpackage")), units: mu) : VisionCornerFinder()
+let R = Recognizer(index: index, finder: finder, limits: lim), initMs = now() - t0
+let truth = try JSONDecoder().decode(Truth.self, from: Data(contentsOf: dir.appendingPathComponent("truth.json"))); var rows = [Row](); var warm = false
+for p in truth.photos {
+    guard let src = CGImageSourceCreateWithURL(dir.appendingPathComponent(p.file) as CFURL, nil), let im = CGImageSourceCreateImageAtIndex(src, 0, nil) else { fatalError(p.file) }
+    let w = im.width, h = im.height; var px = [UInt8](repeating: 0, count: w * h * 4)
+    try px.withUnsafeMutableBytes { b in
+        let c = CGContext(data: b.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: im.colorSpace ?? CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.noneSkipFirst.rawValue)!
+        c.draw(im, in: CGRect(x: 0, y: 0, width: w, height: h))
+        let f = Frame(base: b.baseAddress!.assumingMemoryBound(to: UInt8.self), width: w, height: h, rowBytes: w * 4), tq = Quad(p.corners.map { SIMD2($0[0], $0[1]) })
+        if !warm { for _ in 0..<3 { _ = try R.read(f) }; warm = true }
+        let t = now(), r = try R.read(f, quad: det == "truth" ? tq : nil), el = now() - t
+        var u: Reading?; if p.id != nil { u = try R.read(f, ocr: false, quad: r.quad ?? tq, hiding: Set(p.group)) }
+        let e = r.quad.map { q in zip(q.p, tq.p).map { let d = $0 - $1; return (d * d).sum().squareRoot() }.reduce(0, +) / 4 / { let d = tq.p[0] - tq.p[1]; return (d * d).sum().squareRoot() }() }
+        rows.append(Row(file: p.file, cond: p.cond, truth: p.id, group: p.group, outcome: r.outcome.rawValue, id: r.id, printings: r.printings, top: r.top, gap: r.gap, lead: r.lead, texts: r.texts, quad: r.quad, err: e, ms: r.ms, total: el, unseen: u?.outcome.rawValue, unseenGap: u?.gap))
+    }
+}
+let o = Out(machine: sysctl("machdep.cpu.brand_string") + " (" + sysctl("hw.model") + ")", os: ProcessInfo.processInfo.operatingSystemVersionString, detector: det, units: units, init_ms: initMs, footprint_mb: footprint(), cards: index.ids.count, limits: lim, rows: rows)
+try JSONEncoder().encode(o).write(to: URL(fileURLWithPath: a[3])); print("\(rows.count) photos, \(o.machine), init \(Int(initMs)) ms, footprint \(Int(o.footprint_mb)) MB")

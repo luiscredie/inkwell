@@ -1,0 +1,53 @@
+#if os(iOS)
+import AVFoundation
+import UIKit
+
+/// Camera -> newest frame -> Recognizer -> ScanSession, all off the main thread. Frames never leave this process: only
+/// ids and corner positions come out. Late frames are dropped by AVFoundation, never queued.
+public final class ScanCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
+    public enum Problem: Error { case denied, noCamera }
+    public let session = AVCaptureSession()
+    public var onEvent: ((ScanSession.Event, Reading) -> Void)?     // on the main thread
+    private let queue = DispatchQueue(label: "br.com.inkwell.scan", qos: .userInitiated), recognizer: Recognizer
+    private var logic = ScanSession(), device: AVCaptureDevice?, paused = false, lastSharp: Float = 0, skip = 0, beat = 0
+    public init(recognizer: Recognizer) { self.recognizer = recognizer }
+
+    public func start(_ done: @escaping (Result<Void, Error>) -> Void) {
+        AVCaptureDevice.requestAccess(for: .video) { ok in
+            guard ok else { DispatchQueue.main.async { done(.failure(Problem.denied)) }; return }
+            self.queue.async { let r = Result { try self.configure(); self.session.startRunning() }; DispatchQueue.main.async { done(r) } }
+        }
+    }
+    public func stop() { queue.async { self.session.stopRunning(); self.logic = ScanSession() } }
+    public func setPaused(_ p: Bool) { queue.async { self.paused = p } }
+    public func setTorch(_ on: Bool) { queue.async { guard let d = self.device, d.hasTorch, (try? d.lockForConfiguration()) != nil else { return }; d.torchMode = on ? .on : .off; d.unlockForConfiguration() } }
+
+    private func configure() throws {
+        guard session.inputs.isEmpty else { return }
+        // the virtual camera switches to the ultra-wide by itself when the card is too close for the main lens to focus
+        let kinds: [AVCaptureDevice.DeviceType] = [.builtInTripleCamera, .builtInDualWideCamera, .builtInWideAngleCamera]
+        guard let d = AVCaptureDevice.DiscoverySession(deviceTypes: kinds, mediaType: .video, position: .back).devices.first else { throw Problem.noCamera }
+        session.beginConfiguration(); defer { session.commitConfiguration() }
+        session.sessionPreset = session.canSetSessionPreset(.hd4K3840x2160) ? .hd4K3840x2160 : .hd1920x1080     // the collector line needs the pixels
+        let i = try AVCaptureDeviceInput(device: d); guard session.canAddInput(i) else { throw Problem.noCamera }; session.addInput(i)
+        let o = AVCaptureVideoDataOutput(); o.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]; o.alwaysDiscardsLateVideoFrames = true; o.setSampleBufferDelegate(self, queue: queue)
+        guard session.canAddOutput(o) else { throw Problem.noCamera }; session.addOutput(o)
+        if let c = o.connection(with: .video) { if #available(iOS 17, *) { if c.isVideoRotationAngleSupported(90) { c.videoRotationAngle = 90 } } else if c.isVideoOrientationSupported { c.videoOrientation = .portrait } }
+        try d.lockForConfiguration(); defer { d.unlockForConfiguration() }
+        if d.isFocusModeSupported(.continuousAutoFocus) { d.focusMode = .continuousAutoFocus }
+        if d.isAutoFocusRangeRestrictionSupported { d.autoFocusRangeRestriction = .near }
+        if d.isExposureModeSupported(.continuousAutoExposure) { d.exposureMode = .continuousAutoExposure }
+        device = d
+    }
+
+    public func captureOutput(_ output: AVCaptureOutput, didOutput b: CMSampleBuffer, from c: AVCaptureConnection) {
+        guard !paused, let pb = CMSampleBufferGetImageBuffer(b) else { return }
+        beat += 1; if ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue, beat % 3 != 0 { return }   // hot phone: a third of the frames
+        if device?.isAdjustingFocus == true, skip < 6 { skip += 1; return }; skip = 0
+        autoreleasepool {
+            guard let r = (try? Frame.with(pb) { try recognizer.read($0) }) ?? nil else { return }
+            let e = logic.feed(r); DispatchQueue.main.async { self.onEvent?(e, r) }
+        }
+    }
+}
+#endif

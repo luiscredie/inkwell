@@ -1,0 +1,48 @@
+name: Scanner native (experimental)
+# Builds and tests the native scanner core on a Mac, compiles the Capacitor plugin for iOS, and measures the pipeline
+# (Core ML + Apple Vision) on the synthetic photo set. A hosted Mac is NOT an iPhone: these times are not device times.
+# Runs only for the experimental scanner branches. Publishes nothing.
+on:
+  push:
+    branches: [ 'scanner/ng-*' ]
+    paths: [ 'scanner-native/**', 'scanner-lab/**', '.github/workflows/scanner-native.yml' ]
+permissions:
+  contents: read
+concurrency:
+  group: scanner-native-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  native:
+    runs-on: macos-15
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v5
+      - name: Core tests
+        working-directory: scanner-native
+        run: swift --version && swift test 2>&1 | tail -n 60
+      - name: Capacitor plugin compiles for iOS
+        working-directory: scanner-native
+        env: { INKWELL_PLUGIN: '1' }
+        run: |
+          set -o pipefail
+          xcodebuild -scheme InkwellScannerPlugin -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error|warning: (var|unused)|BUILD" | sort -u | head -n 40
+      - uses: actions/setup-python@v6
+        if: hashFiles('scanner-lab/models/InkwellCorners.mlpackage/**') != ''
+        with: { python-version: '3.12' }
+      - name: Benchmark on the synthetic photos
+        if: hashFiles('scanner-lab/models/InkwellCorners.mlpackage/**') != ''
+        run: |
+          set -eo pipefail
+          pip -q install numpy opencv-python-headless pillow pillow-avif-plugin
+          W=$RUNNER_TEMP/w; mkdir -p $W/out; cd scanner-lab
+          python3 synth.py $W/test --per 50 --neg 140 --split test
+          python3 refs.py $W/cache && python3 export_native.py $W/cache $W/res
+          cp models/limits.json $W/res/ && cp -R models/InkwellCorners.mlpackage $W/res/
+          cd ../scanner-native && swift build -c release --product inkscan 2>&1 | tail -n 3
+          B=.build/release/inkscan
+          $B $W/test $W/res $W/out/model-all.json --detector model --units all
+          $B $W/test $W/res $W/out/model-cpu.json --detector model --units cpu
+          $B $W/test $W/res $W/out/vision.json --detector vision
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('scanner-lab/models/InkwellCorners.mlpackage/**') != ''
+        with: { name: scanner-native-results, path: '${{ runner.temp }}/w/out' }
