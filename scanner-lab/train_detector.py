@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Card corner detector, trained only on cards DRAWN BY CODE (no Lorcana or other third-party art).
+"""Card corner detector, trained only on cards DRAWN BY CODE and free (CC0 / public domain) textures: no Lorcana or other card art.
 
     python3 scanner-lab/train_detector.py LITE0.safetensors OUT_DIR [--steps 2400] [--batch 24] [--device cpu|cuda] [--resume]
 
@@ -7,7 +7,7 @@ Input 256 × 192 RGB (/255, normalised inside the network). Output: 4 corners TL
 EfficientNet-Lite0 stages up to stride 16 -> one skip at stride 8 -> 4 heatmaps -> soft-argmax. Seeded; checkpoint every
 200 steps; writes detector.onnx, detector.json (hashes, seed, settings, validation on held-out drawn cards).
 """
-import argparse, hashlib, json, math, time
+import argparse, hashlib, json, math, os, subprocess, sys, time
 from pathlib import Path
 import cv2, numpy as np, torch, torch.nn as nn, torch.nn.functional as F
 import synth
@@ -16,24 +16,57 @@ from backbone import lite0
 IH, IW = 256, 192
 
 
+# Free pictures shipped with scikit-image (CC0 / public domain according to its documentation)
+FREE = ["chelsea", "coffee", "rocket", "brick", "grass", "gravel", "camera", "hubble_deep_field"]
+_free = []
+
+
+def fractal(r, w, h):
+    """Cloudy shapes at every scale, coloured with a small random palette: the statistics of a painting, no painting."""
+    a = np.zeros((h, w), np.float32); amp = 1.; k = 2; fall = r.uniform(.45, .8)
+    while k < 70: a += cv2.resize(r.random((k * h // w + 2, k + 1), np.float32), (w, h), interpolation=cv2.INTER_CUBIC) * amp; amp *= fall; k = int(k * 2.1)
+    lo, hi = np.percentile(a[::6, ::6], [2, 98]); n = int(r.integers(3, 7)); base = r.integers(0, 256, 3); sat = r.uniform(.1, 1)
+    pal = np.clip(base + (r.integers(0, 256, (n, 3)) - base) * sat, 0, 255); pal = pal * np.linspace(r.uniform(.05, .6), 1, n)[:, None] if r.random() < .7 else pal
+    lut = np.stack([np.interp(np.arange(256), np.linspace(0, 255, n), pal[:, c]) for c in range(3)], -1).astype(np.uint8)[None]
+    g = ((a - lo) * 255 / max(1e-6, hi - lo)).clip(0, 255).astype(np.uint8); return cv2.LUT(cv2.merge([g, g, g]), lut)
+
+
+def free_photo(r, w, h):
+    if not _free:
+        from skimage import data
+        for n in FREE: p = getattr(data, n)(); _free.append(p if p.ndim == 3 else cv2.merge([p] * 3))
+    p = _free[int(r.integers(0, len(_free)))]; H_, W_ = p.shape[:2]; k = r.uniform(.25, 1); cw = int(min(W_, H_ * w / h) * k); ch = int(cw * h / w); x, y = int(r.integers(0, W_ - cw + 1)), int(r.integers(0, H_ - ch + 1))
+    a = cv2.resize(p[y:y + ch, x:x + cw], (w, h), interpolation=cv2.INTER_LINEAR); a = a[:, ::-1] if r.random() < .5 else a; a = synth.light(np.ascontiguousarray(a), r.uniform(.45, 1.35, 3), r.uniform(-20, 40)); return a[:, :, r.permutation(3)].copy()
+
+
+def blocks(r, w, h):
+    k = int(r.integers(3, 14)); return cv2.resize(r.integers(0, 256, (k, k, 3), np.uint8), (w, h), interpolation=int(r.choice([cv2.INTER_CUBIC, cv2.INTER_LINEAR, cv2.INTER_NEAREST])))
+
+
+def texture(r, w, h):
+    u = r.random(); a = fractal(r, w, h) if u < .5 else free_photo(r, w, h) if u < .87 else blocks(r, w, h)
+    for _ in range(int(r.integers(0, 9))):      # figures: soft or hard shapes, some shaded with another texture's colours
+        p = (int(r.integers(0, w)), int(r.integers(0, h))); col = tuple(int(v) for v in a[int(r.integers(0, h)), int(r.integers(0, w))]) if r.random() < .5 else tuple(int(v) for v in r.integers(0, 256, 3)); t = int(r.choice([-1, -1, -1, 3]))
+        if r.random() < .6: cv2.ellipse(a, p, (int(r.integers(8, max(9, w // 3))), int(r.integers(8, max(9, h // 3)))), int(r.integers(0, 180)), 0, 360, col, t, cv2.LINE_AA)
+        else: cv2.fillPoly(a, [np.stack([r.integers(0, w, 4), r.integers(0, h, 4)], -1).astype(np.int32)], col, cv2.LINE_AA)
+    return cv2.GaussianBlur(a, (0, 0), r.uniform(.4, 2.5))
+
+
 def drawn_card(r):
-    """An invented card: frame, picture box filled with random shapes, name bar, text lines, a cost circle."""
-    w, h = 367, 512; c = np.zeros((h, w, 3), np.uint8); c[:] = r.integers(0, 60, 3) if r.random() < .6 else r.integers(0, 256, 3)
-    full = r.random() < .25; x0, y0, x1, y1 = (0, 0, w, h) if full else (int(r.integers(8, 24)), int(r.integers(10, 40)), w - int(r.integers(8, 24)), int(r.uniform(.42, .62) * h))
-    k = int(r.integers(3, 14)); a = cv2.resize(r.integers(0, 256, (k, k, 3), np.uint8), (x1 - x0, y1 - y0), interpolation=int(r.choice([cv2.INTER_CUBIC, cv2.INTER_LINEAR, cv2.INTER_NEAREST])))
-    for _ in range(int(r.integers(2, 14))):
-        p = tuple(int(v) for v in r.integers(0, 367, 2)); col = tuple(int(v) for v in r.integers(0, 256, 3)); t = int(r.choice([-1, -1, 3, 9]))
-        if r.random() < .5: cv2.ellipse(a, p, (int(r.integers(8, 120)), int(r.integers(8, 120))), int(r.integers(0, 180)), 0, 360, col, t, cv2.LINE_AA)
-        else: cv2.fillPoly(a, [r.integers(0, 367, (int(r.integers(3, 6)), 2)).astype(np.int32)], col, cv2.LINE_AA)
-    c[y0:y1, x0:x1] = cv2.GaussianBlur(a, (0, 0), r.uniform(.5, 2.5))
+    """An invented card: frame, picture, name bar, text lines, a cost circle."""
+    w, h = 367, 512; c = np.zeros((h, w, 3), np.uint8); u = r.random(); c[:] = r.integers(0, 26, 3) if u < .55 else r.integers(0, 256, 3)
+    full = r.random() < .3; x0, y0, x1, y1 = (0, 0, w, h) if full else (int(r.integers(6, 24)), int(r.integers(8, 40)), w - int(r.integers(6, 24)), int(r.uniform(.42, .62) * h))
+    c[y0:y1, x0:x1] = texture(r, x1 - x0, y1 - y0)
     if r.random() < .9:
-        y = int(r.uniform(.5, .64) * h); col = tuple(int(v) for v in r.integers(0, 256, 3)); cv2.rectangle(c, (10, y), (w - 10, y + 44), col, -1)
-        cv2.rectangle(c, (14, y + 50), (w - 14, h - int(r.integers(12, 40))), tuple(int(v) for v in r.integers(0, 256, 3)), -1)
-        ink = (20, 20, 20) if r.random() < .6 else (235, 235, 235)
+        y = int(r.uniform(.5, .64) * h); bar = lambda s: tuple(int(v) for v in np.clip(r.integers(0, 256) + (r.integers(0, 256, 3) - 128) * s, 0, 255)); cv2.rectangle(c, (10, y), (w - 10, y + 44), bar(1), -1)
+        col = (int(r.integers(200, 250)), int(r.integers(180, 235)), int(r.integers(140, 215))) if r.random() < .5 else bar(.6); foot = h - int(r.integers(12, 40))
+        if full and r.random() < .6: lay = c.copy(); cv2.rectangle(lay, (14, y + 50), (w - 14, foot), col, -1); c = cv2.addWeighted(c, .5, lay, .5, 0)
+        else: cv2.rectangle(c, (14, y + 50), (w - 14, foot), col, -1)
+        ink = (20, 20, 20) if sum(col) > 330 else (235, 235, 235)
         for i in range(int(r.integers(2, 9))): cv2.line(c, (28, y + 66 + 14 * i), (int(r.integers(120, w - 28)), y + 66 + 14 * i), ink, int(r.integers(2, 5)))
         cv2.line(c, (24, y + 20), (int(r.integers(90, 230)), y + 20), (240, 240, 240), 11)
-    if r.random() < .8: cv2.circle(c, (34, 34), 24, tuple(int(v) for v in r.integers(0, 256, 3)), -1, cv2.LINE_AA); cv2.circle(c, (34, 34), 24, (210, 190, 130), 3, cv2.LINE_AA)
-    if r.random() < .25: cv2.rectangle(c, (0, 0), (w - 1, h - 1), tuple(int(v) for v in r.integers(150, 256, 3)), int(r.integers(4, 14)))
+    if r.random() < .8: cv2.circle(c, (34, 34), 24, tuple(int(v) for v in r.integers(0, 90, 3)), -1, cv2.LINE_AA); cv2.circle(c, (34, 34), 24, (210, 190, 130), 3, cv2.LINE_AA)
+    if r.random() < .2: cv2.rectangle(c, (0, 0), (w - 1, h - 1), tuple(int(v) for v in r.integers(150, 256, 3)), int(r.integers(4, 14)))
     return c
 
 
@@ -50,8 +83,9 @@ def place(cond, r):
 def sample(seed):
     r = np.random.default_rng(seed); synth.FW, synth.FH, synth.place = 384, 512, place
     neg = r.random() < .15; cond = str(r.choice(synth.CONDS, p=np.array([1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 1, 3, 3]) / 19)); bg = synth.background(r)
-    if r.random() < .3:      # other cards lying around, further back
-        bg = cv2.GaussianBlur(bg, (3, 3), 0)
+    if r.random() < .55:      # the same kinds of texture lie under the card as inside it: texture alone must not mean "card"
+        bg = texture(r, synth.FW, synth.FH); bg = cv2.GaussianBlur(bg, (0, 0), r.uniform(.5, 4)) if r.random() < .5 else bg
+        if r.random() < .5: g = cv2.cvtColor(bg, cv2.COLOR_RGB2GRAY); bg = cv2.addWeighted(bg, .35, cv2.merge([g, g, g]), .65, 0)
     if neg: a, q, _ = synth.shoot(None, "clean", r, bg)
     else: a, q, _ = synth.shoot(drawn_card(r), cond if cond != "blur" else "clean", r, bg)
     if r.random() < .3: a = cv2.GaussianBlur(a, (0, 0), r.uniform(.4, 1.8))
@@ -108,7 +142,7 @@ def main():
     p = argparse.ArgumentParser(); p.add_argument("weights"); p.add_argument("out", type=Path); p.add_argument("--steps", type=int, default=2400); p.add_argument("--batch", type=int, default=24)
     p.add_argument("--device", default="cpu"); p.add_argument("--workers", type=int, default=1); p.add_argument("--seed", type=int, default=20261226); p.add_argument("--resume", action="store_true"); a = p.parse_args()
     a.out.mkdir(parents=True, exist_ok=True); torch.manual_seed(a.seed); net = Net(a.weights).to(a.device).to(memory_format=torch.channels_last); ck = a.out / "last.pt"; start = 0
-    head = [v for k, v in net.named_parameters() if not k.startswith("b.")]; opt = torch.optim.AdamW([{"params": net.b.parameters(), "lr": 4e-4}, {"params": head, "lr": 2e-3}], weight_decay=1e-4); base = [g["lr"] for g in opt.param_groups]
+    head = [v for k, v in net.named_parameters() if not k.startswith("b.")]; opt = torch.optim.AdamW([{"params": net.b.parameters(), "lr": 2.5e-4}, {"params": head, "lr": 2e-3}], weight_decay=1e-4); base = [g["lr"] for g in opt.param_groups]
     if a.resume and ck.exists():
         s = torch.load(ck, map_location=a.device, weights_only=True); net.load_state_dict(s["net"]); opt.load_state_dict(s["opt"]); start = s["step"]
     dl = torch.utils.data.DataLoader(torch.utils.data.Subset(Set(a.steps * a.batch, a.seed), range(start * a.batch, a.steps * a.batch)), a.batch, num_workers=a.workers, persistent_workers=a.workers > 0, prefetch_factor=4 if a.workers else None)
@@ -121,12 +155,9 @@ def main():
             v = validate(net, a.device, 160); net.train(); log.append({"step": i + 1, "loss": round(l.item(), 3), "s": round(time.time() - t0), **v}); print(json.dumps(log[-1]), flush=True)
             torch.save({"net": net.state_dict(), "opt": opt.state_dict(), "step": i + 1}, ck)
     net.eval().cpu(); v = validate(net, "cpu")
-    class Out(nn.Module):
-        def __init__(s): super().__init__(); s.n = net
-        def forward(s, image): q, pr, _ = s.n(image); return q, pr
-    f = a.out / "detector.onnx"; torch.onnx.export(Out().eval(), torch.rand(1, 3, IH, IW), str(f), input_names=["image"], output_names=["corners", "presence"], opset_version=17, dynamo=False)
+    f = a.out / "detector.onnx"; exporter = os.environ.get("EXPORT_PYTHON", sys.executable); subprocess.run([exporter, str(Path(__file__).parent / "export_onnx.py"), str(ck), str(f)], check=True)
     h = lambda q: hashlib.sha256(Path(q).read_bytes()).hexdigest(); here = Path(__file__).parent
-    (a.out / "detector.json").write_text(json.dumps({"name": "inkwell-corners", "training_data": "procedural cards only, no third-party art", "backbone": "EfficientNet-Lite0 ImageNet, Apache-2.0", "input": [1, 3, IH, IW], "seed": a.seed, "steps": a.steps, "batch": a.batch,
+    (a.out / "detector.json").write_text(json.dumps({"name": "inkwell-corners", "training_data": "cards drawn by code; textures: fractal noise and scikit-image sample photos (CC0 / public domain): " + ", ".join(FREE), "backbone": "EfficientNet-Lite0 ImageNet, Apache-2.0", "input": [1, 3, IH, IW], "seed": a.seed, "steps": a.steps, "batch": a.batch,
         "params": sum(x.numel() for x in net.parameters()), "bytes": f.stat().st_size, "sha256": h(f), "backbone_sha256": h(a.weights), "code_sha256": {n: h(here / n) for n in ("train_detector.py", "synth.py")}, "held_out_drawn_cards": v, "log": log}, indent=1)); print(v)
 
 
