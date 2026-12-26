@@ -862,9 +862,16 @@ table .cardcell small { display: block; color: var(--text-2); }
 @media (min-width: 761px) and (max-width: 1599px) { .appbar-in { gap: var(--sp-3); } .sections a { padding: 0 9px; } .sections a .ic { display: none; } .appbar .counter-btn span { display: none; } }
 @media (min-width: 1600px) { .appbar-in { max-width: 1380px; } }
 @media (min-width: 761px) and (max-width: 1099px) { .sections a { padding: 0 7px; font-size: var(--fs-small); } .appbar .end { gap: 0; } }
+/* 761–979px: an iPhone lying down (812–932 wide, less the notch on each side, ~47px) and small tablets: every link
+   of the bar fits without sliding sideways (#162). */
+@media (min-width: 761px) and (max-width: 979px) { .appbar-in { gap: var(--sp-2); padding: 0 var(--sp-2); } .sections { gap: 0; }
+  .sections a { padding: 0 4px; font-size: 12.5px; letter-spacing: -.01em; } .brand img { width: 24px; height: 24px; }
+  .appbar .end .btn.icon, .appbar .end .counter-btn { width: 34px; min-width: 34px; padding: 0; justify-content: center; }
+  .appbar .end .btn.small { padding-inline: 8px; } }
+
 /* wide screens keep the icons; the counter shows its icon only and links are a little tighter, so "Inkwell" is never cut */
 @media (min-width: 1440px) { .appbar .counter-btn span { display: none; } .sections a { padding: 0 10px; } .appbar-in { gap: var(--sp-3); } }
-@media (min-width: 761px) and (max-width: 899px) { .sections a { padding: 0 6px; font-size: var(--fs-small); } .brand { font-size: 0; gap: 0; } }
+@media (min-width: 761px) and (max-width: 899px) { .sections a { padding: 0 4px; font-size: 12px; letter-spacing: -.015em; } .brand { font-size: 0; gap: 0; } }   /* 12px: an iPhone mini or X–13 lying down, ~720px between the notches (#162) */
 html[data-theme="dia"] .tabbar { background: rgba(255,255,255,.97); border-top: 1px solid var(--line); box-shadow: 0 -4px 16px rgba(11,25,44,.06); }
 html[data-theme="dia"] body { background-attachment: scroll; }
 html[data-theme="dia"] input[type=date]::-webkit-calendar-picker-indicator { filter: none; }

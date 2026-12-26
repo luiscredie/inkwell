@@ -1036,6 +1036,15 @@ window.INKWELL_CLOUD = (() => {
   };
   // how many cards carry a Liga price (0 for a TCGplayer-only file), and one short name for the sources of a whole file
   window.INKWELL_PRICE_LIGA_N = (pr) => (pr?.usd_brl ? Object.keys(pr.liga_prices || {}).length : 0);
+  // cards with no Liga price at all (15/12/2026: shown as "N/A", TCGplayer below for reference, in no total)
+  window.INKWELL_PRICE_NA_N = (pr) => (pr?.tcg_prices && pr?.prices ? Object.keys(pr.tcg_prices).filter((id) => !pr.prices[id]).length : 0);
+  // where the prices come from, in one line (Preços, Decks, the price note): Liga Lorcana, and the cards it doesn't have
+  window.INKWELL_PRICE_SOURCE_TEXT = (pr, rate) => {
+    const liga = window.INKWELL_PRICE_LIGA_N(pr), na = window.INKWELL_PRICE_NA_N(pr);
+    if (!liga) return rate ? T(`preço de mercado do TCGplayer (em dólar) convertido a R$ ${rate}`, `TCGplayer market price (in dollars) converted at R$ ${rate}`) : "Liga Lorcana";
+    const base = T(`Liga Lorcana em ${liga} ${liga === 1 ? "carta" : "cartas"}`, `Liga Lorcana for ${liga} ${liga === 1 ? "card" : "cards"}`);
+    return na ? base + T(`; ${na} sem preço na Liga ${na === 1 ? "aparece" : "aparecem"} como N/A`, `; ${na} without a Liga price ${na === 1 ? "shows" : "show"} as N/A`) : base;
+  };
   window.INKWELL_PRICE_SRC = (pr, short = false) => (!pr?.usd_brl ? "Liga Lorcana" : window.INKWELL_PRICE_LIGA_N(pr) ? (short ? "Liga · TCG" : T("Liga Lorcana e TCGplayer", "Liga Lorcana and TCGplayer")) : "TCGplayer");
   // the label next to one price: "Liga Lorcana · 18 de nov." / "TCGplayer"
   window.INKWELL_PRICE_ORIGIN_LABEL = (pr, id, foil = false) => { const o = window.INKWELL_PRICE_ORIGIN(pr, id, foil); if (!o) return "";
@@ -1051,9 +1060,8 @@ window.INKWELL_CLOUD = (() => {
     const at = Date.parse(pr?.generated_at || ""), ok = !!(pr && pr.prices && Object.keys(pr.prices).length && at);
     if (!ok) return { ok: false, stale: false, text: T("Preços indisponíveis no momento. Deck e coleção funcionam normalmente; os valores voltam quando a fonte responder.", "Prices are unavailable right now. Decks and collection work as usual; values come back when the source answers.") };
     const days = (Date.now() - at) / 864e5, when = new Date(at).toLocaleDateString(pt ? "pt-BR" : "en", { day: "numeric", month: "short", year: "numeric" });
-    const rate = pr.usd_brl ? String(pr.usd_brl).replace(".", pt ? "," : ".") : null, liga = window.INKWELL_PRICE_LIGA_N(pr);
-    const tcg = rate ? T(`preço de mercado do TCGplayer (em dólar) convertido a R$ ${rate}`, `TCGplayer market price (in dollars) converted at R$ ${rate}`) : "";
-    const src = !rate ? "Liga Lorcana" : liga ? T(`Liga Lorcana em ${liga} ${liga === 1 ? "carta" : "cartas"}; nas demais, ${tcg}`, `Liga Lorcana for ${liga} ${liga === 1 ? "card" : "cards"}; for the rest, ${tcg}`) : tcg;
+    const rate = pr.usd_brl ? String(pr.usd_brl).replace(".", pt ? "," : ".") : null;
+    const src = !rate ? "Liga Lorcana" : window.INKWELL_PRICE_SOURCE_TEXT(pr, rate);
     if (days > PRICE_STALE_DAYS) return { ok: true, stale: true, date: when, text: T(`Preços desatualizados: última atualização em ${when}. Valores em reais, apenas indicativos (${src}).`, `Prices are out of date: last updated ${when}. Values in reais, only indicative (${src}).`) };
     return { ok: true, stale: false, date: when, text: T(`Valores indicativos em reais: ${src}, atualizado em ${when}. Não é oferta de venda.`, `Indicative values in reais: ${src}, updated ${when}. Not an offer to sell.`) };
   };

@@ -323,6 +323,29 @@ test('scanner: a camera that stays black (LG V30 at 4032×3024) goes down to a s
   await expect.poll(() => page.evaluate(() => window.__asks)).toEqual([1280]);
 });
 
+test('scanner lying down (iPhone app, 26/12/2026): the controls are a column on the right and the frame is whole beside it; "Lote" is readable', async ({ page }) => {
+  await page.setViewportSize({ width: 852, height: 393 });
+  await setup(page, { prefs: { card_lang_prompt: 'done' } });
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = async () => { const cv = document.createElement('canvas'); cv.width = 1280; cv.height = 960; const x = cv.getContext('2d');
+      setInterval(() => { x.fillStyle = '#4a3426'; x.fillRect(0, 0, cv.width, cv.height); }, 60); return cv.captureStream(15); };
+  });
+  await page.goto(BASE);
+  await page.getByRole('button', { name: 'Escanear' }).click();
+  for (const mode of ['card', 'page']) {
+    await page.locator(`[data-smode="${mode}"]`).click();
+    await page.waitForTimeout(400);
+    const r = await page.evaluate(() => { const g = document.getElementById('scanGuide').getBoundingClientRect(), p = document.querySelector('#scan .panel').getBoundingClientRect();
+      return { gRight: g.right, gTop: g.top, gBottom: g.bottom, pLeft: p.left, pTop: p.top, h: innerHeight }; });
+    expect(r.pTop, `${mode}: the panel is a full-height column`).toBeLessThanOrEqual(1);
+    expect(r.gRight, `${mode}: the frame ends before the column`).toBeLessThanOrEqual(r.pLeft + 1);
+    expect(r.gTop).toBeGreaterThanOrEqual(0); expect(r.gBottom).toBeLessThanOrEqual(r.h);
+  }
+  const lote = page.getByTestId('scan-mode-lote');
+  const [fg, bg] = await lote.evaluate((a) => [getComputedStyle(a).color, getComputedStyle(a.closest('.seg')).backgroundColor]);
+  expect(fg).not.toBe(bg);
+});
+
 test('scanner on a slow phone: the camera goes to 1920×1440 after three slow readings, remembered; a page asks for the full picture', async ({ page }) => {
   await setup(page, { prefs: { card_lang_prompt: 'done' } });
   await page.addInitScript(() => {

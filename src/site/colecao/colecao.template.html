@@ -176,7 +176,16 @@ button.stock-h.stock-empty .open-word .ic { width: 14px; height: 14px; }
 #scan .pagerev .pg-bar { height: 6px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
 #scan .pagerev .pg-bar span { display: block; height: 100%; background: var(--accent); transition: width .2s; }
 #scan .pagerev .pg-lead { margin: 0; text-align: center; }
-#scan .seg.modes a { display: inline-flex; align-items: center; justify-content: center; gap: 4px; text-decoration: none; color: inherit; padding: 0 10px; }
+#scan .seg.modes a { display: inline-flex; align-items: center; justify-content: center; gap: 4px; text-decoration: none; color: var(--text-2); font-weight: 600; font-size: var(--fs-small); padding: 0 10px; }   /* "Lote" read white on the light tabs, 26/12/2026 */
+/* Phone lying down (the iPhone app turns since 26/12/2026): the controls go to a column on the right and the frame
+   uses the rest of the screen (guideRect), instead of the bottom panel covering half the frame. */
+@media (orientation: landscape) and (max-height: 520px) {
+  #scan .panel { left: auto; top: 0; width: min(380px, 46vw); align-content: end; overflow-y: auto; overscroll-behavior: contain;
+    padding: calc(env(safe-area-inset-top, 0px) + 60px) calc(env(safe-area-inset-right, 0px) + 12px) calc(env(safe-area-inset-bottom, 0px) + 12px) 12px;
+    background: linear-gradient(90deg, transparent, rgba(8,6,20,.92) 14%); border: 0; border-radius: 0; box-shadow: none; }
+  #scan .top { z-index: 3; }   /* close and Normal/Foil stay above the column */
+  #scan .seg.modes { flex-wrap: wrap; }
+}
 #scan .beta { display: inline-block; vertical-align: middle; font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; line-height: 1; padding: 3px 6px; border-radius: 99px; background: var(--accent); color: #111; }
 #scan .pagerev .pg-tools { gap: 8px; }
 #scan .pagerev .pg-ok { color: var(--win); margin: 0; text-align: center; font-weight: 600; }
@@ -523,7 +532,7 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
     const lent = [...lentN.values(), ...lentF.values()].reduce((a, b) => a + b, 0);
     const valueText = PRJ ? (value >= 1000 ? (value ?? 0).toLocaleString(LOC, { style: "currency", currency: "BRL", maximumFractionDigits: 0 }) : money(value)) : "—";
     return `<div class="stats-row three${valueText.length > 9 ? " long" : ""}" data-testid="coll-stats"><div class="stat"><b>${cards.toLocaleString(LOC)}</b><span>${Tx("Cards")}</span></div>
-      <a class="stat" href="../precos/?tab=value" data-testid="to-prices" style="text-decoration:none;color:inherit"><b class="money" style="--chars:${valueText.length}"${PRJ && value >= 1000 ? ` title="${esc(money(value))}"` : ""}>${PRJ ? moneyTile(value) : "—"}</b><span>${esc(P("Valor estimado", "Estimated value"))} ›</span>${value ? `<small class="micro muted" data-testid="value-src" style="display:block" title="${esc(BR ? P("Preço no Brasil: menor anúncio na MYP Cards para cópias normais; TCGplayer convertido para foil e cartas sem anúncio lá", "Price in Brazil: lowest MYP Cards listing for normal copies; TCGplayer converted for foils and cards not listed there") : (window.INKWELL_PRICE_LIGA_N?.(PRJ) ? P("Liga Lorcana nas cartas em que foi coletada; nas demais, TCGplayer convertido para reais", "Liga Lorcana for the cards it was collected for; for the rest, TCGplayer converted to reais") : P("Preço do TCGplayer convertido para reais, atualizado todo dia", "TCGplayer price converted to reais, updated daily")))}">${esc(share >= 100 ? "MYP Cards" : share > 0 ? P(`${share}% MYP · resto TCG`, `${share}% MYP · rest TCG`) : window.INKWELL_PRICE_SRC?.(PRJ, true) || priceSrc)}</small>` : ""}</a>
+      <a class="stat" href="../precos/?tab=value" data-testid="to-prices" style="text-decoration:none;color:inherit"><b class="money" style="--chars:${valueText.length}"${PRJ && value >= 1000 ? ` title="${esc(money(value))}"` : ""}>${PRJ ? moneyTile(value) : "—"}</b><span>${esc(P("Valor estimado", "Estimated value"))} ›</span>${value ? `<small class="micro muted" data-testid="value-src" style="display:block" title="${esc(BR ? P("Preço no Brasil: menor anúncio na MYP Cards para cópias normais; TCGplayer convertido para foil e cartas sem anúncio lá", "Price in Brazil: lowest MYP Cards listing for normal copies; TCGplayer converted for foils and cards not listed there") : (window.INKWELL_PRICE_LIGA_N?.(PRJ) ? P("Liga Lorcana; as cartas sem preço na Liga aparecem como N/A e ficam fora do valor", "Liga Lorcana; cards without a Liga price show as N/A and stay out of the value") : P("Preço do TCGplayer convertido para reais, atualizado todo dia", "TCGplayer price converted to reais, updated daily")))}">${esc(share >= 100 ? "MYP Cards" : share > 0 ? P(`${share}% MYP · resto TCG`, `${share}% MYP · rest TCG`) : window.INKWELL_PRICE_SRC?.(PRJ, true) || priceSrc)}</small>` : ""}</a>
       <div class="stat"><b>${lent.toLocaleString(LOC)}</b><span>${Tx("Lent out")}</span></div></div>${PRJ && unpriced ? `<p class="micro muted" style="margin:var(--sp-1) 0 0" data-testid="value-unpriced">${esc(unpriced === 1 ? P("+ 1 carta sem preço (fora do valor estimado)", "+ 1 card with no price (not in the estimated value)") : P(`+ ${unpriced.toLocaleString(LOC)} cartas sem preço (fora do valor estimado)`, `+ ${unpriced.toLocaleString(LOC)} cards with no price (not in the estimated value)`))}</p>` : ""}${PRJ && estimated ? `<p class="micro muted" style="margin:var(--sp-1) 0 0" data-testid="value-estimated" title="${esc(estNote())}">${esc(estimated === 1 ? P("Inclui 1 foil com preço estimado (sem cotação foil; usamos o preço normal)", "Includes 1 foil at an estimated price (no foil price; the normal price is used)") : P(`Inclui ${estimated.toLocaleString(LOC)} foil com preço estimado (sem cotação foil; usamos o preço normal)`, `Includes ${estimated.toLocaleString(LOC)} foils at an estimated price (no foil price; the normal price is used)`))}</p>` : ""}`;
   }
   // "JA", "IT", "+2": the languages of a card's copies other than the collection's default (src/site/cardlang.js)
@@ -1988,10 +1997,14 @@ self.onmessage = async (e) => {
     return { x: (vw - w) / 2, y: (vh - h) / 2, w, h };
   }
   function guideRect() {   // on-screen frame, card shaped (page shaped in "Página" mode)
-    const st = $("scan").querySelector(".stage"), vw = st?.clientWidth || window.innerWidth, vh = st?.clientHeight || window.innerHeight, sv = shownVideo(vw, vh);
+    const st = $("scan").querySelector(".stage"), vw0 = st?.clientWidth || window.innerWidth, vh = st?.clientHeight || window.innerHeight, sv0 = shownVideo(vw0, vh);
+    // lying down, the panel is a column on the right (CSS above): the frame lives in the space to its left
+    const side = matchMedia("(orientation: landscape) and (max-height: 520px)").matches ? ($("scan").querySelector(".panel")?.offsetWidth || 0) : 0;
+    const vw = vw0 - side, sv = side ? (() => { const x0 = Math.max(sv0.x, 0), x1 = Math.min(sv0.x + sv0.w, vw); return { ...sv0, x: x0, w: Math.max(0, x1 - x0) }; })() : sv0;
     if (scan.mode === "page") {   // a whole binder page: as large as the screen allows above the panel
-      const A = PS().LAYOUTS[scan.layout].aspect; let h = Math.min(vh * 0.66, sv.h * 0.96, 900), w = h * A;
+      const A = PS().LAYOUTS[scan.layout].aspect; let h = Math.min(vh * (side ? 0.8 : 0.66), sv.h * 0.96, 900), w = h * A;
       if (w > sv.w * 0.94) { w = sv.w * 0.94; h = w / A; }
+      if (side) return { x: sv.x + (sv.w - w) / 2, y: Math.max(52, (vh - h) / 2 + 20), w, h, vw: vw0, vh };
       return { x: (vw - w) / 2, y: Math.max(56, sv.y + sv.h * 0.02, Math.min((vh - h) / 2 - vh * 0.1, sv.y + sv.h - h)), w, h, vw, vh };
     }
     if (scan.mode === "stand") {   // the saved place, or a middle-size frame to start the adjustment from
@@ -1999,9 +2012,10 @@ self.onmessage = async (e) => {
       const side = c.rot % 180 ? SG.H / SG.W : SG.W / SG.H, w = c.w * sv.w, h = (w / side);   // a turned card lies on its side
       return { x: sv.x + c.x * sv.w, y: sv.y + c.y * sv.h, w, h, vw, vh, rot: c.rot, a: A };
     }
-    let h = Math.min(vh * 0.58, sv.h * 0.9, 560), w = h * SG.W / SG.H;
+    let h = Math.min(vh * (side ? 0.78 : 0.58), sv.h * 0.9, 560), w = h * SG.W / SG.H;
     if (w > sv.w * 0.8) { w = sv.w * 0.8; h = w * SG.H / SG.W; }
     w *= scan.size; h *= scan.size;
+    if (side) return { x: sv.x + (sv.w - w) / 2, y: Math.max(52, (vh - h) / 2 + 20), w, h, vw: vw0, vh };
     const y = Math.min(Math.max(64, (vh - h) / 2 - vh * 0.06), sv.y + sv.h - h);
     return { x: (vw - w) / 2, y: Math.max(sv.y, y), w, h, vw, vh };
   }
