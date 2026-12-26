@@ -737,13 +737,15 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","sets":[{"code":"D100"
   const plug = (n) => (CAP.Plugins && CAP.Plugins[n]) || null;
   const quiet = () => {};
   // an inkwell.com.br address -> the same page in the app's own copy of the site, whose page links end in index.html
-  // (mobile/build-release.mjs). null for another site, or when the pages are not the app's copy.
-  const localUrl = (raw) => {
-    if (/^https?:$/.test(location.protocol) && !window.INKWELL_TEST_APP_COPY) return null;   // the test hook: tools/native-app.spec.mjs
+  // (mobile/build-release.mjs). null for another site; null too when the pages are served over http(s) (the dev
+  // target, or tests), unless `always` (a tapped notice: then the same path on the current origin, as before).
+  const localUrl = (raw, always = false) => {
+    const copy = !/^https?:$/.test(location.protocol) || !!window.INKWELL_TEST_APP_COPY;   // the test hook: tools/native-app.spec.mjs
+    if (!copy && !always) return null;
     let u; try { u = new URL(raw, "https://inkwell.com.br/"); } catch { return null; }
     if (!/(^|\.)inkwell\.com\.br$/.test(u.hostname)) return null;
     const path = u.pathname.replace(/^\/inkwell\//, "/");
-    return `${location.origin}${path.endsWith("/") ? `${path}index.html` : path}${u.search}${u.hash}`;
+    return `${location.origin}${copy && path.endsWith("/") ? `${path}index.html` : path}${u.search}${u.hash}`;
   };
   window.INKWELL_LOCAL_URL = localUrl;
 
@@ -867,7 +869,7 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","sets":[{"code":"D100"
     // a tapped notice: its page inside the app (push-send sends the site's address; the app has its own copy)
     listen("pushNotificationActionPerformed", (a) => {
       const u = a?.notification?.data?.url; if (!u) return;
-      const to = localUrl(u); if (to) location.href = to;
+      const to = localUrl(u, true); if (to) location.href = to;
     });
     const register = () => new Promise((ok, no) => { waiting = { ok, no }; Promise.resolve().then(() => PN.register()).catch(no); setTimeout(() => no(new Error("timeout")), 20000); });
     const perm = async () => (await PN.checkPermissions())?.receive;   // "granted" | "denied" | "prompt" | "prompt-with-rationale"
