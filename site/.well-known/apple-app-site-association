@@ -1,5 +1,90 @@
 {
+  "applinks": {
+    "details": [
+      {
+        "appIDs": [
+          "LFB9T5GEED.br.com.inkwell.app"
+        ],
+        "components": [
+          {
+            "#": "*access_token*",
+            "exclude": true,
+            "comment": "sign-in links stay where they were asked for"
+          },
+          {
+            "?": {
+              "code": "?*"
+            },
+            "exclude": true
+          },
+          {
+            "?": {
+              "token_hash": "?*"
+            },
+            "exclude": true
+          },
+          {
+            "/": "/",
+            "comment": "start page"
+          },
+          {
+            "/": "/feed/*"
+          },
+          {
+            "/": "/colecao/*"
+          },
+          {
+            "/": "/lote/*"
+          },
+          {
+            "/": "/decks/*"
+          },
+          {
+            "/": "/perfil/*"
+          },
+          {
+            "/": "/amigos/*"
+          },
+          {
+            "/": "/comunidades/*"
+          },
+          {
+            "/": "/eventos/*"
+          },
+          {
+            "/": "/precos/*"
+          },
+          {
+            "/": "/trades/*"
+          },
+          {
+            "/": "/coach/*"
+          },
+          {
+            "/": "/meta/*"
+          },
+          {
+            "/": "/counter/*"
+          },
+          {
+            "/": "/sampler/*"
+          },
+          {
+            "/": "/comecar/*"
+          },
+          {
+            "/": "/dlc-tampa/*"
+          },
+          {
+            "/": "/loja/*"
+          }
+        ]
+      }
+    ]
+  },
   "webcredentials": {
-    "apps": ["LFB9T5GEED.br.com.inkwell.app"]
+    "apps": [
+      "LFB9T5GEED.br.com.inkwell.app"
+    ]
   }
 }
