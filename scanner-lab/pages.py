@@ -29,7 +29,8 @@ def look(d):
 
 def limits(R):
     bad = [r["E"]["gap"] for r in R if not r["flat"] and (r["truth"] is None or r["truth"] not in r["E"]["group"])]; inn = [r["E"]["lead"] for r in R if r["truth"] in r["E"]["group"] and r["E"]["group"][0] != r["truth"]]
-    return max([.03, *[b * 1.1 for b in bad]]), max([.002, *[b * 1.25 for b in inn]])
+    single = json.loads((ROOT / "scanner-lab/models/limits.json").read_text())["tau"]      # never laxer than the one-card scanner: at 0.03 two empty pockets passed for cards
+    return max([single, *[b * 1.1 for b in bad]]), max([.002, *[b * 2 for b in inn]])
 
 
 def table(R, tau, rho):

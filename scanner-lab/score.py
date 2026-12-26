@@ -20,7 +20,7 @@ def load(d):
 
 
 def fit(s, e):
-    """tau: lead over the next art below which nothing is accepted. rho: lead inside a same-art group that lets the picture pick the printing."""
+    """tau: lead over the next art below which nothing is accepted. rho: lead inside a same-art group that lets the picture pick the printing: twice the worst mistake seen (at 1.25 x, two binder pockets were taken for the wrong reprint)."""
     bad, inn = [0.], [0.]
     for r in s["rows"]:
         x, t = r["eng"].get(e), s["T"][r["file"]]
@@ -30,7 +30,7 @@ def fit(s, e):
             v = list(x["seen"]["in"].values())
             if len(v) > 1 and x["seen"]["group"][0] != t["id"] and t["id"] in x["seen"]["in"]: inn.append(v[0] - v[1])
         if t["id"] and not SAME(t["id"], x["unseen"]["top"][0]): bad.append(x["unseen"]["gap"])
-    return {"tau": round(max(bad) * 1.1, 4), "rho": round(max(inn) * 1.25, 4)}
+    return {"tau": round(max(bad) * 1.1, 4), "rho": round(max(inn) * 2, 4)}
 
 
 def printing(y, txt, th):
