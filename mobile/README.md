@@ -143,3 +143,11 @@ O app usa cinco plugins oficiais (versões 8.x, iguais ao Capacitor 8.6.2): `@ca
 | Sessão, partida do contador, rascunho e decks não salvos só no `localStorage` | cópia em Preferences; volta se o iOS limpar o WebView |
 
 Como o app abre o site publicado, essa parte só vale depois que `native.js` estiver na `main` e publicado.
+
+## Branch oficial do app (26/12/2026)
+
+O que vai para a App Store sai só da branch **`app`**. Cada push nela que mexe em `mobile/` ou `site/` gera um build no TestFlight (`mobile-testflight.yml`).
+
+- Mudanças no app: PR para `app`.
+- Mudanças no site que o app deve levar: primeiro na `main`; depois um PR "Sync main → app" (merge, não squash). Conflitos só nos dados gerados: `git checkout --theirs site/data-manifest.json site/data/validation-report.json`, depois `python3 tools/refresh_data_manifest.py` e `python3 tools/build_site_pages.py`.
+- `feat/mobile-capacitor` (PR #325) fica parada como histórico; não gera mais builds.
