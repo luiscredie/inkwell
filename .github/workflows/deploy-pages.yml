@@ -161,6 +161,8 @@ jobs:
           grep -q "feed" _site/index.html
           # iOS passkeys in the app (webcredentials): must be served as is, no redirect
           python -c "import json;assert 'LFB9T5GEED.br.com.inkwell.app' in json.load(open('_site/.well-known/apple-app-site-association'))['webcredentials']['apps']"
+          # Inkwell links that open in the iPhone app (applinks, 26/12/2026)
+          python -c "import json;d=json.load(open('_site/.well-known/apple-app-site-association'))['applinks']['details'][0];assert 'LFB9T5GEED.br.com.inkwell.app' in d['appIDs'] and {'/':'/perfil/*'} in d['components']"
           grep -q "unregister" _site/sw.js
           grep -q "unregister" _site/sim/sw.js
           for f in support.js match-center-engine.js manifest.webmanifest data-manifest.json users sim/game.js data/ligalorcana-prices.json card-catalog-master.json; do
