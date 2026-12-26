@@ -2803,7 +2803,7 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
       PRJ = pr?.prices ? pr : null;
       if (pr?.prices) { PRICES = pr.prices; pricesDate = pr.generated_at; priceSrc = window.INKWELL_PRICE_SRC?.(pr) || (pr.usd_brl ? "TCGplayer" : "Liga Lorcana");
         const r = String(pr.usd_brl).replace(".", lang === "pt" ? "," : "."), ligaN = window.INKWELL_PRICE_LIGA_N?.(pr) || 0;
-        PRICE_SOURCE = !pr.usd_brl ? "Liga Lorcana" : ligaN ? Tx("Liga Lorcana for {n} cards; for the rest, TCGplayer market price converted at R$ {r} per dollar", { n: ligaN, r }) : Tx("TCGplayer market price converted at R$ {r} per dollar", { r });
+        PRICE_SOURCE = !pr.usd_brl ? "Liga Lorcana" : ligaN && window.INKWELL_PRICE_SOURCE_TEXT ? window.INKWELL_PRICE_SOURCE_TEXT(pr, r) : Tx("TCGplayer market price converted at R$ {r} per dollar", { r });   // the cards the Liga lacks: N/A (15/12/2026)
         if (BR) PRICE_SOURCE = Tx("lowest MYP Cards listing ({d}); without one, {s}", { d: dateFmt(BR.retrieved_at).replace(/\.$/, ""), s: PRICE_SOURCE }); }
       const ls = l?.formats?.core?.legal_sets; if (Array.isArray(ls) && ls.length) { CORE_SETS = ls; LEGAL = l; }
       if (!$("pText") || document.activeElement !== $("pText")) render(); else { const x = $("pText"), pos = x.selectionStart; render(); const y = $("pText"); y.focus(); y.setSelectionRange(pos, pos); }

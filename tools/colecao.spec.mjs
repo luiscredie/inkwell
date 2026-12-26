@@ -673,7 +673,7 @@ test('Liga Lorcana prices say so, per finish, with the day they were collected; 
   await page.goto(BASE);
   const src = page.locator('[data-testid="value-src"]');
   await expect(src).toHaveText('Liga · TCG');
-  await expect(src).toHaveAttribute('title', /Liga Lorcana nas cartas em que foi coletada/);
+  await expect(src).toHaveAttribute('title', /Liga Lorcana; as cartas sem preço na Liga aparecem como N\/A/);
   await expect(page.locator('#sub')).toContainText('Liga Lorcana e TCGplayer');
   await page.locator('[data-card="LOR10-10"]').first().click();
   const prices = page.locator('[data-testid="card-prices"]');
