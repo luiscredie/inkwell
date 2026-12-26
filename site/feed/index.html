@@ -1792,28 +1792,31 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","sets":[{"code":"D100"
   // Notices on the phone (sininho, Luis 22/12/2026): the app has no web push, so it asks Apple for a device token and
   // keeps it in push_devices (supabase/push_apns.sql); push-send sends the bell's notices there. Tapping one opens its
   // page. iPhone only: Android would need Firebase, which the app doesn't have. shell.js shows the switch in the bell.
+  // Guarded twice: native.js and shell.js run in the same script, so anything thrown here would take the bar and the
+  // menu with it (build 24, 25/12: a listener handle without .catch did exactly that on the iPhone).
   const PN = plug("PushNotifications");
-  if (PN && typeof CAP.getPlatform === "function" && CAP.getPlatform() === "ios") {
+  if (PN && typeof CAP.getPlatform === "function" && CAP.getPlatform() === "ios") try {
+    const listen = (ev, f) => { try { const h = PN.addListener(ev, f); if (h && typeof h.catch === "function") h.catch(quiet); } catch { /* */ } };
     const TOK = "inkwell-apns-token", SAW = "inkwell-apns-seen";
     const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* */ } } };
     const cloud = () => window.INKWELL_CLOUD;
     let waiting = null;
     const save = (tok) => cloud()?.api("rpc/save_push_device", { method: "POST", body: { p_token: tok } });
-    PN.addListener("registration", async (r) => {
+    listen("registration", async (r) => {
       const tok = String(r?.value || "").toLowerCase();
       if (!/^[0-9a-f]{64,200}$/.test(tok)) { waiting?.no(new Error("bad token")); waiting = null; return; }
       store.set(TOK, tok);
       try { await save(tok); waiting?.ok(tok); } catch (e) { waiting?.no(e); }
       waiting = null;
-    }).catch(quiet);
-    PN.addListener("registrationError", (e) => { waiting?.no(new Error(e?.error || "registration failed")); waiting = null; }).catch(quiet);
+    });
+    listen("registrationError", (e) => { waiting?.no(new Error(e?.error || "registration failed")); waiting = null; });
     // a tapped notice: its page inside the app (push-send sends the site's address; the app has its own copy)
-    PN.addListener("pushNotificationActionPerformed", (a) => {
+    listen("pushNotificationActionPerformed", (a) => {
       const u = a?.notification?.data?.url; if (!u) return;
       try { const x = new URL(u); location.href = new URL(x.pathname.replace(/^\/inkwell\//, "/") + x.search + x.hash, location.origin).href; } catch { /* */ }
-    }).catch(quiet);
-    const register = () => new Promise((ok, no) => { waiting = { ok, no }; PN.register().catch(no); setTimeout(() => no(new Error("timeout")), 20000); });
-    const perm = async () => (await PN.checkPermissions()).receive;   // "granted" | "denied" | "prompt" | "prompt-with-rationale"
+    });
+    const register = () => new Promise((ok, no) => { waiting = { ok, no }; Promise.resolve().then(() => PN.register()).catch(no); setTimeout(() => no(new Error("timeout")), 20000); });
+    const perm = async () => (await PN.checkPermissions())?.receive;   // "granted" | "denied" | "prompt" | "prompt-with-rationale"
     window.INKWELL_APNS = {
       async state() { const p = await perm().catch(() => "prompt"); return p === "denied" ? "denied" : p === "granted" && store.get(TOK) && store.get(SAW) !== "off" ? "on" : "off"; },
       async on() {
@@ -1824,7 +1827,7 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","sets":[{"code":"D100"
       async off() {
         const tok = store.get(TOK); store.set(SAW, "off");
         if (tok) await cloud()?.api("rpc/delete_push_device", { method: "POST", body: { p_token: tok } }).catch(quiet);
-        await PN.unregister().catch(quiet); store.set(TOK, null);
+        await Promise.resolve().then(() => PN.unregister()).catch(quiet); store.set(TOK, null);
       },
     };
     // already on: refresh the token once per app launch (Apple can change it; it also follows the person signed in)
@@ -1834,7 +1837,7 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","sets":[{"code":"D100"
         setTimeout(() => perm().then((p) => { if (p === "granted" && cloud()?.status?.().signedIn) return register(); }).catch(quiet), 1500);
       }
     } catch { /* */ }
-  }
+  } catch (e) { delete window.INKWELL_APNS; console.error("push setup failed", e); }
 
   // 5. YouTube (Músicas, the counter's song pads): YouTube refuses to play inside a page that isn't on http(s)
   //    ("error 153", seen on the iPhone 16/12). In the app the video plays inside site/player/ on inkwell.com.br:
