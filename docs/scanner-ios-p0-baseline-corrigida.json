@@ -1,0 +1,420 @@
+{
+ "name": "baseline-corrigida",
+ "derived_from": {
+  "baseline_commit": "7e632c650eb2d48acaad64b0580c88d81f8b02e7",
+  "file": "docs/scanner-ios-p0-baseline.json"
+ },
+ "only_change": "site/data/scan-index.{bin,json} rebuilt with tools/build_scan_index.py",
+ "index_comparison": {
+  "old": {
+   "cards": 3601,
+   "dims": 576,
+   "sha256": "03911dd1c6a940e0815eaa639b66536fae66be6dd23b8d9ec13fd3314a14a24d"
+  },
+  "new": {
+   "cards": 3628,
+   "dims": 576,
+   "sha256": "7dfe52c8799097c28dc45e119b3b5c86649a645c86abdac237468dee3e1d4e64"
+  },
+  "identical": 3601,
+  "changed": [],
+  "lost": [],
+  "duplicated": [],
+  "added": [
+   "DLPC1-1-C3",
+   "DLPC1-1-CC2",
+   "DLPC1-11-C3",
+   "DLPC1-12-C3",
+   "DLPC1-13-C3",
+   "DLPC1-14-C3",
+   "DLPC1-15-C3",
+   "DLPC1-16-C3",
+   "DLPC1-16-PD1",
+   "DLPC1-17-C3",
+   "DLPC1-18-PD1",
+   "DLPC1-19-DIS",
+   "DLPC1-19-PD1",
+   "DLPC1-2-C3",
+   "DLPC1-2-CC2",
+   "DLPC1-20-C2",
+   "DLPC1-23-C3",
+   "DLPC1-24-C3",
+   "DLPC1-3-CC2",
+   "DLPC1-4-C3",
+   "DLPC1-4-CC2",
+   "DLPC1-5-CC2",
+   "DLPC1-5-DIS",
+   "DLPC1-6-CC2",
+   "DLPC1-6-DIS",
+   "DLPC1-7-DIS",
+   "DLPC1-8-DIS"
+  ],
+  "order_preserved": true,
+  "new_near_existing": {
+   "DLPC1-5-DIS": [
+    {
+     "id": "LOR14-85",
+     "cosine": 0.978
+    },
+    {
+     "id": "LOR14-213",
+     "cosine": 0.975
+    }
+   ],
+   "DLPC1-16-C3": [
+    {
+     "id": "DLPC1-4-C3",
+     "cosine": 0.932
+    }
+   ],
+   "DLPC1-4-C3": [
+    {
+     "id": "DLPC1-16-C3",
+     "cosine": 0.932
+    }
+   ],
+   "DLPC1-12-C3": [
+    {
+     "id": "DLPC1-24-C3",
+     "cosine": 0.987
+    }
+   ],
+   "DLPC1-24-C3": [
+    {
+     "id": "DLPC1-12-C3",
+     "cosine": 0.987
+    }
+   ],
+   "DLPC1-1-C3": [
+    {
+     "id": "DLPC1-13-C3",
+     "cosine": 0.993
+    }
+   ],
+   "DLPC1-13-C3": [
+    {
+     "id": "DLPC1-1-C3",
+     "cosine": 0.993
+    }
+   ],
+   "DLPC1-18-PD1": [
+    {
+     "id": "LOR13-128",
+     "cosine": 0.955
+    }
+   ],
+   "DLPC1-11-C3": [
+    {
+     "id": "DLPC1-23-C3",
+     "cosine": 0.978
+    }
+   ],
+   "DLPC1-23-C3": [
+    {
+     "id": "DLPC1-11-C3",
+     "cosine": 0.978
+    }
+   ],
+   "DLPC1-14-C3": [
+    {
+     "id": "DLPC1-2-C3",
+     "cosine": 0.892
+    }
+   ],
+   "DLPC1-2-C3": [
+    {
+     "id": "DLPC1-14-C3",
+     "cosine": 0.892
+    }
+   ],
+   "DLPC1-19-PD1": [
+    {
+     "id": "LOR13-176",
+     "cosine": 0.892
+    },
+    {
+     "id": "LOR13-247",
+     "cosine": 0.875
+    }
+   ]
+  },
+  "ok": true
+ },
+ "audit": {
+  "fingerprints_sha256": {
+   "src/site/scanengine.js": "4dad2b430d53cb424b149a2227d589638668b1958226f314a37eec11ffa52f45",
+   "src/site/pagescan.js": "9f223aec7fb291f9cc0f4a0739786fc9eb66beb5be931b7d0138b4f6506d9c5b",
+   "src/site/batchscan.js": "11a78fe51854351e84ebc772db0079b76ec81c862d269b08bebdbbc181c97ef3",
+   "site/data/cards.json": "f327044cb212107b540c521c7049eabe2cfe30b356dda9cada8ede7397fd1bcb",
+   "site/data/scan-index.json": "586b73b7dd3a861c5660c8f9f4062d52ac77138819053345d1059181657b53d3",
+   "site/data/scan-index.bin": "7dfe52c8799097c28dc45e119b3b5c86649a645c86abdac237468dee3e1d4e64",
+   "tools/build_scan_index.py": "97dc05dfaf1547a9c9504eecedc34dd20bb7ab2cf1c557bc9726b1a9292a514f",
+   "tools/batchscan-bench.mjs": "3fdbd879868c74ac8594a8519575a36c6e861cc7f1f8023bb20c860b14c8795e",
+   "tools/batchscan-truth.json": "75bca0abdfb340eeb7de53d2b39346beb850aaf769d82dca35b687578bbf6966"
+  },
+  "coverage": {
+   "catalog": 3794,
+   "with_image": 3628,
+   "indexed": 3628,
+   "catalog_coverage": 0.956247,
+   "available_image_coverage": 1.0,
+   "missing_with_image": [],
+   "without_reference_image": [
+    "LOR1-T01",
+    "LOR1-T01-04",
+    "LOR1-T02",
+    "LOR1-T03",
+    "LOR1-T04",
+    "LOR10-T01",
+    "LOR10-T01-18",
+    "LOR10-T02",
+    "LOR10-T03",
+    "LOR10-T04",
+    "LOR10-T05",
+    "LOR10-T06",
+    "LOR10-T07",
+    "LOR10-T08",
+    "LOR10-T09",
+    "LOR10-T10",
+    "LOR10-T11",
+    "LOR10-T12",
+    "LOR10-T13",
+    "LOR10-T14",
+    "LOR10-T15",
+    "LOR10-T16",
+    "LOR10-T17",
+    "LOR10-T18",
+    "LOR11-L01",
+    "LOR11-L01-09",
+    "LOR11-L02",
+    "LOR11-L03",
+    "LOR11-L04",
+    "LOR11-L05",
+    "LOR11-L06",
+    "LOR11-L07",
+    "LOR11-L08",
+    "LOR11-L09",
+    "LOR11-T01",
+    "LOR11-T01-09",
+    "LOR11-T02",
+    "LOR11-T03",
+    "LOR11-T04",
+    "LOR11-T05",
+    "LOR11-T06",
+    "LOR11-T07",
+    "LOR11-T08",
+    "LOR11-T09",
+    "LOR12-T01",
+    "LOR12-T01-09",
+    "LOR12-T02",
+    "LOR12-T03",
+    "LOR12-T04",
+    "LOR12-T05",
+    "LOR12-T06",
+    "LOR12-T07",
+    "LOR12-T08",
+    "LOR12-T09",
+    "LOR13-T01",
+    "LOR13-T01-09",
+    "LOR13-T02",
+    "LOR13-T03",
+    "LOR13-T04",
+    "LOR13-T05",
+    "LOR13-T06",
+    "LOR13-T07",
+    "LOR13-T08",
+    "LOR13-T09",
+    "LOR2-T01",
+    "LOR2-T01-04",
+    "LOR2-T02",
+    "LOR2-T03",
+    "LOR2-T04",
+    "LOR4-T01",
+    "LOR4-T01-09",
+    "LOR4-T02",
+    "LOR4-T03",
+    "LOR4-T04",
+    "LOR4-T05",
+    "LOR4-T06",
+    "LOR4-T07",
+    "LOR4-T08",
+    "LOR4-T09",
+    "LOR6-T01",
+    "LOR6-T01-09",
+    "LOR6-T02",
+    "LOR6-T03",
+    "LOR6-T04",
+    "LOR6-T05",
+    "LOR6-T06",
+    "LOR6-T07",
+    "LOR6-T08",
+    "LOR6-T09",
+    "LOR7-T01",
+    "LOR7-T02",
+    "LOR7-T02-10",
+    "LOR7-T03",
+    "LOR7-T04",
+    "LOR7-T05",
+    "LOR7-T06",
+    "LOR7-T07",
+    "LOR7-T08",
+    "LOR7-T09",
+    "LOR7-T10",
+    "LOR7-T11",
+    "LOR7-T11-19",
+    "LOR7-T12",
+    "LOR7-T13",
+    "LOR7-T14",
+    "LOR7-T15",
+    "LOR7-T16",
+    "LOR7-T17",
+    "LOR7-T18",
+    "LOR7-T19",
+    "LOR7-T20",
+    "LOR8-HO01",
+    "LOR8-HO02",
+    "LOR8-HO03",
+    "LOR8-JA01",
+    "LOR8-JA01-09",
+    "LOR8-JA02",
+    "LOR8-JA03",
+    "LOR8-JA04",
+    "LOR8-JA05",
+    "LOR8-JA06",
+    "LOR8-JA07",
+    "LOR8-JA08",
+    "LOR8-JA09",
+    "LOR8-LS01",
+    "LOR8-LS02",
+    "LOR8-LS03",
+    "LOR8-LS04",
+    "LOR8-LS05",
+    "LOR8-LS06",
+    "LOR8-LS07",
+    "LOR8-LS08",
+    "LOR8-LS09",
+    "LOR8-LS10",
+    "LOR8-LS11",
+    "LOR8-LS12",
+    "LOR8-LS13",
+    "LOR8-LS14",
+    "LOR8-LS15",
+    "LOR8-LS16",
+    "LOR8-LS17",
+    "LOR8-LS18",
+    "LOR8-LS19",
+    "LOR8-RJ01",
+    "LOR8-RJ01-09",
+    "LOR8-RJ02",
+    "LOR8-RJ03",
+    "LOR8-RJ04",
+    "LOR8-RJ05",
+    "LOR8-RJ06",
+    "LOR8-RJ07",
+    "LOR8-RJ08",
+    "LOR8-RJ09",
+    "LOR9-PL01",
+    "LOR9-PL01-09",
+    "LOR9-PL02",
+    "LOR9-PL03",
+    "LOR9-PL04",
+    "LOR9-PL05",
+    "LOR9-PL06",
+    "LOR9-PL07",
+    "LOR9-PL08",
+    "LOR9-PL09",
+    "Q1-OS1",
+    "Q1-OS2",
+    "Q1-OS3"
+   ],
+   "orphan_ids": [],
+   "index_without_reference": [],
+   "index_bytes": 2089728,
+   "expected_bytes": 2089728,
+   "dimensions": 576,
+   "problems": []
+  },
+  "historical": {
+   "page": {
+    "source": "historical_synthetic_desktop",
+    "cards": 553,
+    "pages": 64,
+    "verdict_counts": {
+     "auto-right": 363,
+     "empty-right": 22,
+     "first-right": 135,
+     "alt-right": 48,
+     "not-offered": 7,
+     "empty-asked": 1
+    },
+    "automatic_correct": 0.65642,
+    "first_choice_correct_including_auto": 0.900542,
+    "within_suggestions": 0.987342,
+    "median_ms_reported": 1346,
+    "max_ms_reported": 1779,
+    "foil": {
+     "pages": 8,
+     "cards": 70,
+     "empty_pockets": 2,
+     "auto_right_pct": 24.3,
+     "first_right_pct": 64.3,
+     "alt_right_pct": 8.6,
+     "not_offered_pct": 2.9,
+     "card_as_empty": 0,
+     "false_positive": 0,
+     "identified_pct": 88.6,
+     "within_reach_pct": 97.1,
+     "needs_person_pct": 75.7,
+     "empty_right": 2,
+     "empty_asked": 0,
+     "ms_median": 1608,
+     "ms_max": 1678
+    },
+    "hard": {
+     "pages": 8,
+     "cards": 71,
+     "empty_pockets": 1,
+     "auto_right_pct": 40.8,
+     "first_right_pct": 46.5,
+     "alt_right_pct": 5.6,
+     "not_offered_pct": 7,
+     "card_as_empty": 0,
+     "false_positive": 0,
+     "identified_pct": 87.3,
+     "within_reach_pct": 93,
+     "needs_person_pct": 59.2,
+     "empty_right": 0,
+     "empty_asked": 1,
+     "ms_median": 1520,
+     "ms_max": 1651
+    }
+   },
+   "single": {
+    "source": "historical_fake_camera_no_ocr",
+    "passes": 20,
+    "right_including_pending": 20,
+    "pending_printing": 5,
+    "wrong": 0,
+    "missed": 0,
+    "extra": 0,
+    "foil_marked": "0/4",
+    "median_ms_reported": 1396,
+    "max_ms_reported": 2197
+   },
+   "batch": {
+    "source": "labels_only_not_predictions",
+    "photos": 11,
+    "by_split": {
+     "treino": 9,
+     "validação": 2
+    },
+    "stacks_by_split": {
+     "treino": 97,
+     "validação": 8
+    }
+   }
+  },
+  "physical_ios_validation": "NOT_MEASURED"
+ },
+ "physical_ios_validation": "NOT_MEASURED"
+}
