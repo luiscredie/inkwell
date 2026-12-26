@@ -179,6 +179,11 @@ ok(PS.signature([{ id: 'C', status: 'empty' }]) === 'C', 'an "empty" pocket the 
   // the one-card scanner's reprint rule, moved unchanged
   eq(PS.pickByCollector('7/204 · EN · 9', ['LOR1-7', 'LOR9-7']), 'LOR9-7', 'one-card scanner: unchanged rule');
   eq(PS.pickByCollector('125/204 EN 11 | 125/204 EN 11', ['LOR2-125', 'LOR11-125']), 'LOR11-125', 'one-card scanner: several readings');
+  // same art in a promo and in the common card (26/12/2026): the set printed on the promo is the common card's too
+  eq(PS.pickByCollector('18/1 EN 13', ['LOR13-128', 'DLPC1-18-PD1']), null, 'a promo is not the common printing because the set agrees');
+  eq(PS.pickByCollector('18/1 EN 13 | 18/01 EN 13', ['LOR13-128', 'DLPC1-18-PD1']), null, 'nor with several readings');
+  eq(PS.pickByCollector('128/207 EN 13', ['LOR13-128', 'DLPC1-18-PD1']), 'LOR13-128', 'the common printing is still picked by its own number');
+  eq(PS.pickByCollector('39/204 EN 12', ['LOR12-39', 'LOR12-39s']), null, 'a variant with the same number: the person picks');
 }
 
 
