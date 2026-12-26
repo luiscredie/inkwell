@@ -5,11 +5,12 @@ No OCR on either side: a reprint only the number can settle stays "pick the prin
 import json, subprocess, sys, time
 from pathlib import Path
 import cv2, numpy as np
-from common import ROOT, art_groups, index
-from recog import CH, CW, Local, Print
+from common import ROOT, index
+from recog import CH, CW, Local, Print, print_groups
+from collector import twins
 from score import upper
 
-cache, calib, test, out = map(Path, sys.argv[1:5]); cv2.setNumThreads(1); ids, _ = index(); g = art_groups(); G = np.array([g[i] for i in ids]); refs = np.load(cache / "refs250.npy", mmap_mode="r"); C, L = Print(refs, "card"), Local(refs)
+cache, calib, test, out = map(Path, sys.argv[1:5]); cv2.setNumThreads(1); ids, _ = index(); refs = np.load(cache / "refs250.npy", mmap_mode="r"); C, L = Print(refs, "card"), Local(refs); G = print_groups(ids, C, L)
 GRID = [(s, dx, dy) for s in (.86, .90, .94, .98, 1.02, 1.06) for dx in (-.04, 0, .04) for dy in (-.03, 0, .03)]
 
 
@@ -39,7 +40,7 @@ def table(R, tau, rho):
             E = r["E"]; t = r["truth"]
             if e == "A": st, i, near = r["status"], r["id"], [r["id"], *r["group"], *r["top"]]
             else:
-                sure = E["gap"] >= tau; i = E["group"][0]; near = [*E["group"], *E["top"]]; st = "empty" if r["flat"] or (r["empty"] and not sure) else "ok" if sure and (len(E["group"]) == 1 or E["lead"] >= rho) else "choose" if sure else "check"
+                sure = E["gap"] >= tau; i = E["group"][0]; near = [*E["group"], *E["top"]]; st = "empty" if r["flat"] or (r["empty"] and not sure) else "ok" if sure and not twins(E["group"]) and (len(E["group"]) == 1 or E["lead"] >= rho) else "choose" if sure else "check"
             if t is None: c["empty"] += 1; c["empty_accepted"] += st in ("ok", "choose"); continue
             c["cards"] += 1; c["card_as_empty"] += st == "empty"; c["auto"] += st == "ok"; c["auto_right"] += st == "ok" and i == t; c["choose"] += st == "choose"; c["first"] += st != "empty" and i == t; c["reach"] += st != "empty" and t in near
         n = c["cards"]; o[e] = {**c, "auto_right_pct": round(100 * c["auto_right"] / n, 1), "first_right_pct": round(100 * c["first"] / n, 1), "reach_pct": round(100 * c["reach"] / n, 1), "auto_errors": c["auto"] - c["auto_right"], "auto_error_upper95": upper(c["auto"] - c["auto_right"], c["auto"])}

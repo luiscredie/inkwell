@@ -40,6 +40,20 @@ def fits(read, want):
     return not (st and wt and norm(st) != norm(wt))
 
 
+def twins(group):
+    """Two printings with the same set and number (LOR12-184 and 184s, LOR3-89 and 89-OS): neither the number nor the picture
+    is allowed to choose between them."""
+    b = [m.group(1) for i in group if (m := re.match(r"((?:LOR\d+|DLPC\d|Q\d|D\w+)-\d+)", i)) and not i.startswith("DLPC1")] + [re.sub(r"b$", "", i) for i in group if i.startswith("DLPC1")]
+    return len(b) != len(set(b)) and not all(re.fullmatch(r"LOR\d+-\d+[a-e]", i) for i in group)
+
+
+def contradicts(texts, cid):
+    """The same complete line (number / suffix · language · set) read twice, and it is not this card's: a printing the index
+    does not have yet."""
+    w = printed(cid); r = [x for t in texts for x in parse(t) if x[2] and re.fullmatch(r"20\d|[A-Z][A-Z0-9]{1,2}", x[1]) and re.fullmatch(r"Q?\d{1,2}", x[2])]
+    return bool(w) and any(r.count(x) > 1 and not fits(x, w) for x in r) and not any(fits(x, w) for x in r)
+
+
 def decide(texts, group):
     """texts: every reading of the line. A reading votes only when it fits exactly one printing of the group, and all votes agree."""
     want = {i: printed(i) for i in group}; votes = set(); full = False

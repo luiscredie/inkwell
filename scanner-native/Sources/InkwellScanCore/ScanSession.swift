@@ -10,6 +10,8 @@ public struct ScanSession {
     public var votes = 2, away = 2, printingTries = 4, maxShift = 0.06
     private var key: [String] = [], n = 0, tries = 0, settled: [String: Int] = [:], last: SIMD2<Double>?, held: Set<String>?, gone = 0
     public init() {}
+    /// The next frame may settle a card: worth reading its number.
+    public var wantsNumber: Bool { held == nil && n + 1 >= votes }
 
     public mutating func feed(_ r: Reading) -> Event {
         let art = r.outcome == .sure || r.outcome == .choose ? r.printings.sorted() : []

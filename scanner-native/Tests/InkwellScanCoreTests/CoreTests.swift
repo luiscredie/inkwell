@@ -21,6 +21,14 @@ final class CoreTests: XCTestCase {
         struct C: Codable { let texts: [String], group: [String], want: String? }
         for c in try JSONDecoder().decode([C].self, from: fixture("collector")) { XCTAssertEqual(CollectorLine.decide(c.texts, among: c.group), c.want, "\(c.texts)") }
     }
+    func testTwinsAndContradictions() throws {
+        let j = try XCTUnwrap(JSONSerialization.jsonObject(with: fixture("printing")) as? [String: [[Any]]])
+        for c in j["twins"]! { XCTAssertEqual(CollectorLine.twins(c[0] as! [String]), c[1] as! Bool, "\(c)") }
+        for c in j["contradicts"]! { XCTAssertEqual(CollectorLine.contradicts(c[0] as! [String], c[1] as! String), c[2] as! Bool, "\(c)") }
+    }
+    func testNumberIsReadOnlyWhenACardIsAboutToSettle() {
+        var s = ScanSession(); XCTAssertFalse(s.wantsNumber); _ = s.feed(card("A")); XCTAssertTrue(s.wantsNumber); _ = s.feed(card("A")); XCTAssertFalse(s.wantsNumber)
+    }
     func testHomographyAndRectify() throws {
         let q = Quad([[10, 20], [110, 30], [105, 170], [5, 160]]), H = try XCTUnwrap(Homography(from: .rect(0, 0, 50, 70), to: q))
         for (a, b) in zip(Quad.rect(0, 0, 50, 70).p, q.p) { let c = H.apply(a); XCTAssertEqual(c.x, b.x, accuracy: 1e-6); XCTAssertEqual(c.y, b.y, accuracy: 1e-6) }

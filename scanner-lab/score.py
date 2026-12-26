@@ -1,12 +1,14 @@
 """Turns what every engine saw into decisions and numbers. Thresholds: calibration split only."""
-import collections, json, math, os, subprocess
+import collections, json, math, re, subprocess
 from pathlib import Path
 import numpy as np
 import collector
-from common import ROOT
+from common import ROOT, catalog
 
 NAMES = {"A": "A · produção (moldura-guia)", "B": "B · motor atual + detector + índice corrigido", "C": "C · CollectorVision (referência AGPL)", "D": "D · rede genérica (EfficientNet-Lite0)", "E": "E · híbrido especializado (2 impressões digitais)"}
 CDE = "CDE"
+_cat = {i: re.sub(r"\s*\(.*?\)", "", c["name_en"]).strip().lower() for i, c in catalog().items()}
+SAME = lambda a, b: _cat.get(a) == _cat.get(b)      # another printing of the same card, by name
 
 
 def load(d):
@@ -23,12 +25,21 @@ def fit(s, e):
     for r in s["rows"]:
         x, t = r["eng"].get(e), s["T"][r["file"]]
         if not x: continue
-        if t["id"] is None or x["seen"]["top"][0] not in t["group"]: bad.append(x["seen"]["gap"])
-        else:
+        if t["id"] is None or x["seen"]["top"][0] not in t["group"] and not SAME(t["id"], x["seen"]["top"][0]): bad.append(x["seen"]["gap"])
+        elif not collector.twins(x["seen"]["group"]):
             v = list(x["seen"]["in"].values())
-            if len(v) > 1 and x["seen"]["group"][0] != t["id"] : inn.append(v[0] - v[1])
-        if t["id"]: bad.append(x["unseen"]["gap"])
+            if len(v) > 1 and x["seen"]["group"][0] != t["id"] and t["id"] in x["seen"]["in"]: inn.append(v[0] - v[1])
+        if t["id"] and not SAME(t["id"], x["unseen"]["top"][0]): bad.append(x["unseen"]["gap"])
     return {"tau": round(max(bad) * 1.1, 4), "rho": round(max(inn) * 1.25, 4)}
+
+
+def printing(y, txt, th):
+    v = list(y["in"].values()); first = y["group"][0]
+    if len(v) == 1: return None if collector.contradicts(txt, first) else first
+    if collector.twins(y["group"]): return None
+    rd = collector.decide(txt, y["group"]); clear = v[0] - v[1] >= th["rho"]
+    if rd: return None if clear and rd != first else rd                       # the number and the picture disagree: the person decides
+    return first if clear and not collector.contradicts(txt, first) else None
 
 
 def decide(s, e, r, th):
@@ -40,13 +51,10 @@ def decide(s, e, r, th):
         best = [v["id"] for v in x["top"]]; pick = None
         if x["confident"]: pick = x["id"] if len(x["group"]) == 1 else s["picked"].get(key) if e == "A" else collector.decide(txt, x["group"])
         return {"auto": pick, "best": ([pick] if pick else []) + [b for b in best if b != pick], "choose": x["group"] if x["confident"] and not pick else [], "ms": t, "art": x["id"], "conf": x["gap"], "unseen": bool(x.get("unseen") and x["unseen"]["confident"])}
-    y = x["seen"]; sure = y["gap"] >= th["tau"]; v = list(y["in"].values()); lead = v[0] - v[1] if len(v) > 1 else 9; pick = y["group"][0] if len(v) == 1 else None
-    if len(v) > 1:
-        rd = collector.decide(txt, y["group"]); pick = rd or (y["group"][0] if lead >= th["rho"] else None)
-        if rd and rd != y["group"][0] and lead >= th["rho"]: pick = None      # the number and the picture disagree
+    y = x["seen"]; sure = y["gap"] >= th["tau"]; pick = printing(y, txt, th)
     best = y["group"] + [i for i in y["top"] if i not in y["group"]]
     if pick: best = [pick] + [b for b in best if b != pick]
-    return {"auto": pick if sure else None, "best": best[:5], "choose": y["group"] if sure and not pick else [], "ms": t, "art": y["top"][0], "conf": y["gap"], "unseen": bool(x.get("unseen") and x["unseen"]["gap"] >= th["tau"])}
+    return {"auto": pick if sure else None, "best": best[:5], "choose": y["group"] if sure and not pick else [], "ms": t, "art": y["top"][0], "conf": y["gap"], "unseen": bool(x.get("unseen") and x["unseen"]["gap"] >= th["tau"] and printing(x["unseen"], txt, th))}
 
 
 def upper(k, n, c=.95):
@@ -91,6 +99,7 @@ def main(calib, test, rep):
     R = {"warning": "Synthetic photos, desktop/cloud CPU, one thread. Not an iPhone measurement.", "test": {k: S["truth"][k] for k in ("seed", "split", "generator_sha256")}, "thresholds_from_calibration": TH, "detection": detection(S), "init_ms": S["init_ms"], "bytes": S["bytes"], "engines": {}}
     for e in E:
         R["engines"][e] = {"name": NAMES[e], "all": measure(S, e, TH[e]), "index_sample": measure(S, e, TH[e], lambda t: t["pool"] == "index"), "reprint_sample": measure(S, e, TH[e], lambda t: t["pool"] == "reprint"), "by_cond": {k: {q: v for q, v in measure(S, e, TH[e], lambda t, k=k: t["cond"] == k).items() if q in ("art_top1", "exact_top1", "auto_coverage", "auto_errors")} for k in dict.fromkeys(p["cond"] for p in S["truth"]["photos"] if p["id"])}}
+    from run import PRESENCE; (rep / "limits.json").write_text(json.dumps({**TH["E"], "presence": PRESENCE}))
     (rep / "results.json").write_text(json.dumps(R, indent=1, default=float)); pc = lambda v: "—" if v is None else f"{v * 100:.1f}%"; L = ["| Motor | Arte certa (top-1) | Impressão exata (top-1) | Top-5 | Precisão automática | Erros automáticos | Cobertura automática | Escolher impressão | Negativos aceitos | Carta fora do índice aceita | p50 / p95 |", "|---|---|---|---|---|---|---|---|---|---|---|"]
     for e in E:
         m = R["engines"][e]["all"]; L.append(f"| {NAMES[e]} | {pc(m['art_top1'])} | {pc(m['exact_top1'])} | {pc(m['exact_top5'])} | {pc(m['auto_precision'])} | {m['auto_errors']} | {pc(m['auto_coverage'])} | {pc(m['choose_printing'])} | {m['negatives_accepted']}/{m['negatives']} | {m['unseen_accepted']}/{m['cards']} | {m['ms_p50']:.0f} / {m['ms_p95']:.0f} ms |")

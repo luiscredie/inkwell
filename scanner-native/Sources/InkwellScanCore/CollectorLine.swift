@@ -35,6 +35,20 @@ public enum CollectorLine {
         if let a = r.set, let b = w.set, norm(a) != norm(b) { return false }
         return true
     }
+    static let stem = rx(#"^((?:LOR\d+|DLPC\d|Q\d|D\w+)-\d+)"#), lettered = rx(#"LOR\d+-\d+[a-e]"#), plain = rx(#"20\d|[A-Z][A-Z0-9]{1,2}"#), setNo = rx(#"Q?\d{1,2}"#)
+    /// Two printings with the same set and number (LOR12-184 and 184s, LOR3-89 and 89-OS): neither the number nor the picture
+    /// is allowed to choose between them.
+    public static func twins(_ ids: [String]) -> Bool {
+        let b = ids.compactMap { id -> String? in id.hasPrefix("DLPC1") ? (id.hasSuffix("b") ? String(id.dropLast()) : id) : groups(stem, id).first?[1] }
+        return b.count != Set(b).count && !ids.allSatisfy { !groups(lettered, $0, whole: true).isEmpty }
+    }
+    /// The same complete line read twice, and it is not this card's: a printing the index does not have yet.
+    public static func contradicts(_ texts: [String], _ id: String) -> Bool {
+        guard let w = printed(id) else { return false }
+        let r = texts.flatMap { groups(line, $0.uppercased()) }.filter { m in m[3].map { !groups(setNo, $0, whole: true).isEmpty } == true && !groups(plain, m[2]!, whole: true).isEmpty }
+        if r.contains(where: { fits((n: $0[1]!, suf: $0[2]!, set: $0[3]), w) }) { return false }
+        var seen = Set<[String?]>(); return r.contains { !seen.insert(Array($0[1...])).inserted }
+    }
     public static func decide(_ texts: [String], among ids: [String]) -> String? {
         let want = ids.map { ($0, printed($0)) }; if want.contains(where: { $0.1 == nil }) { return nil }
         var votes = Set<String>()

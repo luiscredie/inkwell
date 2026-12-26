@@ -7,7 +7,7 @@ import ImageIO
 import InkwellScanCore
 
 struct Truth: Codable { struct P: Codable { let file: String, cond: String, id: String?, group: [String], corners: [[Double]] }; let photos: [P] }
-struct Row: Codable { let file: String, cond: String, truth: String?, group: [String], outcome: String, id: String?, printings: [String], top: [String], gap: Float, lead: Float?, texts: [String], quad: Quad?, err: Double?, ms: [String: Double], total: Double, unseen: String?, unseenGap: Float? }
+struct Row: Codable { let file: String, cond: String, truth: String?, group: [String], outcome: String, id: String?, printings: [String], top: [String], gap: Float, lead: Float?, texts: [String], quad: Quad?, err: Double?, ms: [String: Double], total: Double, unseen: String?, unseenGap: Float?, unseenId: String? }
 struct Out: Codable { let machine: String, os: String, detector: String, units: String, init_ms: Double, footprint_mb: Double, cards: Int, limits: Limits, rows: [Row] }
 
 let a = CommandLine.arguments; func opt(_ k: String, _ d: String) -> String { a.firstIndex(of: k).map { a[$0 + 1] } ?? d }
@@ -22,9 +22,9 @@ func dist(_ a: SIMD2<Double>, _ b: SIMD2<Double>) -> Double { let d = a - b; ret
 func cornerError(_ q: Quad, _ t: Quad) -> Double { var s = 0.0; for i in 0..<4 { s += dist(q.p[i], t.p[i]) }; return s / 4 / dist(t.p[0], t.p[1]) }
 
 let t0 = now(); let index = try CardIndex(Data(contentsOf: res.appendingPathComponent("card-index.bin")))
-var lim = try JSONDecoder().decode(Limits.self, from: Data(contentsOf: res.appendingPathComponent("limits.json"))); let l = opt("--limits", "").split(separator: ",").compactMap { Float($0) }; if l.count == 2 { lim = Limits(tau: l[0], rho: l[1]) }
+var lim = try JSONDecoder().decode(Limits.self, from: Data(contentsOf: res.appendingPathComponent("limits.json"))); let l = opt("--limits", "").split(separator: ",").compactMap { Float($0) }; if l.count == 2 { lim = Limits(tau: l[0], rho: l[1], presence: lim.presence) }
 let mu: MLComputeUnits = ["cpu": .cpuOnly, "gpu": .cpuAndGPU, "ane": .cpuAndNeuralEngine][units] ?? .all
-let finder: CornerFinder = det == "model" ? try ModelCornerFinder(compiled: MLModel.compileModel(at: res.appendingPathComponent("InkwellCorners.mlpackage")), units: mu) : VisionCornerFinder()
+let finder: CornerFinder = det == "model" ? try ModelCornerFinder(compiled: MLModel.compileModel(at: res.appendingPathComponent("InkwellCorners.mlpackage")), presence: lim.presence, units: mu) : VisionCornerFinder()
 let R = Recognizer(index: index, finder: finder, limits: lim), initMs = now() - t0
 let truth = try JSONDecoder().decode(Truth.self, from: Data(contentsOf: dir.appendingPathComponent("truth.json"))); var rows = [Row](); var warm = false
 for p in truth.photos {
@@ -36,9 +36,9 @@ for p in truth.photos {
         let f = Frame(base: b.baseAddress!.assumingMemoryBound(to: UInt8.self), width: w, height: h, rowBytes: w * 4), tq = Quad(p.corners.map { SIMD2($0[0], $0[1]) })
         if !warm { for _ in 0..<3 { _ = try R.read(f) }; warm = true }
         let t = now(), r = try R.read(f, quad: det == "truth" ? tq : nil), el = now() - t
-        var u: Reading?; if p.id != nil { u = try R.read(f, ocr: false, quad: r.quad ?? tq, hiding: Set(p.group)) }
+        var u: Reading?; if p.id != nil { u = try R.read(f, quad: r.quad ?? tq, hiding: Set(p.group)) }
         let e = r.quad.map { cornerError($0, tq) }
-        rows.append(Row(file: p.file, cond: p.cond, truth: p.id, group: p.group, outcome: r.outcome.rawValue, id: r.id, printings: r.printings, top: r.top, gap: r.gap, lead: r.lead, texts: r.texts, quad: r.quad, err: e, ms: r.ms, total: el, unseen: u?.outcome.rawValue, unseenGap: u?.gap))
+        rows.append(Row(file: p.file, cond: p.cond, truth: p.id, group: p.group, outcome: r.outcome.rawValue, id: r.id, printings: r.printings, top: r.top, gap: r.gap, lead: r.lead, texts: r.texts, quad: r.quad, err: e, ms: r.ms, total: el, unseen: u?.outcome.rawValue, unseenGap: u?.gap, unseenId: u?.id))
     }
 }
 let o = Out(machine: sysctl("machdep.cpu.brand_string") + " (" + sysctl("hw.model") + ")", os: ProcessInfo.processInfo.operatingSystemVersionString, detector: det, units: units, init_ms: initMs, footprint_mb: footprint(), cards: index.ids.count, limits: lim, rows: rows)

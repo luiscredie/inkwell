@@ -23,8 +23,8 @@ public class InkwellScannerPlugin: CAPPlugin, CAPBridgedPlugin {
         try loading.sync {
             if let r = shared { return r }
             func url(_ n: String, _ e: String) throws -> URL { if let u = Bundle.main.url(forResource: n, withExtension: e) { return u }; throw CocoaError(.fileNoSuchFile) }
-            let r = Recognizer(index: try CardIndex(Data(contentsOf: url("card-index", "bin"), options: .mappedIfSafe)), finder: try ModelCornerFinder(compiled: url("InkwellCorners", "mlmodelc")),
-                               limits: try JSONDecoder().decode(Limits.self, from: Data(contentsOf: url("limits", "json"))))
+            let lim = try JSONDecoder().decode(Limits.self, from: Data(contentsOf: url("limits", "json")))
+            let r = Recognizer(index: try CardIndex(Data(contentsOf: url("card-index", "bin"), options: .mappedIfSafe)), finder: try ModelCornerFinder(compiled: url("InkwellCorners", "mlmodelc"), presence: lim.presence), limits: lim)
             shared = r; return r
         }
     }

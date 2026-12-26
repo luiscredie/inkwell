@@ -54,6 +54,22 @@ class Local:
     def scores(self, crop, grid=GRID): S = local(cells(crop, self.box, self.gx, self.gy, grid)) @ self.R.T; return S.max(0), S.argmax(0)
 
 
+def print_groups(ids, C, L):
+    """The printings a picture alone may confuse: same art (the index's own test), or the same card's name with a clearly
+    similar whole card (a reprint cropped or framed another way), or nearly equal cards whatever they are called."""
+    import re
+    from common import art_groups, catalog
+    cat, g = catalog(), art_groups(); S = (C.R @ C.R.T + L.R @ L.R.T) / 2; name = np.array([re.sub(r"\s*\(.*?\)", "", cat[i]["name_en"]).strip().lower() for i in ids]); art = np.array([g[i] for i in ids])
+    A = (art[:, None] == art[None]) | ((name[:, None] == name[None]) & (S >= .45)) | (S >= .85); lab = -np.ones(len(ids), int); n = 0
+    for i in range(len(ids)):
+        if lab[i] >= 0: continue
+        st = [i]; lab[i] = n
+        while st:
+            for j in np.where(A[st.pop()] & (lab < 0))[0]: lab[j] = n; st.append(j)
+        n += 1
+    return lab
+
+
 def q32(q):
     f = q.astype(np.float32); return f / np.linalg.norm(f, axis=1, keepdims=True)
 

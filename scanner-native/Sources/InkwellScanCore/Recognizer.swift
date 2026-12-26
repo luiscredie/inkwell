@@ -8,8 +8,9 @@ public protocol CornerFinder: AnyObject { func corners(_ f: Frame) throws -> (qu
 
 /// scanner-lab/train_detector.py, converted by scanner-lab/convert_coreml.py: 256 × 192 RGB in 0...255 -> 4 corners in 0...1, presence logit.
 public final class ModelCornerFinder: CornerFinder {
-    let model: MLModel, input: MLMultiArray
-    public init(compiled url: URL, units: MLComputeUnits = .all) throws {
+    let model: MLModel, input: MLMultiArray, presence: Float
+    public init(compiled url: URL, presence: Float, units: MLComputeUnits = .all) throws {
+        self.presence = presence
         let c = MLModelConfiguration(); c.computeUnits = units; model = try MLModel(contentsOf: url, configuration: c)
         input = try MLMultiArray(shape: [1, 3, 256, 192], dataType: .float32)
     }
@@ -20,7 +21,7 @@ public final class ModelCornerFinder: CornerFinder {
         for i in 0..<n { p[i] = Float(a.px[i * 3]); p[n + i] = Float(a.px[i * 3 + 1]); p[2 * n + i] = Float(a.px[i * 3 + 2]) }
         let o = try model.prediction(from: MLDictionaryFeatureProvider(dictionary: ["image": MLFeatureValue(multiArray: input)]))
         guard let q = o.featureValue(for: "corners")?.multiArrayValue, let s = o.featureValue(for: "presence")?.multiArrayValue else { return nil }
-        let pr = 1 / (1 + exp(-s[0].floatValue)); guard pr >= 0.5 else { return nil }
+        let pr = s[0].floatValue; guard pr >= presence else { return nil }
         let quad = Quad((0..<4).map { SIMD2(q[$0 * 2].doubleValue * W, q[$0 * 2 + 1].doubleValue * H) })
         return quad.looksLikeCard ? (quad, pr) : nil
     }
@@ -75,7 +76,8 @@ public enum CollectorReader {
 public struct Limits: Codable {
     public var tau: Float      // lead over any other art needed to accept the card
     public var rho: Float      // lead over the other printings of the same art needed for the picture alone to pick one
-    public init(tau: Float, rho: Float) { self.tau = tau; self.rho = rho }
+    public var presence: Float // detector logit below which there is no card in view
+    public init(tau: Float, rho: Float, presence: Float) { self.tau = tau; self.rho = rho; self.presence = presence }
 }
 
 public struct Reading {
@@ -97,7 +99,8 @@ public final class Recognizer {
     let finder: CornerFinder
     public init(index: CardIndex, finder: CornerFinder, limits: Limits) { self.index = index; self.finder = finder; self.limits = limits }
 
-    /// fast: the art only (cheap, every frame). The number is read when `ocr` is true and the art has several printings.
+    /// The art is matched on every frame; the collector line is read only when `ocr` is true (the frame that confirms a card).
+    /// Without it a card with several printings is at most `choose`.
     public func read(_ f: Frame, ocr: Bool = true, quad given: Quad? = nil, hiding: Set<String> = []) throws -> Reading {
         var r = Reading(), t = DispatchTime.now(); func lap(_ k: String) { let n = DispatchTime.now(); r.ms[k] = Double(n.uptimeNanoseconds - t.uptimeNanoseconds) / 1e6; t = n }
         let q: Quad; if let g = given { q = g } else { let c = try finder.corners(f); lap("detect"); guard let c else { return r }; q = c.quad }
@@ -108,11 +111,18 @@ public final class Recognizer {
         guard let m = index.match(crop, hiding: hiding) else { return r }; lap("match")
         r.gap = m.gap; r.score = m.score; r.printings = m.printings.map(\.id); r.top = m.top
         guard m.gap >= limits.tau else { r.outcome = .unsure; return r }
-        if m.printings.count == 1 { r.outcome = .sure; r.id = m.id; return r }
+        if ocr { r.texts = CollectorReader.read(f, q, m.placement); lap("ocr") }
+        let wrong = ocr && CollectorLine.contradicts(r.texts, m.id)
+        if m.printings.count == 1 {      // right art, another number, read twice: a printing the index does not have yet
+            r.outcome = wrong ? .unsure : .sure; r.id = wrong ? nil : m.id; return r
+        }
         let lead = m.printings[0].score - m.printings[1].score, clear = lead >= limits.rho; r.lead = lead
         var pick: String?
-        if ocr { r.texts = CollectorReader.read(f, q, m.placement); pick = CollectorLine.decide(r.texts, among: r.printings); lap("ocr") }
-        if let p = pick, clear, p != m.id { pick = nil } else if pick == nil, clear, ocr { pick = m.id }   // number and picture disagree: the person decides
+        if ocr, !CollectorLine.twins(r.printings) {
+            pick = CollectorLine.decide(r.texts, among: r.printings)
+            if let p = pick { if clear, p != m.id { pick = nil } }      // number and picture disagree: the person decides
+            else if clear, !wrong { pick = m.id }
+        }
         r.outcome = pick == nil ? .choose : .sure; r.id = pick
         return r
     }

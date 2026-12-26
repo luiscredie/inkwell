@@ -17,10 +17,13 @@ import argparse, collections, json, resource, subprocess, sys, time
 from pathlib import Path
 import cv2, numpy as np
 from common import CARD, H, ROOT, W, art_groups, index, rectify
-from recog import CH, CW, GRID, M, Local, Net, Print, levels, lite0_embedder, whiten
+from recog import CH, CW, GRID, M, Local, Net, Print, levels, lite0_embedder, print_groups, whiten
 import collector, detect
 
 MAIN = "bbb3494"; ms = lambda t: (time.perf_counter() - t) * 1e3
+
+
+PRESENCE = -3.5      # logit; calibration photos only: every card passes, the recogniser turns away what is not one
 
 
 class Own:
@@ -29,8 +32,7 @@ class Own:
         o = ort.SessionOptions(); o.intra_op_num_threads = threads; self.s = ort.InferenceSession(path, o)
     def __call__(self, rgb):
         h, w = rgb.shape[:2]; a = cv2.resize(rgb, (192, 256), interpolation=cv2.INTER_AREA)
-        q, p = self.s.run(None, {"image": a.transpose(2, 0, 1)[None].astype(np.float32)}); p = 1 / (1 + np.exp(-float(p[0])))
-        return (np.float32(q[0] * [w, h]) if p >= .5 else None), p
+        q, p = self.s.run(None, {"image": a.transpose(2, 0, 1)[None].astype(np.float32)}); p = float(p[0]); return (np.float32(q[0] * [w, h]) if p >= PRESENCE else None), p
 
 
 def strip(photo, quad, place):
@@ -45,8 +47,8 @@ def strip(photo, quad, place):
 def see(a):
     cv2.setNumThreads(1); out = a.out; (out / "strips").mkdir(parents=True, exist_ok=True); truth = json.loads((a.photos / "truth.json").read_text()); P = truth["photos"]
     ids, _ = index(); refs = np.load(a.cache / "refs250.npy", mmap_mode="r"); g = art_groups(); G = np.array([g[i] for i in ids]); assert ids == json.loads((a.cache / "ids.json").read_text())
-    init = {}; t = time.perf_counter(); own = Own(str(a.detector)); init["own_detector"] = ms(t); eng = {}
-    card, loc = Print(refs, "card"), Local(refs); eng["E"] = (own, lambda c: (lambda x, y: ((x[0] + y[0]) / 2, GRID[y[1][np.argmax(x[0] + y[0])]]))(card.scores(c), loc.scores(c)))
+    art = G; init = {}; t = time.perf_counter(); own = Own(str(a.detector)); init["own_detector"] = ms(t); eng = {}
+    card, loc = Print(refs, "card"), Local(refs); G = print_groups(ids, card, loc); eng["E"] = (own, lambda c: (lambda x, y: ((x[0] + y[0]) / 2, GRID[y[1][np.argmax(x[0] + y[0])]]))(card.scores(c), loc.scores(c)))
     t = time.perf_counter(); emb = lite0_embedder(a.lite0); f = a.cache / "lite0lev.npy"
     if not f.exists(): np.save(f, np.concatenate([emb([levels(np.array(r)) for r in refs[k:k + 16]]) for k in range(0, len(refs), 16)]))
     X = np.load(f); mu, Pw = whiten(X); R = (X - mu) @ Pw.T; R = np.float32(R / np.linalg.norm(R, axis=1, keepdims=True)); init["lite0"] = ms(t); unit = lambda v: v / np.linalg.norm(v)
@@ -72,7 +74,7 @@ def see(a):
                 o_ = np.argsort(-v)[:40]; b = o_[0]; same = G == G[b]; other = v[~same].max()
                 r[k] = {"top": [ids[j] for j in o_[:5]], "score": float(v[b]), "gap": float(v[b] - other), "group": sorted((ids[j] for j in np.where(same)[0]), key=lambda i: -v[ids.index(i)])}
                 r[k]["in"] = {i: round(float(v[ids.index(i)]), 4) for i in r[k]["group"]}
-            if len(r["seen"]["group"]) > 1:
+            if p["id"] or len(r["seen"]["group"]) > 1:
                 t = time.perf_counter(); fs = []
                 for z, s in enumerate(strip(img, q, pl)): f = out / "strips" / f"{n}-{Path(p['file']).stem}-{z}.png"; cv2.imwrite(str(f), s); fs.append(str(f))
                 r["strip_ms"] = ms(t); jobs.append({"key": f"{n}:{p['file']}", "files": fs, "list": "all"})
