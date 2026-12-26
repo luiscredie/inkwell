@@ -3930,7 +3930,12 @@ self.onmessage = async (e) => {
     if (!toks.length) return [];
     const first = toks[0], nums = new Set([first, first.length > 3 ? first.slice(0, -3) : first]), last = toks[toks.length - 1];
     const score = (id) => { const m = id.match(/^LOR(\d+)-(\d+)$/); if (!m) return 0; let s = 0; if (nums.has(m[2]) || toks.includes(m[2])) s += 2; if (last === m[1]) s += 2; else if (toks.length > 1 && last.endsWith(m[1])) s += 1; return s; };
-    return group.map((id) => [id, score(id)]).sort((a, b) => b[1] - a[1]);
+    // A special printing with the same art (promo, Quest, "s"/"b" variant…) carries the set it came from too: "18/PD1 · EN · 13"
+    // is not LOR13-128 just because it ends in 13 (26/12/2026). With one in the group, a common printing needs its own
+    // number and the "/20x" total to be read, and one that shares set and number with a variant is never told apart here.
+    const special = group.filter((id) => !/^LOR\d+-\d+$/.test(id)), total = toks.some((t) => /20\d$/.test(t));
+    const sure = (id) => { const m = id.match(/^LOR(\d+)-(\d+)$/); return !!m && total && (nums.has(m[2]) || toks.includes(m[2])) && !special.some((x) => new RegExp(`^LOR${m[1]}-${m[2]}\\D`).test(x)); };
+    return group.map((id) => [id, special.length && !sure(id) ? 0 : score(id)]).sort((a, b) => b[1] - a[1]);
   }
   function pickByCollector(text, group) {
     if (String(text).includes(" | ")) {   // several readings: add up each one's evidence
