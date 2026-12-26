@@ -817,6 +817,22 @@ test('push: turn notices on and off for this device', async ({ page }) => {
   expect(calls[1]).toEqual(['delete_push_sub', { p_endpoint: 'https://fcm.googleapis.com/fcm/send/abc' }]);
 });
 
+test('push in the iPhone app can never take the bar and the menu down (build 24: a listener handle without .catch)', async ({ page }) => {
+  await setup(page, { mine: { display_name: 'Luís' } });
+  await page.addInitScript(() => {
+    window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios', Plugins: { PushNotifications: {
+      addListener: () => ({ remove() {} }),           // a plain handle, not a promise
+      checkPermissions: () => { throw new Error('boom'); },
+      register: () => { throw new Error('boom'); }, unregister: () => ({}), requestPermissions: () => ({ receive: 'granted' }),
+    } } };
+  });
+  await page.route('**/rest/v1/rpc/my_notifications', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
+  await page.goto(url('colecao/'));
+  await expect(page.locator('#iwBell')).toBeVisible();
+  await page.locator('#iwBell').click();
+  await expect(page.locator('#iwPush')).toBeVisible();
+});
+
 test('push in the iPhone app: the bell asks Apple, keeps the device token, turns off, and a tapped notice opens its page', async ({ page }) => {
   await setup(page, { mine: { display_name: 'Luís' } });
   await page.addInitScript(() => {
