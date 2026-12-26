@@ -19,6 +19,10 @@ async function app(page, { prefs = {}, ios = false } = {}) {
     window.Capacitor = { isNativePlatform: () => true, getPlatform: () => (ios ? 'ios' : 'android'), Plugins: {
       KeepAwake: { keepAwake: ok('keepAwake'), allowSleep: ok('allowSleep') },
       Haptics: { impact: ok('impact'), vibrate: ok('vibrate') },
+      App: {   // Universal Links: a link that opened the app (launch) and later ones (appUrlOpen); addListener answers a handle, not a Promise
+        getLaunchUrl: async () => ({ url: sessionStorage.getItem('launchUrl') || undefined }),
+        addListener: (ev, f) => { (window.__appListeners ||= {})[ev] = f; return { remove: () => {} }; },
+      },
       Filesystem: { writeFile: ok('writeFile', (a) => ({ uri: `file:///cache/${a.path}` })) },
       Share: { share: async (a) => { log('share', a); if (sessionStorage.getItem('cancelShare')) throw new Error('Share canceled'); } },
       Preferences: {
@@ -109,4 +113,53 @@ test('on the web nothing changes: no Capacitor, the browser keeps its own share,
   const download = page.waitForEvent('download');
   await page.evaluate(() => { const x = document.createElement('a'); x.href = URL.createObjectURL(new Blob(['a'])); x.download = 'web.txt'; document.body.append(x); x.click(); x.remove(); });
   expect((await download).suggestedFilename()).toBe('web.txt');
+});
+
+// Inkwell links open in the app (26/12/2026): the app's pages are its own copy of the site, so an inkwell.com.br link
+// becomes the same page there (page links end in index.html). The test hook makes these http pages count as that copy.
+test('an Inkwell link opens its page in the app: at launch once, and while the app is open; other sites are left alone', async ({ page }) => {
+  await page.addInitScript(() => { window.INKWELL_TEST_APP_COPY = true; if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); sessionStorage.setItem('launchUrl', 'https://inkwell.com.br/perfil/?convite=ABC123&u=luis'); } });
+  await app(page, { ios: true });
+  await page.goto(at('feed/'));
+  await page.waitForURL(/\/perfil\/index\.html\?convite=ABC123&u=luis$/);
+  await page.goto(at('feed/'));                                            // the same launch: no second jump to the invite
+  await page.waitForTimeout(600);
+  expect(page.url()).toMatch(/\/feed\/$/);
+  await page.evaluate(() => window.__appListeners.appUrlOpen({ url: 'https://example.com/decks/' }));
+  await page.waitForTimeout(300);
+  expect(page.url()).toMatch(/\/feed\/$/);
+  await page.evaluate(() => window.__appListeners.appUrlOpen({ url: 'https://inkwell.com.br/decks/?d=abc#lista' }));
+  await page.waitForURL(/\/decks\/index\.html\?d=abc#lista$/);
+  expect(await page.evaluate(() => window.INKWELL_LOCAL_URL('https://inkwell.com.br/eventos/'))).toMatch(/\/eventos\/index\.html$/);
+});
+
+// Pull to refresh (T14): only in the app, from the top of a page, far enough; not on the counter nor with a sheet open
+async function pull(page, dy) {
+  return page.evaluate((dy) => {
+    let n = 0; window.INKWELL_PULL_RELOAD = () => { n++; };
+    const t = document.querySelector('main, .page, body'), mk = (y) => new Touch({ identifier: 1, target: t, clientX: 200, clientY: y });
+    t.dispatchEvent(new TouchEvent('touchstart', { touches: [mk(120)], bubbles: true }));
+    for (let y = 120; y <= 120 + dy; y += 10) t.dispatchEvent(new TouchEvent('touchmove', { touches: [mk(y)], bubbles: true }));
+    t.dispatchEvent(new TouchEvent('touchend', { touches: [], bubbles: true }));
+    return n;
+  }, dy);
+}
+test('pull to refresh in the app: a long pull from the top reloads, a short one or a pull with a sheet open does not; never on the counter or on the web', async ({ browser }) => {
+  const ctx = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 760 } });
+  const page = await ctx.newPage();
+  const a = await app(page, { ios: true });
+  await page.goto(at('colecao/'));
+  await page.waitForFunction(() => window.INKWELL_NATIVE === true);
+  expect(await pull(page, 40)).toBe(0);
+  expect(await pull(page, 130)).toBe(1);
+  expect(names(await a.calls())).toContain('impact');                       // a light tick when it is far enough
+  await page.evaluate(() => { const d = document.createElement('dialog'); document.body.append(d); d.show(); });
+  expect(await pull(page, 130)).toBe(0);
+  await page.goto(at('counter/'));
+  await page.waitForFunction(() => window.INKWELL_NATIVE === true);
+  expect(await pull(page, 130)).toBe(0);
+  const web = await ctx.newPage();                                          // no Capacitor: the browser's own behaviour
+  await web.goto(at('colecao/'));
+  expect(await pull(web, 130)).toBe(0);
+  await ctx.close();
 });

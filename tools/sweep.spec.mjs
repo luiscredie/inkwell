@@ -33,9 +33,11 @@ async function prepare(page, signedIn) {
   return errors;
 }
 
-for (const signedIn of [false, true]) for (const w of [320, 390]) for (const p of PAGES) {
-  test(`${signedIn ? 'signed in' : 'signed out'} ${w}px /${p}`, async ({ page }) => {
-    await page.setViewportSize({ width: w, height: 760 });
+// phones standing (320, 390 wide) and lying down (the iPhone app turns since 26/12/2026: SE 667×375, 16 852×393, Pro Max 932×430)
+const SIZES = [[320, 760], [390, 760], [667, 375], [852, 393], [932, 430]];
+for (const signedIn of [false, true]) for (const [w, h] of SIZES) for (const p of PAGES) {
+  test(`${signedIn ? 'signed in' : 'signed out'} ${w}px${h < 500 ? ' deitado' : ''} /${p}`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h });
     const errors = await prepare(page, signedIn);
     const res = await page.goto(ROOT + p);
     const o = originOf(res); record(ROOT + p, o);

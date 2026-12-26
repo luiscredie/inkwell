@@ -771,6 +771,18 @@ window.INKWELL_CLOUD = (() => {
   window.__inkwellNative = true;
   const plug = (n) => (CAP.Plugins && CAP.Plugins[n]) || null;
   const quiet = () => {};
+  // an inkwell.com.br address -> the same page in the app's own copy of the site, whose page links end in index.html
+  // (mobile/build-release.mjs). null for another site; null too when the pages are served over http(s) (the dev
+  // target, or tests), unless `always` (a tapped notice: then the same path on the current origin, as before).
+  const localUrl = (raw, always = false) => {
+    const copy = !/^https?:$/.test(location.protocol) || !!window.INKWELL_TEST_APP_COPY;   // the test hook: tools/native-app.spec.mjs
+    if (!copy && !always) return null;
+    let u; try { u = new URL(raw, "https://inkwell.com.br/"); } catch { return null; }
+    if (!/(^|\.)inkwell\.com\.br$/.test(u.hostname)) return null;
+    const path = u.pathname.replace(/^\/inkwell\//, "/");
+    return `${location.origin}${copy && path.endsWith("/") ? `${path}index.html` : path}${u.search}${u.hash}`;
+  };
+  window.INKWELL_LOCAL_URL = localUrl;
 
   // 1. Screen kept on: the browser's Wake Lock, answered by the phone (KeepAwake). The counter keeps its own logic.
   const KA = plug("KeepAwake");
@@ -892,7 +904,7 @@ window.INKWELL_CLOUD = (() => {
     // a tapped notice: its page inside the app (push-send sends the site's address; the app has its own copy)
     listen("pushNotificationActionPerformed", (a) => {
       const u = a?.notification?.data?.url; if (!u) return;
-      try { const x = new URL(u); location.href = new URL(x.pathname.replace(/^\/inkwell\//, "/") + x.search + x.hash, location.origin).href; } catch { /* */ }
+      const to = localUrl(u, true); if (to) location.href = to;
     });
     const register = () => new Promise((ok, no) => { waiting = { ok, no }; Promise.resolve().then(() => PN.register()).catch(no); setTimeout(() => no(new Error("timeout")), 20000); });
     const perm = async () => (await PN.checkPermissions())?.receive;   // "granted" | "denied" | "prompt" | "prompt-with-rationale"
@@ -917,6 +929,66 @@ window.INKWELL_CLOUD = (() => {
       }
     } catch { /* */ }
   } catch (e) { delete window.INKWELL_APNS; console.error("push setup failed", e); }
+
+  // 6. Inkwell links open in the app (Luis, 26/12/2026): with applinks:inkwell.com.br (App.entitlements) and the
+  //    applinks list in site/.well-known/apple-app-site-association, iOS hands an invite, profile, deck, shared
+  //    collection, community or table link to the app instead of Safari; the app opens the same page from its copy.
+  //    A cold start brings the link as the launch URL (handled once per launch); a running app gets appUrlOpen.
+  //    Guarded like the notices: nothing here may stop the rest of the script.
+  const AP = plug("App");
+  if (AP) try {
+    const open = (raw) => { const to = localUrl(raw); if (to && to !== location.href) location.href = to; };
+    try { const h = AP.addListener("appUrlOpen", (e) => open(e && e.url)); if (h && typeof h.catch === "function") h.catch(quiet); } catch { /* */ }
+    if (typeof AP.getLaunchUrl === "function") {
+      Promise.resolve().then(() => AP.getLaunchUrl()).then((r) => {
+        const u = r && r.url; if (!u) return;
+        let seen = null; try { seen = sessionStorage.getItem("inkwell-launch-url"); sessionStorage.setItem("inkwell-launch-url", u); } catch { /* */ }
+        if (seen !== u) open(u);   // once: later pages of the same launch keep where the person went
+      }).catch(quiet);
+    }
+  } catch (e) { console.error("links setup failed", e); }
+
+  // 7. Pull to refresh (T14, Luis 26/12/2026): the app has no reload button, so pulling a page down from its top and
+  //    letting go reloads it. Not on pages where dragging is part of the page (the counter, Escanear lote, Músicas),
+  //    nor while a sheet, dialog or the scanner is open, nor from a field, a canvas or a video.
+  try {
+    if (!/\/(counter|lote|sampler)\//.test(location.pathname)) {
+      const PULL = 90, MAX = 140;
+      let y0 = null, pulled = 0, armed = false, ind = null;
+      const top = () => (window.scrollY || document.documentElement.scrollTop || 0) <= 0;
+      const blocked = (t) => !top() || !!document.querySelector("dialog[open]")
+        || !!(t && t.closest && t.closest("input, textarea, select, canvas, video, [contenteditable], [data-no-pull]"));
+      const make = () => {
+        ind = document.createElement("div"); ind.className = "iw-pull"; ind.setAttribute("aria-hidden", "true"); ind.textContent = "↓";
+        Object.assign(ind.style, { position: "fixed", left: "50%", top: "calc(env(safe-area-inset-top, 0px) + 6px)", zIndex: "2147483000",
+          width: "36px", height: "36px", margin: "0 0 0 -18px", borderRadius: "50%", display: "grid", placeItems: "center",
+          font: "600 18px/1 system-ui, sans-serif", color: "#0b192c", background: "#f2c14e", boxShadow: "0 2px 10px rgba(0,0,0,.35)",
+          opacity: "0", transform: "translateY(-48px)", transition: "none", pointerEvents: "none" });
+        document.body.appendChild(ind);
+      };
+      const draw = () => {
+        if (!ind) make();
+        const k = pulled / PULL;
+        ind.style.transition = "none"; ind.style.opacity = String(Math.min(1, k * 1.2));
+        ind.style.transform = `translateY(${Math.round(-48 + Math.min(pulled, MAX) * 0.6)}px) rotate(${armed ? 180 : Math.round(k * 150)}deg)`;
+      };
+      const reset = () => { y0 = null; pulled = 0; armed = false; if (ind) { ind.style.transition = "transform .2s, opacity .2s"; ind.style.opacity = "0"; ind.style.transform = "translateY(-48px)"; } };
+      addEventListener("touchstart", (e) => { if (e.touches.length !== 1 || blocked(e.target)) { y0 = null; return; } y0 = e.touches[0].clientY; pulled = 0; armed = false; }, { passive: true });
+      addEventListener("touchmove", (e) => {
+        if (y0 == null) return;
+        const d = e.touches[0].clientY - y0;
+        if (d < -4 || !top() || e.touches.length !== 1) { reset(); return; }   // pushed up: it is a scroll, not a pull
+        if (d <= 0) return;
+        pulled = Math.min(d, MAX);
+        const was = armed; armed = pulled >= PULL;
+        if (armed && !was && HA) HA.impact({ style: "LIGHT" }).catch(quiet);
+        draw();
+      }, { passive: true });
+      const end = () => { if (y0 == null) return; const go = armed; y0 = null; if (go) { ind.textContent = "↻"; ind.style.transform = "translateY(12px)"; window.INKWELL_PULL_RELOAD ? window.INKWELL_PULL_RELOAD() : location.reload(); } else reset(); };
+      addEventListener("touchend", end, { passive: true });
+      addEventListener("touchcancel", reset, { passive: true });
+    }
+  } catch (e) { console.error("pull setup failed", e); }
 
   // 5. YouTube (Músicas, the counter's song pads): YouTube refuses to play inside a page that isn't on http(s)
   //    ("error 153", seen on the iPhone 16/12). In the app the video plays inside site/player/ on inkwell.com.br:
