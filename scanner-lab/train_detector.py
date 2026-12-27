@@ -80,6 +80,24 @@ def place(cond, r):
     return (q + c).astype(np.float32), None
 
 
+# Card art (cleared by the project owner): only art groups that no calibration or test photo uses. Set by --art.
+ART = {"refs": None, "rows": None, "share": 0.}
+
+
+def art_rows(cache, calib_truth):
+    import collections
+    from common import art_groups, index, split_of
+    ids, _ = index(); assert ids == json.loads((Path(cache) / "ids.json").read_text()); g = art_groups(); by = collections.defaultdict(list)
+    for i in ids: by[g[i]].append(i)
+    used = {g[p["id"]] for p in json.loads(Path(calib_truth).read_text())["photos"] if p["id"]}
+    return [k for k, i in enumerate(ids) if split_of(by[g[i]]) == "calib" and g[i] not in used]
+
+
+def a_card(r):
+    if ART["refs"] is None or r.random() >= ART["share"]: return drawn_card(r)
+    return cv2.resize(np.array(ART["refs"][ART["rows"][int(r.integers(0, len(ART["rows"])))]]), (367, 512), interpolation=cv2.INTER_CUBIC)
+
+
 def sample(seed):
     r = np.random.default_rng(seed); synth.FW, synth.FH, synth.place = 384, 512, place
     neg = r.random() < .15; cond = str(r.choice(synth.CONDS, p=np.array([1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 1, 3, 3]) / 19)); bg = synth.background(r)
@@ -87,7 +105,7 @@ def sample(seed):
         bg = texture(r, synth.FW, synth.FH); bg = cv2.GaussianBlur(bg, (0, 0), r.uniform(.5, 4)) if r.random() < .5 else bg
         if r.random() < .5: g = cv2.cvtColor(bg, cv2.COLOR_RGB2GRAY); bg = cv2.addWeighted(bg, .35, cv2.merge([g, g, g]), .65, 0)
     if neg: a, q, _ = synth.shoot(None, "clean", r, bg)
-    else: a, q, _ = synth.shoot(drawn_card(r), cond if cond != "blur" else "clean", r, bg)
+    else: a, q, _ = synth.shoot(a_card(r), cond if cond != "blur" else "clean", r, bg)
     if r.random() < .3: a = cv2.GaussianBlur(a, (0, 0), r.uniform(.4, 1.8))
     a = cv2.resize(a, (IW, IH), interpolation=cv2.INTER_AREA)
     return a, q / [synth.FW, synth.FH], 0. if neg else 1.
@@ -140,9 +158,12 @@ def validate(net, dev, n=400):
 
 def main():
     p = argparse.ArgumentParser(); p.add_argument("weights"); p.add_argument("out", type=Path); p.add_argument("--steps", type=int, default=2400); p.add_argument("--batch", type=int, default=24)
-    p.add_argument("--device", default="cpu"); p.add_argument("--workers", type=int, default=1); p.add_argument("--seed", type=int, default=20261226); p.add_argument("--resume", action="store_true"); a = p.parse_args()
+    p.add_argument("--device", default="cpu"); p.add_argument("--workers", type=int, default=1); p.add_argument("--seed", type=int, default=20261226); p.add_argument("--resume", action="store_true")
+    p.add_argument("--art", help="refs cache (refs.py): mixes in real card art"); p.add_argument("--art-share", type=float, default=.65); p.add_argument("--calib-truth", help="truth.json of the calibration photos, whose art is left out"); p.add_argument("--init", help="start from this checkpoint's weights"); p.add_argument("--lr", type=float, default=1.); a = p.parse_args()
+    if a.art: ART.update(refs=np.load(Path(a.art) / "refs250.npy", mmap_mode="r"), rows=art_rows(a.art, a.calib_truth), share=a.art_share); print(len(ART["rows"]), "cards of art for training", flush=True)
     a.out.mkdir(parents=True, exist_ok=True); torch.manual_seed(a.seed); net = Net(a.weights).to(a.device).to(memory_format=torch.channels_last); ck = a.out / "last.pt"; start = 0
-    head = [v for k, v in net.named_parameters() if not k.startswith("b.")]; opt = torch.optim.AdamW([{"params": net.b.parameters(), "lr": 2.5e-4}, {"params": head, "lr": 2e-3}], weight_decay=1e-4); base = [g["lr"] for g in opt.param_groups]
+    if a.init: net.load_state_dict(torch.load(a.init, map_location=a.device, weights_only=True)["net"])
+    head = [v for k, v in net.named_parameters() if not k.startswith("b.")]; opt = torch.optim.AdamW([{"params": net.b.parameters(), "lr": 2.5e-4}, {"params": head, "lr": 2e-3}], weight_decay=1e-4); base = [g["lr"] * a.lr for g in opt.param_groups]
     if a.resume and ck.exists():
         s = torch.load(ck, map_location=a.device, weights_only=True); net.load_state_dict(s["net"]); opt.load_state_dict(s["opt"]); start = s["step"]
     dl = torch.utils.data.DataLoader(torch.utils.data.Subset(Set(a.steps * a.batch, a.seed), range(start * a.batch, a.steps * a.batch)), a.batch, num_workers=a.workers, persistent_workers=a.workers > 0, prefetch_factor=4 if a.workers else None)
@@ -157,7 +178,7 @@ def main():
     net.eval().cpu(); v = validate(net, "cpu")
     f = a.out / "detector.onnx"; exporter = os.environ.get("EXPORT_PYTHON", sys.executable); subprocess.run([exporter, str(Path(__file__).parent / "export_onnx.py"), str(ck), str(f)], check=True)
     h = lambda q: hashlib.sha256(Path(q).read_bytes()).hexdigest(); here = Path(__file__).parent
-    (a.out / "detector.json").write_text(json.dumps({"name": "inkwell-corners", "training_data": "cards drawn by code; textures: fractal noise and scikit-image sample photos (CC0 / public domain): " + ", ".join(FREE), "backbone": "EfficientNet-Lite0 ImageNet, Apache-2.0", "input": [1, 3, IH, IW], "seed": a.seed, "steps": a.steps, "batch": a.batch,
+    (a.out / "detector.json").write_text(json.dumps({"name": "inkwell-corners", "training_data": "cards drawn by code; textures: fractal noise and scikit-image sample photos (CC0 / public domain): " + ", ".join(FREE) + (f"; plus {len(ART['rows'])} Lorcana cards ({a.art_share:.0%} of the cards), none used by calibration or test photos" if a.art else ""), "init_sha256": hashlib.sha256(Path(a.init).read_bytes()).hexdigest() if a.init else None, "backbone": "EfficientNet-Lite0 ImageNet, Apache-2.0", "input": [1, 3, IH, IW], "seed": a.seed, "steps": a.steps, "batch": a.batch,
         "params": sum(x.numel() for x in net.parameters()), "bytes": f.stat().st_size, "sha256": h(f), "backbone_sha256": h(a.weights), "code_sha256": {n: h(here / n) for n in ("train_detector.py", "synth.py")}, "held_out_drawn_cards": v, "log": log}, indent=1)); print(v)
 
 

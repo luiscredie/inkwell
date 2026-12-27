@@ -49,6 +49,10 @@
 
 Esta é a **quarta** amostra de páginas. Nas anteriores, E errou 1 carta em 488, 2 em 466 e aceitou 2 bolsos vazios. Cada falha virou um limiar mais rigoroso, sempre conferido em páginas novas.
 
+### Primeiras fotos reais
+
+10 cartas e 2 negativos de um iPhone: **9 decididas sozinhas e certas, 1 pedida para escolher entre reimpressões, 0 erradas**. Produção nas mesmas fotos: 6 de 10. Amostra pequena; detalhes em `scanner-lab/reports/real-1.md`.
+
 ## 3. Arquitetura escolhida
 
 ```
@@ -93,7 +97,7 @@ O módulo Swift rodou inteiro (Core ML + Apple Vision) nas mesmas condições si
 - O autor informa que o Milo **não foi treinado em Lorcana**. Mesmo assim, com um catálogo gerado das nossas imagens, acertou 100% das artes sintéticas.
 - O autor relata 74–78% de acerto de edição com um quadro e 88–92% com cinco, num teste de uma só carta de Magic. Isso apoia ler o número impresso.
 - Os dados de treino vêm de imagens de cartas de Magic; os textos lidos não dizem sob quais termos. Um dos seis artigos (gh-13) não abriu.
-- **Arte das cartas:** o titular informa que a Ravensburger autorizou o uso, desde que o Inkwell seja gratuito, mencione os direitos e se identifique como não oficial (o rodapé do site já faz isso). O treino com as artes está liberado por ele. Ainda não foi feito: os modelos atuais não as usaram.
+- **Arte das cartas:** o titular informa que a Ravensburger autorizou o uso, desde que o Inkwell seja gratuito, mencione os direitos e se identifique como não oficial (o rodapé do site já faz isso). O treino com as artes está liberado por ele. Um retreino do detector com 717 artes foi feito e **não adotado**: piorou nas fotos reais (`reports/real-1.md`). O modelo atual não as usou.
 - YOLO da Ultralytics (também AGPL) não foi usado.
 
 ## 6. Conselho técnico (exercício interno, não são profissionais reais)
