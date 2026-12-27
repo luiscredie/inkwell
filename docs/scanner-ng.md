@@ -59,6 +59,8 @@ Esta é a **quarta** amostra de páginas. Nas anteriores, E errou 1 carta em 488
 | Motor E, medição cega | 35 | 0 | 18 |
 | Motor E com segunda tentativa, limites finais (não é cega) | **38** | 0 | 15 |
 
+**Teste às cegas dos limites finais** (27/12, 17 fotos novas, outra superfície e luz do dia): **14 certas sozinhas, 0 erradas, 3 com confirmação**; produção com moldura ideal: 9. Detalhes em `scanner-lab/reports/real-3.md`.
+
 Ponto fraco: o detector segue a borda do sleeve. Com cantos exatos, a arte sai certa e segura em 48 de 49. A segunda tentativa está em Python (`refine.py`) e em Swift (`SecondLook.swift`), mas as fotos reais só passaram pela versão Python. Detalhes em `scanner-lab/reports/real-1.md` e `real-2.md`.
 
 ## 3. Arquitetura escolhida
