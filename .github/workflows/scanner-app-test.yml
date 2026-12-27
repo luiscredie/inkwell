@@ -1,0 +1,64 @@
+name: Scanner in the app (experimental)
+# Compiles the iPhone app with the native scanner and opens it on a simulator. Only on scanner/app-* branches.
+# No signing, no secrets, no TestFlight, nothing published. A simulator has no camera: reading cards is tested on a phone.
+on:
+  push:
+    branches: [ 'scanner/app-*' ]
+permissions:
+  contents: read
+concurrency:
+  group: scanner-app-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      INKWELL_TARGET: release
+    defaults:
+      run:
+        shell: bash
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '24', package-manager-cache: false }
+      - run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -n 1)" && xcodebuild -version
+      - name: Core tests
+        working-directory: scanner-native
+        run: set -o pipefail; INKWELL_CORE=1 swift test 2>&1 | tail -n 15
+      - run: npm ci
+      - run: node build-release.mjs
+      - name: Capacitor sync (the committed plugin list must already be right)
+        run: npx cap sync ios && git diff --exit-code -- ios
+      - name: The app for a real iPhone compiles (Release, not signed)
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build 2>&1 | tee "$RUNNER_TEMP/device.log" | grep -E "error:|BUILD|warning: .*(Scanner|InkwellScan)" | sort -u | tail -n 40
+          A=build/Build/Products/Release-iphoneos/App.app; find $A -path '*InkwellScanner*' | head -20; du -sh $A
+          test -n "$(find $A -name 'InkwellCorners.mlmodelc')" && test -n "$(find $A -name card-index.bin)" && test -n "$(find $A -name limits.json)"
+      - name: Simulator build
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error:|BUILD" | sort -u | tail -n 40
+      - name: The app opens as before
+        timeout-minutes: 12
+        run: bash native-run-ios.sh
+      - name: The plugin answers inside the app
+        timeout-minutes: 10
+        run: |
+          D=$(xcrun simctl list devices booted -j | python3 -c "import json,sys; print(next(x['udid'] for v in json.load(sys.stdin)['devices'].values() for x in v))")
+          A=build/Build/Products/Debug-iphonesimulator/App.app
+          cat > $A/public/index.html <<'H'
+          <!doctype html><meta charset="utf-8"><body>probe<script>
+          (async () => { const S = Capacitor.Plugins.InkwellScanner, say = (k, v) => console.log("PROBE " + k + " " + JSON.stringify(v));
+            const t = performance.now(); try { const a = await S.available(); say("available", { ...a, ms: Math.round(performance.now() - t) }); } catch (e) { say("available-error", String(e)); }
+            for (const [k, f] of [["place", () => S.place({ left: 0, top: 60, width: 300, height: 400 })], ["pause", () => S.pause({ paused: true })], ["start", () => S.start({ left: 0, top: 60, width: 300, height: 400 })], ["stop", () => S.stop()]]) { try { await f(); say(k, "ok"); } catch (e) { say(k, { code: e.code, message: e.message }); } }
+            say("end", 1); })();
+          </script>
+          H
+          xcrun simctl terminate "$D" br.com.inkwell.app || true
+          xcrun simctl install "$D" $A && xcrun simctl privacy "$D" grant camera br.com.inkwell.app
+          (xcrun simctl launch --console-pty "$D" br.com.inkwell.app > "$RUNNER_TEMP/probe.log" 2>&1 &) ; for i in $(seq 60); do grep -q "PROBE end" "$RUNNER_TEMP/probe.log" && break; sleep 2; done
+          grep -a "PROBE" "$RUNNER_TEMP/probe.log" || tail -n 60 "$RUNNER_TEMP/probe.log"
+          grep -aq '"available":true' "$RUNNER_TEMP/probe.log" && grep -aq '"cards":3628' "$RUNNER_TEMP/probe.log" && grep -aq '"code":"unavailable"' "$RUNNER_TEMP/probe.log"      # a simulator has no camera: start must say so, not crash

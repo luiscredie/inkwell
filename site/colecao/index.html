@@ -487,6 +487,7 @@ button.stock-h.stock-empty .open-word .ic { width: 14px; height: 14px; }
 #scan .top h2 { font-size: var(--fs-body); margin: 0; }
 #scan .panel { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 12px calc(env(safe-area-inset-bottom, 0px) + 12px); background: linear-gradient(180deg, transparent, rgba(8,6,20,.92) 28%); display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 #scan .panel > * { min-width: 0; }
+#scan.native .guide, #scan.native .price-pop { display: none; }   /* the iPhone app's native scanner draws the camera over the page */
 #scan .last .t .small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #scan .say { text-align: center; font-weight: 600; min-height: 1.4em; }
 #scan .say.err { color: var(--loss); }
@@ -2601,6 +2602,7 @@ self.onmessage = async (e) => {
       $("scanSize").textContent = sizeName(); placeGuide(); scan.seen = null; scan.seenN = 0;
     });
     if (scan.mode === "page") $("scanGuide").classList.add("page");
+    natButton();
     drawLast();
   }
   // ---------- Suporte: placing the frame ----------
@@ -2723,7 +2725,7 @@ self.onmessage = async (e) => {
     target?.focus({ preventScroll: true });
   }
   function showReview(redraw) {
-    scan.review = true; scan.discardArmed = false;
+    scan.review = true; scan.discardArmed = false; natSync();
     const stage = $("scan").querySelector(".stage"); let box = $("scanReview");
     if (!box) { box = document.createElement("div"); box.className = "review"; box.id = "scanReview"; box.setAttribute("data-testid", "scan-review"); stage.appendChild(box); }
     const g = reviewGroups(), total = scan.added.length, pend = scan.added.map((a, i) => (a.choose ? i : -1)).filter((i) => i >= 0);
@@ -2915,6 +2917,7 @@ self.onmessage = async (e) => {
     if (scan.standEdit && m !== "stand") standEditEnd(false);
     $("scanGuide")?.classList.toggle("page", m === "page"); placeGuide(); if ($("scanSize")) $("scanSize").hidden = m !== "card";
     if ($("standAdjust")) $("standAdjust").hidden = m !== "stand";
+    if (NS()?.on || NS()?.active) startCamera();   // native: one card only; stand and page keep the page's own camera
     if (m === "stand" && !standGet()) setTimeout(standEditStart, 0);   // the first time: put the frame on the card
     $("pageShoot")?.remove();
     if (m === "page") {
@@ -3455,13 +3458,71 @@ self.onmessage = async (e) => {
     window.INKWELL_TRACK?.("scan_open");
     const sh = $("scan"); scan.added = []; scan.last = null; scan.wait = false; scan.askOpen = false; scan.seen = null; scan.review = false; scan.saved = 0; scan.prev = null; scan.pg = null; scan.pageSig = null;
     drawScan(); sh.showModal(); scanSay(Tx("Starting the camera…"));
-    sh.addEventListener("close", () => { clearInterval(scan.timer); scan.stream?.getTracks().forEach((t) => t.stop()); scan.stream = null; sh.innerHTML = ""; sh.oncancel = null; flush(true); renderAll(); from?.focus?.(); if (scan.saved) toast(Tx("{n} added", { n: scan.saved })); }, { once: true });
+    sh.addEventListener("close", () => { clearInterval(scan.timer); natStop(); scan.stream?.getTracks().forEach((t) => t.stop()); scan.stream = null; sh.innerHTML = ""; sh.oncancel = null; flush(true); renderAll(); from?.focus?.(); if (scan.saved) toast(Tx("{n} added", { n: scan.saved })); }, { once: true });
     sh.oncancel = (e) => {   // Esc / back: leave the page check first; with cards in the list, review first
       if (scan.pg?.sheet != null) { e.preventDefault(); scan.pg.sheet = null; scan.pg.find = null; drawPage(); return; }   // the pocket editor first
       if (scan.pg?.adjust) { e.preventDefault(); scan.pg.adjust = false; drawPage(); return; }
       if (scan.pg) { e.preventDefault(); closePage(); return; }
       if (scan.added.length && !scan.review) { e.preventDefault(); showReview(); } };
+    startCamera();
+  }
+  // ---------- the iPhone app's native scanner (src/site/nativescan.js; off by default, one card at a time) ----------
+  let NSX; const NS = () => (NSX === undefined ? (NSX = window.INKWELL_NATIVESCAN && window.INKWELL_NATIVE ? window.INKWELL_NATIVESCAN({ known: (id) => BY.has(id), onCard: natCard, onState: natState }) : null) : NSX);
+  let natT = 0, natLast = "", natPaused = false, camRun = 0;
+  const natText = () => P("Leitor novo (teste): ", "New reader (test): ") + (NS()?.on ? P("ligado", "on") : P("desligado", "off"));
+  function natButton() {   // only in an app that carries it; asked once per opening
+    const N = NS(); if (!N) return;
+    N.offered().then((ok) => {
+      const after = $("scanSize"); if (!ok || !after || $("scanNative")) return;
+      const b = document.createElement("button"); b.type = "button"; b.className = "btn sizebtn"; b.id = "scanNative"; b.setAttribute("data-testid", "scan-native"); b.textContent = natText(); b.setAttribute("aria-pressed", String(N.on));
+      b.onclick = () => { N.set(!N.on); b.textContent = natText(); b.setAttribute("aria-pressed", String(N.on)); if (scan.mode === "card") startCamera(); };
+      after.after(b);
+    });
+  }
+  function natBand() {   // the space between the top bar and the panel (beside it when the phone lies down)
+    const sh = $("scan"), st = sh.querySelector(".stage"), top = sh.querySelector(".top"), pn = sh.querySelector(".panel"); if (!st || !pn) return null;
+    const t = Math.round(top.getBoundingClientRect().bottom), p = pn.getBoundingClientRect(), side = matchMedia("(orientation: landscape) and (max-height: 520px)").matches;
+    return { left: 0, top: t, width: Math.round(side ? p.left : st.clientWidth), height: Math.max(120, Math.round((side ? st.clientHeight : p.top) - t)) };
+  }
+  function natSync() {   // the picture lies over the page: it follows the panel, and leaves while the review is open
+    const N = NSX; if (!N?.active) return;
+    const hide = !!scan.review; if (hide !== natPaused) { natPaused = hide; N.pause(hide); }
+    const b = natBand(), k = JSON.stringify(b); if (b && k !== natLast) { natLast = k; N.place(b); }
+  }
+  function natStop() { clearInterval(natT); camRun++; $("scan").classList.remove("native"); return NSX ? NSX.close() : undefined; }
+  function natCard({ id, choose, ms }) {
+    if (scan.review || !$("scan").open) return;
+    addScanned(id, choose);
+    const c = BY.get(id), p = choose || !PRJ ? null : priceOf(id, scan.foil);   // the big price would be under the picture: said in the line instead
+    scanSay([Tx("In the list: {c}", { c: split(c.name)[0] }), choose ? P("escolha a impressão na revisão", "pick the printing in the review") : p == null ? "" : money(p), ms ? `${ms} ms` : ""].filter(Boolean).join(" · "));
+    natSync();
+  }
+  function natState({ state }) {
+    if (scan.review) return;
+    if (state === "confirming") scanSay(Tx("Recognising…")); else if (state === "unsure") scanSay(P("Ainda em dúvida: aproxime ou incline para tirar o reflexo.", "Not sure yet: move closer or tilt to lose the glare."));
+    else if (state === "searching") scanSay(P("Aponte para uma carta. Pode ser com sleeve.", "Point at a card. A sleeve is fine."));
+  }
+  async function startCamera() {   // native when it is on and this is the one-card mode; in every other case the page's own
+    const N = NS(), sh = $("scan"), closing = natStop(), run = camRun, gone = () => run !== camRun || !sh.open;
+    if (N && (N.on || scan.stream || N.active)) { clearInterval(scan.timer); scan.stream?.getTracks().forEach((t) => t.stop()); scan.stream = null; const v = $("scanVideo"); if (v) v.srcObject = null; $("scanTorch").hidden = true; await closing; if (gone()) return; }
+    if ($("scanSize")) $("scanSize").hidden = scan.mode !== "card";
+    if (N?.on && scan.mode === "card") {
+      sh.classList.add("native"); $("scanSize").hidden = true; let ok = false;
+      try { ok = await N.open(natBand() || {}); } catch { if (!gone()) scanSay(Tx("The camera didn't open. Allow camera access for this site and try again."), true); return; }
+      if (gone()) { if (run === camRun) N.close(); return; }
+      if (ok) {
+        natLast = ""; natPaused = false; natT = setInterval(natSync, 200); natSync(); natState({ state: "searching" }); window.INKWELL_TRACK?.("scan_native_open");
+        const b = $("scanTorch"); let lit = false; b.hidden = false; b.setAttribute("aria-pressed", "false"); b.onclick = () => { lit = !lit; b.setAttribute("aria-pressed", String(lit)); N.torch(lit); };
+        return;
+      }
+      sh.classList.remove("native"); $("scanSize").hidden = false; window.INKWELL_TRACK?.("scan_native_fallback");
+    }
+    return webCamera(run);
+  }
+  async function webCamera(run) {
+    const sh = $("scan");
     try { await loadScan(); } catch { scanSay(Tx("Couldn't load the card scanner."), true); return; }
+    if (run !== camRun) return;
     const v = $("scanVideo"); v.addEventListener("loadedmetadata", placeGuide); v.addEventListener("resize", placeGuide);
     let level = camLevelGet(), lightNow = false;
     try { lightNow = level === 0 && localStorage.getItem("inkwell-scan-light") === "1" && scan.mode !== "page"; } catch { /* */ }
@@ -3472,10 +3533,10 @@ self.onmessage = async (e) => {
         if (err?.name === "NotAllowedError" || err?.name === "SecurityError" || level >= CAM_LEVELS.length - 1) { scanSay(Tx("The camera didn't open. Allow camera access for this site and try again."), true); return; }
         level++; lightNow = false; continue;   // a size the camera refuses (OverconstrainedError, NotReadableError): the next step
       }
-      if (!sh.open) { scan.stream.getTracks().forEach((t) => t.stop()); return; }
+      if (!sh.open || run !== camRun) { scan.stream.getTracks().forEach((t) => t.stop()); return; }
       v.srcObject = scan.stream; await v.play().catch(() => {}); placeGuide();
       if (await waitPicture(v) || level >= CAM_LEVELS.length - 1) break;
-      if (!sh.open) { scan.stream.getTracks().forEach((t) => t.stop()); return; }
+      if (!sh.open || run !== camRun) { scan.stream.getTracks().forEach((t) => t.stop()); return; }
       scanSay(P("A câmera ficou preta; tentando uma resolução menor…", "The camera stayed black; trying a lower resolution…"));
       window.INKWELL_TRACK?.("scan_camera_black");
       scan.stream.getTracks().forEach((t) => t.stop()); v.srcObject = null;
@@ -4105,6 +4166,48 @@ self.onmessage = async (e) => {
   const API = { alignStill, mapQuad, grey };
   root.INKWELL_STILL = API;
   if (typeof module !== "undefined" && module.exports) module.exports = API;
+})(typeof window !== "undefined" ? window : globalThis);
+</script>
+<script>/* Coleção › Escanear inside the iPhone app: the page's side of the native scanner (scanner-native/). EXPERIMENTAL.
+   Off unless localStorage "inkwell-scan-native" is "1" AND the app carries the plugin AND it says it is available; in any
+   other case open() answers false and the page goes on with the scanner it has always had. Turning it off is the rollback.
+
+     const N = INKWELL_NATIVESCAN({ onCard, onState });      // onCard({ id, choose: [ids] | null, ms })
+     await N.offered()                                       // this app can do it: show the on/off button
+     if (!(await N.open(band))) startWebCamera();            // band: { left, top, width, height }
+     N.place(band);  N.pause(true | false);  N.torch(on);  await N.close();
+*/
+(function (root) {
+  "use strict";
+  const KEY = "inkwell-scan-native";
+  function create({ onCard, onState, known = () => true, capacitor = root.Capacitor, storage = root.localStorage, timeout = 4000 }) {
+    let S = null, subs = [], isOpen = false, opening = false;      // opening: closed while iOS was still asking
+    const flag = () => { try { return storage.getItem(KEY) === "1"; } catch { return false; } };
+    const plugin = () => (S ||= capacitor?.isNativePlatform?.() && capacitor.getPlatform?.() === "ios" ? capacitor.Plugins?.InkwellScanner || capacitor.registerPlugin?.("InkwellScanner") || null : null);
+    const within = (p) => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(new Error("timeout")), timeout); })]).finally(() => clearTimeout(t)); };
+    const set = (on) => { try { if (on) storage.setItem(KEY, "1"); else storage.removeItem(KEY); } catch { /* not kept */ } };
+    const offered = async () => { try { return !!(plugin() && (await within(S.available()))?.available); } catch { return false; } };
+    async function close() {
+      const was = isOpen; isOpen = opening = false;
+      for (const s of subs.splice(0)) { try { await (await s).remove(); } catch { /* already gone */ } }
+      if (was) { try { await S.stop(); } catch { /* the camera closes with the page anyway */ } }
+    }
+    async function open(place = {}) {
+      if (isOpen) return true;
+      if (!flag() || !plugin()) return false;
+      try {
+        if (!(await within(S.available()))?.available) return false;
+        subs = [S.addListener("card", (c) => {
+          if (!isOpen || !c || !known(c.id)) return;      // a card this page's catalog doesn't have (older page, newer app)
+          const opts = (c.choose || []).filter(known);
+          onCard({ id: c.id, choose: opts.length > 1 ? opts : null, ms: Math.round(c.ms) || null });
+        }), S.addListener("state", (s) => { if (isOpen) onState?.(s); })];
+        opening = true; await S.start(place); if (!opening) { await S.stop(); return false; } opening = false; isOpen = true; return true;     // no time limit here: iOS may be asking for the camera
+      } catch (e) { await close(); if (e?.code === "denied") throw e; return false; }
+    }
+    return { open, close, offered, set, get on() { return flag(); }, place: (b) => (isOpen ? S.place(b) : undefined), pause: (paused) => (isOpen ? S.pause({ paused }) : undefined), torch: (on) => (isOpen ? S.torch({ on }) : undefined), get active() { return isOpen; } };
+  }
+  root.INKWELL_NATIVESCAN = create;
 })(typeof window !== "undefined" ? window : globalThis);
 </script>
 <script>/* Inkwell — "Importar coleção": reads a collection exported by another app without asking which one.

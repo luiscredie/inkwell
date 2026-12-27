@@ -151,3 +151,14 @@ O que vai para a App Store sai só da branch **`app`**. Cada push nela que mexe 
 - Mudanças no app: PR para `app`.
 - Mudanças no site que o app deve levar: primeiro na `main`; depois um PR "Sync main → app" (merge, não squash). Conflitos só nos dados gerados: `git checkout --theirs site/data-manifest.json site/data/validation-report.json`, depois `python3 tools/refresh_data_manifest.py` e `python3 tools/build_site_pages.py`.
 - `feat/mobile-capacitor` (PR #325) fica parada como histórico; não gera mais builds.
+
+## Leitor nativo de cartas (experimental, ramo `scanner/app-native-test`)
+
+`scanner-native/` é um plugin local do Capacitor (`"inkwell-scanner": "file:../scanner-native"`). O `cap sync ios` o registra sozinho; no Android ele não existe e nada muda.
+
+- **Desligado por padrão.** No app, em Coleção › Escanear › Uma carta, o botão "Leitor novo (teste)" liga e desliga. A escolha fica no aparelho (`inkwell-scan-native`). No site o botão não aparece.
+- **Só "Uma carta".** Suporte, Página e Lote continuam com o leitor atual.
+- **Se falhar** (plugin ausente, recurso ausente, sem resposta), abre o leitor atual.
+- Nenhuma foto sai do aparelho nem passa pela página; a conferência antes de salvar é a mesma.
+- Recursos em `scanner-native/Sources/InkwellScannerPlugin/Resources/`, gerados no ramo `scanner/ng-lab` (`scanner-lab/export_native.py`). `card-index.bin` precisa ser refeito quando entram cartas novas.
+- Verificação: `node --test tools/nativescan.test.mjs`, `npx playwright test nativescan` e o workflow `scanner-app-test.yml` (simulador; não testa câmera).
