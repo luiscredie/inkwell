@@ -491,6 +491,9 @@ button.stock-h.stock-empty .open-word .ic { width: 14px; height: 14px; }
 #scan.native .guide, #scan.native .price-pop, #scan.native video, #scan.native .top, #scan.native .panel { display: none; }
 html.nat-cam, html.nat-cam body, html.nat-cam #scan, html.nat-cam #scan::backdrop { background: transparent !important; }
 html.nat-cam body > *:not(#scan) { visibility: hidden !important; }
+html.nat-cam::before { display: none !important; }   /* tokens.css paints the clock's strip */
+#scan .nat::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: calc(env(safe-area-inset-top, 0px) * 1.5); background: linear-gradient(rgba(0,0,0,.4), transparent); pointer-events: none; }   /* the clock is white */
+@media (pointer: coarse) { #scan .nat :focus-visible { outline: none !important; box-shadow: none !important; } }
 #scan .nat { position: absolute; inset: 0; color: #fff; font-family: -apple-system, system-ui, sans-serif; letter-spacing: -.01em; user-select: none; -webkit-user-select: none; }
 #scan .nat button, #scan .nat a { font: inherit; color: inherit; background: none; border: 0; padding: 0; min-height: 44px; min-width: 44px; cursor: pointer; text-decoration: none; -webkit-tap-highlight-color: transparent; }
 #scan .nat button:active, #scan .nat a:active { opacity: .55; } #scan .nat :focus-visible { outline: 2px solid #fff; outline-offset: -3px; border-radius: 14px; }
