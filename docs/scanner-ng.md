@@ -94,19 +94,19 @@ O módulo Swift rodou inteiro (Core ML + Apple Vision) nas mesmas condições si
 
 ### Segunda tentativa no Swift, e dois erros achados (27/12)
 
-17 de 17 testes passam e o plugin compila para iOS. Duas amostras novas de 650 cartas e 140 negativos no mesmo tipo de Mac:
+17 de 17 testes passam e o plugin compila para iOS. Três amostras novas de 650 cartas e 140 negativos no mesmo tipo de Mac:
 
 | Execução | Aceites automáticos errados | Cobertura | Negativos aceitos | Fora do índice aceita |
 |---|---|---|---|---|
 | [52055431307](https://github.com/luiscredie/inkwell/actions/runs/52055431307), semente 11 | 1 de 562 | 86,5% | 2 de 140 | 2 de 650 |
 | [52066374792](https://github.com/luiscredie/inkwell/actions/runs/52066374792), semente 12, após a 1ª correção | 1 de 552 | 84,9% | 0 de 140 | 5 de 650 (outra variante da mesma carta) |
-| Limites finais, semente 13 | **não medido** | não medido | não medido | não medido |
+| [52070692340](https://github.com/luiscredie/inkwell/actions/runs/52070692340), semente 13, **limites finais** | **0 de 545** | 83,8% | 0 de 140 | 3 de 650 (outra variante da mesma carta) |
 
 - **Correção 1:** o OCR às vezes perde a barra (`22/P2` vira `22P2`), e a promo foi registrada como a carta comum. Agora essa leitura vale, só antes de sufixo de promo.
-- **Correção 2:** os dois erros foram a imagem escolhendo a reimpressão sozinha, por vantagem de 0,022 e 0,026. `rho` subiu de 0,0202 para 0,0303 (3 vezes o pior caso da calibração). **O fator foi escolhido depois de ver esses erros**; por isso falta a semente 13.
+- **Correção 2:** os dois erros foram a imagem escolhendo a reimpressão sozinha, por vantagem de 0,022 e 0,026. `rho` subiu de 0,0202 para 0,0303 (3 vezes o pior caso da calibração). O fator foi escolhido depois de ver esses erros; a semente 13, nova, é a que confere.
 - **Limite da segunda tentativa:** calibrado no Swift, 0,1657. O do laboratório em Python (0,1075) deixava passar 3 falsos na calibração do Mac.
 - **Ao vivo:** só entra após 3 quadros seguidos em dúvida e no máximo 8 vezes por carta. Custa cerca de 0,8 s nesse Mac.
-- Somando as três amostras: 2 erros em 1.668 aceites (limite superior de 95%: 0,38%). A meta de 0,1% não está comprovada.
+- 0 em 545 ainda é compatível com até 0,55% de erro (limite de 95%). A meta de 0,1% não está comprovada.
 
 ### Observações da primeira execução
 
