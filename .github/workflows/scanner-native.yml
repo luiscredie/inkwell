@@ -14,7 +14,7 @@ concurrency:
 jobs:
   native:
     runs-on: macos-15
-    timeout-minutes: 50
+    timeout-minutes: 75
     steps:
       # Capacitor 8.6.2 is built with Swift 6.2: the newest Xcode 26 on the machine
       - run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -n 1)"
@@ -51,6 +51,7 @@ jobs:
           $B $W/test $W/res $W/out/vision.json --detector vision
           $B $W/calib $W/res $W/out/calib.json --detector model --units all
           cp $W/test/truth.json $W/out/test-truth.json; cp $W/calib/truth.json $W/out/calib-truth.json
+          cd ../scanner-lab && python3 score_native.py $W/out --md $W/out/native.md | tee -a $GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@v4
         if: hashFiles('scanner-lab/models/InkwellCorners.mlpackage/**') != ''
         with: { name: scanner-native-results, path: '${{ runner.temp }}/w/out' }
