@@ -84,12 +84,13 @@ def place(cond, r):
 ART = {"refs": None, "rows": None, "share": 0.}
 
 
-def art_rows(cache, calib_truth):
+def art_rows(cache, calib_truth, others=()):
     import collections
     from common import art_groups, index, split_of
     ids, _ = index(); assert ids == json.loads((Path(cache) / "ids.json").read_text()); g = art_groups(); by = collections.defaultdict(list)
     for i in ids: by[g[i]].append(i)
     used = {g[p["id"]] for p in json.loads(Path(calib_truth).read_text())["photos"] if p["id"]}
+    for f in others: used |= {g[t["id"]] for t in json.loads(Path(f).read_text()) if t["id"]}      # real photos' truth: their art is left out too
     return [k for k, i in enumerate(ids) if split_of(by[g[i]]) == "calib" and g[i] not in used]
 
 
@@ -98,12 +99,64 @@ def a_card(r):
     return cv2.resize(np.array(ART["refs"][ART["rows"][int(r.integers(0, len(ART["rows"])))]]), (367, 512), interpolation=cv2.INTER_CUBIC)
 
 
+SLEEVES = False      # --sleeves: opaque sleeves, fabric and neighbouring cards. Off: exactly the generator of the detector in models/
+
+
+def sleeve(a, q, r):
+    """An OPAQUE coloured sleeve painted under the card: its edge is a stronger line than the card's own, and is not the answer."""
+    c = q.mean(0); k = np.array([r.uniform(1.03, 1.11), r.uniform(1.025, 1.09)]); ux, uy = (q[1] - q[0] + q[2] - q[3]) / 2, (q[3] - q[0] + q[2] - q[1]) / 2; off = ux * r.uniform(-.012, .012) + uy * r.uniform(-.015, .015)
+    s = np.float32([c + (p - c) + ux * (k[0] - 1) / 2 * sx + uy * (k[1] - 1) / 2 * sy + off for p, sx, sy in zip(q, (-1, 1, 1, -1), (-1, -1, 1, 1))])
+    u = r.random(); g = int(r.integers(4, 60)); col = (g, g, g) if u < .4 else tuple(int(v) for v in np.clip(np.array([.15, .6, .3]) * r.uniform(60, 200) + r.uniform(-15, 15, 3), 0, 255)) if u < .55 else tuple(int(v) for v in r.integers(0, 256, 3))
+    poly = np.round(s * 16).astype(np.int32); sh = np.round((s + r.uniform(-4, 5, 2)) * 16).astype(np.int32); lay = a.copy(); cv2.fillConvexPoly(lay, sh, (0, 0, 0), cv2.LINE_AA, 4); cv2.addWeighted(a, .65, lay, .35, 0, a)
+    cv2.fillConvexPoly(a, poly, col, cv2.LINE_AA, 4)
+    if r.random() < .5: i = int(r.integers(0, 4)); cv2.line(a, tuple(int(v) for v in s[i]), tuple(int(v) for v in s[(i + 1) % 4]), tuple(int(v) for v in np.clip(np.array(col) + r.integers(40, 170), 0, 255)), int(r.integers(1, 3)), cv2.LINE_AA)
+    return s
+
+
+def cloth(r):
+    """Quilted or creased fabric: one colour, soft folds, stitched seams."""
+    w, h = synth.FW, synth.FH; base = r.integers(60, 240, 3) if r.random() < .6 else np.array([215, 170, 160]) * r.uniform(.6, 1.1); f = np.zeros((h // 8, w // 8), np.float32)
+    for k in (3, 6, 12): f += cv2.resize(r.normal(0, 1, (k + 1, k)).astype(np.float32), (w // 8, h // 8), interpolation=cv2.INTER_CUBIC) * (14 / k ** .4)
+    a = np.clip(base + cv2.resize(f, (w, h), interpolation=cv2.INTER_CUBIC)[..., None] * np.float32([1, .95, .9]), 0, 255).astype(np.uint8)
+    if r.random() < .8:
+        t = r.uniform(-.25, .25); st = r.uniform(70, 170); o = r.uniform(0, st)
+        for ax in (0, 1):
+            for i in range(-3, 12):
+                pts = np.stack([np.linspace(-20, (w, h)[ax] + 20, 9), o + i * st + np.linspace(-20, (w, h)[ax] + 20, 9) * t * (1 if ax else -1) + r.normal(0, 3, 9)], -1); pts = pts if ax == 0 else pts[:, ::-1]
+                cv2.polylines(a, [np.round(pts + 2).astype(np.int32)], False, tuple(int(v) for v in base * .72), 3, cv2.LINE_AA); cv2.polylines(a, [np.round(pts).astype(np.int32)], False, tuple(int(v) for v in np.clip(base * 1.12, 0, 255)), 1, cv2.LINE_AA)
+    return cv2.add(cv2.GaussianBlur(a, (0, 0), .7), r.integers(0, 9, a.shape, np.uint8))
+
+
+def neighbour(a, q, r):
+    """Another card, partly out of the picture: only the whole card in the middle is the answer."""
+    c, ux, uy = q.mean(0), q[1] - q[0], q[3] - q[0]; i = int(r.integers(0, 4)); n = q + (ux * r.choice([-1, 1]) * r.uniform(1.15, 1.35) + uy * r.uniform(-.3, .3) if i < 2 else uy * r.choice([-1, 1]) * r.uniform(1.15, 1.35) + ux * r.uniform(-.3, .3))
+    m = n.mean(0); t = np.radians(r.uniform(-8, 8)); n = np.float32((n - m) @ np.array([[np.cos(t), np.sin(t)], [-np.sin(t), np.cos(t)]]) + m); inside = ((n > 0) & (n < [synth.FW, synth.FH])).all(1).sum()
+    if inside > 2: return
+    if r.random() < .7: sleeve(a, n, r)
+    k = a_card(r); h, w = k.shape[:2]; cv2.warpPerspective(k, cv2.getPerspectiveTransform(np.float32([[0, 0], [w, 0], [w, h], [0, h]]), n), (synth.FW, synth.FH), a, cv2.INTER_LINEAR, cv2.BORDER_TRANSPARENT)
+
+
+def dressed(bg, r, on):
+    """synth.shoot asks for the card's place after taking the background: paint sleeve and neighbours under it then."""
+    def f(cond, rr):
+        q, g = place(cond, rr)
+        if on:
+            for _ in range(int(r.integers(1, 3)) if r.random() < .35 else 0): neighbour(bg, q, r)
+            if r.random() < .5: sleeve(bg, q, r)
+        return q, g
+    return f
+
+
 def sample(seed):
-    r = np.random.default_rng(seed); synth.FW, synth.FH, synth.place = 384, 512, place
+    r = np.random.default_rng(seed); synth.FW, synth.FH = 384, 512
     neg = r.random() < .15; cond = str(r.choice(synth.CONDS, p=np.array([1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 1, 3, 3]) / 19)); bg = synth.background(r)
     if r.random() < .55:      # the same kinds of texture lie under the card as inside it: texture alone must not mean "card"
         bg = texture(r, synth.FW, synth.FH); bg = cv2.GaussianBlur(bg, (0, 0), r.uniform(.5, 4)) if r.random() < .5 else bg
         if r.random() < .5: g = cv2.cvtColor(bg, cv2.COLOR_RGB2GRAY); bg = cv2.addWeighted(bg, .35, cv2.merge([g, g, g]), .65, 0)
+    synth.place = place
+    if SLEEVES:
+        if r.random() < .3: bg = cloth(r)
+        bg = np.ascontiguousarray(bg); synth.place = dressed(bg, np.random.default_rng([7, *np.atleast_1d(seed)]), not neg)
     if neg: a, q, _ = synth.shoot(None, "clean", r, bg)
     else: a, q, _ = synth.shoot(a_card(r), cond if cond != "blur" else "clean", r, bg)
     if r.random() < .3: a = cv2.GaussianBlur(a, (0, 0), r.uniform(.4, 1.8))
@@ -159,8 +212,9 @@ def validate(net, dev, n=400):
 def main():
     p = argparse.ArgumentParser(); p.add_argument("weights"); p.add_argument("out", type=Path); p.add_argument("--steps", type=int, default=2400); p.add_argument("--batch", type=int, default=24)
     p.add_argument("--device", default="cpu"); p.add_argument("--workers", type=int, default=1); p.add_argument("--seed", type=int, default=20261226); p.add_argument("--resume", action="store_true")
-    p.add_argument("--art", help="refs cache (refs.py): mixes in real card art"); p.add_argument("--art-share", type=float, default=.65); p.add_argument("--calib-truth", help="truth.json of the calibration photos, whose art is left out"); p.add_argument("--init", help="start from this checkpoint's weights"); p.add_argument("--lr", type=float, default=1.); a = p.parse_args()
-    if a.art: ART.update(refs=np.load(Path(a.art) / "refs250.npy", mmap_mode="r"), rows=art_rows(a.art, a.calib_truth), share=a.art_share); print(len(ART["rows"]), "cards of art for training", flush=True)
+    p.add_argument("--art", help="refs cache (refs.py): mixes in real card art"); p.add_argument("--art-share", type=float, default=.65); p.add_argument("--calib-truth", help="truth.json of the calibration photos, whose art is left out"); p.add_argument("--sleeves", action="store_true"); p.add_argument("--leave-out", nargs="*", default=[], help="truth.json of real photo batches, whose art is left out too"); p.add_argument("--init", help="start from this checkpoint's weights"); p.add_argument("--lr", type=float, default=1.); a = p.parse_args()
+    global SLEEVES; SLEEVES = a.sleeves
+    if a.art: ART.update(refs=np.load(Path(a.art) / "refs250.npy", mmap_mode="r"), rows=art_rows(a.art, a.calib_truth, a.leave_out), share=a.art_share); print(len(ART["rows"]), "cards of art for training", flush=True)
     a.out.mkdir(parents=True, exist_ok=True); torch.manual_seed(a.seed); net = Net(a.weights).to(a.device).to(memory_format=torch.channels_last); ck = a.out / "last.pt"; start = 0
     if a.init: net.load_state_dict(torch.load(a.init, map_location=a.device, weights_only=True)["net"])
     head = [v for k, v in net.named_parameters() if not k.startswith("b.")]; opt = torch.optim.AdamW([{"params": net.b.parameters(), "lr": 2.5e-4}, {"params": head, "lr": 2e-3}], weight_decay=1e-4); base = [g["lr"] * a.lr for g in opt.param_groups]

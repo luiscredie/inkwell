@@ -10,10 +10,10 @@
 | Defeito das promos | Corrigido | PR #581 | Revisar | Aprovação |
 | P1 · benchmark | Feito em sintético | `scanner-lab/reports/` | Repetir com fotos reais | Fotos |
 | P2 · dados | Gerador e divisão por arte feitos | `synth.py`, `train_detector.py` | Validar o salto para fotos reais | Fotos |
-| P3 · detector | Cartas soltas: feito. Várias cartas na mesma foto: não feito | seção 3 | Treino longo na RTX 2060 | PC |
+| P3 · detector | Cartas soltas: feito, **fraco com sleeve opaco**. Várias cartas na mesma foto: não feito | seção 3, `reports/real-2.md` | Treinar com fotos reais | Fotos variadas |
 | P3 · pilhas | Não iniciado | As 11 fotos do gabarito não estão no repositório | Fornecer as fotos | Fotos |
 | P4 · rede de reconhecimento | **Não treinada:** o benchmark sintético não justificou | seção 5 | Reavaliar se as fotos reais pedirem | Fotos |
-| P5 · cascata | Feita em Python e Swift | testes iguais nas duas linguagens | Curva de risco com fotos reais | Fotos |
+| P5 · cascata | Feita em Python e Swift; segunda tentativa só em Python | testes iguais nas duas linguagens | Curva de risco com fotos reais | Fotos |
 | P6 · módulo iOS | Compila, passa nos testes e foi medido em Mac; não ligado ao app | seção 4 | Ligar atrás da flag (seção 7) | Aprovação |
 | P7 · experiência | Lógica de sessão e vibração prontas; telas não alteradas | `ScanSession.swift` | Testar no aparelho | iPhone |
 | P8 · homologação | Não iniciada | Protocolo do P0 | 183 capturas | 3 iPhones |
@@ -49,9 +49,17 @@
 
 Esta é a **quarta** amostra de páginas. Nas anteriores, E errou 1 carta em 488, 2 em 466 e aceitou 2 bolsos vazios. Cada falha virou um limiar mais rigoroso, sempre conferido em páginas novas.
 
-### Primeiras fotos reais
+### Fotos reais
 
-10 cartas e 2 negativos de um iPhone: **9 decididas sozinhas e certas, 1 pedida para escolher entre reimpressões, 0 erradas**. Produção nas mesmas fotos: 6 de 10. Amostra pequena; detalhes em `scanner-lab/reports/real-1.md`.
+53 fotos com carta (34 cartas diferentes, quase todas em sleeve opaco) e 2 negativos, de um iPhone:
+
+| | Decidiu certo | Decidiu errado | Pediu confirmação |
+|---|---|---|---|
+| Produção, com moldura ideal | 30 | 0 | 23 |
+| Motor E, medição cega | 35 | 0 | 18 |
+| Motor E com segunda tentativa (`refine.py`; não é cega) | **41** | 0 | 12 |
+
+Ponto fraco: o detector segue a borda do sleeve. Com cantos exatos, a arte sai certa e segura em 48 de 49. A segunda tentativa existe só em Python; falta o Swift. Detalhes em `scanner-lab/reports/real-1.md` e `real-2.md`.
 
 ## 3. Arquitetura escolhida
 
