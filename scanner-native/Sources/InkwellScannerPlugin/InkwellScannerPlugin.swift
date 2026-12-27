@@ -39,6 +39,16 @@ public class InkwellScannerPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
     @objc func start(_ call: CAPPluginCall) {
+        #if targetEnvironment(simulator)      // no camera there: a still picture, so the screen can be looked at in CI
+        if let d = call.getString("demo").flatMap({ Data(base64Encoded: $0) }), let i = UIImage(data: d)?.cgImage {
+            DispatchQueue.main.async {
+                guard let v = self.show() else { call.reject("no view", "busy"); return }
+                v.layer.contents = i; v.layer.contentsGravity = .resizeAspectFill; v.outline(.rect(Double(i.width) * 0.2, Double(i.height) * 0.22, Double(i.width) * 0.6, Double(i.height) * 0.45), [Double(i.width), Double(i.height)], true); call.resolve()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.notifyListeners("card", data: ["id": "LOR11-87", "choose": [String](), "lang": "en", "ms": 200]); self.notifyListeners("state", data: ["state": "glare"]) }
+            }
+            return
+        }
+        #endif
         DispatchQueue.global(qos: .userInitiated).async {
             do { let r = try Self.recognizer(); DispatchQueue.main.async { self.open(r, call) } } catch { call.reject("scanner resources missing", "unavailable", error) }
         }
@@ -49,7 +59,7 @@ public class InkwellScannerPlugin: CAPPlugin, CAPBridgedPlugin {
         if let c = preview?.video.connection { ScanCamera.turn(c, v) }; cam.setOrientation(v)
     }
     private func open(_ r: Recognizer, _ call: CAPPluginCall) {
-        guard camera == nil, let web = bridge?.webView, let host = web.superview else { call.reject("already open or no view", "busy"); return }
+        guard camera == nil, bridge?.webView?.superview != nil else { call.reject("already open or no view", "busy"); return }
         let cam = ScanCamera(recognizer: r); camera = cam
         cam.onEvent = { [weak self] e, r in self?.tell(e, r) }
         cam.start { [weak self] res in
@@ -58,13 +68,17 @@ public class InkwellScannerPlugin: CAPPlugin, CAPBridgedPlugin {
             case .failure(let e): self.camera = nil; call.reject((e as? ScanCamera.Problem) == .denied ? "camera denied" : "no camera", (e as? ScanCamera.Problem) == .denied ? "denied" : "unavailable", e)
             case .success:
                 guard self.camera === cam else { cam.stop(); call.reject("closed", "busy"); return }
-                let v = PreviewView(frame: web.frame); v.autoresizingMask = [.flexibleWidth, .flexibleHeight]; v.backgroundColor = .black; v.clipsToBounds = true
-                v.video.session = cam.session; v.video.videoGravity = .resizeAspectFill
-                self.look = (web.isOpaque, web.backgroundColor, web.scrollView.backgroundColor)
-                web.isOpaque = false; web.backgroundColor = .clear; web.scrollView.backgroundColor = .clear
-                host.insertSubview(v, belowSubview: web); self.preview = v; self.turn(); call.resolve()
+                guard let v = self.show() else { self.camera = nil; cam.stop(); call.reject("no view", "busy"); return }
+                v.video.session = cam.session; v.video.videoGravity = .resizeAspectFill; self.turn(); call.resolve()
             }
         }
+    }
+    private func show() -> PreviewView? {      // the picture right under the page, and the page transparent
+        guard let web = bridge?.webView, let host = web.superview else { return nil }
+        let v = PreviewView(frame: web.frame); v.autoresizingMask = [.flexibleWidth, .flexibleHeight]; v.backgroundColor = .black; v.clipsToBounds = true
+        look = (web.isOpaque, web.backgroundColor, web.scrollView.backgroundColor)
+        web.isOpaque = false; web.backgroundColor = .clear; web.scrollView.backgroundColor = .clear
+        host.insertSubview(v, belowSubview: web); preview = v; return v
     }
     private func tell(_ e: ScanSession.Event, _ r: Reading) {
         guard camera != nil else { return }

@@ -53,7 +53,7 @@ jobs:
           <!doctype html><meta charset="utf-8"><body>probe<script>
           (async () => { const S = Capacitor.Plugins.InkwellScanner, say = (k, v) => console.log("PROBE " + k + " " + JSON.stringify(v));
             const t = performance.now(); try { const a = await S.available(); say("available", { ...a, ms: Math.round(performance.now() - t) }); } catch (e) { say("available-error", String(e)); }
-            for (const [k, f] of [["place", () => S.place({ left: 0, top: 60, width: 300, height: 400 })], ["pause", () => S.pause({ paused: true })], ["start", () => S.start({ left: 0, top: 60, width: 300, height: 400 })], ["stop", () => S.stop()]]) { try { await f(); say(k, "ok"); } catch (e) { say(k, { code: e.code, message: e.message }); } }
+            for (const [k, f] of [["place", () => S.place({ glass: [{ x: 10, y: 60, w: 44, h: 44, r: 22 }] })], ["pause", () => S.pause({ paused: true })], ["start", () => S.start({})], ["stop", () => S.stop()]]) { try { await f(); say(k, "ok"); } catch (e) { say(k, { code: e.code, message: e.message }); } }
             say("end", 1); })();
           </script>
           H
@@ -62,3 +62,32 @@ jobs:
           (xcrun simctl launch --console-pty "$D" br.com.inkwell.app > "$RUNNER_TEMP/probe.log" 2>&1 &) ; for i in $(seq 60); do grep -q "PROBE end" "$RUNNER_TEMP/probe.log" && break; sleep 2; done
           grep -a "PROBE" "$RUNNER_TEMP/probe.log" || tail -n 60 "$RUNNER_TEMP/probe.log"
           grep -aq '"available":true' "$RUNNER_TEMP/probe.log" && grep -aq '"cards":3628' "$RUNNER_TEMP/probe.log" && grep -aq '"code":"unavailable"' "$RUNNER_TEMP/probe.log"      # a simulator has no camera: start must say so, not crash
+      - name: The real screen over a still picture (camera under the page, system glass between them)
+        timeout-minutes: 10
+        run: |
+          D=$(xcrun simctl list devices booted -j | python3 -c "import json,sys; print(next(x['udid'] for v in json.load(sys.stdin)['devices'].values() for x in v))")
+          A=build/Build/Products/Debug-iphonesimulator/App.app
+          python3 - $A/public <<'P'
+          import sys, pathlib
+          d = pathlib.Path(sys.argv[1]); p = d / 'colecao/index.html'; s = p.read_text()
+          js = r"""<script>(() => {
+            localStorage.setItem('inkwell-lang', 'pt'); localStorage.setItem('inkwell-scan-native', '1');
+            const me = '11111111-1111-4111-8111-111111111111', exp = Math.floor(Date.now() / 1000) + 3600;
+            localStorage.setItem('inkwell-counter-auth', JSON.stringify({ access_token: 'x.' + btoa(JSON.stringify({ sub: me, exp })) + '.y', refresh_token: 'r', expires_at: exp, user: { id: me, email: 'a@example.com' } }));
+            const f = window.fetch.bind(window), say = (k) => console.log('SHOT ' + k);
+            window.fetch = (u, o) => { const q = String(u?.url || u); if (!/supabase/.test(q)) return f(u, o); const b = /inkwell_profiles/.test(q) ? [{ profile: 'luiscredie', updated_at: '2026-10-20T10:00:00Z', collection: {} }] : /collection_lang_state/.test(q) ? { revision: 1, prefs: { card_lang: 'en', card_lang_prompt: 'later' } } : []; return Promise.resolve(new Response(JSON.stringify(b), { status: 200, headers: { 'content-type': 'application/json' } })); };
+            const c = document.createElement('canvas'); c.width = 900; c.height = 1600; const g = c.getContext('2d'); g.fillStyle = '#e9e4da'; g.fillRect(0, 0, 900, 1600); for (let i = 0; i < 60; i++) { g.fillStyle = `hsl(${i * 47} 70% 55%)`; g.fillRect(180 + (i % 6) * 90, 352 + Math.floor(i / 6) * 72, 90, 72); } for (let i = 0; i < 24; i++) { g.fillStyle = i % 2 ? '#1d4f8a' : '#f3c14b'; g.fillRect(i * 40, 1150, 40, 450); }
+            const demo = c.toDataURL('image/jpeg', .8).split(',')[1];
+            addEventListener('error', (e) => say('error ' + e.message));
+            const S = window.Capacitor.registerPlugin('InkwellScanner'); window.Capacitor.Plugins.InkwellScanner = { available: () => S.available(), start: () => S.start({ demo }), stop: () => S.stop(), pause: (x) => S.pause(x), place: (x) => S.place(x), torch: (x) => S.torch(x), addListener: (n, h) => S.addListener(n, h) };
+            let t = setInterval(() => { const b = document.querySelector('#openScan, [data-empty-scan]'); if (b && b.offsetParent) { clearInterval(t); b.click(); setTimeout(() => { say('ready ' + !!document.getElementById('natHud') + ' ' + document.documentElement.className); setTimeout(() => { document.querySelector('#natHud [data-nat="menu"]')?.click(); setTimeout(() => say('menu'), 700); }, 7000); }, 9000); } }, 500);
+          })();</script>"""
+          p.write_text(s.replace('<head>', '<head>' + js, 1)); (d / 'index.html').write_text('<!doctype html><script>location.href = "colecao/index.html"</script>')
+          P
+          xcrun simctl terminate "$D" br.com.inkwell.app || true
+          xcrun simctl install "$D" $A; L="$RUNNER_TEMP/shot.log"
+          (xcrun simctl launch --console-pty "$D" br.com.inkwell.app > "$L" 2>&1 &)
+          for k in ready menu; do for i in $(seq 90); do grep -aq "SHOT $k" "$L" && break; sleep 1; done; [ $k = ready ] && sleep 1; xcrun simctl io "$D" screenshot "$RUNNER_TEMP/$k.png"; done
+          grep -a "SHOT" "$L" || tail -n 40 "$L"
+          for k in ready menu; do sips -Z 1100 -s format jpeg -s formatOptions 60 "$RUNNER_TEMP/$k.png" --out "$RUNNER_TEMP/$k.jpg" >/dev/null; echo "IMG $k $(base64 -i "$RUNNER_TEMP/$k.jpg" | tr -d '\n')"; done
+          grep -aq "SHOT ready true" "$L"
