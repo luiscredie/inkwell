@@ -9,4 +9,4 @@
 | `card-index.bin` (6,8 MB) | Impressões digitais de 3.628 cartas; gerado por `export_native.py`, não versionado | Derivado das imagens de cartas, como o `scan-index.bin` atual | Sim |
 | Milo e Cornelius (CollectorVision) | Referência de comparação | **AGPL-3.0** ou licença comercial. Medidos fora do repositório; nada foi copiado | **Não** |
 
-Nenhuma rede foi treinada com arte de cartas.
+Nenhuma rede foi treinada com arte de cartas até aqui. O uso das artes está liberado pelo titular (ver `docs/scanner-ng.md`, seção 5).

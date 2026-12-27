@@ -12,7 +12,7 @@
 | P2 · dados | Gerador e divisão por arte feitos | `synth.py`, `train_detector.py` | Validar o salto para fotos reais | Fotos |
 | P3 · detector | Cartas soltas: feito. Várias cartas na mesma foto: não feito | seção 3 | Treino longo na RTX 2060 | PC |
 | P3 · pilhas | Não iniciado | As 11 fotos do gabarito não estão no repositório | Fornecer as fotos | Fotos |
-| P4 · rede de reconhecimento | **Não treinada, por decisão** | seção 5 | Reavaliar só se as fotos reais pedirem | Direitos de uso da arte |
+| P4 · rede de reconhecimento | **Não treinada:** o benchmark sintético não justificou | seção 5 | Reavaliar se as fotos reais pedirem | Fotos |
 | P5 · cascata | Feita em Python e Swift | testes iguais nas duas linguagens | Curva de risco com fotos reais | Fotos |
 | P6 · módulo iOS | Compila, passa nos testes e foi medido em Mac; não ligado ao app | seção 4 | Ligar atrás da flag (seção 7) | Aprovação |
 | P7 · experiência | Lógica de sessão e vibração prontas; telas não alteradas | `ScanSession.swift` | Testar no aparelho | iPhone |
@@ -93,7 +93,7 @@ O módulo Swift rodou inteiro (Core ML + Apple Vision) nas mesmas condições si
 - O autor informa que o Milo **não foi treinado em Lorcana**. Mesmo assim, com um catálogo gerado das nossas imagens, acertou 100% das artes sintéticas.
 - O autor relata 74–78% de acerto de edição com um quadro e 88–92% com cinco, num teste de uma só carta de Magic. Isso apoia ler o número impresso.
 - Os dados de treino vêm de imagens de cartas de Magic; os textos lidos não dizem sob quais termos. Um dos seis artigos (gh-13) não abriu.
-- **Treinar com a arte das cartas:** `docs/mobile-pi-lojas.md` registra que não há autorização documentada. Por isso nenhuma rede foi treinada com ela.
+- **Arte das cartas:** o titular informa que a Ravensburger autorizou o uso, desde que o Inkwell seja gratuito, mencione os direitos e se identifique como não oficial (o rodapé do site já faz isso). O treino com as artes está liberado por ele. Ainda não foi feito: os modelos atuais não as usaram.
 - YOLO da Ultralytics (também AGPL) não foi usado.
 
 ## 6. Conselho técnico (exercício interno, não são profissionais reais)
