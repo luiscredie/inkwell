@@ -77,7 +77,8 @@ public struct Limits: Codable {
     public var tau: Float      // lead over any other art needed to accept the card
     public var rho: Float      // lead over the other printings of the same art needed for the picture alone to pick one
     public var presence: Float // detector logit below which there is no card in view
-    public init(tau: Float, rho: Float, presence: Float) { self.tau = tau; self.rho = rho; self.presence = presence }
+    public var tau2: Float?    // the same lead, asked of the second look; without it there is no second look
+    public init(tau: Float, rho: Float, presence: Float, tau2: Float? = nil) { self.tau = tau; self.rho = rho; self.presence = presence; self.tau2 = tau2 }
 }
 
 public struct Reading {
@@ -90,6 +91,7 @@ public struct Reading {
     public var lead: Float?                // over the other printings of the same art
     public var quad: Quad?
     public var texts: [String] = []
+    public var looks = 1                   // 2: decided on, or still unsure after, the second look
     public var ms: [String: Double] = [:]
 }
 
@@ -100,17 +102,22 @@ public final class Recognizer {
     public init(index: CardIndex, finder: CornerFinder, limits: Limits) { self.index = index; self.finder = finder; self.limits = limits }
 
     /// The art is matched on every frame; the collector line is read only when `ocr` is true (the frame that confirms a card).
-    /// Without it a card with several printings is at most `choose`.
-    public func read(_ f: Frame, ocr: Bool = true, quad given: Quad? = nil, hiding: Set<String> = []) throws -> Reading {
+    /// Without it a card with several printings is at most `choose`. `second`: may look again, a few tenths of a second, when not sure.
+    public func read(_ f: Frame, ocr: Bool = true, second: Bool = true, quad given: Quad? = nil, hiding: Set<String> = []) throws -> Reading {
         var r = Reading(), t = DispatchTime.now(); func lap(_ k: String) { let n = DispatchTime.now(); r.ms[k] = Double(n.uptimeNanoseconds - t.uptimeNanoseconds) / 1e6; t = n }
-        let q: Quad; if let g = given { q = g } else { let c = try finder.corners(f); lap("detect"); guard let c else { return r }; q = c.quad }
+        var q: Quad; if let g = given { q = g } else { let c = try finder.corners(f); lap("detect"); guard let c else { return r }; q = c.quad }
         r.quad = q; let F = Fingerprint.self, mx = F.margin * F.cardW, my = F.margin * F.cardH
         guard let H = Homography(from: .rect(mx, my, F.cardW, F.cardH), to: q) else { return r }
         let wide = Quad([[0, 0], [Double(F.cropW), 0], [Double(F.cropW), Double(F.cropH)], [0, Double(F.cropH)]].map { H.apply($0) })
         guard let crop = f.rectify(wide, F.cropW, F.cropH) else { return r }; lap("rectify")
-        guard let m = index.match(crop, hiding: hiding) else { return r }; lap("match")
+        guard var m = index.match(crop, hiding: hiding) else { return r }; lap("match"); var needed = limits.tau
+        if m.gap < limits.tau, second, let t2 = limits.tau2 {
+            r.looks = 2; needed = t2
+            if let p = SecondLook.corners(f, q, m.closest, index), let w = SecondLook.wide(p), let c = f.rectify(w, F.cropW, F.cropH), let n = index.match(c, hiding: hiding) { q = p; m = n; r.quad = p }
+            lap("second")
+        }
         r.gap = m.gap; r.score = m.score; r.printings = m.printings.map(\.id); r.top = m.top
-        guard m.gap >= limits.tau else { r.outcome = .unsure; return r }
+        guard m.gap >= needed else { r.outcome = .unsure; return r }
         if ocr { r.texts = CollectorReader.read(f, q, m.placement); lap("ocr") }
         let wrong = ocr && CollectorLine.contradicts(r.texts, m.id)
         if m.printings.count == 1 {      // right art, another number, read twice: a printing the index does not have yet

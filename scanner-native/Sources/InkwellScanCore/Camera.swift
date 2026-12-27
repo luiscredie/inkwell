@@ -45,8 +45,8 @@ public final class ScanCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDel
         beat += 1; if ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue, beat % 3 != 0 { return }   // hot phone: a third of the frames
         if device?.isAdjustingFocus == true, skip < 6 { skip += 1; return }; skip = 0
         autoreleasepool {
-            let number = logic.wantsNumber
-            guard let r = (try? Frame.with(pb) { try recognizer.read($0, ocr: number) }) ?? nil else { return }
+            let number = logic.wantsNumber, again = logic.wantsSecondLook
+            guard let r = (try? Frame.with(pb) { try recognizer.read($0, ocr: number, second: again) }) ?? nil else { return }
             let e = logic.feed(r); DispatchQueue.main.async { self.onEvent?(e, r) }
         }
     }
