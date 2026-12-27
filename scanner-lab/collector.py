@@ -23,9 +23,10 @@ def printed(cid, card=None):
 
 
 def parse(text):
-    """Readings of the form number / suffix [ · language · set]."""
+    """Readings of the form number / suffix [ · language · set]. An OCR may lose the slash; that is accepted only before a promo's
+    suffix ("22P2"): missing it once logged a promo as the ordinary card with the same art."""
     out = []
-    for m in re.finditer(r"(?<![0-9A-Z])([0-9OQDILSZB]{1,3}[a-eA-E]?)\s*[/|]\s*([A-Z0-9]{2,4})\b(?:[^A-Z0-9]{0,6}[A-Z]{2}[^A-Z0-9]{0,6}(Q?[0-9OQILSZB]{1,2})\b)?", text.upper()):
+    for m in re.finditer(r"(?<![0-9A-Z])([0-9OQDILSZB]{1,3}[a-eA-E]?)(?:\s*[/|]\s*|(?=(?:PD?\d|CC?\d|D23|DIS|RPH)\b))([A-Z0-9]{2,4})\b(?:[^A-Z0-9]{0,6}[A-Z]{2}[^A-Z0-9]{0,6}(Q?[0-9OQILSZB]{1,2})\b)?", text.upper()):
         out.append((m[1], m[2], m[3]))
     return out
 

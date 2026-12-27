@@ -13,7 +13,7 @@ public enum CollectorLine {
     }
     static func rx(_ p: String) -> NSRegularExpression { try! NSRegularExpression(pattern: p) }
     static let main = rx(#"LOR(\d+)-(\d+[a-e]?)"#), promo = rx(#"DLPC1-(\d+)-([A-Z0-9]+)"#), promo2 = rx(#"DLPC2-(\d+)"#), quest = rx(#"(Q\d)-(\d+)"#), d23 = rx(#"D23C?-(\d+)"#), d100 = rx(#"D100-(\d+)"#), total = rx(#"20\d"#)
-    static let line = rx(#"(?<![0-9A-Z])([0-9OQDILSZB]{1,3}[a-eA-E]?)\s*[/|]\s*([A-Z0-9]{2,4})\b(?:[^A-Z0-9]{0,6}[A-Z]{2}[^A-Z0-9]{0,6}(Q?[0-9OQILSZB]{1,2})\b)?"#)
+    static let line = rx(#"(?<![0-9A-Z])([0-9OQDILSZB]{1,3}[a-eA-E]?)(?:\s*[/|]\s*|(?=(?:PD?\d|CC?\d|D23|DIS|RPH)\b))([A-Z0-9]{2,4})\b(?:[^A-Z0-9]{0,6}[A-Z]{2}[^A-Z0-9]{0,6}(Q?[0-9OQILSZB]{1,2})\b)?"#)
 
     struct Printed { let number: String, suffix: String?, set: String? }   // suffix "N": the /20x total of a main set
     static func printed(_ id: String) -> Printed? {

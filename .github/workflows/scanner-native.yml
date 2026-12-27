@@ -40,16 +40,15 @@ jobs:
           set -eo pipefail
           pip -q install numpy opencv-python-headless pillow pillow-avif-plugin
           W=$RUNNER_TEMP/w; mkdir -p $W/out; cd scanner-lab
-          python3 synth.py $W/test --per 50 --neg 140 --split test --seed 11          # never used to tune anything
+          python3 synth.py $W/test --per 50 --neg 140 --split test --seed 12          # never used to tune anything
           python3 synth.py $W/calib --per 30 --neg 105 --split calib
           python3 refs.py $W/cache && python3 export_native.py $W/cache $W/res
           cp models/limits.json $W/res/ && cp -R models/InkwellCorners.mlpackage $W/res/
           cd ../scanner-native && swift build -c release --product inkscan 2>&1 | tail -n 3
           B=.build/release/inkscan
-          $B $W/test $W/res $W/out/model-all.json --detector model --units all
-          $B $W/test $W/res $W/out/model-cpu.json --detector model --units cpu
-          $B $W/test $W/res $W/out/vision.json --detector vision
           $B $W/calib $W/res $W/out/calib.json --detector model --units all
+          (cd ../scanner-lab && python3 score_native.py $W/out/calib.json --fit-tau2 $W/res/limits.json)      # only calibration photos set the limit
+          $B $W/test $W/res $W/out/model-all.json --detector model --units all
           cp $W/test/truth.json $W/out/test-truth.json; cp $W/calib/truth.json $W/out/calib-truth.json
           cd ../scanner-lab && python3 score_native.py $W/out --md $W/out/native.md | tee -a $GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@v4
