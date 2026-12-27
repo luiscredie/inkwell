@@ -156,6 +156,9 @@ O que vai para a App Store sai só da branch **`app`**. Cada push nela que mexe 
 
 `scanner-native/` é um plugin local do Capacitor (`"inkwell-scanner": "file:../scanner-native"`). O `cap sync ios` o registra sozinho; no Android ele não existe e nada muda.
 
+- **Tela (27/12/2026).** A câmera ocupa a tela toda, por baixo da página transparente; o vidro é do sistema (Liquid Glass no iOS 26, desfoque nos anteriores), desenhado pelo plugin onde a página diz que há controles (`place({ glass })`). A tela não apaga enquanto o leitor está aberto.
+- **Reflexo.** Quando um quadro sozinho não decide, a média dos últimos 4 quadros da mesma carta pode decidir, com o mesmo limite; se há branco estourado, a exposição baixa. Medido só com reflexo sintético.
+- **Idioma e foil.** O idioma vem da linha do número, quando lida; senão fica o idioma habitual. Foil não é detectado: um toque marca a última carta.
 - **Desligado por padrão.** No app, em Coleção › Escanear › Uma carta, o botão "Leitor novo (teste)" liga e desliga. A escolha fica no aparelho (`inkwell-scan-native`). No site o botão não aparece.
 - **Só "Uma carta".** Suporte, Página e Lote continuam com o leitor atual.
 - **Se falhar** (plugin ausente, recurso ausente, sem resposta), abre o leitor atual.

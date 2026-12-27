@@ -18,6 +18,7 @@ async function start(page, { flag = false, plugin = true, available = true, fail
   await page.route('**/rest/v1/**', async (r) => {
     const q = r.request(), p = new URL(q.url()).pathname.replace(/.*\/rest\/v1\//, ''); if (q.method() !== 'GET' && !p.startsWith('rpc/')) writes.push(p);
     if (p === 'inkwell_profiles') return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ profile: 'luiscredie', updated_at: '2026-10-20T10:00:00Z', collection: {} }]) });
+    if (p === 'rpc/collection_lang_state') return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ revision: 1, prefs: { card_lang: 'en', card_lang_prompt: 'later' } }) });
     return p.startsWith('rpc/') ? r.fulfill({ status: 204, body: '' }) : r.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
   });
   await page.goto(BASE); await page.locator('#openScan, [data-empty-scan]').first().click();
@@ -25,35 +26,58 @@ async function start(page, { flag = false, plugin = true, available = true, fail
 }
 const web = (page) => page.evaluate(() => window.__nat.web), live = (page) => page.evaluate(() => !!document.getElementById('scanVideo')?.srcObject);
 
-test('off by default: the page scanner opens; the button turns the native one on and off', async ({ page }) => {
+const nat = (page, k) => page.locator(`#natHud [data-nat="${k}"]`), started = (x, n = 1) => expect.poll(async () => (await x.names()).filter((c) => c === 'start').length).toBe(n);
+const card = (page, c) => page.evaluate((c) => window.__nat.L.card({ choose: [], ms: 200, ...c }), c), list = (page) => page.evaluate(() => window.__inkwellScanSession());
+
+test('off by default: the page scanner opens; the switch turns the native one on and, from its menu, off', async ({ page }) => {
   const x = await start(page); const b = page.getByTestId('scan-native');
-  await expect(b).toHaveText('Leitor novo (teste): desligado'); await expect.poll(() => live(page)).toBe(true); expect(await x.names()).toEqual([]);
-  await b.click(); await expect(b).toHaveText('Leitor novo (teste): ligado'); await expect.poll(async () => (await x.names()).includes('start')).toBe(true); expect(await live(page)).toBe(false);
-  await b.click(); await expect.poll(async () => (await x.names()).at(-1)).toBe('stop'); await expect.poll(() => live(page)).toBe(true); expect(await page.evaluate(() => localStorage.getItem('inkwell-scan-native'))).toBe(null); expect(x.errors).toEqual([]);
+  await expect(b).toHaveText('Leitor novo (teste): desligado'); await expect.poll(() => live(page)).toBe(true); expect(await x.names()).toEqual([]); await expect(page.locator('#scan .top')).toBeVisible();
+  await b.click(); await started(x); expect(await live(page)).toBe(false); await expect(page.locator('html')).toHaveClass(/nat-cam/);
+  await nat(page, 'menu').click(); await nat(page, 'reader').click(); await expect.poll(async () => (await x.names()).at(-1)).toBe('stop'); await expect.poll(() => live(page)).toBe(true);
+  await expect(page.locator('#natHud')).toHaveCount(0); await expect(page.locator('html')).not.toHaveClass(/nat-cam/); await expect(page.locator('#scan .top')).toBeVisible(); expect(await page.evaluate(() => localStorage.getItem('inkwell-scan-native'))).toBe(null); expect(x.errors).toEqual([]);
 });
 test('on: cards join the list, the picture hides under the review, nothing is saved by itself', async ({ page }) => {
-  const x = await start(page, { flag: true }); await expect.poll(async () => (await x.names()).includes('start')).toBe(true); expect(await web(page)).toBe(0);
-  const top = await page.locator('#scan .top').boundingBox(), first = await x.last('start'); expect(first.top).toBeGreaterThanOrEqual(Math.floor(top.height)); expect(first.height).toBeGreaterThan(300); expect(first.width).toBe(393);
-  await page.evaluate(() => { window.__nat.L.card({ id: 'LOR9-201', choose: ['LOR9-201', 'LOR2-201'], ms: 412 }); window.__nat.L.card({ id: 'LOR11-86', choose: [], ms: 240.4 }); window.__nat.L.card({ id: 'NOT-A-CARD', choose: [] }); });
-  expect((await page.evaluate(() => window.__inkwellScanSession())).map((c) => [c.id, c.choose])).toEqual([['LOR9-201', ['LOR9-201', 'LOR2-201']], ['LOR11-86', null]]); await expect(page.locator('#scanSay')).toContainText('240 ms');
-  await expect.poll(async () => { const p = await page.locator('#scan .panel').boundingBox(), h = await x.last('place'); return Math.abs(h.top + h.height - p.y); }).toBeLessThan(1.5);      // the panel grew: the picture gave it room
-  expect((await x.last('place')).height).toBeLessThan(first.height); expect((await x.last('place')).height).toBeGreaterThan(250);
-  await page.locator('[data-scan-done]').click(); await expect.poll(() => x.last('pause')).toBe(true); await page.evaluate(() => window.__nat.L.card({ id: 'LOR11-87', choose: [] })); expect((await page.evaluate(() => window.__inkwellScanSession())).length).toBe(2);
-  await expect(page.locator('#revAdd')).toBeDisabled(); await page.locator('#revMore').click(); await expect.poll(() => x.last('pause')).toBe(false); expect(x.writes).toEqual([]); expect(x.errors).toEqual([]);
+  const x = await start(page, { flag: true }); await started(x); expect(await web(page)).toBe(0);
+  await card(page, { id: 'LOR9-201', choose: ['LOR9-201', 'LOR2-201'] }); await card(page, { id: 'LOR11-86' }); await card(page, { id: 'NOT-A-CARD' });
+  expect((await list(page)).map((c) => [c.id, c.choose])).toEqual([['LOR9-201', ['LOR9-201', 'LOR2-201']], ['LOR11-86', null]]); await expect(nat(page, 'done')).toHaveText('Conferir 2');
+  await expect.poll(async () => { const c = await page.getByTestId('nat-card').boundingBox(), g = (await x.last('place')).glass.at(-1); return Math.abs(g.y - c.y) + Math.abs(g.h - c.height); }).toBeLessThan(1.5);      // the glass sits where the card is
+  await nat(page, 'done').click(); await expect.poll(() => x.last('pause')).toBe(true); expect((await x.last('place')).glass).toEqual([]); await expect(page.locator('html')).not.toHaveClass(/nat-cam/);
+  await card(page, { id: 'LOR11-87' }); expect((await list(page)).length).toBe(2);
+  await expect(page.locator('#revAdd')).toBeDisabled(); await page.locator('#revMore').click(); await expect.poll(() => x.last('pause')).toBe(false); await expect(page.locator('html')).toHaveClass(/nat-cam/); expect(x.writes).toEqual([]); expect(x.errors).toEqual([]);
 });
-test('page and stand modes keep the page camera; back to one card, the native one returns; closing stops it', async ({ page }) => {
-  const x = await start(page, { flag: true }); await expect.poll(async () => (await x.names()).includes('start')).toBe(true);
-  await page.locator('[data-smode="page"]').click(); await expect.poll(() => live(page)).toBe(true); expect((await x.names()).includes('stop')).toBe(true);
-  await page.locator('[data-smode="card"]').click(); await expect.poll(async () => (await x.names()).filter((n) => n === 'start').length).toBe(2); expect(await live(page)).toBe(false);
-  await page.locator('[data-scan-close]').click(); await expect.poll(async () => (await x.names()).at(-1)).toBe('stop'); expect(x.errors).toEqual([]);
+test('the last card: foil in one tap, one more, undo', async ({ page }) => {
+  const x = await start(page, { flag: true }); await started(x); await card(page, { id: 'LOR11-86' });
+  await nat(page, 'foil').click(); await expect(nat(page, 'foil')).toHaveAttribute('aria-pressed', 'true'); expect((await list(page))[0].foil).toBe(true);
+  await card(page, { id: 'LOR11-87' }); await expect(nat(page, 'foil')).toHaveAttribute('aria-pressed', 'false'); await nat(page, 'again').click(); expect((await list(page)).map((c) => c.id)).toEqual(['LOR11-86', 'LOR11-87', 'LOR11-87']);
+  for (let i = 0; i < 3; i++) await nat(page, 'undo').click(); expect(await list(page)).toEqual([]); await expect(page.getByTestId('nat-card')).toHaveCount(0); expect(x.errors).toEqual([]);
+});
+test('language: the one read on the card wins; one for all applies, shows, and does not reopen its list on a phone', async ({ browser }) => {
+  const page = await browser.newPage({ hasTouch: true, isMobile: true, viewport: { width: 393, height: 852 } }), x = await start(page, { flag: true }); await started(x);
+  await card(page, { id: 'LOR11-86', lang: 'fr' }); await card(page, { id: 'LOR11-87' }); await card(page, { id: 'LOR11-88', lang: 'xx' }); const l = (await list(page)).map((c) => c.lang); expect(l[0]).toBe('fr'); expect(l[1]).toBe(l[2]); expect(l[1]).not.toBe('fr');
+  await nat(page, 'done').click(); const all = page.locator('#revLangAll'); await expect(all).toHaveValue(''); await all.selectOption('de'); await expect(all).toHaveValue('de'); expect((await list(page)).map((c) => c.lang)).toEqual(['de', 'de', 'de']);
+  expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe('SELECT'); expect(x.errors).toEqual([]); await page.close();
+});
+test('the screen stays on while the native scanner is open, and only then', async ({ page }) => {
+  await page.addInitScript(() => { window.__wake = 0; Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request: async () => { window.__wake++; return { release: async () => { window.__wake--; } }; } } }); });
+  const x = await start(page, { flag: true }); await started(x); const wake = () => page.evaluate(() => window.__wake); await expect.poll(wake).toBe(1);
+  await nat(page, 'close').click(); await expect.poll(wake).toBe(0); expect((await x.names()).at(-1)).toBe('stop'); await expect(page.locator('html')).not.toHaveClass(/nat-cam/);
+});
+test('page and stand modes keep the page camera; back to one card, the native one returns', async ({ page }) => {
+  const x = await start(page, { flag: true }); await started(x);
+  await nat(page, 'menu').click(); await nat(page, 'mode:page').click(); await expect.poll(() => live(page)).toBe(true); expect((await x.names()).includes('stop')).toBe(true); await expect(page.locator('#scan .top')).toBeVisible();
+  await page.locator('[data-smode="card"]').click(); await started(x, 2); expect(await live(page)).toBe(false); expect(x.errors).toEqual([]);
 });
 test('no plugin, not available or no start: the page scanner, and no button without the plugin', async ({ browser }) => {
   for (const o of [{ plugin: false }, { available: false }, { fail: 'unavailable' }]) {
-    const page = await browser.newPage(); const x = await start(page, { flag: true, ...o }); await expect.poll(() => live(page), { timeout: 15000 }).toBe(true); await expect(page.getByTestId('scan-native')).toHaveCount(o.fail ? 1 : 0); await expect(page.locator('#scan')).not.toHaveClass(/native/); expect(x.errors).toEqual([]); await page.close();
+    const page = await browser.newPage(); const x = await start(page, { flag: true, ...o }); await expect.poll(() => live(page), { timeout: 15000 }).toBe(true); await expect(page.getByTestId('scan-native')).toHaveCount(o.fail ? 1 : 0); await expect(page.locator('#scan')).not.toHaveClass(/native/); await expect(page.locator('#natHud')).toHaveCount(0); await expect(page.locator('html')).not.toHaveClass(/nat-cam/); expect(x.errors).toEqual([]); await page.close();
   }
 });
-test('phone lying down: the picture stays beside the panel', async ({ page }) => {
-  await page.setViewportSize({ width: 852, height: 393 }); const x = await start(page, { flag: true }); await expect.poll(async () => (await x.names()).includes('place')).toBe(true);
-  const p = await page.locator('#scan .panel').boundingBox(), h = await x.last('place'); expect(h.width).toBeLessThanOrEqual(Math.ceil(p.x) + 1); expect(h.height).toBeGreaterThan(250);
-  await page.screenshot({ path: '/tmp/land.png' }); await page.setViewportSize({ width: 393, height: 852 }); await expect.poll(async () => (await x.last('place')).width).toBe(393); await page.screenshot({ path: '/tmp/port.png' });
+test('most of the screen is camera, standing and lying down; every control can be touched', async ({ page }) => {
+  const x = await start(page, { flag: true }); await started(x); await card(page, { id: 'LOR11-86' });
+  for (const [width, height, part] of [[393, 852, 0.75], [320, 568, 0.6], [852, 393, 0.6]]) {
+    await page.setViewportSize({ width, height }); await expect.poll(async () => { const g = (await x.last('place')).glass; return g.length === 4 && g.every((r) => r.x >= 0 && r.y >= 0 && r.x + r.w <= width && r.y + r.h <= height); }).toBe(true);
+    const g = (await x.last('place')).glass; expect(1 - g.reduce((a, r) => a + r.w * r.h, 0) / (width * height)).toBeGreaterThan(part);
+    for (const b of await page.locator('#natHud button').all()) { const r = await b.boundingBox(); expect(r.width).toBeGreaterThanOrEqual(44); expect(r.height).toBeGreaterThanOrEqual(34); }
+    expect(await page.evaluate(() => document.querySelector('.nat-card').scrollWidth <= document.querySelector('.nat-card').clientWidth)).toBe(true);
+  }
 });

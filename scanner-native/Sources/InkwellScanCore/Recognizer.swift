@@ -92,6 +92,10 @@ public struct Reading {
     public var quad: Quad?
     public var texts: [String] = []
     public var looks = 1                   // 2: decided on, or still unsure after, the second look
+    public var lang: String?               // en fr de it ja zh, only when the line with this card's own number says it
+    public var frames = 1                  // how many frames the decision rests on
+    public var glare: Float = 0            // part of the card burnt to white
+    public var size = SIMD2<Double>(0, 0)  // of the frame `quad` lives in
     public var ms: [String: Double] = [:]
 }
 
@@ -103,14 +107,17 @@ public final class Recognizer {
 
     /// The art is matched on every frame; the collector line is read only when `ocr` is true (the frame that confirms a card).
     /// Without it a card with several printings is at most `choose`. `second`: may look again, a few tenths of a second, when not sure.
-    public func read(_ f: Frame, ocr: Bool = true, second: Bool = true, quad given: Quad? = nil, hiding: Set<String> = []) throws -> Reading {
+    public func read(_ f: Frame, ocr: Bool = true, second: Bool = true, memory: ScoreMemory? = nil, quad given: Quad? = nil, hiding: Set<String> = []) throws -> Reading {
         var r = Reading(), t = DispatchTime.now(); func lap(_ k: String) { let n = DispatchTime.now(); r.ms[k] = Double(n.uptimeNanoseconds - t.uptimeNanoseconds) / 1e6; t = n }
-        var q: Quad; if let g = given { q = g } else { let c = try finder.corners(f); lap("detect"); guard let c else { return r }; q = c.quad }
-        r.quad = q; let F = Fingerprint.self, mx = F.margin * F.cardW, my = F.margin * F.cardH
+        var q: Quad; if let g = given { q = g } else { let c = try finder.corners(f); lap("detect"); guard let c else { memory?.clear(); return r }; q = c.quad }
+        r.quad = q; r.size = [Double(f.width), Double(f.height)]; let F = Fingerprint.self, mx = F.margin * F.cardW, my = F.margin * F.cardH
         guard let H = Homography(from: .rect(mx, my, F.cardW, F.cardH), to: q) else { return r }
         let wide = Quad([[0, 0], [Double(F.cropW), 0], [Double(F.cropW), Double(F.cropH)], [0, Double(F.cropH)]].map { H.apply($0) })
         guard let crop = f.rectify(wide, F.cropW, F.cropH) else { return r }; lap("rectify")
-        guard var m = index.match(crop, hiding: hiding) else { return r }; lap("match"); var needed = limits.tau
+        guard let first = index.scores(crop, hiding: hiding) else { return r }
+        var m = index.rank(first.s, first.at), needed = limits.tau; r.glare = crop.burnt
+        if let memory { memory.add(first.s, q); if m.gap < limits.tau, memory.count > 1 { let a = index.rank(memory.mean(), first.at); if a.gap >= limits.tau { m = a; r.frames = memory.count } } }
+        lap("match")
         if m.gap < limits.tau, second, let t2 = limits.tau2 {
             r.looks = 2; needed = t2
             if let p = SecondLook.corners(f, q, m.closest, index), let w = SecondLook.wide(p), let c = f.rectify(w, F.cropW, F.cropH), let n = index.match(c, hiding: hiding) { q = p; m = n; r.quad = p }
@@ -119,6 +126,7 @@ public final class Recognizer {
         r.gap = m.gap; r.score = m.score; r.printings = m.printings.map(\.id); r.top = m.top
         guard m.gap >= needed else { r.outcome = .unsure; return r }
         if ocr { r.texts = CollectorReader.read(f, q, m.placement); lap("ocr") }
+        r.lang = CollectorLine.language(r.texts, among: r.printings)
         let wrong = ocr && CollectorLine.contradicts(r.texts, m.id)
         if m.printings.count == 1 {      // right art, another number, read twice: a printing the index does not have yet
             r.outcome = wrong ? .unsure : .sure; r.id = wrong ? nil : m.id; return r

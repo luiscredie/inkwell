@@ -102,7 +102,8 @@ public final class CardIndex {
     func prints(_ i: Int) -> (colour: [Float], local: [Float]) { let a = Fingerprint.colourDims, b = Fingerprint.localDims; return (Array(colour[i * a..<(i + 1) * a]), Array(local[i * b..<(i + 1) * b])) }
 
     /// Best score of every card over all placements, colour and local prints averaged. `hiding`: benchmark only (a card not indexed yet).
-    public func match(_ crop: RGB, hiding: Set<String> = []) -> Match? {
+    public func match(_ crop: RGB, hiding: Set<String> = []) -> Match? { scores(crop, hiding: hiding).map { rank($0.s, $0.at) } }
+    func scores(_ crop: RGB, hiding: Set<String> = []) -> (s: [Float], at: [Int])? {
         guard crop.width == Fingerprint.cropW, crop.height == Fingerprint.cropH, n > 0 else { return nil }
         let I = Fingerprint.integral(crop), P = Fingerprint.placements, m = P.count
         var A = [[Float]](repeating: [], count: m), B = A
@@ -113,7 +114,10 @@ public final class CardIndex {
         let (c, _) = best(colour, Fingerprint.colourDims, A), (l, at) = best(local, Fingerprint.localDims, B)
         var s = [Float](repeating: 0, count: n); vDSP_vadd(c, 1, l, 1, &s, 1, vDSP_Length(n)); var half: Float = 0.5; vDSP_vsmul(s, 1, &half, &s, 1, vDSP_Length(n))
         if !hiding.isEmpty { for i in 0..<n where hiding.contains(ids[i]) { s[i] = -1 } }
-        let order = s.indices.sorted { s[$0] > s[$1] }, k = order[0]
+        return (s, at)
+    }
+    func rank(_ s: [Float], _ at: [Int]) -> Match {
+        let P = Fingerprint.placements, order = s.indices.sorted { s[$0] > s[$1] }, k = order[0]
         let other = order.first { group[$0] != group[k] }.map { s[$0] } ?? -1
         var arts = [Int](), seen = Set<Int>(); for i in order { if s[i] <= -1 || arts.count == SecondLook.arts { break }; if seen.insert(group[i]).inserted { arts.append(i) } }
         return Match(id: ids[k], score: s[k], gap: s[k] - other, printings: order.lazy.filter { self.group[$0] == self.group[k] && s[$0] > -1 }.map { (self.ids[$0], s[$0]) }, top: order.prefix(5).map { ids[$0] }, placement: P[at[k]], closest: arts.map { ($0, P[at[$0]]) })

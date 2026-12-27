@@ -104,7 +104,31 @@ button.stock-h.stock-empty .open-word .ic { width: 14px; height: 14px; }
 #scan .top h2 { font-size: var(--fs-body); margin: 0; }
 #scan .panel { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 12px calc(env(safe-area-inset-bottom, 0px) + 12px); background: linear-gradient(180deg, transparent, rgba(8,6,20,.92) 28%); display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 #scan .panel > * { min-width: 0; }
-#scan.native .guide, #scan.native .price-pop { display: none; }   /* the iPhone app's native scanner draws the camera over the page */
+/* The iPhone app's native scanner: camera under the page, system glass under [data-glass] (InkwellScannerPlugin.swift). */
+#scan.native .guide, #scan.native .price-pop, #scan.native video, #scan.native .top, #scan.native .panel { display: none; }
+html.nat-cam, html.nat-cam body, html.nat-cam #scan, html.nat-cam #scan::backdrop { background: transparent !important; }
+html.nat-cam body > *:not(#scan) { visibility: hidden !important; }
+#scan .nat { position: absolute; inset: 0; color: #fff; font-family: -apple-system, system-ui, sans-serif; letter-spacing: -.01em; user-select: none; -webkit-user-select: none; }
+#scan .nat button, #scan .nat a { font: inherit; color: inherit; background: none; border: 0; padding: 0; min-height: 44px; min-width: 44px; cursor: pointer; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+#scan .nat button:active, #scan .nat a:active { opacity: .55; } #scan .nat :focus-visible { outline: 2px solid #fff; outline-offset: -3px; border-radius: 14px; }
+#scan .nat svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#scan .nat-top { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 8px); left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); display: flex; justify-content: space-between; align-items: center; }
+#scan .nat-round, #scan .nat-pill { border-radius: 22px; height: 44px; display: grid; } #scan .nat-round { width: 44px; } #scan .nat-round button { display: grid; place-items: center; border-radius: 22px; }
+#scan .nat-round button[aria-pressed="true"] { background: #fff; color: #111; }
+#scan .nat-pill button { display: inline-flex; align-items: center; gap: 4px; padding: 0 12px 0 18px; font-size: 16px; font-weight: 600; } #scan .nat-pill svg { width: 16px; height: 16px; opacity: .7; }
+#scan .nat-menu { position: absolute; z-index: 2; top: calc(env(safe-area-inset-top, 0px) + 60px); left: 50%; transform: translateX(-50%); width: min(320px, calc(100vw - 32px)); max-height: calc(100dvh - 80px); overflow-y: auto; border-radius: 26px; padding: 8px; display: grid; }
+#scan .nat-menu button, #scan .nat-menu a { display: flex; align-items: center; gap: 10px; padding: 0 12px; font-size: 16px; text-align: left; } #scan .nat-menu span { flex: 1; } #scan .nat-menu svg, #scan .nat-menu i { width: 18px; height: 18px; flex: none; }
+#scan .nat-menu small { opacity: .65; font-size: 13px; } #scan .nat-menu hr { width: calc(100% - 24px); margin: 6px 12px; border: 0; border-top: 1px solid rgba(255,255,255,.18); }
+#scan .nat-low { position: absolute; left: max(12px, env(safe-area-inset-left, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 4px); display: grid; justify-items: center; gap: 10px; pointer-events: none; } #scan .nat-low > * { pointer-events: auto; } #scan .nat-low[hidden] { display: none; }
+#scan .nat-say { margin: 0; padding: 8px 16px; border-radius: 19px; font-size: 15px; font-weight: 600; line-height: 22px; } #scan .nat-say[hidden] { display: none; }
+#scan .nat-card { width: min(100%, 440px); border-radius: 28px; padding: 12px; display: grid; gap: 8px; }
+#scan .nat-last { display: flex; align-items: center; gap: 4px; min-width: 0; } #scan .nat-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; text-align: left; } #scan .nat-open .thumb { flex: none; width: 40px; }
+#scan .nat-open .t { min-width: 0; display: grid; } #scan .nat-open b, #scan .nat-open small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #scan .nat-open b { font-size: 16px; font-weight: 600; } #scan .nat-open small { font-size: 13px; line-height: 18px; color: rgba(255,255,255,.88); } #scan .nat-open .nat-price { color: #ffe3a6; font-weight: 600; min-height: 18px; }
+#scan .nat-acts { flex: none; display: flex; align-items: center; } #scan .nat-acts button { display: grid; place-items: center; font-size: 14px; font-weight: 600; border-radius: 22px; }
+#scan .nat-acts [data-nat="foil"] { padding: 0 12px; min-height: 34px; margin: 5px 0; background: rgba(255,255,255,.16); position: relative; } #scan .nat-acts [data-nat="foil"]::after { content: ""; position: absolute; inset: -5px 0; } #scan .nat-acts [data-nat="foil"][aria-pressed="true"] { background: linear-gradient(110deg, #ffe39a, #d9c2ff 55%, #a5f0e0); color: #111; }
+#scan .nat-sum { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-left: 4px; font-size: 15px; font-variant-numeric: tabular-nums; } #scan .nat-sum small { opacity: .75; }
+#scan .nat .nat-done { background: var(--gold, #e1c477); color: #1b1405; font-size: 16px; font-weight: 600; padding: 0 20px; border-radius: 22px; }
+@media (orientation: landscape) and (max-height: 520px) { #scan .nat-low { left: auto; width: min(380px, 46vw); } #scan .nat-top { right: max(16px, env(safe-area-inset-right, 0px)); } }
 #scan .last .t .small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #scan .say { text-align: center; font-weight: 600; min-height: 1.4em; }
 #scan .say.err { color: var(--loss); }
@@ -2024,7 +2048,7 @@ self.onmessage = async (e) => {
     const v = $("scanVideo"), k = Math.min(g.vw / v.videoWidth, g.vh / v.videoHeight), ox = (v.videoWidth * k - g.vw) / 2, oy = (v.videoHeight * k - g.vh) / 2;
     return { x: (g.x + ox) / k, y: (g.y + oy) / k, w: g.w / k, h: g.h / k };
   }
-  window.__inkwellScanSession = () => scan.added.map((a) => ({ id: a.id, foil: a.foil, at: a.at || null, choose: a.choose || null }));   // used by the browser test
+  window.__inkwellScanSession = () => scan.added.map((a) => ({ id: a.id, foil: a.foil, at: a.at || null, choose: a.choose || null, lang: a.lang || null }));   // used by the browser test
   // browser tests (WebKit has no fake camera): fill the session list in memory, as scanning would; nothing is saved
   window.__inkwellScanSeed = (list) => { if (!$("scan").open) return false; scan.added = list.filter((x) => BY.has(x.id)).map((x) => ({ id: x.id, foil: !!x.foil, lang: x.lang || null, at: performance.now(), ...(x.choose ? { choose: x.choose } : {}) })); scan.last = scan.added[scan.added.length - 1] || null; drawLast(); return scan.added.length; };
   window.__inkwellScanGuide = () => ($("scan").open && $("scanVideo").videoWidth ? videoRect(guideRect()) : null);   // used by the browser test
@@ -2095,7 +2119,7 @@ self.onmessage = async (e) => {
     box.innerHTML = lastC ? `<div class="last" data-testid="scan-last">${thumb(lastC, "xs", scan.last.foil)}</span><span class="t"><b>${esc(split(lastC.name).join(" · ").replace(/ · $/, ""))}</b><span class="small muted">${esc([setName(lastC.set), "nº " + lastC.num, Tx(scan.last.foil ? "foil" : "normal")].join(" · "))}</span></span>
       <button type="button" class="btn small" id="scanAgain">${Tx("+1 of this")}</button><button type="button" class="btn ghost small" id="scanUndo" aria-label="${Tx("Undo")}"><i class="ic i-undo"></i></button></div>` : "";
     $("scanCount").textContent = scan.added.length ? Tx("{n} in the list", { n: scan.added.length }) : "";
-    drawSession();
+    drawSession(); natDraw();
     $("scanAgain")?.addEventListener("click", () => { const l = scan.added[scan.added.length - 1]; addScanned(scan.last.id, l?.choose); });   // uses the Normal/Foil choice shown at the top; a printing still to pick stays to pick
     $("scanUndo")?.addEventListener("click", () => { const l = scan.added.pop(); if (!l) return; scan.last = scan.added[scan.added.length - 1] || null; drawLast(); const c = BY.get(l.id); scanSay(Tx("Removed: {c}", { c: c ? split(c.name)[0] : l.id })); });
   }
@@ -2128,9 +2152,9 @@ self.onmessage = async (e) => {
     }
     cnt.innerHTML = `${note?.ok ? `· <span data-testid="scan-value">≈ ${esc(money(v))}</span>` : ""}${flags.length ? ` <span class="${note?.ok && !note.stale ? "muted" : "price-warn"}" data-testid="scan-value-note">(${esc(flags.join(" · "))})</span>` : ""}`;
   }
-  function addScanned(id, choose) {
+  function addScanned(id, choose, read) {   // read: the language printed on the card, when the scanner could read it
     const c = BY.get(id); if (!c) return;
-    const lg = scan.lang || addLangNow();   // the language of the last card in the list (default: the collection's)
+    const lg = (langsOn() && read) || scan.lang || addLangNow();   // the language of the last card in the list (default: the collection's)
     const opts = choose && choose.length > 1 ? choose.filter((x) => BY.has(x)) : null;
     scan.added.push({ id, foil: scan.foil, lang: lg, at: performance.now(), ...(opts && opts.length > 1 ? { choose: opts } : {}) });
     scan.last = { id, foil: scan.foil }; scan.wait = true; scan.seen = null; scan.seenN = 0;
@@ -2175,8 +2199,10 @@ self.onmessage = async (e) => {
     if (same && y0 != null) it.scrollTop += same.getBoundingClientRect().top - y0;   // the row stays under the finger
     const row = same || order.map(find).find(Boolean);
     const target = (row && (row.querySelector(ctl) || row.querySelector("button, select"))) || nb.querySelector("#revAdd:not(:disabled)") || nb.querySelector("#revMore");
-    target?.focus({ preventScroll: true });
+    refocus(target);
   }
+  // On a phone, focus on a list box opens it (iPhone app, 27/12/2026: choosing a language reopened the same menu for ever).
+  const refocus = (el) => { if (el && !(el.tagName === "SELECT" && matchMedia("(pointer: coarse)").matches)) el.focus({ preventScroll: true }); };
   function showReview(redraw) {
     scan.review = true; scan.discardArmed = false; natSync();
     const stage = $("scan").querySelector(".stage"); let box = $("scanReview");
@@ -2197,11 +2223,11 @@ self.onmessage = async (e) => {
         <div class="qty"><button type="button" data-rq="-1" aria-label="${Tx("Remove one")}">−</button><output>${x.n}</output><button type="button" data-rq="1" aria-label="${Tx("Add one")}">+</button></div></div>` : ""; }).join("")
         : pend.length ? "" : `<p class="muted" style="text-align:center">${Tx("The list is empty.")}</p>`}</div>
       <footer>${homeReady ? `<div class="seg" role="group" aria-label="${Tx("Add to")}" data-testid="scan-place" style="justify-self:center"><span class="small muted" style="align-self:center;padding:0 6px">${Tx("Add to")}</span>${[["binder", "Binder"], ["home", "Home"], ...(tradeReady ? [["trade", "Trades"]] : [])].map(([k, l]) => `<button type="button" data-splace="${k}" aria-pressed="${scanPlace() === k}">${Tx(l)}</button>`).join("")}</div>` : ""}
-        ${langsOn() && g.length > 1 ? `<label class="lang-all small" data-testid="scan-lang-all">${esc(P("Idioma de todas:", "Language of all:"))} <select class="inline lang-mini" id="revLangAll"><option value="">—</option>${LANGS.map((l2) => `<option value="${l2}" label="${l2.toUpperCase()}" title="${esc(langName(l2))}">${l2.toUpperCase()}</option>`).join("")}</select></label>` : ""}
+        ${langsOn() && g.length > 1 ? `<label class="lang-all small" data-testid="scan-lang-all">${esc(P("Idioma de todas:", "Language of all:"))} <select class="inline lang-mini" id="revLangAll"><option value="">—</option>${LANGS.map((l2) => `<option value="${l2}" ${scan.added.every((a) => a.lang === l2) ? "selected" : ""} label="${l2.toUpperCase()}" title="${esc(langName(l2))}">${l2.toUpperCase()}</option>`).join("")}</select></label>` : ""}
         <p class="small muted" style="margin:0;text-align:center">${Tx("Nothing will be saved until you confirm.")}</p>
         <button type="button" class="btn primary" id="revAdd" ${total && !pend.length ? "" : "disabled"}>${pend.length ? esc(P(`Escolha a impressão de ${pend.length === 1 ? "1 carta" : pend.length + " cartas"}`, `Pick the printing of ${pend.length} card${pend.length === 1 ? "" : "s"}`)) : Tx("Add {n} cards to the collection", { n: total })}</button>
         <div class="row between"><button type="button" class="btn" id="revMore"><i class="ic i-camera"></i>${Tx("Keep scanning")}</button><button type="button" class="btn ghost" id="revDrop">${Tx("Discard the list")}</button></div></footer>`;
-    const back = () => { scan.review = false; box.remove(); scan.wait = false; drawLast(); scanSay(Tx("Point the camera at one card inside the frame.")); };
+    const back = () => { scan.review = false; box.remove(); scan.wait = false; drawLast(); scanSay(Tx("Point the camera at one card inside the frame.")); natSync(); };
     $("revBack").onclick = back; $("revMore").onclick = back;
     box.querySelectorAll("[data-splace]").forEach((b) => b.onclick = () => {
       try { localStorage.setItem("inkwell-scan-place", b.dataset.splace); } catch { /* */ }
@@ -2231,7 +2257,7 @@ self.onmessage = async (e) => {
       if (!e.target.value) return;
       const top = box.querySelector(".items").scrollTop;
       for (const a of scan.added) a.lang = e.target.value; scan.lang = e.target.value; showReview(true);
-      const nb = $("scanReview"); nb.querySelector(".items").scrollTop = top; nb.querySelector("#revLangAll")?.focus({ preventScroll: true });
+      const nb = $("scanReview"); nb.querySelector(".items").scrollTop = top; refocus(nb.querySelector("#revLangAll"));
     });
     box.querySelectorAll("[data-rq]").forEach((b) => b.onclick = () => reviewAct(b, () => {
       const key = b.closest("[data-rev]").dataset.rev, [id, f, lg = ""] = key.split(":"), foil = f === "1";
@@ -2932,28 +2958,71 @@ self.onmessage = async (e) => {
       after.after(b);
     });
   }
-  function natBand() {   // the space between the top bar and the panel (beside it when the phone lies down)
-    const sh = $("scan"), st = sh.querySelector(".stage"), top = sh.querySelector(".top"), pn = sh.querySelector(".panel"); if (!st || !pn) return null;
-    const t = Math.round(top.getBoundingClientRect().bottom), p = pn.getBoundingClientRect(), side = matchMedia("(orientation: landscape) and (max-height: 520px)").matches;
-    return { left: 0, top: t, width: Math.round(side ? p.left : st.clientWidth), height: Math.max(120, Math.round((side ? st.clientHeight : p.top) - t)) };
+  // The native screen: the camera fills the phone under this page, which turns transparent; the app puts real system glass
+  // under every [data-glass] box. Little on screen: close, mode, light on top; the last card and "Conferir" below.
+  const natIc = { light: '<path d="M8 2h8v3l-2 4v11a2 2 0 0 1-4 0V9L8 5z"/><path d="M12 12v3"/>', down: '<path d="m6 9 6 6 6-6"/>', check: '<path d="m5 13 4 4L19 7"/>', plus: '<path d="M12 5v14M5 12h14"/>' };
+  const natSvg = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${natIc[k]}</svg>`;
+  const natModes = () => [["card", P("Uma carta", "One card")], ["stand", P("Suporte", "Stand")], ["page", P("Página 3×3", "3×3 page")], ["lote", P("Lote", "Batch")]];
+  let natMenu = false, natHint = "", natMs = 0, natLock = null;
+  function natHud() {
+    let h = $("natHud"); if (h) return h;
+    h = document.createElement("div"); h.id = "natHud"; h.className = "nat"; h.setAttribute("data-testid", "nat-hud"); $("scan").querySelector(".stage").appendChild(h);
+    h.addEventListener("click", (e) => {
+      const b = e.target.closest("button, a"); if (!b) { if (natMenu) { natMenu = false; natDraw(); } return; }
+      const k = b.dataset.nat; if (!k) return;
+      const again = (id) => { natDraw(); $("natHud")?.querySelector(`[data-nat="${id}"]`)?.focus({ preventScroll: true }); };
+      if (k === "close" || k === "done" || k === "list") return scan.added.length ? showReview() : $("scan").close();
+      if (k === "menu") { natMenu = !natMenu; return again("menu"); }
+      if (k.startsWith("mode:")) { natMenu = false; const m = k.slice(5); return m === scan.mode ? again("menu") : setScanMode(m); }
+      if (k === "light") { scan.lit = !scan.lit; NSX.torch(scan.lit); return again("light"); }
+      if (k === "allfoil") { $("scan").querySelector(`[data-foil="${scan.foil ? 0 : 1}"]`).click(); return again("allfoil"); }
+      if (k === "reader") { natMenu = false; return $("scanNative")?.click(); }
+      const a = scan.added[scan.added.length - 1]; if (!a) return;
+      if (k === "foil") { a.foil = !a.foil; scan.last = { id: a.id, foil: a.foil }; window.INKWELL_TRACK?.("scan_foil_fixed"); drawLast(); return again("foil"); }
+      if (k === "undo") { $("scanUndo")?.click(); return again(scan.added.length ? "undo" : "close"); }
+      if (k === "again") { addScanned(a.id, a.choose, a.lang); return again("again"); }
+    });
+    return h;
   }
-  function natSync() {   // the picture lies over the page: it follows the panel, and leaves while the review is open
-    const N = NSX; if (!N?.active) return;
-    const hide = !!scan.review; if (hide !== natPaused) { natPaused = hide; N.pause(hide); }
-    const b = natBand(), k = JSON.stringify(b); if (b && k !== natLast) { natLast = k; N.place(b); }
-  }
-  function natStop() { clearInterval(natT); camRun++; $("scan").classList.remove("native"); return NSX ? NSX.close() : undefined; }
-  function natCard({ id, choose, ms }) {
-    if (scan.review || !$("scan").open) return;
-    addScanned(id, choose);
-    const c = BY.get(id), p = choose || !PRJ ? null : priceOf(id, scan.foil);   // the big price would be under the picture: said in the line instead
-    scanSay([Tx("In the list: {c}", { c: split(c.name)[0] }), choose ? P("escolha a impressão na revisão", "pick the printing in the review") : p == null ? "" : money(p), ms ? `${ms} ms` : ""].filter(Boolean).join(" · "));
+  function natDraw() {
+    if (!$("scan").classList.contains("native") || scan.review) return;
+    const h = natHud(), a = scan.added[scan.added.length - 1], c = a && BY.get(a.id), p = c && !a.choose && PRJ ? priceOf(a.id, a.foil) : null, sv = sessionValue(), note = window.INKWELL_PRICE_NOTE?.(PRJ);
+    const btn = (k, label, body, on) => `<button type="button" data-nat="${k}" aria-label="${esc(label)}"${on == null ? "" : ` aria-pressed="${on}"`}>${body}</button>`;
+    const row = (k, text, on, extra = "") => `<button type="button" data-nat="${k}" aria-pressed="${!!on}">${on ? natSvg("check") : "<i></i>"}<span>${esc(text)}</span>${extra}</button>`;
+    h.innerHTML = `<div class="nat-top"><span class="nat-round" data-glass>${btn("close", Tx("Close"), '<i class="ic i-close"></i>')}</span>
+        <span class="nat-pill" data-glass><button type="button" data-nat="menu" aria-expanded="${natMenu}" aria-label="${esc(P("Modo e opções", "Mode and options"))}">${esc(natModes()[0][1])}${natSvg("down")}</button></span>
+        <span class="nat-round" data-glass>${btn("light", Tx("Light"), natSvg("light"), !!scan.lit)}</span></div>
+      ${natMenu ? `<div class="nat-menu" data-glass data-testid="nat-menu">${natModes().map(([k, l]) => (k === "lote" ? `<a href="../lote/"><i></i><span>${esc(l)}</span><small>beta</small></a>` : row(`mode:${k}`, l, k === scan.mode, k === "page" ? "<small>beta</small>" : ""))).join("")}<hr>${row("allfoil", P("Marcar as próximas como foil", "Mark the next ones as foil"), scan.foil)}${row("reader", P("Leitor novo (teste)", "New reader (test)"), true, natMs ? `<small>${natMs} ms</small>` : "")}</div>` : ""}
+      <div class="nat-low"${natMenu ? " hidden" : ""}><p class="nat-say" role="status" aria-live="polite" data-glass ${natHint ? "" : "hidden"}>${esc(natHint)}</p>
+      ${c ? `<div class="nat-card" data-glass data-testid="nat-card"><div class="nat-last"><button type="button" class="nat-open" data-nat="list" aria-label="${esc(P("Conferir a lista", "Check the list"))}">${thumb(c, "xs", a.foil)}</span><span class="t"><b>${esc(split(c.name)[0])}</b><small>${esc([setName(c.set), "nº " + c.num, langsOn() && a.lang ? a.lang.toUpperCase() : ""].filter(Boolean).join(" · "))}</small><small class="nat-price">${a.choose ? esc(P("escolha a impressão na revisão", "pick the printing in the review")) : p == null ? "" : esc(money(p)) + (a.foil && foilEst(a.id) ? P(" estimado", " estimated") : "")}</small></span></button>
+          <span class="nat-acts">${btn("foil", P("Esta é foil", "This one is foil"), "Foil", !!a.foil)}${btn("again", Tx("+1 of this"), natSvg("plus"))}${btn("undo", Tx("Undo"), '<i class="ic i-undo"></i>')}</span></div>
+        <div class="nat-sum"><span>${note?.ok ? `<b>≈ ${esc(money(sv.v))}</b>${sv.missing ? ` <small>${esc(P(`${sv.missing} sem preço`, `${sv.missing} without a price`))}</small>` : note.stale ? ` <small>${esc(P(`preços de ${note.date}`, `prices from ${note.date}`))}</small>` : ""}` : `<small>${esc(P("preços indisponíveis", "prices unavailable"))}</small>`}</span><button type="button" class="nat-done" data-nat="done">${esc(P("Conferir", "Check"))} ${scan.added.length}</button></div></div>` : ""}</div>`;
     natSync();
+  }
+  function natSay(t) {   // the line alone changes several times a second: the rest is not redrawn
+    natHint = t; const el = $("natHud")?.querySelector(".nat-say"); if (!el) return natDraw();
+    if (el.textContent !== t || el.hidden !== !t) { el.textContent = t; el.hidden = !t; natSync(); }
+  }
+  function natSync() {   // where the glass goes; the picture leaves while the review is open
+    const N = NSX; if (!N?.active) return;
+    const hide = !!scan.review; document.documentElement.classList.toggle("nat-cam", !hide); if (hide !== natPaused) { natPaused = hide; N.pause(hide); }
+    const glass = hide ? [] : [...document.querySelectorAll("#natHud [data-glass]")].map((el) => { const b = el.getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height, r: parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0 }; }).filter((g) => g.w && g.h);
+    const k = JSON.stringify(glass); if (k !== natLast) { natLast = k; N.place({ glass }); }
+  }
+  async function natAwake(on) {   // no touch for minutes: iOS would dim and lock the screen in the middle of a pile
+    const old = natLock; natLock = null; if (old) { try { await (await old)?.release(); } catch { /* already released */ } }
+    if (on) { natLock = navigator.wakeLock?.request("screen").catch(() => null) || null; }
+  }
+  function natStop() {
+    clearInterval(natT); camRun++; natMenu = false; scan.lit = false; natAwake(false); document.documentElement.classList.remove("nat-cam"); $("scan").classList.remove("native"); $("natHud")?.remove(); return NSX ? NSX.close() : undefined;
+  }
+  function natCard({ id, choose, lang, ms }) {
+    if (scan.review || !$("scan").open) return;
+    natMs = ms || natMs; natHint = ""; addScanned(id, choose, LANGS.includes(lang) ? lang : null);
   }
   function natState({ state }) {
     if (scan.review) return;
-    if (state === "confirming") scanSay(Tx("Recognising…")); else if (state === "unsure") scanSay(P("Ainda em dúvida: aproxime ou incline para tirar o reflexo.", "Not sure yet: move closer or tilt to lose the glare."));
-    else if (state === "searching") scanSay(P("Aponte para uma carta. Pode ser com sleeve.", "Point at a card. A sleeve is fine."));
+    natSay(state === "confirming" ? "" : state === "waiting" ? "" : state === "glare" ? P("Reflexo na carta: incline um pouco", "Glare on the card: tilt it a little") : state === "unsure" ? P("Aproxime um pouco", "Move a little closer") : scan.added.length ? "" : P("Aponte para uma carta", "Point at a card"));
   }
   async function startCamera() {   // native when it is on and this is the one-card mode; in every other case the page's own
     const N = NS(), sh = $("scan"), closing = natStop(), run = camRun, gone = () => run !== camRun || !sh.open;
@@ -2961,14 +3030,13 @@ self.onmessage = async (e) => {
     if ($("scanSize")) $("scanSize").hidden = scan.mode !== "card";
     if (N?.on && scan.mode === "card") {
       sh.classList.add("native"); $("scanSize").hidden = true; let ok = false;
-      try { ok = await N.open(natBand() || {}); } catch { if (!gone()) scanSay(Tx("The camera didn't open. Allow camera access for this site and try again."), true); return; }
+      try { natHint = P("Abrindo a câmera…", "Opening the camera…"); natDraw(); ok = await N.open(); } catch { if (!gone()) { sh.classList.remove("native"); $("natHud")?.remove(); } if (!gone()) scanSay(Tx("The camera didn't open. Allow camera access for this site and try again."), true); return; }
       if (gone()) { if (run === camRun) N.close(); return; }
       if (ok) {
-        natLast = ""; natPaused = false; natT = setInterval(natSync, 200); natSync(); natState({ state: "searching" }); window.INKWELL_TRACK?.("scan_native_open");
-        const b = $("scanTorch"); let lit = false; b.hidden = false; b.setAttribute("aria-pressed", "false"); b.onclick = () => { lit = !lit; b.setAttribute("aria-pressed", String(lit)); N.torch(lit); };
+        natLast = ""; natPaused = false; natAwake(true); natT = setInterval(natSync, 250); natState({ state: "searching" }); natSync(); window.INKWELL_TRACK?.("scan_native_open");
         return;
       }
-      sh.classList.remove("native"); $("scanSize").hidden = false; window.INKWELL_TRACK?.("scan_native_fallback");
+      sh.classList.remove("native"); $("natHud")?.remove(); $("scanSize").hidden = false; window.INKWELL_TRACK?.("scan_native_fallback");
     }
     return webCamera(run);
   }

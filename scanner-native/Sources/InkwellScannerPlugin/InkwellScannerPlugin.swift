@@ -5,11 +5,13 @@ import Capacitor
 import InkwellScanCore
 
 /// JS: const S = Capacitor.registerPlugin("InkwellScanner")
-///   S.available() -> { available, cards, version }       S.start(band) / S.stop() / S.pause({ paused }) / S.torch({ on })
-///   band = { left, top, width, height } in page points; S.place(band) moves the picture (panel grew, phone turned)
-///   S.addListener("card", ({ id, choose, ms }) => …)     a card to put on the list (choose: printings left to the person)
-///   S.addListener("state", ({ state, id }) => …)         searching | confirming | waiting, only when it changes
-/// Paused hides the picture too (the page is showing its review there). The page vibrates, not this plugin.
+///   S.available() -> { available, cards, version }       S.start() / S.stop() / S.pause({ paused }) / S.torch({ on })
+///   S.place({ glass: [{ x, y, w, h, r }] })              where the page's controls are: real system glass goes under them
+///   S.addListener("card", ({ id, choose, lang, ms }) => …)  a card to put on the list (choose: printings left to the person;
+///                                                        lang: read on the card, or absent)
+///   S.addListener("state", ({ state, id }) => …)         searching | confirming | unsure | glare | waiting, when it changes
+/// The camera fills the screen UNDER the web page, which turns transparent while it is on: camera, then glass, then page.
+/// Paused hides the picture (the page is showing its review there). The page vibrates, not this plugin.
 /// No picture ever crosses the bridge. Nothing is written to the collection here: the page's review still does that.
 @objc(InkwellScannerPlugin)
 public class InkwellScannerPlugin: CAPPlugin, CAPBridgedPlugin {
@@ -17,7 +19,7 @@ public class InkwellScannerPlugin: CAPPlugin, CAPBridgedPlugin {
     public let pluginMethods: [CAPPluginMethod] = ["available", "start", "stop", "pause", "place", "torch"].map { CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise) }
     private static var shared: Recognizer?          // model and catalog: loaded once, kept while the app lives
     private static let loading = DispatchQueue(label: "br.com.inkwell.scan.load")
-    private var camera: ScanCamera?, preview: PreviewView?, state = ""
+    private var camera: ScanCamera?, preview: PreviewView?, state = "", look: (opaque: Bool, back: UIColor?, scroll: UIColor?)?
 
     /// Resources of this package: InkwellCorners.mlmodelc, card-index.bin, limits.json (made by scanner-lab/export_native.py).
     private static func recognizer() throws -> Recognizer {
@@ -37,21 +39,16 @@ public class InkwellScannerPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
     @objc func start(_ call: CAPPluginCall) {
-        let band = Self.band(call)
         DispatchQueue.global(qos: .userInitiated).async {
-            do { let r = try Self.recognizer(); DispatchQueue.main.async { self.open(r, band, call) } } catch { call.reject("scanner resources missing", "unavailable", error) }
+            do { let r = try Self.recognizer(); DispatchQueue.main.async { self.open(r, call) } } catch { call.reject("scanner resources missing", "unavailable", error) }
         }
-    }
-    private static func band(_ c: CAPPluginCall) -> CGRect? {
-        guard let t = c.getDouble("top"), let h = c.getDouble("height"), let w = c.getDouble("width"), w > 0, h > 0 else { return nil }
-        return CGRect(x: c.getDouble("left") ?? 0, y: t, width: w, height: h)
     }
     private func turn() {      // the picture and the frames follow the way the screen is held
         guard let o = preview?.window?.windowScene?.interfaceOrientation ?? bridge?.webView?.window?.windowScene?.interfaceOrientation, let cam = camera else { return }
         let v: AVCaptureVideoOrientation = o == .landscapeLeft ? .landscapeLeft : o == .landscapeRight ? .landscapeRight : o == .portraitUpsideDown ? .portraitUpsideDown : .portrait
         if let c = preview?.video.connection { ScanCamera.turn(c, v) }; cam.setOrientation(v)
     }
-    private func open(_ r: Recognizer, _ band: CGRect?, _ call: CAPPluginCall) {
+    private func open(_ r: Recognizer, _ call: CAPPluginCall) {
         guard camera == nil, let web = bridge?.webView, let host = web.superview else { call.reject("already open or no view", "busy"); return }
         let cam = ScanCamera(recognizer: r); camera = cam
         cam.onEvent = { [weak self] e, r in self?.tell(e, r) }
@@ -59,27 +56,79 @@ public class InkwellScannerPlugin: CAPPlugin, CAPBridgedPlugin {
             guard let self else { return }
             switch res {
             case .failure(let e): self.camera = nil; call.reject((e as? ScanCamera.Problem) == .denied ? "camera denied" : "no camera", (e as? ScanCamera.Problem) == .denied ? "denied" : "unavailable", e)
-            case .success:      // the preview goes over the page, in the band the page reserved for it
-                let v = PreviewView(frame: band ?? CGRect(x: 0, y: 0, width: host.bounds.width, height: host.bounds.height * 0.6)); v.isUserInteractionEnabled = false; v.layer.masksToBounds = true
-                v.video.session = cam.session; v.video.videoGravity = .resizeAspectFill; web.addSubview(v); self.preview = v; self.turn(); call.resolve()
+            case .success:
+                guard self.camera === cam else { cam.stop(); call.reject("closed", "busy"); return }
+                let v = PreviewView(frame: web.frame); v.autoresizingMask = [.flexibleWidth, .flexibleHeight]; v.backgroundColor = .black; v.clipsToBounds = true
+                v.video.session = cam.session; v.video.videoGravity = .resizeAspectFill
+                self.look = (web.isOpaque, web.backgroundColor, web.scrollView.backgroundColor)
+                web.isOpaque = false; web.backgroundColor = .clear; web.scrollView.backgroundColor = .clear
+                host.insertSubview(v, belowSubview: web); self.preview = v; self.turn(); call.resolve()
             }
         }
     }
     private func tell(_ e: ScanSession.Event, _ r: Reading) {
         guard camera != nil else { return }
+        let done: Bool; switch e { case .logged, .waiting: done = true; default: done = false }
+        preview?.outline(r.quad, r.size, done)
         var s = "", id: String?
         switch e {
         case .logged(let i, let c): state = "waiting"
-            notifyListeners("card", data: ["id": i, "choose": c, "ms": r.ms.values.reduce(0, +)]); return
-        case .searching: s = r.outcome == .unsure ? "unsure" : "searching"
+            var d: [String: Any] = ["id": i, "choose": c, "ms": r.ms.values.reduce(0, +)]; if let l = r.lang { d["lang"] = l }
+            notifyListeners("card", data: d); return
+        case .searching: s = r.outcome != .unsure ? "searching" : r.glare > 0.015 ? "glare" : "unsure"
         case .confirming(let i): s = "confirming"; id = i
         case .waiting: s = "waiting"
         }
         if s != state { state = s; notifyListeners("state", data: id.map { ["state": s, "id": $0] } ?? ["state": s]) }
     }
-    @objc func stop(_ call: CAPPluginCall) { DispatchQueue.main.async { self.camera?.stop(); self.camera = nil; self.preview?.removeFromSuperview(); self.preview = nil; self.state = ""; call.resolve() } }
+    private func close() {
+        camera?.stop(); camera = nil; preview?.removeFromSuperview(); preview = nil; state = ""
+        if let l = look, let web = bridge?.webView { web.isOpaque = l.opaque; web.backgroundColor = l.back; web.scrollView.backgroundColor = l.scroll }; look = nil
+    }
+    @objc func stop(_ call: CAPPluginCall) { DispatchQueue.main.async { self.close(); call.resolve() } }
     @objc func pause(_ call: CAPPluginCall) { let p = call.getBool("paused") ?? true; DispatchQueue.main.async { self.camera?.setPaused(p); self.preview?.isHidden = p; call.resolve() } }
-    @objc func place(_ call: CAPPluginCall) { let b = Self.band(call); DispatchQueue.main.async { if let b { self.preview?.frame = b }; self.turn(); call.resolve() } }
+    @objc func place(_ call: CAPPluginCall) {
+        let g = (call.getArray("glass") ?? []).compactMap { v -> (CGRect, CGFloat)? in
+            guard let o = v as? [String: Any], let x = Self.num(o["x"]), let y = Self.num(o["y"]), let w = Self.num(o["w"]), let h = Self.num(o["h"]), w > 0, h > 0 else { return nil }
+            return (CGRect(x: x, y: y, width: w, height: h), min(Self.num(o["r"]) ?? 0, min(w, h) / 2))
+        }
+        DispatchQueue.main.async { self.preview?.glass(g); self.turn(); call.resolve() }
+    }
+    private static func num(_ v: Any?) -> CGFloat? { (v as? NSNumber).map { CGFloat(truncating: $0) } }
     @objc func torch(_ call: CAPPluginCall) { camera?.setTorch(call.getBool("on") ?? false); call.resolve() }
 }
-final class PreviewView: UIView { override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }; var video: AVCaptureVideoPreviewLayer { layer as! AVCaptureVideoPreviewLayer } }
+
+/// The camera, the outline that follows the card, and the glass under the page's controls.
+final class PreviewView: UIView {
+    override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
+    var video: AVCaptureVideoPreviewLayer { layer as! AVCaptureVideoPreviewLayer }
+    private let line = CAShapeLayer(); private var panes: [UIVisualEffectView] = [], shown = false
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        line.fillColor = nil; line.strokeColor = UIColor.white.cgColor; line.lineWidth = 3; line.lineJoin = .round; line.opacity = 0; line.zPosition = 1; layer.addSublayer(line)
+    }
+    required init?(coder: NSCoder) { nil }
+
+    func outline(_ q: Quad?, _ size: SIMD2<Double>, _ done: Bool) {
+        guard let q, size.x > 0, size.y > 0 else { if shown { shown = false; line.opacity = 0 }; return }
+        let k = max(bounds.width / size.x, bounds.height / size.y), ox = (bounds.width - size.x * k) / 2, oy = (bounds.height - size.y * k) / 2      // as resizeAspectFill draws it
+        let p = q.p.map { CGPoint(x: ox + $0.x * k, y: oy + $0.y * k) }, path = UIBezierPath(); path.move(to: p[0]); p.dropFirst().forEach(path.addLine); path.close()
+        if shown, !UIAccessibility.isReduceMotionEnabled { let a = CABasicAnimation(keyPath: "path"); a.fromValue = line.presentation()?.path ?? line.path; a.duration = 0.1; line.add(a, forKey: "path") }
+        CATransaction.begin(); CATransaction.setDisableActions(true); line.path = path.cgPath; CATransaction.commit()
+        line.strokeColor = (done ? UIColor.systemGreen : UIColor.white).cgColor; line.opacity = 0.9; shown = true
+    }
+    func glass(_ g: [(CGRect, CGFloat)]) {
+        while panes.count > g.count { panes.removeLast().removeFromSuperview() }
+        while panes.count < g.count { let v = Self.pane(); v.layer.zPosition = 2; addSubview(v); panes.append(v) }
+        for (v, (r, c)) in zip(panes, g) {
+            v.frame = r
+            if #available(iOS 26, *) { v.cornerConfiguration = .corners(radius: .fixed(Double(c))) } else { v.layer.cornerRadius = c; v.layer.cornerCurve = .continuous; v.clipsToBounds = true }
+        }
+    }
+    private static func pane() -> UIVisualEffectView {
+        let v: UIVisualEffectView
+        if #available(iOS 26, *) { let e = UIGlassEffect(style: .regular); e.tintColor = UIColor.black.withAlphaComponent(0.5); v = UIVisualEffectView(effect: e) }      // Liquid Glass; darkened so white text reads on a white table
+        else { v = UIVisualEffectView(effect: UIBlurEffect(style: .systemThinMaterialDark)) }
+        v.overrideUserInterfaceStyle = .dark; v.isUserInteractionEnabled = false; return v
+    }
+}

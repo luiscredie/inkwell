@@ -18,8 +18,8 @@ test('falls back to the page scanner: flag off, web, Android, app without the pl
 test('a refused camera is told to the page, not hidden', async () => { await assert.rejects(make({ fail: 'denied' }).N.open(), { code: 'denied' }); });
 test('cards and states reach the page; unknown ids do not; nothing after closing', async () => {
   const x = make(); assert.equal(await x.N.open({ top: 60 }), true); const say = x.L.card;
-  say({ id: 'LOR1-7', choose: [], ms: 239.7 }); say({ id: 'LOR1-7', choose: ['LOR1-7', 'LOR9-7'] }); say({ id: 'LOR1-7', choose: ['LOR1-7', 'NEW'] }); say({ id: 'NEW' }); x.L.state({ state: 'waiting' });
-  assert.deepEqual(x.cards, [{ id: 'LOR1-7', choose: null, ms: 240 }, { id: 'LOR1-7', choose: ['LOR1-7', 'LOR9-7'], ms: null }, { id: 'LOR1-7', choose: null, ms: null }]); assert.deepEqual(x.states, ['waiting']);
+  say({ id: 'LOR1-7', choose: [], lang: 'fr', ms: 239.7 }); say({ id: 'LOR1-7', choose: ['LOR1-7', 'LOR9-7'] }); say({ id: 'LOR1-7', choose: ['LOR1-7', 'NEW'] }); say({ id: 'NEW' }); x.L.state({ state: 'waiting' });
+  assert.deepEqual(x.cards, [{ id: 'LOR1-7', choose: null, lang: 'fr', ms: 240 }, { id: 'LOR1-7', choose: ['LOR1-7', 'LOR9-7'], lang: null, ms: null }, { id: 'LOR1-7', choose: null, lang: null, ms: null }]); assert.deepEqual(x.states, ['waiting']);
   await x.N.close(); say({ id: 'LOR1-7' }); assert.equal(x.cards.length, 3); assert.deepEqual(x.calls.map((c) => c[0]), ['start', 'stop']);
 });
 test('closed while iOS still asks for the camera: the camera does not stay on behind the page', async () => {

@@ -2,10 +2,10 @@
    Off unless localStorage "inkwell-scan-native" is "1" AND the app carries the plugin AND it says it is available; in any
    other case open() answers false and the page goes on with the scanner it has always had. Turning it off is the rollback.
 
-     const N = INKWELL_NATIVESCAN({ onCard, onState });      // onCard({ id, choose: [ids] | null, ms })
+     const N = INKWELL_NATIVESCAN({ onCard, onState });      // onCard({ id, choose: [ids] | null, lang, ms })
      await N.offered()                                       // this app can do it: show the on/off button
-     if (!(await N.open(band))) startWebCamera();            // band: { left, top, width, height }
-     N.place(band);  N.pause(true | false);  N.torch(on);  await N.close();
+     if (!(await N.open())) startWebCamera();                // the camera fills the screen under a transparent page
+     N.place({ glass: [{ x, y, w, h, r }] });  N.pause(true | false);  N.torch(on);  await N.close();
 */
 (function (root) {
   "use strict";
@@ -31,7 +31,7 @@
         subs = [S.addListener("card", (c) => {
           if (!isOpen || !c || !known(c.id)) return;      // a card this page's catalog doesn't have (older page, newer app)
           const opts = (c.choose || []).filter(known);
-          onCard({ id: c.id, choose: opts.length > 1 ? opts : null, ms: Math.round(c.ms) || null });
+          onCard({ id: c.id, choose: opts.length > 1 ? opts : null, lang: typeof c.lang === "string" ? c.lang : null, ms: Math.round(c.ms) || null });
         }), S.addListener("state", (s) => { if (isOpen) onState?.(s); })];
         opening = true; await S.start(place); if (!opening) { await S.stop(); return false; } opening = false; isOpen = true; return true;     // no time limit here: iOS may be asking for the camera
       } catch (e) { await close(); if (e?.code === "denied") throw e; return false; }

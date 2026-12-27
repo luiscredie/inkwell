@@ -86,3 +86,12 @@ public struct Frame {
         return try body(Frame(base: b.assumingMemoryBound(to: UInt8.self), width: CVPixelBufferGetWidth(pb), height: CVPixelBufferGetHeight(pb), rowBytes: CVPixelBufferGetBytesPerRow(pb)))
     }
 }
+
+extension RGB {
+    /// Part of the card (the crop without its margin) burnt to white by a lamp.
+    var burnt: Float {
+        var n = 0, all = 0
+        for y in stride(from: height / 12, to: height * 11 / 12, by: 3) { for x in stride(from: width / 12, to: width * 11 / 12, by: 3) { let p = (y * width + x) * 3; all += 1; if px[p] > 244, px[p + 1] > 244, px[p + 2] > 240 { n += 1 } } }
+        return all > 0 ? Float(n) / Float(all) : 0
+    }
+}

@@ -71,6 +71,21 @@ final class CoreTests: XCTestCase {
     func testOneBadFrameIsNotLeaving() { let a = Array(repeating: card("A"), count: 5); XCTAssertEqual(run(a + [empty] + a), ["A"]) }
     func testUnsureFramesOfTheSameCardAreNotLeaving() { var u = Reading(); u.outcome = .unsure; u.top = ["A", "B"]; u.quad = .rect(0, 0, 63, 88); let a = Array(repeating: card("A"), count: 4); XCTAssertEqual(run(a + Array(repeating: u, count: 6) + a), ["A"]) }
     func testNextCardWithoutAGap() { XCTAssertEqual(run(Array(repeating: card("A"), count: 4) + Array(repeating: card("B"), count: 5)), ["A", "B"]) }
+    func testNextCardShownAtOnceCostsTwoFrames() {
+        var s = ScanSession(); for _ in 0..<4 { _ = s.feed(card("A")) }; XCTAssertEqual(s.feed(card("B")), .waiting); XCTAssertTrue(s.wantsNumber); XCTAssertEqual(s.feed(card("B")), .logged(id: "B", choose: []))
+        s = ScanSession(); for _ in 0..<4 { _ = s.feed(card("A")) }; _ = s.feed(card("B")); XCTAssertEqual(s.feed(card("C")), .confirming("C"))      // one frame each: nobody is logged
+        XCTAssertEqual(run(Array(repeating: card("A"), count: 4) + [card("B"), card("A"), card("B"), card("A")]), ["A"])
+    }
+    func testMemoryNeverMixesTwoCards() {
+        let m = ScoreMemory(), a = Quad.rect(0, 0, 63, 88); m.add([1, 0], a); m.add([0, 1], a); XCTAssertEqual(m.count, 2); XCTAssertEqual(m.mean(), [0.5, 0.5])
+        for _ in 0..<9 { m.add([1, 1], a) }; XCTAssertEqual(m.count, ScoreMemory.frames); m.add([0, 1], .rect(40, 0, 63, 88)); XCTAssertEqual(m.count, 1); XCTAssertEqual(m.mean(), [0, 1])
+        var s = ScanSession(); XCTAssertTrue(s.wantsMemory); _ = s.feed(card("A")); _ = s.feed(card("A")); XCTAssertFalse(s.wantsMemory)
+    }
+    func testLanguageComesOnlyFromThisCardsLine() {
+        func l(_ t: [String], _ ids: [String] = ["LOR11-11"]) -> String? { CollectorLine.language(t, among: ids) }
+        XCTAssertEqual(l(["Kiersten Hale", "11/204 • EN • 11"]), "en"); XCTAssertEqual(l(["11/204 · FR · 11"]), "fr"); XCTAssertEqual(l(["11/204 - JP - 11"]), "ja"); XCTAssertEqual(l(["22/P2 • DE • 7"], ["LOR7-133", "DLPC1-22-P2"]), "de")
+        XCTAssertNil(l(["12/204 • EN • 11"])); XCTAssertNil(l(["11/204 • EN • 11", "11/204 • IT • 11"])); XCTAssertNil(l(["11/204 11"])); XCTAssertNil(l([])); XCTAssertNil(l(["11/204 • ENG"]))
+    }
     func testPassingFramesLogNothing() { XCTAssertEqual(run([card("A"), card("B"), card("C"), empty, card("D")]), []) }
     func testMovingCardWaits() { XCTAssertEqual(run((0..<6).map { card("A", x: Double($0) * 20) }), []) }
     func testPrintingNeedsAgreement() {

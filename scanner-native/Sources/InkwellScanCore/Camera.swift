@@ -9,7 +9,7 @@ public final class ScanCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDel
     public let session = AVCaptureSession()
     public var onEvent: ((ScanSession.Event, Reading) -> Void)?     // on the main thread
     private let queue = DispatchQueue(label: "br.com.inkwell.scan", qos: .userInitiated), recognizer: Recognizer
-    private var logic = ScanSession(), device: AVCaptureDevice?, paused = false, lastSharp: Float = 0, skip = 0, beat = 0
+    private var logic = ScanSession(), memory = ScoreMemory(), dimmed = false, device: AVCaptureDevice?, paused = false, lastSharp: Float = 0, skip = 0, beat = 0
     public init(recognizer: Recognizer) { self.recognizer = recognizer }
 
     public func start(_ done: @escaping (Result<Void, Error>) -> Void) {
@@ -18,13 +18,18 @@ public final class ScanCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDel
             self.queue.async { let r = Result { try self.configure(); self.session.startRunning() }; DispatchQueue.main.async { done(r) } }
         }
     }
-    public func stop() { queue.async { self.session.stopRunning(); self.logic = ScanSession() } }
+    public func stop() { queue.async { self.session.stopRunning(); self.logic = ScanSession(); self.memory.clear(); self.dim(false) } }
     public func setPaused(_ p: Bool) { queue.async { self.paused = p } }
     /// The person may hold the phone lying down: frames must come out with the card upright.
     public func setOrientation(_ v: AVCaptureVideoOrientation) { queue.async { if let c = self.session.outputs.first?.connection(with: .video) { Self.turn(c, v) } } }
     public static func turn(_ c: AVCaptureConnection, _ v: AVCaptureVideoOrientation) {
         if #available(iOS 17, *) { let a: CGFloat = v == .landscapeRight ? 0 : v == .landscapeLeft ? 180 : v == .portraitUpsideDown ? 270 : 90; if c.isVideoRotationAngleSupported(a), c.videoRotationAngle != a { c.videoRotationAngle = a } }
         else if c.isVideoOrientationSupported, c.videoOrientation != v { c.videoOrientation = v }
+    }
+    /// A lamp on the sleeve: a darker picture keeps the drawing under the reflection. Only while a burnt card stays unsure.
+    private func dim(_ on: Bool) {
+        guard dimmed != on, let d = device, (try? d.lockForConfiguration()) != nil else { return }
+        dimmed = on; d.setExposureTargetBias(on ? max(d.minExposureTargetBias, -1) : 0, completionHandler: nil); d.unlockForConfiguration()
     }
     public func setTorch(_ on: Bool) { queue.async { guard let d = self.device, d.hasTorch, (try? d.lockForConfiguration()) != nil else { return }; d.torchMode = on ? .on : .off; d.unlockForConfiguration() } }
 
@@ -51,9 +56,11 @@ public final class ScanCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDel
         beat += 1; if ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue, beat % 3 != 0 { return }   // hot phone: a third of the frames
         if device?.isAdjustingFocus == true, skip < 6 { skip += 1; return }; skip = 0
         autoreleasepool {
-            let number = logic.wantsNumber, again = logic.wantsSecondLook
-            guard let r = (try? Frame.with(pb) { try recognizer.read($0, ocr: number, second: again) }) ?? nil else { return }
-            let e = logic.feed(r); DispatchQueue.main.async { self.onEvent?(e, r) }
+            let number = logic.wantsNumber, again = logic.wantsSecondLook; if !logic.wantsMemory { memory.clear() }; let past = logic.wantsMemory ? memory : nil
+            guard let r = (try? Frame.with(pb) { try recognizer.read($0, ocr: number, second: again, memory: past) }) ?? nil else { return }
+            let e = logic.feed(r); if case .logged = e { memory.clear() }
+            if !dimmed, logic.isStruggling, r.glare > 0.015 { dim(true) } else if dimmed, !logic.isStruggling { dim(false) }
+            DispatchQueue.main.async { self.onEvent?(e, r) }
         }
     }
 }

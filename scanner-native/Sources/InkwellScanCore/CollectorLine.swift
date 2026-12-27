@@ -49,6 +49,14 @@ public enum CollectorLine {
         if r.contains(where: { fits((n: $0[1]!, suf: $0[2]!, set: $0[3]), w) }) { return false }
         var seen = Set<[String?]>(); return r.contains { !seen.insert(Array($0[1...])).inserted }
     }
+    static let tongue = rx(#"(?<![0-9A-Z])([0-9OQDILSZB]{1,3}[a-eA-E]?)\s*[/|]?\s*(20\d|[A-Z][A-Z0-9]{1,2})[^A-Z0-9]{1,6}(EN|FR|DE|IT|JA|JP|ZH|CN)(?![A-Z])"#)
+    /// The language printed after the card's own number ("11/204 • EN • 11"). It costs nothing: that line is read anyway.
+    /// Two answers, or a line with another number, give nil: the person's usual language stays.
+    public static func language(_ texts: [String], among ids: [String]) -> String? {
+        let want = ids.compactMap(printed); var out = Set<String>()
+        for t in texts { for m in groups(tongue, t.uppercased()) where want.contains(where: { fits((n: m[1]!, suf: m[2]!, set: nil), $0) }) { let l = m[3]!; out.insert(l == "JP" ? "ja" : l == "CN" ? "zh" : l.lowercased()) } }
+        return out.count == 1 ? out.first : nil
+    }
     public static func decide(_ texts: [String], among ids: [String]) -> String? {
         let want = ids.map { ($0, printed($0)) }; if want.contains(where: { $0.1 == nil }) { return nil }
         var votes = Set<String>()
