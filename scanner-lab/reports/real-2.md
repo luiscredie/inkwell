@@ -25,6 +25,10 @@ Mais 43 fotos com carta do mesmo iPhone (modelo e iOS a confirmar), quase todas 
 
 **Amostra pequena e pouco variada** (um tecido, um aparelho, cartas repetidas): 0 erros em 41 ainda é compatível com até 7% de erro real (limite de 95%).
 
+## Atualização: limites finais (27/12)
+
+Aparelho informado pelo titular: iPhone 15 Pro. A calibração no Mac pediu limites mais rígidos (`tau2` 0,1657; `rho` 0,0303). Com eles, as mesmas 53 fotos dão **38 certas sozinhas, 0 erradas, 15 com pedido de confirmação** (lotes: 9, 14, 10 e 5). As 3 que saíram do automático mantêm a carta certa como primeira sugestão. A tabela acima e o `tau2` de 0,1075 citado abaixo são da versão anterior.
+
 ## Causa
 
 `align.py` calcula os cantos verdadeiros alinhando a foto com a imagem da carta (SIFT; diferença de 0,9% a 1,9% para os marcados à mão). Funcionou em 49 das 53.
@@ -44,7 +48,7 @@ Só quando a primeira tentativa não tem certeza: ajusta os cantos contra as 3 m
 
 ⁴ Antes da etapa que confere a impressão.
 
-Custo: cerca de 0,37 s a mais nesta CPU, só nas fotos em dúvida. **Ainda não portado para o Swift.**
+Custo: cerca de 0,37 s a mais nesta CPU, só nas fotos em dúvida. Já portado para o Swift (`SecondLook.swift`).
 
 ## O que não funcionou: treinar com sleeves desenhados
 

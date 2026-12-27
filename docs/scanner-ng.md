@@ -13,7 +13,7 @@
 | P3 · detector | Cartas soltas: feito, **fraco com sleeve opaco**. Várias cartas na mesma foto: não feito | seção 3, `reports/real-2.md` | Treinar com fotos reais | Fotos variadas |
 | P3 · pilhas | Não iniciado | As 11 fotos do gabarito não estão no repositório | Fornecer as fotos | Fotos |
 | P4 · rede de reconhecimento | **Não treinada:** o benchmark sintético não justificou | seção 5 | Reavaliar se as fotos reais pedirem | Fotos |
-| P5 · cascata | Feita em Python e Swift; segunda tentativa só em Python | testes iguais nas duas linguagens | Curva de risco com fotos reais | Fotos |
+| P5 · cascata | Feita em Python e Swift | testes iguais nas duas linguagens | Curva de risco com fotos reais | Fotos |
 | P6 · módulo iOS | Compila, passa nos testes e foi medido em Mac; não ligado ao app | seção 4 | Ligar atrás da flag (seção 7) | Aprovação |
 | P7 · experiência | Lógica de sessão e vibração prontas; telas não alteradas | `ScanSession.swift` | Testar no aparelho | iPhone |
 | P8 · homologação | Não iniciada | Protocolo do P0 | 183 capturas | 3 iPhones |
@@ -57,9 +57,9 @@ Esta é a **quarta** amostra de páginas. Nas anteriores, E errou 1 carta em 488
 |---|---|---|---|
 | Produção, com moldura ideal | 30 | 0 | 23 |
 | Motor E, medição cega | 35 | 0 | 18 |
-| Motor E com segunda tentativa (`refine.py`; não é cega) | **41** | 0 | 12 |
+| Motor E com segunda tentativa, limites finais (não é cega) | **38** | 0 | 15 |
 
-Ponto fraco: o detector segue a borda do sleeve. Com cantos exatos, a arte sai certa e segura em 48 de 49. A segunda tentativa existe só em Python; falta o Swift. Detalhes em `scanner-lab/reports/real-1.md` e `real-2.md`.
+Ponto fraco: o detector segue a borda do sleeve. Com cantos exatos, a arte sai certa e segura em 48 de 49. A segunda tentativa está em Python (`refine.py`) e em Swift (`SecondLook.swift`), mas as fotos reais só passaram pela versão Python. Detalhes em `scanner-lab/reports/real-1.md` e `real-2.md`.
 
 ## 3. Arquitetura escolhida
 
@@ -91,6 +91,24 @@ O módulo Swift rodou inteiro (Core ML + Apple Vision) nas mesmas condições si
 | Negativos aceitos | 0 de 140 | 0 de 140 |
 | Carta fora do índice aceita | 3 de 650 | 4 de 650 |
 | Memória | 144 MB (88 MB só com CPU) | 97 MB |
+
+### Segunda tentativa no Swift, e dois erros achados (27/12)
+
+17 de 17 testes passam e o plugin compila para iOS. Duas amostras novas de 650 cartas e 140 negativos no mesmo tipo de Mac:
+
+| Execução | Aceites automáticos errados | Cobertura | Negativos aceitos | Fora do índice aceita |
+|---|---|---|---|---|
+| [52055431307](https://github.com/luiscredie/inkwell/actions/runs/52055431307), semente 11 | 1 de 562 | 86,5% | 2 de 140 | 2 de 650 |
+| [52066374792](https://github.com/luiscredie/inkwell/actions/runs/52066374792), semente 12, após a 1ª correção | 1 de 552 | 84,9% | 0 de 140 | 5 de 650 (outra variante da mesma carta) |
+| Limites finais, semente 13 | **não medido** | não medido | não medido | não medido |
+
+- **Correção 1:** o OCR às vezes perde a barra (`22/P2` vira `22P2`), e a promo foi registrada como a carta comum. Agora essa leitura vale, só antes de sufixo de promo.
+- **Correção 2:** os dois erros foram a imagem escolhendo a reimpressão sozinha, por vantagem de 0,022 e 0,026. `rho` subiu de 0,0202 para 0,0303 (3 vezes o pior caso da calibração). **O fator foi escolhido depois de ver esses erros**; por isso falta a semente 13.
+- **Limite da segunda tentativa:** calibrado no Swift, 0,1657. O do laboratório em Python (0,1075) deixava passar 3 falsos na calibração do Mac.
+- **Ao vivo:** só entra após 3 quadros seguidos em dúvida e no máximo 8 vezes por carta. Custa cerca de 0,8 s nesse Mac.
+- Somando as três amostras: 2 erros em 1.668 aceites (limite superior de 95%: 0,38%). A meta de 0,1% não está comprovada.
+
+### Observações da primeira execução
 
 - O limite superior de 95% para o erro é 0,54%: ainda longe de comprovar 0,1%.
 - O ganho de cobertura sobre o laboratório (69,1% → 85,2%) vem do Apple Vision, que lê o número melhor que o Tesseract.
