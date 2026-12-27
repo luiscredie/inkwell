@@ -14,7 +14,7 @@
 | P3 · pilhas | Não iniciado | As 11 fotos do gabarito não estão no repositório | Fornecer as fotos | Fotos |
 | P4 · rede de reconhecimento | **Não treinada, por decisão** | seção 5 | Reavaliar só se as fotos reais pedirem | Direitos de uso da arte |
 | P5 · cascata | Feita em Python e Swift | testes iguais nas duas linguagens | Curva de risco com fotos reais | Fotos |
-| P6 · módulo iOS | Compila e passa nos testes; não ligado ao app | CI `Scanner native` | Ligar atrás da flag (seção 7) | Aprovação |
+| P6 · módulo iOS | Compila, passa nos testes e foi medido em Mac; não ligado ao app | seção 4 | Ligar atrás da flag (seção 7) | Aprovação |
 | P7 · experiência | Lógica de sessão e vibração prontas; telas não alteradas | `ScanSession.swift` | Testar no aparelho | iPhone |
 | P8 · homologação | Não iniciada | Protocolo do P0 | 183 capturas | 3 iPhones |
 
@@ -68,7 +68,23 @@ quadro da câmera (4K, só no aparelho)
 
 ## 4. Execução nativa
 
-<!--NATIVE-->
+O módulo Swift rodou inteiro (Core ML + Apple Vision) nas mesmas condições sintéticas da seção 2, num Mac M1 virtual do GitHub ([execução 52031049796](https://github.com/luiscredie/inkwell/actions/runs/52031049796)). **Não é um iPhone.** 14 de 14 testes passam e o plugin Capacitor compila para iOS.
+
+| 650 cartas, 140 negativos | Detector próprio | Detector de retângulos da Apple |
+|---|---|---|
+| Impressão exata (1ª opção) | **97,1%** | 87,1% |
+| Aceites automáticos errados | **0 de 554** | 0 de 493 |
+| Cobertura automática | **85,2%** | 75,8% |
+| Carta certa entre as opções, quando pergunta | 100% | 100% |
+| Negativos aceitos | 0 de 140 | 0 de 140 |
+| Carta fora do índice aceita | 3 de 650 | 4 de 650 |
+| Memória | 144 MB (88 MB só com CPU) | 97 MB |
+
+- O limite superior de 95% para o erro é 0,54%: ainda longe de comprovar 0,1%.
+- O ganho de cobertura sobre o laboratório (69,1% → 85,2%) vem do Apple Vision, que lê o número melhor que o Tesseract.
+- **Tempo por etapa (mediana):** detectar 11 ms, endireitar 13 ms, reconhecer 13 ms, **ler o número 530 ms**. Total p50 566 ms, p95 765 ms.
+- Achar a carta leva ~37 ms. O gargalo é o OCR, medido aqui num Mac virtual; o tempo no iPhone é desconhecido. Se for parecido, a meta de 700 ms fica em risco. Primeira opção a testar: ler só quando houver reimpressão, o que reduz a proteção contra cartas fora do índice.
+- Só CPU foi quase tão rápido quanto CPU + GPU + Neural Engine nesse Mac. As variantes Float32 e 8 bits não foram comparadas em execução.
 
 ## 5. CollectorVision e licenças
 
