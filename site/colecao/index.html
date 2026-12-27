@@ -4180,7 +4180,8 @@ self.onmessage = async (e) => {
 (function (root) {
   "use strict";
   const KEY = "inkwell-scan-native";
-  function create({ onCard, onState, known = () => true, capacitor = root.Capacitor, storage = root.localStorage, timeout = 4000 }) {
+  // timeout: the first load prepares the model on the phone (3.2 s on a cold simulator, 27/12/2026)
+  function create({ onCard, onState, known = () => true, capacitor = root.Capacitor, storage = root.localStorage, timeout = 15000 }) {
     let S = null, subs = [], isOpen = false, opening = false;      // opening: closed while iOS was still asking
     const flag = () => { try { return storage.getItem(KEY) === "1"; } catch { return false; } };
     const plugin = () => (S ||= capacitor?.isNativePlatform?.() && capacitor.getPlatform?.() === "ios" ? capacitor.Plugins?.InkwellScanner || capacitor.registerPlugin?.("InkwellScanner") || null : null);
