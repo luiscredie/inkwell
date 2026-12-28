@@ -11,6 +11,7 @@ name: Scanner test build to TestFlight
 # Ninth build (28/12/2026): binder pages read by the native reader.
 # Tenth build (28/12/2026): a real photo for binder pages.
 # Eleventh build (28/12/2026): the page reader finds the cards, not only the pockets of the frame.
+# Twelfth build (28/12/2026): doubtful numbers read again, fewer useless readings.
 # Runs only when this file changes on that branch: other pushes there never make a build.
 on:
   push:

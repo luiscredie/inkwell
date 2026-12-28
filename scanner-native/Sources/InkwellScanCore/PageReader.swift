@@ -84,7 +84,7 @@ public final class PageReader {
                 var first: Reading?
                 for k in [1, 1.02, 0.98] {
                     guard let r = try? R.read(f, second: false, broad: true, quad: Framing.scaled(q, k)) else { continue }
-                    if r.outcome == .sure { box.v[i] = r; return }
+                    if r.outcome == .sure || (r.outcome == .choose && CollectorLine.twins(r.printings)) { box.v[i] = r; return }      // twins: no number tells them apart
                     if first == nil || (first!.outcome == .unsure && r.outcome == .choose) { first = r }
                 }
                 box.v[i] = first

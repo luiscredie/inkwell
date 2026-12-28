@@ -160,7 +160,7 @@ public final class Recognizer {
         guard m.gap >= needed, m.score >= floor else { r.outcome = .unsure; return r }
         if ocr {
             r.texts = CollectorReader.read(f, q, m.placement)
-            if broad, m.printings.count > 1, CollectorLine.decide(r.texts, among: r.printings) == nil { r.texts += CollectorReader.read(f, q, m.placement, broad: true) }
+            if broad, m.printings.count > 1, !CollectorLine.twins(r.printings), CollectorLine.decide(r.texts, among: r.printings) == nil { r.texts += CollectorReader.read(f, q, m.placement, broad: true) }
             lap("ocr")
         }
         r.lang = CollectorLine.language(r.texts, among: r.printings)
