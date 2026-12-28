@@ -98,7 +98,7 @@ final class CoreTests: XCTestCase {
     }
     func testTurnedGuideKeepsTheCardUpright() {
         let q = ScreenGuide(rect: [10, 20, 88, 63], view: [200, 400], turns: 1).quad(200, 400)      // lying on its side, its top to the right
-        XCTAssertEqual(q.p, [[98, 20], [98, 83], [10, 83], [10, 20]]); XCTAssertEqual(q.width, 63); XCTAssertTrue(q.looksLikeCard)
+        let want: [SIMD2<Double>] = [[98, 20], [98, 83], [10, 83], [10, 20]]; XCTAssertEqual(q.p, want); XCTAssertEqual(q.width, 63); XCTAssertTrue(q.looksLikeCard)
         let p = Framing.part(q, 1.15), d = p.p[3] - p.p[0], w = p.p[1] - p.p[0]; XCTAssertEqual((d * d).sum().squareRoot(), 88 * 1.15, accuracy: 1e-6); XCTAssertEqual((w * w).sum().squareRoot(), 88 * 1.15 * 0.75, accuracy: 1e-6)
         XCTAssertLessThan(d.x, 0); XCTAssertEqual(d.y, 0, accuracy: 1e-9); XCTAssertEqual(ScreenGuide(rect: [10, 20, 63, 88], view: [200, 400]).quad(200, 400), .rect(10, 20, 63, 88))
     }

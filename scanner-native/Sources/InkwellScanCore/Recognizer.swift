@@ -19,8 +19,13 @@ public enum Framing {
     public static let count = ways.count
     static let floor: Float = 0.45
     static func part(_ g: Quad, _ k: Double) -> Quad {      // 3:4, turned as the guide is
-        let v = (g.p[3] - g.p[0]) * k / 2, r = g.p[1] - g.p[0], u = r / (r * r).sum().squareRoot() * (v * v).sum().squareRoot() * 0.75, c = g.center
-        return Quad([c - u - v, c + u - v, c + u + v, c - u + v])
+        typealias P = SIMD2<Double>
+        let c: P = g.center, half: Double = k / 2
+        let v: P = (g.p[3] - g.p[0]) * half, r: P = g.p[1] - g.p[0]
+        let tall: Double = (v * v).sum().squareRoot(), wide: Double = (r * r).sum().squareRoot()
+        let u: P = r * (0.75 * tall / wide)
+        let top: P = c - v, bottom: P = c + v
+        return Quad([top - u, top + u, bottom + u, bottom - u])
     }
     static func scaled(_ g: Quad, _ k: Double) -> Quad { let c = g.center; return Quad(g.p.map { c + ($0 - c) * k }) }
 }
@@ -41,7 +46,11 @@ public final class ModelCornerFinder: CornerFinder {
         let o = try model.prediction(from: MLDictionaryFeatureProvider(dictionary: ["image": MLFeatureValue(multiArray: input)]))
         guard let q = o.featureValue(for: "corners")?.multiArrayValue, let s = o.featureValue(for: "presence")?.multiArrayValue else { return nil }
         let pr = s[0].floatValue; guard pr >= presence else { return nil }
-        let quad = Quad((0..<4).map { O + X * q[$0 * 2].doubleValue + Y * q[$0 * 2 + 1].doubleValue })
+        let quad = Quad((0..<4).map { (i: Int) -> SIMD2<Double> in
+            let x: Double = q[i * 2].doubleValue, y: Double = q[i * 2 + 1].doubleValue
+            let along: SIMD2<Double> = X * x, down: SIMD2<Double> = Y * y
+            return O + along + down
+        })
         return quad.looksLikeCard ? (quad, pr) : nil
     }
 }
