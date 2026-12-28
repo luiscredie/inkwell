@@ -1,5 +1,5 @@
-name: App Store status (reads only)
-# Says which versions exist in App Store Connect and their state. GET requests only: creates, changes and submits nothing.
+name: App Store release 1.2 (once)
+# Luis asked for it on 28/12/2026. Releases the approved version 1.2, build 25, and nothing else; run again, it does nothing.
 on:
   push:
     branches: [ 'scanner/app-*' ]
@@ -7,7 +7,7 @@ on:
 permissions:
   contents: read
 jobs:
-  status:
+  release:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
@@ -19,14 +19,23 @@ jobs:
       - run: |
           python3 -m venv v && v/bin/pip -q install "pyjwt[crypto]"
           v/bin/python - <<'P'
-          import json, os, re, time, textwrap, urllib.request, jwt
+          import json, os, re, sys, time, textwrap, urllib.request, urllib.error, jwt
           b = re.sub(r"-----[A-Z ]+-----|[\s\"]", "", os.environ["ASC_PRIVATE_KEY"]); pem = "-----BEGIN PRIVATE KEY-----\n" + "\n".join(textwrap.wrap(b, 64)) + "\n-----END PRIVATE KEY-----\n"
-          t = jwt.encode({"iss": os.environ["ASC_ISSUER_ID"], "iat": int(time.time()), "exp": int(time.time()) + 600, "aud": "appstoreconnect-v1"}, pem, algorithm="ES256", headers={"kid": os.environ["ASC_KEY_ID"]})
-          def get(p):
-              try: return json.load(urllib.request.urlopen(urllib.request.Request("https://api.appstoreconnect.apple.com/v1" + p, headers={"Authorization": "Bearer " + t})))
-              except urllib.error.HTTPError as e: print("STATUS", p, e.code, e.read().decode()[:300]); return {"data": [], "included": []}
-          a = os.environ["APP_ID"]; r = get(f"/apps/{a}/appStoreVersions?limit=10&include=build"); B = {i["id"]: i["attributes"]["version"] for i in r.get("included", []) if i["type"] == "builds"}
-          for v in r["data"]:
-              x = v["attributes"]; k = (v["relationships"].get("build", {}).get("data") or {}).get("id"); print("STATUS version", x["versionString"], x.get("appVersionState") or x.get("appStoreState"), "release", x.get("releaseType"), "created", x["createdDate"], "build", B.get(k))
-          for s in get(f"/reviewSubmissions?filter[app]={a}&limit=10")["data"]: print("STATUS review", s["attributes"].get("state"), s["attributes"].get("submittedDate"), s["attributes"].get("platform"))
+          def call(m, p, body=None):
+              t = jwt.encode({"iss": os.environ["ASC_ISSUER_ID"], "iat": int(time.time()), "exp": int(time.time()) + 600, "aud": "appstoreconnect-v1"}, pem, algorithm="ES256", headers={"kid": os.environ["ASC_KEY_ID"]})
+              r = urllib.request.Request("https://api.appstoreconnect.apple.com/v1" + p, method=m, data=json.dumps(body).encode() if body else None, headers={"Authorization": "Bearer " + t, "Content-Type": "application/json"})
+              try:
+                  with urllib.request.urlopen(r, timeout=60) as x: d = x.read(); return json.loads(d) if d else {}
+              except urllib.error.HTTPError as e: print("STATUS refused", m, p, e.code, " ".join(e.read().decode()[:700].split())); sys.exit(1)
+          A = os.environ["APP_ID"]
+          def versions():
+              r = call("GET", f"/apps/{A}/appStoreVersions?limit=10&include=build"); B = {i["id"]: i["attributes"]["version"] for i in r.get("included", []) if i["type"] == "builds"}
+              return [dict(id=v["id"], v=v["attributes"]["versionString"], state=v["attributes"].get("appVersionState") or v["attributes"].get("appStoreState"), release=v["attributes"].get("releaseType"), build=B.get((v["relationships"].get("build", {}).get("data") or {}).get("id"))) for v in r["data"]]
+
+          v = next(x for x in versions() if x["v"] == "1.2"); print("STATUS before", v)
+          if v["state"] == "PENDING_DEVELOPER_RELEASE" and v["build"] == "25":
+              call("POST", "/appStoreVersionReleaseRequests", {"data": {"type": "appStoreVersionReleaseRequests", "relationships": {"appStoreVersion": {"data": {"type": "appStoreVersions", "id": v["id"]}}}}}); print("STATUS release of 1.2 asked")
+          else: print("STATUS nothing done")
+          time.sleep(20)
+          for x in versions(): print("STATUS", x)
           P
