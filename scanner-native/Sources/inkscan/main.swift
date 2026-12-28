@@ -26,6 +26,26 @@ var lim = try JSONDecoder().decode(Limits.self, from: Data(contentsOf: res.appen
 let mu: MLComputeUnits = ["cpu": .cpuOnly, "gpu": .cpuAndGPU, "ane": .cpuAndNeuralEngine][units] ?? .all
 let finder: CornerFinder = det == "model" ? try ModelCornerFinder(compiled: MLModel.compileModel(at: res.appendingPathComponent("InkwellCorners.mlpackage")), presence: lim.presence, units: mu) : VisionCornerFinder()
 let R = Recognizer(index: index, finder: finder, limits: lim), initMs = now() - t0
+if a.contains("--pages") {      // tools/pagescan_synth.py pages: every pocket settled, left to the person, or wrong
+    struct Pages: Codable { struct P: Codable { let file: String, cond: String, cards: [String?], user: [[Double]] }; let pages: [P] }
+    let all = try JSONDecoder().decode(Pages.self, from: Data(contentsOf: dir.appendingPathComponent("truth.json"))).pages
+    var n = 0, sure = 0, choose = 0, wrong = [String](), left = [String](), times = [Double]()
+    for p in all {
+        let d = try Data(contentsOf: dir.appendingPathComponent(p.file)), t = now()
+        guard let got = try Still.with(d, { try PageReader.read(R, $0, page: Quad(p.user.map { SIMD2<Double>($0[0], $0[1]) })) }) else { fatalError(p.file) }
+        times.append(now() - t)
+        for (i, r) in got.enumerated() {
+            let want = p.cards[i], name = "\(p.cond) \(want ?? "empty")"; if want != nil { n += 1 }
+            switch r.outcome {
+            case .sure: if r.id == want { sure += 1 } else { wrong.append("\(name) -> \(r.id ?? "?") \(r.texts)") }
+            case .choose: if let w = want, r.printings.contains(w) { choose += 1 } else { wrong.append("\(name) -> choose \(r.printings)") }
+            default: if want != nil { left.append(name) }
+            }
+        }
+    }
+    times.sort(); print("PAGES \(all.count) cards \(n) sure \(sure) choose \(choose) left \(left.count) wrong \(wrong.count) ms/page median \(Int(times[times.count / 2])) max \(Int(times.last ?? 0))")
+    print("LEFT", left); print("WRONG", wrong); exit(wrong.isEmpty ? 0 : 1)
+}
 let truth = try JSONDecoder().decode(Truth.self, from: Data(contentsOf: dir.appendingPathComponent("truth.json"))); var rows = [Row](); var warm = false
 for p in truth.photos {
     guard let src = CGImageSourceCreateWithURL(dir.appendingPathComponent(p.file) as CFURL, nil), let im = CGImageSourceCreateImageAtIndex(src, 0, nil) else { fatalError(p.file) }

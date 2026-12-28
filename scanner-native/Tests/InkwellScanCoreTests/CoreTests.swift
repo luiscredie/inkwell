@@ -102,6 +102,10 @@ final class CoreTests: XCTestCase {
         let p = Framing.part(q, 1.15), d = p.p[3] - p.p[0], w = p.p[1] - p.p[0]; XCTAssertEqual((d * d).sum().squareRoot(), 88 * 1.15, accuracy: 1e-6); XCTAssertEqual((w * w).sum().squareRoot(), 88 * 1.15 * 0.75, accuracy: 1e-6)
         XCTAssertLessThan(d.x, 0); XCTAssertEqual(d.y, 0, accuracy: 1e-9); XCTAssertEqual(ScreenGuide(rect: [10, 20, 63, 88], view: [200, 400]).quad(200, 400), .rect(10, 20, 63, 88))
     }
+    func testPocketsOfAPage() {
+        let q = PageReader.pocket(.rect(0, 0, 300, 420), 5, cols: 3, rows: 3)!      // second row, last column
+        XCTAssertEqual(q.center.x, 250, accuracy: 1e-6); XCTAssertEqual(q.center.y, 210, accuracy: 1e-6); XCTAssertEqual(q.width, 94, accuracy: 1e-6)
+    }
     func testBlurDoesNotLogTheSameCardTwice() {
         var blur = Reading(); blur.outcome = .unsure; blur.quad = .rect(0, 0, 63, 88); blur.top = ["Z"]
         let a = Array(repeating: card("A"), count: 3); XCTAssertEqual(run(a + [blur, blur, blur] + a), ["A"]); XCTAssertEqual(run(a + [Reading(), Reading()] + a), ["A", "A"])

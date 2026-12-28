@@ -6,6 +6,7 @@
      await N.offered()                                       // this app can do it: show the on/off button
      if (!(await N.open())) startWebCamera();                // the camera fills the screen under a transparent page
      N.place({ glass: [{ x, y, w, h, r }], guide: { x, y, w, h, turns }, idle });  N.pause(true | false);  N.torch(on);  await N.close();
+     await N.readPage({ image, quad, cols, rows })            // a binder page photo: nine readings, or null (the page reads it itself)
 */
 (function (root) {
   "use strict";
@@ -36,7 +37,17 @@
         opening = true; await S.start(place); if (!opening) { await S.stop(); return false; } opening = false; isOpen = true; return true;     // no time limit here: iOS may be asking for the camera
       } catch (e) { await close(); if (e?.code === "denied") throw e; return false; }
     }
-    return { open, close, offered, set, get on() { return flag(); }, place: (b) => (isOpen ? S.place(b) : undefined), pause: (paused) => (isOpen ? S.pause({ paused }) : undefined), torch: (on) => (isOpen ? S.torch({ on }) : undefined), get active() { return isOpen; } };
+    async function readPage(p) {
+      if (!flag() || !plugin()?.readPage) return null;
+      try {
+        const r = await within(S.readPage(p)), n = p.cols * p.rows; if (!Array.isArray(r?.pockets) || r.pockets.length !== n) return null;
+        return { ms: Math.round(r.ms) || 0, pockets: r.pockets.map((k) => {
+          const choose = (k.choose || []).filter(known), id = known(k.id) ? k.id : choose[0] || null, st = !id ? "unsure" : k.status === "sure" ? "ok" : k.status === "choose" ? (choose.length > 1 ? "choose" : "ok") : "unsure";
+          return { status: st, id: st === "unsure" ? null : id, group: st === "choose" ? choose : id && st === "ok" ? [id] : [], lang: typeof k.lang === "string" ? k.lang : null, score: +k.score || 0, gap: +k.gap || 0, top: (k.top || []).filter(known) };
+        }) };
+      } catch { return null; }
+    }
+    return { readPage, open, close, offered, set, get on() { return flag(); }, place: (b) => (isOpen ? S.place(b) : undefined), pause: (paused) => (isOpen ? S.pause({ paused }) : undefined), torch: (on) => (isOpen ? S.torch({ on }) : undefined), get active() { return isOpen; } };
   }
   root.INKWELL_NATIVESCAN = create;
 })(typeof window !== "undefined" ? window : globalThis);

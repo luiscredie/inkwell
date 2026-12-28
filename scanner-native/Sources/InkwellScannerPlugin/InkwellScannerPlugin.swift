@@ -13,12 +13,15 @@ import InkwellScanCore
 ///   S.addListener("state", ({ state, id }) => …)         searching | confirming | unsure | glare | waiting, when it changes
 /// The camera fills the screen UNDER the web page, which turns transparent while it is on: camera, then glass, then page.
 /// Paused hides the picture (the page is showing its review there). The page vibrates, not this plugin.
-/// No picture ever crosses the bridge. Nothing is written to the collection here: the page's review still does that.
+///   S.readPage({ image, quad: [[x, y] × 4], cols, rows }) -> { pockets: [{ status, id, choose, lang, score, gap, top }], ms }
+///                                                        a binder page: a JPEG in base64 and the page's corners in its pixels
+/// No camera frame crosses the bridge; a page photo comes from the page itself and stays on the phone. Nothing is written to the collection here: the page's review still does that.
 @objc(InkwellScannerPlugin)
 public class InkwellScannerPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "InkwellScannerPlugin", jsName = "InkwellScanner"
-    public let pluginMethods: [CAPPluginMethod] = ["available", "start", "stop", "pause", "place", "torch"].map { CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise) }
+    public let pluginMethods: [CAPPluginMethod] = ["available", "start", "stop", "pause", "place", "torch", "readPage"].map { CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise) }
     private static var shared: Recognizer?          // model and catalog: loaded once, kept while the app lives
+    private static let reading = DispatchQueue(label: "br.com.inkwell.scan.page", qos: .userInitiated)
     private static let loading = DispatchQueue(label: "br.com.inkwell.scan.load")
     private var camera: ScanCamera?, preview: PreviewView?, state = "", look: (opaque: Bool, back: UIColor?, scroll: UIColor?)?
 
@@ -37,6 +40,25 @@ public class InkwellScannerPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func available(_ call: CAPPluginCall) {
         DispatchQueue.global(qos: .userInitiated).async {
             do { let r = try Self.recognizer(); call.resolve(["available": true, "cards": r.index.ids.count, "version": 1]) } catch { call.resolve(["available": false, "reason": "\(error)"]) }
+        }
+    }
+    @objc func readPage(_ call: CAPPluginCall) {
+        let s = call.getString("image") ?? "", cols = call.getInt("cols") ?? 3, rows = call.getInt("rows") ?? 3
+        let q: [SIMD2<Double>] = (call.getArray("quad") ?? []).compactMap { v in
+            guard let a = v as? [Any], a.count == 2, let x = Self.num(a[0]), let y = Self.num(a[1]) else { return nil }
+            return SIMD2<Double>(Double(x), Double(y))
+        }
+        guard q.count == 4, (1...6).contains(cols), (1...6).contains(rows), let d = Data(base64Encoded: s.components(separatedBy: ",").last ?? "") else { call.reject("bad page", "argument"); return }
+        Self.reading.async {
+            do {
+                let R = try Self.recognizer(), t = DispatchTime.now()
+                guard let found = try Still.with(d, { try PageReader.read(R, $0, page: Quad(q), cols: cols, rows: rows) }) else { call.reject("no picture", "argument"); return }
+                let pockets: [[String: Any]] = found.map { r in
+                    var o: [String: Any] = ["status": r.outcome.rawValue, "choose": r.outcome == .choose ? r.printings : [], "score": Double(r.score), "gap": Double(r.gap), "top": r.top]
+                    if let i = r.id ?? (r.outcome == .choose ? r.printings.first : nil) { o["id"] = i }; if let l = r.lang { o["lang"] = l }; return o
+                }
+                call.resolve(["pockets": pockets, "ms": Double(DispatchTime.now().uptimeNanoseconds - t.uptimeNanoseconds) / 1e6])
+            } catch { call.reject("page not read", "failed", error) }
         }
     }
     @objc func start(_ call: CAPPluginCall) {

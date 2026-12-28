@@ -3009,7 +3009,9 @@ self.onmessage = async (e) => {
     const t0 = performance.now(), ctx = cv.getContext("2d", { willReadFrequently: true }); ctx.drawImage(v, 0, 0, cv.width, cv.height);
     const r = videoRect(guideRect());
     window.INKWELL_TRACK?.("scan_page_shot");
-    pageFrom(cv, PS().frameQuad({ x: r.x * k, y: r.y * k, w: r.w * k, h: r.h * k }), t0);
+    let big = null;   // for the app's own reader: every pixel the camera gives (the small print of the numbers)
+    if (NS()?.on && k < 1) { const b = document.createElement("canvas"), z = Math.min(1, 4032 / Math.max(v.videoWidth, v.videoHeight)); b.width = Math.round(v.videoWidth * z); b.height = Math.round(v.videoHeight * z); b.getContext("2d").drawImage(v, 0, 0, b.width, b.height); big = { canvas: b, k: z / k }; }
+    pageFrom(cv, PS().frameQuad({ x: r.x * k, y: r.y * k, w: r.w * k, h: r.h * k }), t0); if (big && scan.pg) scan.pg.big = big;
   }
 
   async function shootPage() {
@@ -3116,6 +3118,21 @@ self.onmessage = async (e) => {
   let LAST_TIMING = null;
   window.__inkwellScanPageTiming = () => LAST_TIMING;
   const since = (pg) => Math.round(performance.now() - pg.t.shot);
+  // The iPhone app's own reader for a page (nativescan.js): it reads the nine pockets from the largest picture there is; what it
+  // leaves open the page's reader looks at too (it also tells an empty pocket). null: not this app, or it failed: the page's alone.
+  async function natPage(pg) {
+    const N = NS(); if (!N?.on || !N.readPage) return null;
+    const src = pg.big || { canvas: pg.canvas, k: 1 }, L = PS().LAYOUTS[scan.layout], t0 = performance.now();
+    const got = await N.readPage({ image: src.canvas.toDataURL("image/jpeg", 0.92), quad: pg.quad.map(([x, y]) => [x * src.k, y * src.k]), cols: L.cols, rows: L.rows }); if (!got) return null;
+    const W = L.cols * SG.W, H = L.rows * SG.H, cells = PS().cells(scan.layout, W, H), open = got.pockets.map((p, i) => (p.status === "unsure" ? i : -1)).filter((i) => i >= 0);
+    const old = open.length ? (await scanPockets(pg.image, pg.quad, scan.layout, open, null, scanExp())).pockets : [];
+    const pockets = got.pockets.map((p, i) => {
+      const o = old.find((x) => x.i === i), c = cells[i];
+      if (o) return { ...o, quad: pg.quad, top: o.status === "empty" ? o.top : [...o.top, ...p.top.filter((id) => !o.top.some((t) => t.id === id)).map((id) => ({ id, s: 0 }))] };
+      return { i, r: c.r, c: c.c, status: p.status, id: p.id, score: p.score, gap: p.gap, group: p.group, top: p.top.map((id) => ({ id, s: 0 })), tex: 0, box: null, cell: c, luma: false, quad: pg.quad, lang: LANGS.includes(p.lang) ? p.lang : null };
+    });
+    return { pockets, page: PS().warp(pg.image, pg.quad, W, H), quad: pg.quad, passes: 1, ms: { native: got.ms, warp: 0, recognise: got.ms, total: Math.round(performance.now() - t0) } };
+  }
   async function runPage() {
     const pg = scan.pg; if (!pg) return;
     pg.t = { ...(pg.t || { shot: performance.now() }), ui: 0, ocr: null };
@@ -3124,12 +3141,15 @@ self.onmessage = async (e) => {
     try {
       const ti = performance.now(); await loadScan(); pg.t.index = Math.round(performance.now() - ti);
       const te = performance.now();
-      const res = await scanPagePhoto(pg.image, pg.quad, scan.layout, (pk, i) => {
+      const each = (pk, i) => {
         if (scan.pg !== pg) return;
         if (pg.t.first == null) pg.t.first = since(pg);
         pg.pockets[i] = { ...pk, foil: scan.foil, qty: 1 }; pg.stage = null;
         if (!pg.drawSoon) { pg.drawSoon = true; requestAnimationFrame(() => { pg.drawSoon = false; if (scan.pg === pg && pg.busy) drawPage(); }); }   // pockets arriving together: one redraw
-      });
+      };
+      const nat = await natPage(pg).catch(() => null); if (scan.pg !== pg) return;
+      nat?.pockets.forEach((p) => each(p, p.i));
+      const res = nat || await scanPagePhoto(pg.image, pg.quad, scan.layout, each);
       if (scan.pg !== pg) return;
       pg.page = res.page; pg.ms = res.ms; pg.crops = null; pg.pageCanvas = null;
       if (res.quad && res.passes > 1) { pg.quad = res.quad; pg.t.passes = res.passes; }   // the grid where the cards are
@@ -3360,7 +3380,7 @@ self.onmessage = async (e) => {
       const sig = PS().signature(pg.pockets);
       if (sig === scan.pageSig && !pg.armDup) { pg.armDup = true; drawPage(); return null; }   // the same page twice in a row: ask once more
       const items = PS().toList(pg.pockets);   // throws if a pocket is still pending: nothing doubtful goes in
-      for (const it of items) scan.added.push({ ...it, lang: scan.lang || addLangNow() });
+      for (const it of items) scan.added.push({ ...it, lang: (langsOn() && it.lang) || scan.lang || addLangNow() });
       scan.last = scan.added[scan.added.length - 1] || scan.last; scan.pageSig = sig;
       window.INKWELL_TRACK?.("scan_page_added"); navigator.vibrate?.(40);
       return items;
@@ -4327,6 +4347,7 @@ self.onmessage = async (e) => {
      await N.offered()                                       // this app can do it: show the on/off button
      if (!(await N.open())) startWebCamera();                // the camera fills the screen under a transparent page
      N.place({ glass: [{ x, y, w, h, r }], guide: { x, y, w, h, turns }, idle });  N.pause(true | false);  N.torch(on);  await N.close();
+     await N.readPage({ image, quad, cols, rows })            // a binder page photo: nine readings, or null (the page reads it itself)
 */
 (function (root) {
   "use strict";
@@ -4357,7 +4378,17 @@ self.onmessage = async (e) => {
         opening = true; await S.start(place); if (!opening) { await S.stop(); return false; } opening = false; isOpen = true; return true;     // no time limit here: iOS may be asking for the camera
       } catch (e) { await close(); if (e?.code === "denied") throw e; return false; }
     }
-    return { open, close, offered, set, get on() { return flag(); }, place: (b) => (isOpen ? S.place(b) : undefined), pause: (paused) => (isOpen ? S.pause({ paused }) : undefined), torch: (on) => (isOpen ? S.torch({ on }) : undefined), get active() { return isOpen; } };
+    async function readPage(p) {
+      if (!flag() || !plugin()?.readPage) return null;
+      try {
+        const r = await within(S.readPage(p)), n = p.cols * p.rows; if (!Array.isArray(r?.pockets) || r.pockets.length !== n) return null;
+        return { ms: Math.round(r.ms) || 0, pockets: r.pockets.map((k) => {
+          const choose = (k.choose || []).filter(known), id = known(k.id) ? k.id : choose[0] || null, st = !id ? "unsure" : k.status === "sure" ? "ok" : k.status === "choose" ? (choose.length > 1 ? "choose" : "ok") : "unsure";
+          return { status: st, id: st === "unsure" ? null : id, group: st === "choose" ? choose : id && st === "ok" ? [id] : [], lang: typeof k.lang === "string" ? k.lang : null, score: +k.score || 0, gap: +k.gap || 0, top: (k.top || []).filter(known) };
+        }) };
+      } catch { return null; }
+    }
+    return { readPage, open, close, offered, set, get on() { return flag(); }, place: (b) => (isOpen ? S.place(b) : undefined), pause: (paused) => (isOpen ? S.pause({ paused }) : undefined), torch: (on) => (isOpen ? S.torch({ on }) : undefined), get active() { return isOpen; } };
   }
   root.INKWELL_NATIVESCAN = create;
 })(typeof window !== "undefined" ? window : globalThis);

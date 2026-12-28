@@ -11,6 +11,7 @@ async function start(page, { flag = false, plugin = true, available = true, fail
     localStorage.setItem('inkwell-counter-auth', JSON.stringify({ access_token: 'x.' + btoa(JSON.stringify({ sub: me, exp })) + '.y', refresh_token: 'r', expires_at: exp, user: { id: me, email: 'a@example.com' } }));
     const L = {}, calls = []; window.__nat = { L, calls, web: 0 };
     const S = { available: async () => ({ available }), start: async (b) => { calls.push(['start', b]); if (fail) throw Object.assign(new Error('x'), { code: fail }); }, stop: async () => { calls.push(['stop']); }, pause: async (p) => { calls.push(['pause', p.paused]); }, place: async (b) => { calls.push(['place', b]); }, torch: async (o) => { calls.push(['torch', o.on]); },
+      readPage: async (p) => { calls.push(['readPage', { ...p, image: p.image.slice(0, 23) }]); if (!window.__page) throw new Error('no'); return window.__page; },
       addListener: async (n, f) => { L[n] = f; return { remove: async () => { delete L[n]; } }; } };
     window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios', Plugins: plugin ? { InkwellScanner: S } : {}, registerPlugin: () => ({ available: async () => { throw new Error('not implemented'); } }) };
     const g = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices); navigator.mediaDevices.getUserMedia = async (c) => { window.__nat.web++; return g(c); };
@@ -107,4 +108,14 @@ test('a card the collection does not have: big notice and a longer vibration, on
   await vib(); await card(page, { id: 'LOR11-87' }); await expect(page.getByTestId('nat-new')).toHaveCount(0); expect(await vib()).toEqual([40]);
   await card(page, { id: 'LOR11-86' }); await expect(page.getByTestId('nat-new')).toContainText('Carta nova!'); expect(await vib()).toEqual([40, [250, 120, 250]]); await expect(page.getByTestId('nat-card').locator('em')).toHaveText('Nova');
   await expect(page.getByTestId('nat-new')).toHaveCount(0, { timeout: 4000 }); await card(page, { id: 'LOR11-86' }); await expect(page.getByTestId('nat-new')).toHaveCount(0); expect(await vib()).toEqual([40]); expect(x.errors).toEqual([]);
+});
+test('binder page: the app reads the nine pockets; what it leaves open the page looks at; its failure changes nothing', async ({ page }) => {
+  const x = await start(page, { flag: true }); await started(x); await nat(page, 'menu').click(); await nat(page, 'mode:page').click(); await expect.poll(() => live(page)).toBe(true);
+  const sure = (id, lang) => ({ status: 'sure', id, choose: [], lang, score: 0.8, gap: 0.4, top: [id] });
+  await page.evaluate((k) => { window.__page = { ms: 900, pockets: k }; }, [sure('LOR11-86', 'fr'), { status: 'choose', id: 'LOR9-201', choose: ['LOR9-201', 'LOR2-201'], score: 0.8, gap: 0.4, top: ['LOR9-201'] }, ...Array.from({ length: 6 }, (_, i) => sure(`LOR11-${87 + i}`)), { status: 'unsure', choose: [], score: 0.2, gap: 0.01, top: ['LOR11-100', 'NOT-A-CARD'] }]);
+  const state = () => page.evaluate(() => window.__inkwellScanPageState()); await expect(nat(page, 'shoot')).toBeVisible(); await nat(page, 'shoot').click(); await expect.poll(async () => { const s = await state(); return !!s && !s.busy && s.pockets.length === 9; }, { timeout: 25000 }).toBe(true);
+  const s = await state(), sent = await x.last('readPage'); expect(sent.image).toBe('data:image/jpeg;base64,'); expect([sent.cols, sent.rows, sent.quad.length]).toEqual([3, 3, 4]);
+  expect(s.pockets.slice(0, 3).map((p) => [p.status, p.id])).toEqual([['ok', 'LOR11-86'], ['choose', 'LOR9-201'], ['ok', 'LOR11-87']]); expect(s.pockets[1].group).toEqual(['LOR9-201', 'LOR2-201']); expect(['empty', 'unknown', 'check']).toContain(s.pockets[8].status); expect(x.writes).toEqual([]);
+  await page.evaluate(() => { document.getElementById('scan').oncancel(new Event('cancel', { cancelable: true })); window.__page = null; }); await nat(page, 'shoot').click(); await expect.poll(async () => { const s = await state(); return !!s && !s.busy && s.pockets.length === 9; }, { timeout: 25000 }).toBe(true);
+  expect((await state()).pockets.every((p) => p.id !== 'LOR11-86' || p.status !== 'ok')).toBe(true); expect(x.errors).toEqual([]);
 });
