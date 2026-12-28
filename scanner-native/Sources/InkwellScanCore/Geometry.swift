@@ -113,9 +113,10 @@ enum Hold {
 /// The guide as drawn on the screen (`rect`, points of a `view` filled by the picture, resizeAspectFill), in frame pixels.
 public struct ScreenGuide: Equatable {
     public var rect: SIMD4<Double>, view: SIMD2<Double>      // x y w h · width height
-    public init(rect: SIMD4<Double>, view: SIMD2<Double>) { self.rect = rect; self.view = view }
+    public var turns: Int      // quarter turns clockwise of the card inside it (a stand may see it lying on its side)
+    public init(rect: SIMD4<Double>, view: SIMD2<Double>, turns: Int = 0) { self.rect = rect; self.view = view; self.turns = ((turns % 4) + 4) % 4 }
     func quad(_ w: Double, _ h: Double) -> Quad {
         let k = max(view.x / w, view.y / h), ox = (view.x - w * k) / 2, oy = (view.y - h * k) / 2
-        return .rect((rect.x - ox) / k, (rect.y - oy) / k, rect.z / k, rect.w / k)
+        let s = Quad.rect((rect.x - ox) / k, (rect.y - oy) / k, rect.z / k, rect.w / k).p; return Quad((0..<4).map { s[($0 + turns) % 4] })      // the card's own top left first
     }
 }

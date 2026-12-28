@@ -106,11 +106,26 @@ button.stock-h.stock-empty .open-word .ic { width: 14px; height: 14px; }
 #scan .panel > * { min-width: 0; }
 /* The iPhone app's native scanner: camera under the page, system glass under [data-glass] (InkwellScannerPlugin.swift). */
 #scan.native .guide, #scan.native .price-pop, #scan.native video, #scan.native .top, #scan.native .panel { display: none; }
+/* The same screen over the page's own camera (binder page): the glass is CSS, the picture is shown whole, as in the phone's 4:3 camera. */
+#scan.glassy .price-pop, #scan.glassy .top, #scan.glassy .panel { display: none; }
+#scan.glassy [data-glass] { background: rgba(28,28,32,.55); -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.28); }
+#scan.glassy .guide { --c: 22px; --e: 40px; border: 0; border-radius: 12px; box-shadow: 0 0 0 9999px rgba(0,0,0,.35); }
+#scan.glassy .guide::before { content: ""; position: absolute; inset: -2px; border: 4px solid #fff; border-radius: 14px; -webkit-mask: conic-gradient(#000 0 0) 0 0/var(--e) var(--e), conic-gradient(#000 0 0) 100% 0/var(--e) var(--e), conic-gradient(#000 0 0) 0 100%/var(--e) var(--e), conic-gradient(#000 0 0) 100% 100%/var(--e) var(--e); -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+#scan .nat-shoot { width: min(100%, 440px); display: grid; grid-template-columns: 1fr 76px 1fr; align-items: center; gap: 12px; }
+#scan .nat-shoot .nat-list { justify-self: start; border-radius: 22px; display: inline-flex; } #scan .nat-shoot .nat-list button { display: inline-flex; align-items: center; gap: 8px; padding: 0 16px 0 6px; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; } #scan .nat-shoot .nat-list .thumb { width: 24px; }
+#scan .nat-shoot .nat-done { justify-self: end; }
+#scan .nat .nat-shutter { grid-column: 2; width: 76px; height: 76px; border-radius: 50%; border: 4px solid #fff; display: grid; place-items: center; } #scan .nat-shutter i { width: 60px; height: 60px; border-radius: 50%; background: #fff; transition: transform .1s; } #scan .nat-shutter:active i { transform: scale(.88); } #scan .nat-shutter:disabled { opacity: .4; }
+#scan .nat-off { visibility: hidden; }
+#scan #natStand { position: absolute; touch-action: none; cursor: move; border: 2px dashed var(--gold, #e1c477); border-radius: 12px; }
+#scan #natStand i { position: absolute; right: -22px; bottom: -22px; width: 44px; height: 44px; display: grid; place-items: center; touch-action: none; cursor: nwse-resize; } #scan #natStand i::after { content: ""; width: 26px; height: 26px; border-radius: 50%; background: var(--gold, #e1c477); border: 3px solid #fff; }
+#scan #natStand b { position: absolute; left: 50%; top: 50%; font: 700 44px/1 system-ui; opacity: .85; text-shadow: 0 1px 6px rgba(0,0,0,.6); }
+#scan .nat-fit p { margin: 0; padding: 0 4px; font-size: 15px; line-height: 20px; } #scan .nat-fit div { display: flex; justify-content: space-between; align-items: center; gap: 8px; } #scan .nat .nat-fit button { font-size: 16px; font-weight: 600; padding: 0 18px; border-radius: 22px; } #scan .nat-fit .plain { background: rgba(255,255,255,.16); }
 html.nat-cam, html.nat-cam body, html.nat-cam #scan, html.nat-cam #scan::backdrop { background: transparent !important; }
 html.nat-cam body > *:not(#scan) { visibility: hidden !important; }
 html.nat-cam::before { display: none !important; }   /* tokens.css paints the clock's strip */
 #scan .nat::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: calc(env(safe-area-inset-top, 0px) * 1.5); background: linear-gradient(rgba(0,0,0,.4), transparent); pointer-events: none; }   /* the clock is white */
 @media (pointer: coarse) { #scan .nat :focus-visible { outline: none !important; box-shadow: none !important; } }
+#scan .nat-top > *, #scan .nat-menu { pointer-events: auto; }
 #scan .nat { position: absolute; inset: 0; color: #fff; font-family: -apple-system, system-ui, sans-serif; letter-spacing: -.01em; user-select: none; -webkit-user-select: none; }
 #scan .nat button, #scan .nat a { font: inherit; color: inherit; background: none; border: 0; padding: 0; min-height: 44px; min-width: 44px; cursor: pointer; text-decoration: none; -webkit-tap-highlight-color: transparent; }
 #scan .nat button:active, #scan .nat a:active { opacity: .55; } #scan .nat :focus-visible { outline: 2px solid #fff; outline-offset: -3px; border-radius: 14px; }
@@ -2032,7 +2047,7 @@ self.onmessage = async (e) => {
   function guideRect() {   // on-screen frame, card shaped (page shaped in "Página" mode)
     const st = $("scan").querySelector(".stage"), vw0 = st?.clientWidth || window.innerWidth, vh = st?.clientHeight || window.innerHeight, sv0 = shownVideo(vw0, vh);
     // lying down, the panel is a column on the right (CSS above): the frame lives in the space to its left
-    const side = matchMedia("(orientation: landscape) and (max-height: 520px)").matches ? ($("scan").querySelector(".panel")?.offsetWidth || 0) : 0;
+    const side = matchMedia("(orientation: landscape) and (max-height: 520px)").matches ? ($("scan").querySelector(".panel")?.offsetWidth || ($("natHud")?.querySelector(".nat-low")?.offsetWidth || -16) + 16) : 0;
     const vw = vw0 - side, sv = side ? (() => { const x0 = Math.max(sv0.x, 0), x1 = Math.min(sv0.x + sv0.w, vw); return { ...sv0, x: x0, w: Math.max(0, x1 - x0) }; })() : sv0;
     if (scan.mode === "page") {   // a whole binder page: as large as the screen allows above the panel
       const A = PS().LAYOUTS[scan.layout].aspect; let h = Math.min(vh * (side ? 0.8 : 0.66), sv.h * 0.96, 900), w = h * A;
@@ -2060,7 +2075,7 @@ self.onmessage = async (e) => {
   // browser tests (WebKit has no fake camera): fill the session list in memory, as scanning would; nothing is saved
   window.__inkwellScanSeed = (list) => { if (!$("scan").open) return false; scan.added = list.filter((x) => BY.has(x.id)).map((x) => ({ id: x.id, foil: !!x.foil, lang: x.lang || null, at: performance.now(), ...(x.choose ? { choose: x.choose } : {}) })); scan.last = scan.added[scan.added.length - 1] || null; drawLast(); return scan.added.length; };
   window.__inkwellScanGuide = () => ($("scan").open && $("scanVideo").videoWidth ? videoRect(guideRect()) : null);   // used by the browser test
-  function scanSay(text, err) { const el = $("scanSay"); if (el) { el.textContent = text; el.className = `say${err ? " err" : ""}`; } }
+  function scanSay(text, err) { if (scan.mode === "page" && $("scan").classList.contains("glassy")) natSay(text === pageHint() ? P("Encaixe a página inteira na moldura", "Fit the whole page in the frame") : text); const el = $("scanSay"); if (el) { el.textContent = text; el.className = `say${err ? " err" : ""}`; } }
   function drawScan() {   // the camera stage, built once per opening
     const sh = $("scan"), g = guideRect();
     sh.innerHTML = `<div class="stage"><video id="scanVideo" playsinline muted autoplay></video><div class="guide" id="scanGuide" style="left:${g.x}px;top:${g.y}px;width:${g.w}px;height:${g.h}px"><span class="grip" aria-hidden="true"></span></div><div class="price-pop" id="scanPrice" data-testid="scan-price" aria-hidden="true"></div>
@@ -2404,8 +2419,8 @@ self.onmessage = async (e) => {
     if (scan.standEdit && m !== "stand") standEditEnd(false);
     $("scanGuide")?.classList.toggle("page", m === "page"); placeGuide(); if ($("scanSize")) $("scanSize").hidden = m !== "card";
     if ($("standAdjust")) $("standAdjust").hidden = m !== "stand";
-    if (NS()?.on || NS()?.active) startCamera();   // native: one card only; stand and page keep the page's own camera
-    if (m === "stand" && !standGet()) setTimeout(standEditStart, 0);   // the first time: put the frame on the card
+    if (NS()?.on || NS()?.active) startCamera();   // native: one card and stand; a binder page keeps the page's own camera
+    if (m === "stand" && !standGet() && !NS()?.on) setTimeout(standEditStart, 0);   // the first time: put the frame on the card
     $("pageShoot")?.remove();
     if (m === "page") {
       const b = document.createElement("button"); b.type = "button"; b.className = "btn primary"; b.id = "pageShoot"; b.dataset.testid = "page-shoot"; b.setAttribute("data-testid", "page-shoot");
@@ -2962,7 +2977,7 @@ self.onmessage = async (e) => {
     N.offered().then((ok) => {
       const after = $("scanSize"); if (!ok || !after || $("scanNative")) return;
       const b = document.createElement("button"); b.type = "button"; b.className = "btn sizebtn"; b.id = "scanNative"; b.setAttribute("data-testid", "scan-native"); b.textContent = natText(); b.setAttribute("aria-pressed", String(N.on));
-      b.onclick = () => { N.set(!N.on); b.textContent = natText(); b.setAttribute("aria-pressed", String(N.on)); if (scan.mode === "card") startCamera(); };
+      b.onclick = () => { N.set(!N.on); b.textContent = natText(); b.setAttribute("aria-pressed", String(N.on)); startCamera(); };
       after.after(b);
     });
   }
@@ -2982,7 +2997,12 @@ self.onmessage = async (e) => {
       if (k === "close" || k === "done" || k === "list") return scan.added.length ? showReview() : $("scan").close();
       if (k === "menu") { natMenu = !natMenu; return again("menu"); }
       if (k.startsWith("mode:")) { natMenu = false; const m = k.slice(5); return m === scan.mode ? again("menu") : setScanMode(m); }
-      if (k === "light") { scan.lit = !scan.lit; NSX.torch(scan.lit); return again("light"); }
+      if (k === "shoot") { if (!b.disabled) shootPage(); return; }
+      if (k === "fit") { natMenu = false; return natFit({ ...natStandGet() }); }
+      if (k === "turn") { natEdit.rot = (natEdit.rot + 90) % 360; return natFit(natEdit); }
+      if (k === "fitno") return natFit(null);
+      if (k === "fitok") { natStandPut(natEdit); return natFit(null); }
+      if (k === "light") { scan.lit = !scan.lit; if (natWeb()) $("scanTorch").click(); else NSX.torch(scan.lit); return again("light"); }
       if (k === "allfoil") { $("scan").querySelector(`[data-foil="${scan.foil ? 0 : 1}"]`).click(); return again("allfoil"); }
       if (k === "reader") { natMenu = false; return $("scanNative")?.click(); }
       const a = scan.added[scan.added.length - 1]; if (!a) return;
@@ -2993,16 +3013,18 @@ self.onmessage = async (e) => {
     return h;
   }
   function natDraw() {
-    if (!$("scan").classList.contains("native") || scan.review) return;
+    const web = natWeb(); if (!(web || $("scan").classList.contains("native")) || scan.review) return;
     const h = natHud(), a = scan.added[scan.added.length - 1], c = a && BY.get(a.id), p = c && !a.choose && PRJ ? priceOf(a.id, a.foil) : null, sv = sessionValue(), note = window.INKWELL_PRICE_NOTE?.(PRJ);
     const btn = (k, label, body, on) => `<button type="button" data-nat="${k}" aria-label="${esc(label)}"${on == null ? "" : ` aria-pressed="${on}"`}>${body}</button>`;
     const row = (k, text, on, extra = "") => `<button type="button" data-nat="${k}" aria-pressed="${!!on}">${on ? natSvg("check") : "<i></i>"}<span>${esc(text)}</span>${extra}</button>`;
     h.innerHTML = `<div class="nat-top"><span class="nat-round" data-glass>${btn("close", Tx("Close"), '<i class="ic i-close"></i>')}</span>
-        <span class="nat-pill" data-glass><button type="button" data-nat="menu" aria-expanded="${natMenu}" aria-label="${esc(P("Modo e opções", "Mode and options"))}">${esc(natModes()[0][1])}${natSvg("down")}</button></span>
-        <span class="nat-round" data-glass>${btn("light", Tx("Light"), natSvg("light"), !!scan.lit)}</span></div>
-      ${natMenu ? `<div class="nat-menu" data-glass data-testid="nat-menu">${natModes().map(([k, l]) => (k === "lote" ? `<a href="../lote/"><i></i><span>${esc(l)}</span><small>beta</small></a>` : row(`mode:${k}`, l, k === scan.mode, k === "page" ? "<small>beta</small>" : ""))).join("")}<hr>${row("allfoil", P("Marcar as próximas como foil", "Mark the next ones as foil"), scan.foil)}${row("reader", P("Leitor novo (teste)", "New reader (test)"), true, natMs ? `<small>${natMs} ms</small>` : "")}</div>` : ""}
+        <span class="nat-pill" data-glass><button type="button" data-nat="menu" aria-expanded="${natMenu}" aria-label="${esc(P("Modo e opções", "Mode and options"))}">${esc(natModes().find((m) => m[0] === scan.mode)[1])}${natSvg("down")}</button></span>
+        <span class="nat-round${web && $("scanTorch").hidden ? " nat-off" : ""}" data-glass>${btn("light", Tx("Light"), natSvg("light"), !!scan.lit)}</span></div>
+      ${natMenu ? `<div class="nat-menu" data-glass data-testid="nat-menu">${natModes().map(([k, l]) => (k === "lote" ? `<a href="../lote/"><i></i><span>${esc(l)}</span><small>beta</small></a>` : row(`mode:${k}`, l, k === scan.mode, k === "page" ? "<small>beta</small>" : ""))).join("")}<hr>${scan.mode === "stand" ? row("fit", P("Ajustar moldura", "Adjust the frame"), false) : ""}${row("allfoil", P("Marcar as próximas como foil", "Mark the next ones as foil"), scan.foil)}${row("reader", P("Leitor novo (teste)", "New reader (test)"), true, natMs ? `<small>${natMs} ms</small>` : "")}</div>` : ""}
       <div class="nat-low"${natMenu ? " hidden" : ""}><p class="nat-say" role="status" aria-live="polite" data-glass ${natHint ? "" : "hidden"}>${esc(natHint)}</p>
-      ${c ? `<div class="nat-card" data-glass data-testid="nat-card"><div class="nat-last"><button type="button" class="nat-open" data-nat="list" aria-label="${esc(P("Conferir a lista", "Check the list"))}">${thumb(c, "xs", a.foil)}</span><span class="t"><b>${a.fresh ? `<em>${esc(P("Nova", "New"))}</em> ` : ""}${esc(split(c.name)[0])}</b><small>${esc([setName(c.set), "nº " + c.num, langsOn() && a.lang ? a.lang.toUpperCase() : ""].filter(Boolean).join(" · "))}</small><small class="nat-price">${a.choose ? esc(P("escolha a impressão na revisão", "pick the printing in the review")) : p == null ? "" : esc(money(p)) + (a.foil && foilEst(a.id) ? P(" estimado", " estimated") : "")}</small></span></button>
+      ${natEdit ? `<div class="nat-card nat-fit" data-glass data-testid="nat-fit"><p>${esc(P("Ponha uma carta no suporte e arraste a moldura até ela. A bolinha muda o tamanho.", "Put a card on the stand and drag the frame onto it. The dot changes its size."))}</p><div><button type="button" class="plain" data-nat="turn">${esc(P("Girar", "Turn"))}</button><span><button type="button" data-nat="fitno">${esc(P("Cancelar", "Cancel"))}</button> <button type="button" class="nat-done" data-nat="fitok">${esc(P("Salvar", "Save"))}</button></span></div></div>`
+      : web ? `<div class="nat-shoot">${c ? `<span class="nat-list" data-glass><button type="button" data-nat="list" aria-label="${esc(P("Conferir a lista", "Check the list"))}">${thumb(c, "xs", a.foil)}</span>${note?.ok ? esc("≈ " + money(sv.v)) : ""}</button></span>` : "<span></span>"}<button type="button" class="nat-shutter" data-nat="shoot" data-testid="nat-shoot" aria-label="${esc(P("Fotografar página", "Take the page photo"))}"><i></i></button>${c ? `<button type="button" class="nat-done" data-nat="done">${esc(P("Conferir", "Check"))} ${scan.added.length}</button>` : "<span></span>"}</div>`
+      : c ? `<div class="nat-card" data-glass data-testid="nat-card"><div class="nat-last"><button type="button" class="nat-open" data-nat="list" aria-label="${esc(P("Conferir a lista", "Check the list"))}">${thumb(c, "xs", a.foil)}</span><span class="t"><b>${a.fresh ? `<em>${esc(P("Nova", "New"))}</em> ` : ""}${esc(split(c.name)[0])}</b><small>${esc([setName(c.set), "nº " + c.num, langsOn() && a.lang ? a.lang.toUpperCase() : ""].filter(Boolean).join(" · "))}</small><small class="nat-price">${a.choose ? esc(P("escolha a impressão na revisão", "pick the printing in the review")) : p == null ? "" : esc(money(p)) + (a.foil && foilEst(a.id) ? P(" estimado", " estimated") : "")}</small></span></button>
           <span class="nat-acts">${btn("foil", P("Esta é foil", "This one is foil"), "Foil", !!a.foil)}${btn("again", Tx("+1 of this"), natSvg("plus"))}${btn("undo", Tx("Undo"), '<i class="ic i-undo"></i>')}</span></div>
         <div class="nat-sum"><span>${note?.ok ? `<b>≈ ${esc(money(sv.v))}</b>${sv.missing ? ` <small>${esc(P(`${sv.missing} sem preço`, `${sv.missing} without a price`))}</small>` : note.stale ? ` <small>${esc(P(`preços de ${note.date}`, `prices from ${note.date}`))}</small>` : ""}` : `<small>${esc(P("preços indisponíveis", "prices unavailable"))}</small>`}</span><button type="button" class="nat-done" data-nat="done">${esc(P("Conferir", "Check"))} ${scan.added.length}</button></div></div>` : ""}</div>`;
     natSync();
@@ -3011,8 +3033,34 @@ self.onmessage = async (e) => {
     natHint = t; const el = $("natHud")?.querySelector(".nat-say"); if (!el) return natDraw();
     if (el.textContent !== t || el.hidden !== !t) { el.textContent = t; el.hidden = !t; natSync(); }
   }
+  const natWeb = () => $("scan").classList.contains("glassy");
+  // Suporte with the native reader: the frame the person put on the card, kept on this device as parts of the screen, one for
+  // each way of holding the phone. (The page's own reader keeps its own: another lens, another picture.)
+  let natEdit = null;
+  const natKey = () => `inkwell-scan-stand-native-${innerWidth > innerHeight ? "l" : "p"}`;
+  const natStandSaved = () => { try { const c = JSON.parse(localStorage.getItem(natKey()) || "null"); return c && [c.x, c.y, c.w].every((n) => n >= 0 && n <= 1) && [0, 90, 180, 270].includes(c.rot) ? c : null; } catch { return null; } };
+  const natStandGet = () => { const c = natStandSaved(), g = c ? null : natRoom(); return c || (g ? { x: g.x / innerWidth, y: g.y / innerHeight, w: g.w / innerWidth, rot: 0 } : { x: 0.15, y: 0.2, w: 0.7, rot: 0 }); };
+  const natStandPut = (c) => { try { localStorage.setItem(natKey(), JSON.stringify(c)); } catch { /* not kept: asked again next time */ } };
+  const natStandRect = (c) => { const w = c.w * innerWidth; return { x: Math.round(c.x * innerWidth), y: Math.round(c.y * innerHeight), w: Math.round(w), h: Math.round(c.rot % 180 ? w / 1.397 : w * 1.397), turns: c.rot / 90 }; };
+  function natFit(c) {   // placing the frame: one finger moves it, the dot resizes it; nothing is read meanwhile
+    natEdit = c; let el = $("natStand"); natHint = "";
+    if (!c) { el?.remove(); if ($("natHud")) $("natHud").style.pointerEvents = ""; natDraw(); return natState({ state: "searching" }); }
+    const keep = () => { const r = c.rot % 180 ? 1 / 1.397 : 1.397, W = innerWidth, H = innerHeight; c.w = Math.max(0.2, Math.min(c.w, 1, H / r / W)); c.x = Math.max(0, Math.min(c.x, 1 - c.w)); c.y = Math.max(0, Math.min(c.y, 1 - (c.w * W * r) / H)); };
+    const put = () => { keep(); const g = natStandRect(c); Object.assign(el.style, { left: g.x + "px", top: g.y + "px", width: g.w + "px", height: g.h + "px" }); el.querySelector("b").style.transform = `translate(-50%, -50%) rotate(${c.rot}deg)`; };
+    if (!el) {
+      el = document.createElement("div"); el.id = "natStand"; el.setAttribute("data-testid", "nat-stand"); el.innerHTML = '<b aria-hidden="true">↑</b><i></i>'; $("natHud").before(el);
+      $("natHud").style.pointerEvents = "none";
+    }
+    el.onpointerdown = (e) => {
+      e.preventDefault(); el.setPointerCapture?.(e.pointerId); const x0 = e.clientX, y0 = e.clientY, s = { ...c }, size = e.target.tagName === "I";
+      el.onpointermove = (v) => { const dx = (v.clientX - x0) / innerWidth, dy = (v.clientY - y0) / innerHeight; if (size) c.w = s.w + dx; else { c.x = s.x + dx; c.y = s.y + dy; } put(); natSync(); };
+      el.onpointerup = el.onpointercancel = () => { el.onpointermove = null; };
+    };
+    put(); natDraw();
+  }
   let natBottom = 0;
-  function natGuide() {   // where the card goes: the room left between the controls, always the same place, whatever the bottom card shows
+  const natGuide = () => (scan.mode === "stand" ? (natEdit || natStandSaved() ? natStandRect(natEdit || natStandGet()) : natRoom()) : natRoom());
+  function natRoom() {   // where the card goes: the room left between the controls, always the same place, whatever the bottom card shows
     const low = $("natHud")?.querySelector(".nat-low"), top = $("natHud")?.querySelector(".nat-top")?.getBoundingClientRect(); if (!low || !top) return null;
     const W = innerWidth, H = innerHeight, side = W > H && H <= 520; if (!low.hidden) natBottom = parseFloat(getComputedStyle(low).bottom) || 0;
     const x1 = side ? W - Math.min(380, W * 0.46) - 60 : W, y0 = side ? 12 : top.bottom + 14, y1 = H - natBottom - (side ? 8 : 196), x0 = side ? top.left + 56 : 0;
@@ -3022,7 +3070,7 @@ self.onmessage = async (e) => {
     const N = NSX; if (!N?.active) return;
     const hide = !!scan.review; document.documentElement.classList.toggle("nat-cam", !hide); if (hide !== natPaused) { natPaused = hide; N.pause(hide); }
     const glass = hide ? [] : [...document.querySelectorAll("#natHud [data-glass]")].map((el) => { const b = el.getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height, r: parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0 }; }).filter((g) => g.w && g.h);
-    const guide = hide ? null : natGuide(), k = JSON.stringify([glass, guide]); if (k !== natLast) { natLast = k; N.place(guide ? { glass, guide } : { glass }); }
+    const guide = hide ? null : natGuide(), k = JSON.stringify([glass, guide, !!natEdit]); if (k !== natLast) { natLast = k; N.place({ glass, ...(guide ? { guide } : {}), ...(natEdit ? { idle: true } : {}) }); }
   }
   async function natAwake(on) {   // no touch for minutes: iOS would dim and lock the screen in the middle of a pile
     const old = natLock; natLock = null; if (old) { try { await (await old)?.release(); } catch { /* already released */ } }
@@ -3030,7 +3078,7 @@ self.onmessage = async (e) => {
   }
   function natStop() {
     clearTimeout(natWait); natWait = 0;
-    clearInterval(natT); camRun++; natMenu = false; scan.lit = false; natAwake(false); document.documentElement.classList.remove("nat-cam"); $("scan").classList.remove("native"); $("natHud")?.remove(); $("natNew")?.remove(); return NSX ? NSX.close() : undefined;
+    clearInterval(natT); camRun++; natMenu = false; scan.lit = false; natEdit = null; $("natStand")?.remove(); $("scan").classList.remove("glassy"); natAwake(false); document.documentElement.classList.remove("nat-cam"); $("scan").classList.remove("native"); $("natHud")?.remove(); $("natNew")?.remove(); return NSX ? NSX.close() : undefined;
   }
   const natOwned = (id) => { const w = where(id); return Object.values(w).reduce((s, x) => s + (+x?.n || 0) + (+x?.f || 0), 0); };   // every place: binder, home, decks, trades, lent
   let natNewT = 0;
@@ -3040,32 +3088,38 @@ self.onmessage = async (e) => {
     el.innerHTML = `<b>${esc(P("Carta nova!", "New card!"))}</b><span>${esc(split(c.name)[0])}</span>`; $("scan").querySelector(".stage").appendChild(el); natNewT = setTimeout(() => el.remove(), 1500);
   }
   function natCard({ id, choose, lang, ms }) {
-    if (scan.review || !$("scan").open) return;
+    if (scan.review || natEdit || !$("scan").open) return;
     clearTimeout(natWait); natWait = 0; natMs = ms || natMs; natHint = "";
     const ids = choose && choose.length > 1 ? choose : [id], fresh = BY.has(id) && ids.every((x) => !natOwned(x)) && !scan.added.some((a) => ids.includes(a.id) || a.choose?.some((x) => ids.includes(x)));
     addScanned(id, choose, LANGS.includes(lang) ? lang : null);
     if (fresh) { scan.added[scan.added.length - 1].fresh = true; navigator.vibrate?.([250, 120, 250]); natFresh(id); natDraw(); }
   }
   function natState({ state }) {
-    if (scan.review) return;
+    if (scan.review || natEdit) return;
     if (state === "glare") return natSay(P("Reflexo na carta: incline um pouco", "Glare on the card: tilt it a little"));
     if (state === "confirming" || state === "waiting") { clearTimeout(natWait); natWait = 0; return natSay(""); }
-    const say = () => natSay(P("Encaixe a carta na moldura", "Fit the card in the frame"));      // between cards, only if it takes a while
+    const say = () => natSay(scan.mode === "stand" ? P("Ponha uma carta no suporte", "Put a card on the stand") : P("Encaixe a carta na moldura", "Fit the card in the frame"));      // between cards, only if it takes a while
     if (!scan.added.length) say(); else if (!natWait) natWait = setTimeout(() => { natWait = 0; if (!scan.review) say(); }, 1500);
   }
-  async function startCamera() {   // native when it is on and this is the one-card mode; in every other case the page's own
+  async function startCamera() {   // native when it is on, for one card and for the stand; in every other case the page's own
     const N = NS(), sh = $("scan"), closing = natStop(), run = camRun, gone = () => run !== camRun || !sh.open;
     if (N && (N.on || scan.stream || N.active)) { clearInterval(scan.timer); scan.stream?.getTracks().forEach((t) => t.stop()); scan.stream = null; const v = $("scanVideo"); if (v) v.srcObject = null; $("scanTorch").hidden = true; await closing; if (gone()) return; }
     if ($("scanSize")) $("scanSize").hidden = scan.mode !== "card";
-    if (N?.on && scan.mode === "card") {
+    if (N?.on && scan.mode === "page" && await N.offered()) {   // the same screen over the page's own camera
+      if (gone()) return;
+      sh.classList.add("glassy"); natHint = P("Abrindo a câmera…", "Opening the camera…"); natDraw(); await webCamera(run); if (!gone()) natDraw(); return;
+    }
+    if (N?.on && scan.mode !== "page") {
       sh.classList.add("native"); $("scanSize").hidden = true; let ok = false;
       try { natHint = P("Abrindo a câmera…", "Opening the camera…"); natDraw(); ok = await N.open(); } catch { if (!gone()) { sh.classList.remove("native"); $("natHud")?.remove(); } if (!gone()) scanSay(Tx("The camera didn't open. Allow camera access for this site and try again."), true); return; }
       if (gone()) { if (run === camRun) N.close(); return; }
       if (ok) {
         natLast = ""; natPaused = false; natAwake(true); natT = setInterval(natSync, 250); natState({ state: "searching" }); natSync(); window.INKWELL_TRACK?.("scan_native_open");
+        if (scan.mode === "stand" && !natStandSaved()) natFit({ ...natStandGet() });   // the first time: put the frame on the card
         return;
       }
-      sh.classList.remove("native"); $("natHud")?.remove(); $("scanSize").hidden = false; window.INKWELL_TRACK?.("scan_native_fallback");
+      sh.classList.remove("native"); $("natHud")?.remove(); $("scanSize").hidden = scan.mode !== "card"; window.INKWELL_TRACK?.("scan_native_fallback");
+      if (scan.mode === "stand" && !standGet()) setTimeout(standEditStart, 0);
     }
     return webCamera(run);
   }

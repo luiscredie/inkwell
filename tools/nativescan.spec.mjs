@@ -62,10 +62,28 @@ test('the screen stays on while the native scanner is open, and only then', asyn
   const x = await start(page, { flag: true }); await started(x); const wake = () => page.evaluate(() => window.__wake); await expect.poll(wake).toBe(1);
   await nat(page, 'close').click(); await expect.poll(wake).toBe(0); expect((await x.names()).at(-1)).toBe('stop'); await expect(page.locator('html')).not.toHaveClass(/nat-cam/);
 });
-test('page and stand modes keep the page camera; back to one card, the native one returns', async ({ page }) => {
-  const x = await start(page, { flag: true }); await started(x);
-  await nat(page, 'menu').click(); await nat(page, 'mode:page').click(); await expect.poll(() => live(page)).toBe(true); expect((await x.names()).includes('stop')).toBe(true); await expect(page.locator('#scan .top')).toBeVisible();
-  await page.locator('[data-smode="card"]').click(); await started(x, 2); expect(await live(page)).toBe(false); expect(x.errors).toEqual([]);
+test('binder page: the same screen over the page camera, a shutter, the same check; back to one card, the native one returns', async ({ page }) => {
+  const x = await start(page, { flag: true }); await started(x); await card(page, { id: 'LOR11-86' });
+  await nat(page, 'menu').click(); await nat(page, 'mode:page').click(); await expect.poll(() => live(page)).toBe(true); expect((await x.names()).at(-1)).toBe('stop');
+  await expect(page.locator('#scan')).toHaveClass(/glassy/); await expect(page.locator('html')).not.toHaveClass(/nat-cam/); for (const s of ['.top', '.panel']) await expect(page.locator(`#scan ${s}`)).toBeHidden(); await expect(nat(page, 'menu')).toHaveText('Página 3×3'); await expect(nat(page, 'done')).toHaveText('Conferir 1');
+  for (const [width, height] of [[393, 852], [320, 568], [852, 393]]) {
+    await page.setViewportSize({ width, height }); await page.waitForTimeout(200); const g = await page.locator('#scanGuide').boundingBox(), s = await nat(page, 'shoot').boundingBox(); expect(g.x >= 0 && g.y >= 0 && g.x + g.width <= width && g.y + g.height <= height).toBe(true);
+    expect(s.x >= g.x + g.width || s.y >= g.y + g.height - 1).toBe(true); expect(s.y + s.height).toBeLessThanOrEqual(height);      // the shutter is clear of the page
+  }
+  await page.setViewportSize({ width: 393, height: 852 });
+  await nat(page, 'shoot').click(); await expect(page.getByTestId('page-review')).toBeVisible(); expect(x.writes).toEqual([]);
+  await page.evaluate(() => document.getElementById('scan').oncancel(new Event('cancel', { cancelable: true }))); await expect(page.getByTestId('page-review')).toHaveCount(0); await expect(nat(page, 'shoot')).toBeVisible();
+  await nat(page, 'menu').click(); await nat(page, 'mode:card').click(); await started(x, 2); expect(await live(page)).toBe(false); await expect(page.locator('#scan')).not.toHaveClass(/glassy/); expect((await list(page)).length).toBe(1); expect(x.errors).toEqual([]);
+});
+test('stand: the native reader with a frame of its own, placed once, turned, kept; nothing is read while it moves', async ({ page }) => {
+  const x = await start(page, { flag: true }); await started(x); await nat(page, 'menu').click(); await nat(page, 'mode:stand').click(); await started(x, 2); expect(await live(page)).toBe(false);
+  const st = page.getByTestId('nat-stand'); await expect(st).toBeVisible(); await expect.poll(async () => (await x.last('place')).idle).toBe(true); await card(page, { id: 'LOR11-86' }); expect(await list(page)).toEqual([]);
+  let b = await st.boundingBox(); await page.mouse.move(b.x + b.width - 2, b.y + b.height - 2); await page.mouse.down(); await page.mouse.move(b.x + b.width - 102, b.y + b.height - 60, { steps: 4 }); await page.mouse.up();
+  const c = await st.boundingBox(); expect(c.width).toBeCloseTo(b.width - 100, -1); await page.mouse.move(c.x + 40, c.y + 40); await page.mouse.down(); await page.mouse.move(c.x + 80, c.y + 90, { steps: 4 }); await page.mouse.up(); const d = await st.boundingBox(); expect(d.x - c.x).toBeCloseTo(40, -1); expect(d.y - c.y).toBeCloseTo(50, -1);
+  await nat(page, 'turn').click(); const t = await st.boundingBox(); expect(t.width / t.height).toBeCloseTo(1.397, 1); await nat(page, 'fitok').click(); await expect(st).toHaveCount(0);
+  await expect.poll(async () => { const p = await x.last('place'); return [p.guide.turns, !!p.idle]; }).toEqual([1, false]); await card(page, { id: 'LOR11-86' }); expect((await list(page)).length).toBe(1); await expect(nat(page, 'menu')).toHaveText('Suporte');
+  await nat(page, 'menu').click(); await nat(page, 'mode:card').click(); await started(x, 3); await expect.poll(async () => (await x.last('place')).guide.turns ?? 0).toBe(0); await nat(page, 'menu').click(); await nat(page, 'mode:stand').click(); await started(x, 4);
+  await expect.poll(async () => (await x.last('place')).guide.turns).toBe(1); await expect(st).toHaveCount(0); await nat(page, 'menu').click(); await nat(page, 'fit').click(); await expect(st).toBeVisible(); await nat(page, 'fitno').click(); await expect(st).toHaveCount(0); expect(x.errors).toEqual([]);
 });
 test('no plugin, not available or no start: the page scanner, and no button without the plugin', async ({ browser }) => {
   for (const o of [{ plugin: false }, { available: false }, { fail: 'unavailable' }]) {

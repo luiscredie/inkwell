@@ -18,7 +18,10 @@ public enum Framing {
     static let ways: [Way] = [.corners(1), .model(1.15), .corners(0.88), .model(1), .corners(0.76)]
     public static let count = ways.count
     static let floor: Float = 0.45
-    static func part(_ g: Quad, _ k: Double) -> Quad { let h = (g.p[3].y - g.p[0].y) * k, c = g.center; return .rect(c.x - h * 3 / 8, c.y - h / 2, h * 3 / 4, h) }
+    static func part(_ g: Quad, _ k: Double) -> Quad {      // 3:4, turned as the guide is
+        let v = (g.p[3] - g.p[0]) * k / 2, r = g.p[1] - g.p[0], u = r / (r * r).sum().squareRoot() * (v * v).sum().squareRoot() * 0.75, c = g.center
+        return Quad([c - u - v, c + u - v, c + u + v, c - u + v])
+    }
     static func scaled(_ g: Quad, _ k: Double) -> Quad { let c = g.center; return Quad(g.p.map { c + ($0 - c) * k }) }
 }
 
@@ -31,14 +34,14 @@ public final class ModelCornerFinder: CornerFinder {
         input = try MLMultiArray(shape: [1, 3, 256, 192], dataType: .float32)
     }
     public func corners(_ f: Frame, in part: Quad?) throws -> (quad: Quad, score: Float)? {
-        let v = part ?? .rect(0, 0, Double(f.width), Double(f.height)), O = v.p[0], W = v.p[2].x - O.x, H = v.p[2].y - O.y
+        let v = part ?? .rect(0, 0, Double(f.width), Double(f.height)), O = v.p[0], X = v.p[1] - O, Y = v.p[3] - O
         guard let a = f.rectify(v, 192, 256) else { return nil }
         let p = input.dataPointer.assumingMemoryBound(to: Float32.self), n = 192 * 256
         for i in 0..<n { p[i] = Float(a.px[i * 3]); p[n + i] = Float(a.px[i * 3 + 1]); p[2 * n + i] = Float(a.px[i * 3 + 2]) }
         let o = try model.prediction(from: MLDictionaryFeatureProvider(dictionary: ["image": MLFeatureValue(multiArray: input)]))
         guard let q = o.featureValue(for: "corners")?.multiArrayValue, let s = o.featureValue(for: "presence")?.multiArrayValue else { return nil }
         let pr = s[0].floatValue; guard pr >= presence else { return nil }
-        let quad = Quad((0..<4).map { SIMD2(O.x + q[$0 * 2].doubleValue * W, O.y + q[$0 * 2 + 1].doubleValue * H) })
+        let quad = Quad((0..<4).map { O + X * q[$0 * 2].doubleValue + Y * q[$0 * 2 + 1].doubleValue })
         return quad.looksLikeCard ? (quad, pr) : nil
     }
 }

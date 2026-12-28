@@ -9,7 +9,7 @@ public final class ScanCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDel
     public let session = AVCaptureSession()
     public var onEvent: ((ScanSession.Event, Reading) -> Void)?     // on the main thread
     private let queue = DispatchQueue(label: "br.com.inkwell.scan", qos: .userInitiated), recognizer: Recognizer
-    private var logic = ScanSession(), memory = ScoreMemory(), dimmed = false, device: AVCaptureDevice?, paused = false, lastSharp: Float = 0, skip = 0, beat = 0, framing = 0, guide: ScreenGuide?
+    private var logic = ScanSession(), memory = ScoreMemory(), dimmed = false, device: AVCaptureDevice?, paused = false, lastSharp: Float = 0, skip = 0, beat = 0, framing = 0, guide: ScreenGuide?, idle = false
     public init(recognizer: Recognizer) { self.recognizer = recognizer }
 
     public func start(_ done: @escaping (Result<Void, Error>) -> Void) {
@@ -21,6 +21,8 @@ public final class ScanCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDel
     public func stop() { queue.async { self.session.stopRunning(); self.logic = ScanSession(); self.memory.clear(); self.dim(false) } }
     /// Where the page wants the card. Without it the whole frame is searched.
     public func setGuide(_ g: ScreenGuide?) { queue.async { self.guide = g } }
+    /// While the person moves the frame nothing is read; afterwards the card under it counts as a new one.
+    public func setIdle(_ on: Bool) { queue.async { guard on != self.idle else { return }; self.idle = on; self.logic = ScanSession(); self.memory.clear(); self.dim(false) } }
     public func setPaused(_ p: Bool) { queue.async { self.paused = p } }
     /// The person may hold the phone lying down: frames must come out with the card upright.
     public func setOrientation(_ v: AVCaptureVideoOrientation) { queue.async { if let c = self.session.outputs.first?.connection(with: .video) { Self.turn(c, v) } } }
@@ -67,7 +69,7 @@ public final class ScanCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDel
     }
 
     public func captureOutput(_ output: AVCaptureOutput, didOutput b: CMSampleBuffer, from c: AVCaptureConnection) {
-        guard !paused, let pb = CMSampleBufferGetImageBuffer(b) else { return }
+        guard !paused, !idle, let pb = CMSampleBufferGetImageBuffer(b) else { return }
         beat += 1; if ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue, beat % 3 != 0 { return }   // hot phone: a third of the frames
         if device?.isAdjustingFocus == true, skip < 6 { skip += 1; return }; skip = 0
         autoreleasepool {

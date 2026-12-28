@@ -6,7 +6,8 @@ import InkwellScanCore
 
 /// JS: const S = Capacitor.registerPlugin("InkwellScanner")
 ///   S.available() -> { available, cards, version }       S.start() / S.stop() / S.pause({ paused }) / S.torch({ on })
-///   S.place({ glass: [{ x, y, w, h, r }], guide: { x, y, w, h } })   system glass under the page's controls; the frame where the card goes
+///   S.place({ glass: [{ x, y, w, h, r }], guide: { x, y, w, h, turns }, idle })   system glass under the page's controls; the frame where
+///                                                        the card goes (turns: quarter turns clockwise); idle: the frame is being moved
 ///   S.addListener("card", ({ id, choose, lang, ms }) => …)  a card to put on the list (choose: printings left to the person;
 ///                                                        lang: read on the card, or absent)
 ///   S.addListener("state", ({ state, id }) => …)         searching | confirming | unsure | glare | waiting, when it changes
@@ -106,10 +107,11 @@ public class InkwellScannerPlugin: CAPPlugin, CAPBridgedPlugin {
             guard let o = v as? [String: Any], let x = Self.num(o["x"]), let y = Self.num(o["y"]), let w = Self.num(o["w"]), let h = Self.num(o["h"]), w > 0, h > 0 else { return nil }
             return (CGRect(x: x, y: y, width: w, height: h), min(Self.num(o["r"]) ?? 0, min(w, h) / 2))
         }
-        var at: CGRect?; if let o = call.getObject("guide"), let x = Self.num(o["x"]), let y = Self.num(o["y"]), let w = Self.num(o["w"]), let h = Self.num(o["h"]), w > 20, h > 20 { at = CGRect(x: x, y: y, width: w, height: h) }
+        let idle = call.getBool("idle") ?? false; var turns = 0
+        var at: CGRect?; if let o = call.getObject("guide"), let x = Self.num(o["x"]), let y = Self.num(o["y"]), let w = Self.num(o["w"]), let h = Self.num(o["h"]), w > 20, h > 20 { at = CGRect(x: x, y: y, width: w, height: h); turns = Self.num(o["turns"]).map { Int($0) } ?? 0 }
         DispatchQueue.main.async {
             self.preview?.glass(g); self.preview?.guide(at); self.turn()
-            if let v = self.preview?.bounds.size { self.camera?.setGuide(at.map { ScreenGuide(rect: [Double($0.minX), Double($0.minY), Double($0.width), Double($0.height)], view: [Double(v.width), Double(v.height)]) }) }
+            if let v = self.preview?.bounds.size { self.camera?.setGuide(at.map { ScreenGuide(rect: [Double($0.minX), Double($0.minY), Double($0.width), Double($0.height)], view: [Double(v.width), Double(v.height)], turns: turns) }) }; self.camera?.setIdle(idle)
             call.resolve()
         }
     }
@@ -133,7 +135,7 @@ final class PreviewView: UIView {
     func guide(_ r: CGRect?) {
         CATransaction.begin(); CATransaction.setDisableActions(true); defer { CATransaction.commit() }
         at = r; guard let r else { shade.path = nil; line.path = nil; return }
-        let c = r.width * 0.045, a = r.width * 0.14, all = UIBezierPath(rect: bounds); all.append(UIBezierPath(roundedRect: r, cornerRadius: c)); shade.path = all.cgPath      // a card's own corner
+        let e = min(r.width, r.height), c = e * 0.045, a = e * 0.14, all = UIBezierPath(rect: bounds); all.append(UIBezierPath(roundedRect: r, cornerRadius: c)); shade.path = all.cgPath      // a card's own corner
         let p = UIBezierPath()
         for (x, y, dx, dy) in [(r.minX, r.minY, 1.0, 1.0), (r.maxX, r.minY, -1, 1), (r.maxX, r.maxY, -1, -1), (r.minX, r.maxY, 1, -1)] {
             p.move(to: CGPoint(x: x, y: y + a * dy)); p.addLine(to: CGPoint(x: x, y: y + c * dy)); p.addQuadCurve(to: CGPoint(x: x + c * dx, y: y), controlPoint: CGPoint(x: x, y: y)); p.addLine(to: CGPoint(x: x + a * dx, y: y))

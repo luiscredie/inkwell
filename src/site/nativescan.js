@@ -5,7 +5,7 @@
      const N = INKWELL_NATIVESCAN({ onCard, onState });      // onCard({ id, choose: [ids] | null, lang, ms })
      await N.offered()                                       // this app can do it: show the on/off button
      if (!(await N.open())) startWebCamera();                // the camera fills the screen under a transparent page
-     N.place({ glass: [{ x, y, w, h, r }], guide: { x, y, w, h } });  N.pause(true | false);  N.torch(on);  await N.close();
+     N.place({ glass: [{ x, y, w, h, r }], guide: { x, y, w, h, turns }, idle });  N.pause(true | false);  N.torch(on);  await N.close();
 */
 (function (root) {
   "use strict";
