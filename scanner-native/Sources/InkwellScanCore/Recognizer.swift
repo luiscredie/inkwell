@@ -168,7 +168,8 @@ public final class Recognizer {
         if m.printings.count == 1 {      // right art, another number, read twice: a printing the index does not have yet
             r.outcome = wrong ? .unsure : .sure; r.id = wrong ? nil : m.id; return r
         }
-        let lead = m.printings[0].score - m.printings[1].score, clear = lead >= limits.rho; r.lead = lead
+        let lead = m.printings[0].score - m.printings[1].score, clear = lead >= limits.rho * (broad ? 2 : 1);      // a pocket of a page has fewer pixels: the picture alone needs twice the lead
+        r.lead = lead
         var pick: String?
         if ocr, !CollectorLine.twins(r.printings) {
             pick = CollectorLine.decide(r.texts, among: r.printings)

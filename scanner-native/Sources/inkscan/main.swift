@@ -40,7 +40,7 @@ if a.contains("--pages") {      // tools/pagescan_synth.py pages: every pocket s
             switch r.outcome {
             case .sure: if r.id == want { sure += 1 } else { wrong.append("\(name) -> \(r.id ?? "?") \(r.texts)") }
             case .choose: if let w = want, r.printings.contains(w) { choose += 1 } else { wrong.append("\(name) -> choose \(r.printings)") }
-            default: if want != nil { left.append(name) }
+            default: if want != nil { left.append("\(name) \(r.top.first ?? "-") \(String(format: "%.3f %.2f", r.gap, r.score)) \(r.texts.prefix(2))") }
             }
         }
     }

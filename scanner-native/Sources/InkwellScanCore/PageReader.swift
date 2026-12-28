@@ -80,7 +80,14 @@ public final class PageReader {
             let box = UncheckedBox(b)
             DispatchQueue.concurrentPerform(iterations: todo.count) { k in
                 let i = todo[k]; guard let q = now[i].quad else { return }
-                box.v[i] = try? R.read(f, second: false, broad: true, quad: q)
+                // a number not read, or read as another card's: small print, so two slightly different cuts get a say before the person does
+                var first: Reading?
+                for k in [1, 1.02, 0.98] {
+                    guard let r = try? R.read(f, second: false, broad: true, quad: Framing.scaled(q, k)) else { continue }
+                    if r.outcome == .sure { box.v[i] = r; return }
+                    if first == nil || (first!.outcome == .unsure && r.outcome == .choose) { first = r }
+                }
+                box.v[i] = first
             }
         }
         for i in todo { if let r = done[i] { out[i] = r } }
