@@ -31,7 +31,7 @@ jobs:
         working-directory: scanner-native
         run: |
           python3 -m venv "$RUNNER_TEMP/v" && "$RUNNER_TEMP/v/bin/pip" -q install numpy pillow && "$RUNNER_TEMP/v/bin/python" ../tools/pagescan_synth.py "$RUNNER_TEMP/pages" --pages 3 --seed 77 | tail -1
-          INKWELL_CORE=1 swift run -c release inkscan "$RUNNER_TEMP/pages" Sources/InkwellScannerPlugin/Resources "$RUNNER_TEMP/p.json" --pages 2>&1 | tail -n 4; exit ${PIPESTATUS[0]}
+          INKWELL_CORE=1 swift run -c release inkscan "$RUNNER_TEMP/pages" Sources/InkwellScannerPlugin/Resources "$RUNNER_TEMP/p.json" --pages 2>&1 | tail -n 9; exit ${PIPESTATUS[0]}
       - run: npm ci
       - run: node build-release.mjs
       - name: Capacitor sync (the committed plugin list must already be right)

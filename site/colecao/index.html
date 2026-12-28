@@ -3124,14 +3124,15 @@ self.onmessage = async (e) => {
     const N = NS(); if (!N?.on || !N.readPage) return null;
     const src = pg.big || { canvas: pg.canvas, k: 1 }, pic = src.last ? { last: true } : { image: src.canvas.toDataURL("image/jpeg", 0.92) }, L = PS().LAYOUTS[scan.layout], t0 = performance.now();
     const got = await N.readPage({ ...pic, quad: pg.quad.map(([x, y]) => [x * src.k, y * src.k]), cols: L.cols, rows: L.rows }); if (!got) return null;
+    const at = got.page && got.page.map(([x, y]) => [x / src.k, y / src.k]), quad = at && PS().validQuad(at) ? at : pg.quad;      // the grid as the cards really lie
     const W = L.cols * SG.W, H = L.rows * SG.H, cells = PS().cells(scan.layout, W, H), open = got.pockets.map((p, i) => (p.status === "unsure" ? i : -1)).filter((i) => i >= 0);
-    const old = open.length ? (await scanPockets(pg.image, pg.quad, scan.layout, open, null, scanExp())).pockets : [];
+    const old = open.length ? (await scanPockets(pg.image, quad, scan.layout, open, null, scanExp())).pockets : [];
     const pockets = got.pockets.map((p, i) => {
-      const o = old.find((x) => x.i === i), c = cells[i];
-      if (o) return { ...o, quad: pg.quad, top: o.status === "empty" ? o.top : [...o.top, ...p.top.filter((id) => !o.top.some((t) => t.id === id)).map((id) => ({ id, s: 0 }))] };
-      return { i, r: c.r, c: c.c, status: p.status, id: p.id, score: p.score, gap: p.gap, group: p.group, top: p.top.map((id) => ({ id, s: 0 })), tex: 0, box: null, cell: c, luma: false, quad: pg.quad, lang: LANGS.includes(p.lang) ? p.lang : null };
+      const o = old.find((x) => x.i === i), c = cells[i], tops = p.score >= 0.4 ? p.top : [];      // a likeness below that is a guess out of nowhere
+      if (o) return { ...o, quad, top: o.status === "empty" ? o.top : [...o.top, ...tops.filter((id) => !o.top.some((t) => t.id === id)).map((id) => ({ id, s: 0 }))] };
+      return { i, r: c.r, c: c.c, status: p.status, id: p.id, score: p.score, gap: p.gap, group: p.group, top: p.top.map((id) => ({ id, s: 0 })), tex: 0, box: null, cell: c, luma: false, quad, lang: LANGS.includes(p.lang) ? p.lang : null };
     });
-    return { pockets, page: PS().warp(pg.image, pg.quad, W, H), quad: pg.quad, passes: 1, ms: { native: got.ms, warp: 0, recognise: got.ms, total: Math.round(performance.now() - t0) } };
+    return { pockets, page: PS().warp(pg.image, quad, W, H), quad, passes: 2, ms: { native: got.ms, warp: 0, recognise: got.ms, total: Math.round(performance.now() - t0) } };
   }
   async function runPage() {
     const pg = scan.pg; if (!pg) return;
@@ -4392,7 +4393,7 @@ self.onmessage = async (e) => {
       if (!flag() || !plugin()?.readPage) return null;
       try {
         const r = await within(S.readPage(p)), n = p.cols * p.rows; if (!Array.isArray(r?.pockets) || r.pockets.length !== n) return null;
-        return { ms: Math.round(r.ms) || 0, pockets: r.pockets.map((k) => {
+        return { ms: Math.round(r.ms) || 0, page: Array.isArray(r.page) && r.page.length === 4 ? r.page : null, pockets: r.pockets.map((k) => {
           const choose = (k.choose || []).filter(known), id = known(k.id) ? k.id : choose[0] || null, st = !id ? "unsure" : k.status === "sure" ? "ok" : k.status === "choose" ? (choose.length > 1 ? "choose" : "ok") : "unsure";
           return { status: st, id: st === "unsure" ? null : id, group: st === "choose" ? choose : id && st === "ok" ? [id] : [], lang: typeof k.lang === "string" ? k.lang : null, score: +k.score || 0, gap: +k.gap || 0, top: (k.top || []).filter(known) };
         }) };

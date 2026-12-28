@@ -41,7 +41,7 @@
       if (!flag() || !plugin()?.readPage) return null;
       try {
         const r = await within(S.readPage(p)), n = p.cols * p.rows; if (!Array.isArray(r?.pockets) || r.pockets.length !== n) return null;
-        return { ms: Math.round(r.ms) || 0, pockets: r.pockets.map((k) => {
+        return { ms: Math.round(r.ms) || 0, page: Array.isArray(r.page) && r.page.length === 4 ? r.page : null, pockets: r.pockets.map((k) => {
           const choose = (k.choose || []).filter(known), id = known(k.id) ? k.id : choose[0] || null, st = !id ? "unsure" : k.status === "sure" ? "ok" : k.status === "choose" ? (choose.length > 1 ? "choose" : "ok") : "unsure";
           return { status: st, id: st === "unsure" ? null : id, group: st === "choose" ? choose : id && st === "ok" ? [id] : [], lang: typeof k.lang === "string" ? k.lang : null, score: +k.score || 0, gap: +k.gap || 0, top: (k.top || []).filter(known) };
         }) };

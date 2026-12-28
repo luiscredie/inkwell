@@ -106,6 +106,13 @@ final class CoreTests: XCTestCase {
         let q = PageReader.pocket(.rect(0, 0, 300, 420), 5, cols: 3, rows: 3)!      // second row, last column
         XCTAssertEqual(q.center.x, 250, accuracy: 1e-6); XCTAssertEqual(q.center.y, 210, accuracy: 1e-6); XCTAssertEqual(q.width, 94, accuracy: 1e-6)
     }
+    func testGridFollowsTheCards() {
+        typealias C = PageReader.Cell; let g = PageReader.Grid.straight(.rect(0, 0, 300, 420), 3, 3); XCTAssertEqual(g.at(C(c: 2, r: 1)), [250, 210]); XCTAssertEqual(g.outline(3, 3), .rect(0, 0, 300, 420))
+        func card(_ x: Double, _ y: Double) -> Reading { var r = Reading(); r.quad = .rect(x - 40, y - 56, 80, 112); return r }
+        let f = PageReader.Grid.fit([C(c: 0, r: 0): card(80, 100), C(c: 1, r: 0): card(190, 100), C(c: 2, r: 0): card(300, 100), C(c: 0, r: 2): card(80, 400), C(c: 2, r: 2): card(300, 400)], pull: g)
+        XCTAssertEqual(f.at(C(c: 1, r: 1)).x, 190, accuracy: 3); XCTAssertEqual(f.at(C(c: 1, r: 1)).y, 250, accuracy: 3); let p = f.place([300, 400]); XCTAssertEqual(p.x, 2, accuracy: 0.05); XCTAssertEqual(p.y, 2, accuracy: 0.05)
+        XCTAssertEqual(PageReader.shape([card(1, 2), card(50, 60), card(9, 9)])!, [[-40, -56], [40, -56], [40, 56], [-40, 56]] as [SIMD2<Double>])
+    }
     func testBlurDoesNotLogTheSameCardTwice() {
         var blur = Reading(); blur.outcome = .unsure; blur.quad = .rect(0, 0, 63, 88); blur.top = ["Z"]
         let a = Array(repeating: card("A"), count: 3); XCTAssertEqual(run(a + [blur, blur, blur] + a), ["A"]); XCTAssertEqual(run(a + [Reading(), Reading()] + a), ["A", "A"])

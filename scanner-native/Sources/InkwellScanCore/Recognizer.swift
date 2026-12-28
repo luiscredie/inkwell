@@ -77,11 +77,13 @@ extension Frame {
 /// Reads the collector line with Apple Vision, on the device, only when the art exists in several printings.
 public enum CollectorReader {
     /// Cut from the full-resolution frame, where the card really is (`placement`), enlarged, light text turned dark.
-    static func strip(_ f: Frame, _ quad: Quad, _ p: Fingerprint.Placement) -> CGImage? {
+    /// `broad`: the whole foot of the card, for corners that are a little off.
+    static func strip(_ f: Frame, _ quad: Quad, _ p: Fingerprint.Placement, broad: Bool = false) -> CGImage? {
         let F = Fingerprint.self, cw = Double(F.cropW), ch = Double(F.cropH), mx = (cw - F.cardW) / 2, my = (ch - F.cardH) / 2
         guard let H = Homography(from: .rect(mx, my, F.cardW, F.cardH), to: quad) else { return nil }
         let ox = cw / 2 - F.cardW / 2 * p.s + p.dx * F.cardW, oy = ch / 2 - F.cardH / 2 * p.s + p.dy * F.cardH
-        let x0 = ox + 0.01 * F.cardW * p.s, x1 = ox + 0.40 * F.cardW * p.s, y0 = oy + 0.930 * F.cardH * p.s, y1 = oy + 0.998 * F.cardH * p.s
+        let a0 = broad ? -0.03 : 0.01, a1 = broad ? 0.50 : 0.40, b0 = broad ? 0.885 : 0.930, b1 = broad ? 1.035 : 0.998
+        let x0 = ox + a0 * F.cardW * p.s, x1 = ox + a1 * F.cardW * p.s, y0 = oy + b0 * F.cardH * p.s, y1 = oy + b1 * F.cardH * p.s
         let q = Quad([[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map { H.apply($0) }), w = min(1400, max(500, Int(q.width * 3))), h = Int(Double(w) * (y1 - y0) / (x1 - x0))
         guard let a = f.rectify(q, w, h) else { return nil }
         var g = (0..<(w * h)).map { (299 * Int(a.px[$0 * 3]) + 587 * Int(a.px[$0 * 3 + 1]) + 114 * Int(a.px[$0 * 3 + 2])) / 1000 }
@@ -91,9 +93,9 @@ public enum CollectorReader {
         guard let p = CGDataProvider(data: Data(g.map { UInt8($0) }) as CFData) else { return nil }
         return CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 8, bytesPerRow: w, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: [], provider: p, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
     }
-    static func read(_ f: Frame, _ quad: Quad, _ p: Fingerprint.Placement) -> [String] {
-        guard let im = strip(f, quad, p) else { return [] }
-        let r = VNRecognizeTextRequest(); r.recognitionLevel = .accurate; r.usesLanguageCorrection = false; r.recognitionLanguages = ["en-US"]; r.minimumTextHeight = 0.15
+    static func read(_ f: Frame, _ quad: Quad, _ p: Fingerprint.Placement, broad: Bool = false) -> [String] {
+        guard let im = strip(f, quad, p, broad: broad) else { return [] }
+        let r = VNRecognizeTextRequest(); r.recognitionLevel = .accurate; r.usesLanguageCorrection = false; r.recognitionLanguages = ["en-US"]; r.minimumTextHeight = broad ? 0.07 : 0.15
         try? VNImageRequestHandler(cgImage: im).perform([r])
         let lines = (r.results ?? []).map { $0.topCandidates(3).map(\.string) }
         return lines.flatMap { $0 } + [lines.compactMap(\.first).joined(separator: " ")]   // a line Vision split in two still reads whole
@@ -135,7 +137,7 @@ public final class Recognizer {
 
     /// The art is matched on every frame; the collector line is read only when `ocr` is true (the frame that confirms a card).
     /// Without it a card with several printings is at most `choose`. `second`: may look again, a few tenths of a second, when not sure.
-    public func read(_ f: Frame, ocr: Bool = true, second: Bool = true, memory: ScoreMemory? = nil, guide: Quad? = nil, framing: Int = 0, quad given: Quad? = nil, hiding: Set<String> = []) throws -> Reading {
+    public func read(_ f: Frame, ocr: Bool = true, second: Bool = true, memory: ScoreMemory? = nil, guide: Quad? = nil, framing: Int = 0, broad: Bool = false, quad given: Quad? = nil, hiding: Set<String> = []) throws -> Reading {
         var r = Reading(), t = DispatchTime.now(); func lap(_ k: String) { let n = DispatchTime.now(); r.ms[k] = Double(n.uptimeNanoseconds - t.uptimeNanoseconds) / 1e6; t = n }
         var own = given, part: Quad?      // own: corners that need no model
         if own == nil, let g = guide { switch Framing.ways[framing % Framing.count] { case .corners(let k): own = Framing.scaled(g, k); case .model(let k): part = Framing.part(g, k) } }
@@ -156,7 +158,11 @@ public final class Recognizer {
         }
         r.gap = m.gap; r.score = m.score; r.printings = m.printings.map(\.id); r.top = m.top
         guard m.gap >= needed, m.score >= floor else { r.outcome = .unsure; return r }
-        if ocr { r.texts = CollectorReader.read(f, q, m.placement); lap("ocr") }
+        if ocr {
+            r.texts = CollectorReader.read(f, q, m.placement)
+            if broad, m.printings.count > 1, CollectorLine.decide(r.texts, among: r.printings) == nil { r.texts += CollectorReader.read(f, q, m.placement, broad: true) }
+            lap("ocr")
+        }
         r.lang = CollectorLine.language(r.texts, among: r.printings)
         let wrong = ocr && CollectorLine.contradicts(r.texts, m.id)
         if m.printings.count == 1 {      // right art, another number, read twice: a printing the index does not have yet

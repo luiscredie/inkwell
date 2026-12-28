@@ -16,7 +16,7 @@ import InkwellScanCore
 ///   S.start({ page: true })                              a binder page: nothing is read by itself, a real photo is taken with
 ///   S.shoot() -> { image, width, height, quad, k }       a JPEG of at most 2400 px for the page's review; quad: the guide's corners in it;
 ///                                                        k: how much larger the photo kept here is
-///   S.readPage({ image | last: true, quad: [[x, y] × 4], cols, rows }) -> { pockets: [{ status, id, choose, lang, score, gap, top }], ms }
+///   S.readPage({ image | last: true, quad: [[x, y] × 4], cols, rows }) -> { pockets: [{ status, id, choose, lang, score, gap, top }], page: [[x, y] × 4], ms }
 ///                                                        a binder page: a JPEG in base64, or the last photo, and the page's corners in its pixels
 /// No camera frame crosses the bridge; a page photo comes from the page itself and stays on the phone. Nothing is written to the collection here: the page's review still does that.
 @objc(InkwellScannerPlugin)
@@ -26,7 +26,8 @@ public class InkwellScannerPlugin: CAPPlugin, CAPBridgedPlugin {
     private static var shared: Recognizer?          // model and catalog: loaded once, kept while the app lives
     private static let reading = DispatchQueue(label: "br.com.inkwell.scan.page", qos: .userInitiated)
     private static let loading = DispatchQueue(label: "br.com.inkwell.scan.load")
-    private var camera: ScanCamera?, preview: PreviewView?, state = "", guide: ScreenGuide?, photo: Data?, look: (opaque: Bool, back: UIColor?, scroll: UIColor?)?
+    private var camera: ScanCamera?, preview: PreviewView?, state = "", guide: ScreenGuide?, cells = (3, 3), photo: Data?, early: (quad: Quad, page: PageReader.Result, ms: Double)?      // early: read by `reading` right after the photo, before the page asks
+    private var look: (opaque: Bool, back: UIColor?, scroll: UIColor?)?
 
     /// Resources of this package: InkwellCorners.mlmodelc, card-index.bin, limits.json (made by scanner-lab/export_native.py).
     private static func recognizer() throws -> Recognizer {
@@ -45,6 +46,11 @@ public class InkwellScannerPlugin: CAPPlugin, CAPBridgedPlugin {
             do { let r = try Self.recognizer(); call.resolve(["available": true, "cards": r.index.ids.count, "version": 1]) } catch { call.resolve(["available": false, "reason": "\(error)"]) }
         }
     }
+    private static func page(_ d: Data, _ q: Quad, _ cols: Int, _ rows: Int) throws -> (PageReader.Result, Double)? {
+        let R = try recognizer(), t = DispatchTime.now()
+        guard let r = try Still.with(d, { try PageReader.read(R, $0, page: q, cols: cols, rows: rows) }) else { return nil }
+        return (r, Double(DispatchTime.now().uptimeNanoseconds - t.uptimeNanoseconds) / 1e6)
+    }
     @objc func shoot(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
             guard let g = self.guide else { call.reject("no frame", "busy"); return }
@@ -53,7 +59,9 @@ public class InkwellScannerPlugin: CAPPlugin, CAPBridgedPlugin {
                     autoreleasepool {
                         guard let self, let d, let im = Still.image(d, most: 2400), let full = Still.size(d), let j = UIImage(cgImage: im).jpegData(compressionQuality: 0.9) else { call.reject("no photo", "failed"); return }
                         let w = Double(im.width), h = Double(im.height), q: [[Double]] = g.quad(w, h).p.map { [$0.x, $0.y] }
+                        let whole = g.quad(Double(full.0), Double(full.1)), (cols, rows) = self.cells; self.early = nil
                         DispatchQueue.main.async { self.photo = d; call.resolve(["image": "data:image/jpeg;base64," + j.base64EncodedString(), "width": im.width, "height": im.height, "quad": q, "k": Double(max(full.0, full.1)) / max(w, h)]) }
+                        if let r = try? Self.page(d, whole, cols, rows) { self.early = (whole, r.0, r.1) }
                     }
                 }
             }
@@ -61,21 +69,22 @@ public class InkwellScannerPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
     @objc func readPage(_ call: CAPPluginCall) {
-        let s = call.getString("image") ?? "", cols = call.getInt("cols") ?? 3, rows = call.getInt("rows") ?? 3
+        let last = call.getBool("last") ?? false, s = call.getString("image") ?? "", cols = call.getInt("cols") ?? 3, rows = call.getInt("rows") ?? 3
         let q: [SIMD2<Double>] = (call.getArray("quad") ?? []).compactMap { v in
             guard let a = v as? [Any], a.count == 2, let x = Self.num(a[0]), let y = Self.num(a[1]) else { return nil }
             return SIMD2<Double>(Double(x), Double(y))
         }
-        guard q.count == 4, (1...6).contains(cols), (1...6).contains(rows), let d = call.getBool("last") == true ? photo : Data(base64Encoded: s.components(separatedBy: ",").last ?? "") else { call.reject("bad page", "argument"); return }
+        guard q.count == 4, (1...6).contains(cols), (1...6).contains(rows), let d = last ? photo : Data(base64Encoded: s.components(separatedBy: ",").last ?? "") else { call.reject("bad page", "argument"); return }
         Self.reading.async {
             do {
-                let R = try Self.recognizer(), t = DispatchTime.now()
-                guard let found = try Still.with(d, { try PageReader.read(R, $0, page: Quad(q), cols: cols, rows: rows) }) else { call.reject("no picture", "argument"); return }
-                let pockets: [[String: Any]] = found.map { r in
+                let page = Quad(q); var got: (PageReader.Result, Double)?
+                if last, let e = self.early, self.cells == (cols, rows), zip(e.quad.p, page.p).allSatisfy({ abs($0.x - $1.x) < 3 && abs($0.y - $1.y) < 3 }) { got = (e.page, e.ms) } else { got = try Self.page(d, page, cols, rows) }
+                guard let (found, ms) = got else { call.reject("no picture", "argument"); return }
+                let pockets: [[String: Any]] = found.pockets.map { r in
                     var o: [String: Any] = ["status": r.outcome.rawValue, "choose": r.outcome == .choose ? r.printings : [], "score": Double(r.score), "gap": Double(r.gap), "top": r.top]
                     if let i = r.id ?? (r.outcome == .choose ? r.printings.first : nil) { o["id"] = i }; if let l = r.lang { o["lang"] = l }; return o
                 }
-                call.resolve(["pockets": pockets, "ms": Double(DispatchTime.now().uptimeNanoseconds - t.uptimeNanoseconds) / 1e6])
+                let corners: [[Double]] = found.page.p.map { [$0.x, $0.y] }; call.resolve(["pockets": pockets, "page": corners, "ms": ms])
             } catch { call.reject("page not read", "failed", error) }
         }
     }
@@ -137,7 +146,7 @@ public class InkwellScannerPlugin: CAPPlugin, CAPBridgedPlugin {
         if s != state { state = s; notifyListeners("state", data: id.map { ["state": s, "id": $0] } ?? ["state": s]) }
     }
     private func close() {
-        camera?.stop(); camera = nil; preview?.removeFromSuperview(); preview = nil; state = ""; guide = nil; photo = nil
+        camera?.stop(); camera = nil; preview?.removeFromSuperview(); preview = nil; state = ""; guide = nil; photo = nil; Self.reading.async { self.early = nil }
         if let l = look, let web = bridge?.webView { web.isOpaque = l.opaque; web.backgroundColor = l.back; web.scrollView.backgroundColor = l.scroll }; look = nil
     }
     @objc func stop(_ call: CAPPluginCall) { DispatchQueue.main.async { self.close(); call.resolve() } }
@@ -151,7 +160,7 @@ public class InkwellScannerPlugin: CAPPlugin, CAPBridgedPlugin {
         var at: CGRect?; if let o = call.getObject("guide"), let x = Self.num(o["x"]), let y = Self.num(o["y"]), let w = Self.num(o["w"]), let h = Self.num(o["h"]), w > 20, h > 20 { at = CGRect(x: x, y: y, width: w, height: h); turns = Self.num(o["turns"]).map { Int($0) } ?? 0 }
         let o = call.getObject("guide"), cols = max(1, Self.num(o?["cols"]).map { Int($0) } ?? 1), rows = max(1, Self.num(o?["rows"]).map { Int($0) } ?? 1)
         DispatchQueue.main.async {
-            self.preview?.glass(g); self.preview?.guide(at, cols, rows); self.turn()
+            self.preview?.glass(g); self.preview?.guide(at, cols, rows); self.turn(); if cols * rows > 1 { self.cells = (cols, rows) }
             if let v = self.preview?.bounds.size { self.guide = at.map { ScreenGuide(rect: [Double($0.minX), Double($0.minY), Double($0.width), Double($0.height)], view: [Double(v.width), Double(v.height)], turns: turns) }; self.camera?.setGuide(self.guide) }; self.camera?.setIdle(idle)
             call.resolve()
         }
