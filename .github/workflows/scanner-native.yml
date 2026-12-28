@@ -1,0 +1,56 @@
+name: Scanner native (experimental)
+# Builds and tests the native scanner core on a Mac, compiles the Capacitor plugin for iOS, and measures the pipeline
+# (Core ML + Apple Vision) on the synthetic photo set. A hosted Mac is NOT an iPhone: these times are not device times.
+# Runs only for the experimental scanner branches. Publishes nothing.
+on:
+  push:
+    branches: [ 'scanner/ng-*' ]
+    paths: [ 'scanner-native/**', 'scanner-lab/**', '.github/workflows/scanner-native.yml' ]
+permissions:
+  contents: read
+concurrency:
+  group: scanner-native-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  native:
+    runs-on: macos-15
+    timeout-minutes: 120
+    steps:
+      # Capacitor 8.6.2 is built with Swift 6.2: the newest Xcode 26 on the machine
+      - run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -n 1)"
+      - uses: actions/checkout@v5
+      - name: Core tests
+        working-directory: scanner-native
+        run: |
+          set -o pipefail
+          ls -d /Applications/Xcode*.app; swift --version
+          swift test 2>&1 | grep -vE "^\\[[0-9]+/|started\\.$" | tail -n 80
+      - name: Capacitor plugin compiles for iOS
+        working-directory: scanner-native
+        env: { INKWELL_PLUGIN: '1' }
+        run: |
+          set -o pipefail
+          xcodebuild -scheme InkwellScannerPlugin -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error|warning: (var|unused)|BUILD" | sort -u | head -n 40
+      - uses: actions/setup-python@v6
+        if: hashFiles('scanner-lab/models/InkwellCorners.mlpackage/**') != ''
+        with: { python-version: '3.12' }
+      - name: Benchmark on the synthetic photos
+        if: hashFiles('scanner-lab/models/InkwellCorners.mlpackage/**') != ''
+        run: |
+          set -eo pipefail
+          pip -q install numpy opencv-python-headless pillow pillow-avif-plugin
+          W=$RUNNER_TEMP/w; mkdir -p $W/out; cd scanner-lab
+          python3 synth.py $W/test --per 50 --neg 140 --split test --seed 13          # never used to tune anything
+          python3 synth.py $W/calib --per 30 --neg 105 --split calib
+          python3 refs.py $W/cache && python3 export_native.py $W/cache $W/res
+          cp models/limits.json $W/res/ && cp -R models/InkwellCorners.mlpackage $W/res/
+          cd ../scanner-native && swift build -c release --product inkscan 2>&1 | tail -n 3
+          B=.build/release/inkscan
+          $B $W/calib $W/res $W/out/calib.json --detector model --units all
+          (cd ../scanner-lab && python3 score_native.py $W/out/calib.json --fit-tau2 $W/res/limits.json)      # only calibration photos set the limit
+          $B $W/test $W/res $W/out/model-all.json --detector model --units all
+          cp $W/test/truth.json $W/out/test-truth.json; cp $W/calib/truth.json $W/out/calib-truth.json
+          cd ../scanner-lab && python3 score_native.py $W/out --md $W/out/native.md | tee -a $GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('scanner-lab/models/InkwellCorners.mlpackage/**') != ''
+        with: { name: scanner-native-results, path: '${{ runner.temp }}/w/out' }

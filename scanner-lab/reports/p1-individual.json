@@ -1,0 +1,1106 @@
+{
+ "warning": "Synthetic photos, desktop/cloud CPU, one thread. Not an iPhone measurement.",
+ "test": {
+  "seed": 8,
+  "split": "test",
+  "generator_sha256": "79011c3b2ee3c64d99aba4879cfe10d599192a38b62409e040616d6b24cd0fa6"
+ },
+ "thresholds_from_calibration": {
+  "A": {},
+  "B": {},
+  "C": {
+   "tau": 0.1089,
+   "rho": 0.0426
+  },
+  "D": {
+   "tau": 0.1716,
+   "rho": 0.1454
+  },
+  "E": {
+   "tau": 0.0812,
+   "rho": 0.0202
+  }
+ },
+ "detection": {
+  "classic": {
+   "found": 0.9984615384615385,
+   "within_3pct": 0.6061538461538462,
+   "within_6pct": 0.8323076923076923,
+   "err_median": 0.016110720112919807,
+   "err_p95": 0.12375523447990419,
+   "false_on_empty_scenes": "24/60",
+   "ms_p50": 21.951398500050345,
+   "ms_p95": 34.04135100001895,
+   "by_cond_within_6pct": {
+    "clean": 0.94,
+    "tilt": 0.88,
+    "rotate": 0.94,
+    "warm": 0.92,
+    "dark": 0.8,
+    "over": 0.92,
+    "glare": 0.98,
+    "sleeve": 0.96,
+    "blur": 0.86,
+    "motion": 0.94,
+    "foil": 0.72,
+    "occluded": 0.08,
+    "hard": 0.88
+   }
+  },
+  "own": {
+   "found": 1.0,
+   "within_3pct": 0.8353846153846154,
+   "within_6pct": 0.9661538461538461,
+   "err_median": 0.017149263992905617,
+   "err_p95": 0.04725286066532131,
+   "false_on_empty_scenes": "13/60",
+   "ms_p50": 17.755660500142767,
+   "ms_p95": 24.379566050015455,
+   "by_cond_within_6pct": {
+    "clean": 1.0,
+    "tilt": 1.0,
+    "rotate": 1.0,
+    "warm": 1.0,
+    "dark": 0.94,
+    "over": 1.0,
+    "glare": 0.98,
+    "sleeve": 0.98,
+    "blur": 0.98,
+    "motion": 0.94,
+    "foil": 0.98,
+    "occluded": 0.86,
+    "hard": 0.9
+   }
+  },
+  "cornelius": {
+   "found": 1.0,
+   "within_3pct": 0.9707692307692307,
+   "within_6pct": 0.9984615384615385,
+   "err_median": 0.012077108956873417,
+   "err_p95": 0.026840412709861976,
+   "false_on_empty_scenes": "5/60",
+   "ms_p50": 50.267717499991704,
+   "ms_p95": 66.83366040010696,
+   "by_cond_within_6pct": {
+    "clean": 1.0,
+    "tilt": 1.0,
+    "rotate": 1.0,
+    "warm": 1.0,
+    "dark": 1.0,
+    "over": 1.0,
+    "glare": 1.0,
+    "sleeve": 1.0,
+    "blur": 1.0,
+    "motion": 1.0,
+    "foil": 1.0,
+    "occluded": 0.98,
+    "hard": 1.0
+   }
+  }
+ },
+ "init_ms": {
+  "own_detector": 51.48508599995694,
+  "lite0": 8769.319995999922,
+  "collectorvision": 118.52536700007477,
+  "A": 9.983638,
+  "A_rss_mb": 539.80859375,
+  "B": 11.30426,
+  "B_rss_mb": 507.625
+ },
+ "bytes": {
+  "card": 3831168,
+  "local": 2873376,
+  "art": 2089728,
+  "lite0_index": 3715072
+ },
+ "engines": {
+  "A": {
+   "name": "A \u00b7 produ\u00e7\u00e3o (moldura-guia)",
+   "all": {
+    "cards": 650,
+    "art_top1": 0.94,
+    "exact_top1": 0.8138461538461539,
+    "exact_top5": 0.9584615384615385,
+    "auto_coverage": 0.5323076923076923,
+    "auto_precision": 0.9479768786127167,
+    "auto_errors": 18,
+    "auto_error_upper95": 0.0761711959411065,
+    "choose_printing": 0.2753846153846154,
+    "choose_contains_truth": 0.994413407821229,
+    "not_recognised": 0.0,
+    "negatives": 140,
+    "negatives_accepted": 2,
+    "unseen_accepted": 8,
+    "ms_p50": 321.6333516666588,
+    "ms_p95": 494.96628354998535,
+    "art_risk_at_coverage": {
+     "50%": 0.0,
+     "80%": 0.0,
+     "90%": 0.0085,
+     "95%": 0.0292,
+     "100%": 0.06
+    },
+    "wrong": [
+     [
+      "clean-009.jpg",
+      "D23C-9",
+      "LOR12-21"
+     ],
+     [
+      "clean-033.jpg",
+      "LOR12-38s",
+      "LOR12-38"
+     ],
+     [
+      "clean-034.jpg",
+      "DLPC1-20-P2",
+      "LOR7-63"
+     ],
+     [
+      "tilt-037.jpg",
+      "DLPC1-36-P1",
+      "LOR4-98"
+     ],
+     [
+      "warm-028.jpg",
+      "LOR12-38s",
+      "LOR12-38"
+     ],
+     [
+      "warm-030.jpg",
+      "LOR13-110s",
+      "LOR13-110"
+     ],
+     [
+      "dark-025.jpg",
+      "LOR2-126",
+      "LOR9-104"
+     ],
+     [
+      "dark-029.jpg",
+      "LOR12-106s",
+      "LOR12-106"
+     ],
+     [
+      "dark-030.jpg",
+      "DLPC1-25-P3",
+      "LOR10-91"
+     ],
+     [
+      "glare-014.jpg",
+      "DLPC1-50-P3",
+      "LOR12-148"
+     ],
+     [
+      "glare-033.jpg",
+      "DLPC1-10-P1",
+      "LOR1-60"
+     ],
+     [
+      "sleeve-016.jpg",
+      "DLPC1-17-P3",
+      "LOR6-120"
+     ],
+     [
+      "sleeve-028.jpg",
+      "LOR8-1b",
+      "LOR8-1"
+     ],
+     [
+      "sleeve-030.jpg",
+      "DLPC1-8-D23",
+      "LOR8-195"
+     ],
+     [
+      "sleeve-032.jpg",
+      "DLPC1-11-P1",
+      "LOR1-186"
+     ],
+     [
+      "sleeve-033.jpg",
+      "DLPC1-31-P3",
+      "LOR11-118"
+     ],
+     [
+      "sleeve-037.jpg",
+      "DLPC1-39-P1",
+      "LOR3-155"
+     ],
+     [
+      "occluded-048.jpg",
+      "DLPC1-20-P2",
+      "LOR7-63"
+     ]
+    ]
+   },
+   "index_sample": {
+    "cards": 325,
+    "art_top1": 0.9569230769230769,
+    "exact_top1": 0.9046153846153846,
+    "exact_top5": 0.9692307692307692,
+    "auto_coverage": 0.7230769230769231,
+    "auto_precision": 0.9872340425531915,
+    "auto_errors": 3,
+    "auto_error_upper95": 0.032661902130242906,
+    "choose_printing": 0.12307692307692308,
+    "choose_contains_truth": 0.975,
+    "not_recognised": 0.0,
+    "negatives": 0,
+    "negatives_accepted": 0,
+    "unseen_accepted": 3,
+    "ms_p50": 303.958787999989,
+    "ms_p95": 476.8284354000119,
+    "art_risk_at_coverage": {
+     "50%": 0.0,
+     "80%": 0.0,
+     "90%": 0.0,
+     "95%": 0.0162,
+     "100%": 0.0431
+    },
+    "wrong": [
+     [
+      "clean-009.jpg",
+      "D23C-9",
+      "LOR12-21"
+     ],
+     [
+      "glare-014.jpg",
+      "DLPC1-50-P3",
+      "LOR12-148"
+     ],
+     [
+      "sleeve-016.jpg",
+      "DLPC1-17-P3",
+      "LOR6-120"
+     ]
+    ]
+   },
+   "reprint_sample": {
+    "cards": 325,
+    "art_top1": 0.9230769230769231,
+    "exact_top1": 0.7230769230769231,
+    "exact_top5": 0.9476923076923077,
+    "auto_coverage": 0.3415384615384615,
+    "auto_precision": 0.8648648648648649,
+    "auto_errors": 15,
+    "auto_error_upper95": 0.20043289999159164,
+    "choose_printing": 0.4276923076923077,
+    "choose_contains_truth": 1.0,
+    "not_recognised": 0.0,
+    "negatives": 0,
+    "negatives_accepted": 0,
+    "unseen_accepted": 5,
+    "ms_p50": 335.37065766662516,
+    "ms_p95": 519.6689507333446,
+    "art_risk_at_coverage": {
+     "50%": 0.0,
+     "80%": 0.0,
+     "90%": 0.0171,
+     "95%": 0.0455,
+     "100%": 0.0769
+    },
+    "wrong": [
+     [
+      "clean-033.jpg",
+      "LOR12-38s",
+      "LOR12-38"
+     ],
+     [
+      "clean-034.jpg",
+      "DLPC1-20-P2",
+      "LOR7-63"
+     ],
+     [
+      "tilt-037.jpg",
+      "DLPC1-36-P1",
+      "LOR4-98"
+     ],
+     [
+      "warm-028.jpg",
+      "LOR12-38s",
+      "LOR12-38"
+     ],
+     [
+      "warm-030.jpg",
+      "LOR13-110s",
+      "LOR13-110"
+     ],
+     [
+      "dark-025.jpg",
+      "LOR2-126",
+      "LOR9-104"
+     ],
+     [
+      "dark-029.jpg",
+      "LOR12-106s",
+      "LOR12-106"
+     ],
+     [
+      "dark-030.jpg",
+      "DLPC1-25-P3",
+      "LOR10-91"
+     ],
+     [
+      "glare-033.jpg",
+      "DLPC1-10-P1",
+      "LOR1-60"
+     ],
+     [
+      "sleeve-028.jpg",
+      "LOR8-1b",
+      "LOR8-1"
+     ],
+     [
+      "sleeve-030.jpg",
+      "DLPC1-8-D23",
+      "LOR8-195"
+     ],
+     [
+      "sleeve-032.jpg",
+      "DLPC1-11-P1",
+      "LOR1-186"
+     ],
+     [
+      "sleeve-033.jpg",
+      "DLPC1-31-P3",
+      "LOR11-118"
+     ],
+     [
+      "sleeve-037.jpg",
+      "DLPC1-39-P1",
+      "LOR3-155"
+     ],
+     [
+      "occluded-048.jpg",
+      "DLPC1-20-P2",
+      "LOR7-63"
+     ]
+    ]
+   },
+   "by_cond": {
+    "clean": {
+     "art_top1": 1.0,
+     "exact_top1": 0.9,
+     "auto_coverage": 0.76,
+     "auto_errors": 3
+    },
+    "tilt": {
+     "art_top1": 0.98,
+     "exact_top1": 0.9,
+     "auto_coverage": 0.52,
+     "auto_errors": 1
+    },
+    "rotate": {
+     "art_top1": 0.9,
+     "exact_top1": 0.66,
+     "auto_coverage": 0.14,
+     "auto_errors": 0
+    },
+    "warm": {
+     "art_top1": 1.0,
+     "exact_top1": 0.8,
+     "auto_coverage": 0.7,
+     "auto_errors": 2
+    },
+    "dark": {
+     "art_top1": 1.0,
+     "exact_top1": 0.94,
+     "auto_coverage": 0.8,
+     "auto_errors": 3
+    },
+    "over": {
+     "art_top1": 1.0,
+     "exact_top1": 0.86,
+     "auto_coverage": 0.64,
+     "auto_errors": 0
+    },
+    "glare": {
+     "art_top1": 0.98,
+     "exact_top1": 0.84,
+     "auto_coverage": 0.7,
+     "auto_errors": 2
+    },
+    "sleeve": {
+     "art_top1": 1.0,
+     "exact_top1": 0.82,
+     "auto_coverage": 0.72,
+     "auto_errors": 6
+    },
+    "blur": {
+     "art_top1": 1.0,
+     "exact_top1": 0.9,
+     "auto_coverage": 0.36,
+     "auto_errors": 0
+    },
+    "motion": {
+     "art_top1": 1.0,
+     "exact_top1": 0.88,
+     "auto_coverage": 0.48,
+     "auto_errors": 0
+    },
+    "foil": {
+     "art_top1": 0.54,
+     "exact_top1": 0.44,
+     "auto_coverage": 0.14,
+     "auto_errors": 0
+    },
+    "occluded": {
+     "art_top1": 1.0,
+     "exact_top1": 0.94,
+     "auto_coverage": 0.72,
+     "auto_errors": 1
+    },
+    "hard": {
+     "art_top1": 0.82,
+     "exact_top1": 0.7,
+     "auto_coverage": 0.24,
+     "auto_errors": 0
+    }
+   }
+  },
+  "B": {
+   "name": "B \u00b7 motor atual + detector + \u00edndice corrigido",
+   "all": {
+    "cards": 650,
+    "art_top1": 0.9876923076923076,
+    "exact_top1": 0.8569230769230769,
+    "exact_top5": 0.9892307692307692,
+    "auto_coverage": 0.4876923076923077,
+    "auto_precision": 1.0,
+    "auto_errors": 0,
+    "auto_error_upper95": 0.009405746166685302,
+    "choose_printing": 0.38769230769230767,
+    "choose_contains_truth": 1.0,
+    "not_recognised": 0.0,
+    "negatives": 140,
+    "negatives_accepted": 2,
+    "unseen_accepted": 8,
+    "ms_p50": 208.0103968332981,
+    "ms_p95": 250.4890795002137,
+    "art_risk_at_coverage": {
+     "50%": 0.0,
+     "80%": 0.0,
+     "90%": 0.0,
+     "95%": 0.0032,
+     "100%": 0.0123
+    },
+    "wrong": []
+   },
+   "index_sample": {
+    "cards": 325,
+    "art_top1": 0.9907692307692307,
+    "exact_top1": 0.9569230769230769,
+    "exact_top5": 0.9907692307692307,
+    "auto_coverage": 0.7630769230769231,
+    "auto_precision": 1.0,
+    "auto_errors": 0,
+    "auto_error_upper95": 0.012006900548183208,
+    "choose_printing": 0.14461538461538462,
+    "choose_contains_truth": 1.0,
+    "not_recognised": 0.0,
+    "negatives": 0,
+    "negatives_accepted": 0,
+    "unseen_accepted": 3,
+    "ms_p50": 174.96578300018155,
+    "ms_p95": 238.65591720025333,
+    "art_risk_at_coverage": {
+     "50%": 0.0,
+     "80%": 0.0,
+     "90%": 0.0,
+     "95%": 0.0,
+     "100%": 0.0092
+    },
+    "wrong": []
+   },
+   "reprint_sample": {
+    "cards": 325,
+    "art_top1": 0.9846153846153847,
+    "exact_top1": 0.7569230769230769,
+    "exact_top5": 0.9876923076923076,
+    "auto_coverage": 0.2123076923076923,
+    "auto_precision": 1.0,
+    "auto_errors": 0,
+    "auto_error_upper95": 0.042487410548593695,
+    "choose_printing": 0.6307692307692307,
+    "choose_contains_truth": 1.0,
+    "not_recognised": 0.0,
+    "negatives": 0,
+    "negatives_accepted": 0,
+    "unseen_accepted": 5,
+    "ms_p50": 216.61319600006755,
+    "ms_p95": 259.962841400305,
+    "art_risk_at_coverage": {
+     "50%": 0.0,
+     "80%": 0.0,
+     "90%": 0.0,
+     "95%": 0.0065,
+     "100%": 0.0154
+    },
+    "wrong": []
+   },
+   "by_cond": {
+    "clean": {
+     "art_top1": 1.0,
+     "exact_top1": 0.9,
+     "auto_coverage": 0.58,
+     "auto_errors": 0
+    },
+    "tilt": {
+     "art_top1": 1.0,
+     "exact_top1": 0.94,
+     "auto_coverage": 0.68,
+     "auto_errors": 0
+    },
+    "rotate": {
+     "art_top1": 1.0,
+     "exact_top1": 0.88,
+     "auto_coverage": 0.56,
+     "auto_errors": 0
+    },
+    "warm": {
+     "art_top1": 1.0,
+     "exact_top1": 0.78,
+     "auto_coverage": 0.54,
+     "auto_errors": 0
+    },
+    "dark": {
+     "art_top1": 1.0,
+     "exact_top1": 0.92,
+     "auto_coverage": 0.66,
+     "auto_errors": 0
+    },
+    "over": {
+     "art_top1": 1.0,
+     "exact_top1": 0.9,
+     "auto_coverage": 0.46,
+     "auto_errors": 0
+    },
+    "glare": {
+     "art_top1": 1.0,
+     "exact_top1": 0.88,
+     "auto_coverage": 0.54,
+     "auto_errors": 0
+    },
+    "sleeve": {
+     "art_top1": 1.0,
+     "exact_top1": 0.82,
+     "auto_coverage": 0.46,
+     "auto_errors": 0
+    },
+    "blur": {
+     "art_top1": 1.0,
+     "exact_top1": 0.88,
+     "auto_coverage": 0.36,
+     "auto_errors": 0
+    },
+    "motion": {
+     "art_top1": 0.98,
+     "exact_top1": 0.86,
+     "auto_coverage": 0.46,
+     "auto_errors": 0
+    },
+    "foil": {
+     "art_top1": 0.98,
+     "exact_top1": 0.72,
+     "auto_coverage": 0.12,
+     "auto_errors": 0
+    },
+    "occluded": {
+     "art_top1": 0.94,
+     "exact_top1": 0.84,
+     "auto_coverage": 0.56,
+     "auto_errors": 0
+    },
+    "hard": {
+     "art_top1": 0.94,
+     "exact_top1": 0.82,
+     "auto_coverage": 0.36,
+     "auto_errors": 0
+    }
+   }
+  },
+  "C": {
+   "name": "C \u00b7 CollectorVision (refer\u00eancia AGPL)",
+   "all": {
+    "cards": 650,
+    "art_top1": 1.0,
+    "exact_top1": 0.9569230769230769,
+    "exact_top5": 1.0,
+    "auto_coverage": 0.7353846153846154,
+    "auto_precision": 1.0,
+    "auto_errors": 0,
+    "auto_error_upper95": 0.006247624254950539,
+    "choose_printing": 0.2630769230769231,
+    "choose_contains_truth": 1.0,
+    "not_recognised": 0.0,
+    "negatives": 140,
+    "negatives_accepted": 1,
+    "unseen_accepted": 3,
+    "ms_p50": 205.75445366667373,
+    "ms_p95": 262.54186388340673,
+    "art_risk_at_coverage": {
+     "50%": 0.0,
+     "80%": 0.0,
+     "90%": 0.0,
+     "95%": 0.0,
+     "100%": 0.0
+    },
+    "wrong": []
+   },
+   "index_sample": {
+    "cards": 325,
+    "art_top1": 1.0,
+    "exact_top1": 0.9723076923076923,
+    "exact_top5": 1.0,
+    "auto_coverage": 0.8984615384615384,
+    "auto_precision": 1.0,
+    "auto_errors": 0,
+    "auto_error_upper95": 0.010206909410248878,
+    "choose_printing": 0.09846153846153846,
+    "choose_contains_truth": 1.0,
+    "not_recognised": 0.0,
+    "negatives": 0,
+    "negatives_accepted": 0,
+    "unseen_accepted": 1,
+    "ms_p50": 207.46337366670073,
+    "ms_p95": 261.3571804668648,
+    "art_risk_at_coverage": {
+     "50%": 0.0,
+     "80%": 0.0,
+     "90%": 0.0,
+     "95%": 0.0,
+     "100%": 0.0
+    },
+    "wrong": []
+   },
+   "reprint_sample": {
+    "cards": 325,
+    "art_top1": 1.0,
+    "exact_top1": 0.9415384615384615,
+    "exact_top5": 1.0,
+    "auto_coverage": 0.5723076923076923,
+    "auto_precision": 1.0,
+    "auto_errors": 0,
+    "auto_error_upper95": 0.015977078006368214,
+    "choose_printing": 0.4276923076923077,
+    "choose_contains_truth": 1.0,
+    "not_recognised": 0.0,
+    "negatives": 0,
+    "negatives_accepted": 0,
+    "unseen_accepted": 2,
+    "ms_p50": 204.2793086667334,
+    "ms_p95": 265.96477179994963,
+    "art_risk_at_coverage": {
+     "50%": 0.0,
+     "80%": 0.0,
+     "90%": 0.0,
+     "95%": 0.0,
+     "100%": 0.0
+    },
+    "wrong": []
+   },
+   "by_cond": {
+    "clean": {
+     "art_top1": 1.0,
+     "exact_top1": 1.0,
+     "auto_coverage": 0.74,
+     "auto_errors": 0
+    },
+    "tilt": {
+     "art_top1": 1.0,
+     "exact_top1": 0.98,
+     "auto_coverage": 0.74,
+     "auto_errors": 0
+    },
+    "rotate": {
+     "art_top1": 1.0,
+     "exact_top1": 0.96,
+     "auto_coverage": 0.8,
+     "auto_errors": 0
+    },
+    "warm": {
+     "art_top1": 1.0,
+     "exact_top1": 0.96,
+     "auto_coverage": 0.72,
+     "auto_errors": 0
+    },
+    "dark": {
+     "art_top1": 1.0,
+     "exact_top1": 0.96,
+     "auto_coverage": 0.76,
+     "auto_errors": 0
+    },
+    "over": {
+     "art_top1": 1.0,
+     "exact_top1": 0.96,
+     "auto_coverage": 0.76,
+     "auto_errors": 0
+    },
+    "glare": {
+     "art_top1": 1.0,
+     "exact_top1": 0.94,
+     "auto_coverage": 0.76,
+     "auto_errors": 0
+    },
+    "sleeve": {
+     "art_top1": 1.0,
+     "exact_top1": 1.0,
+     "auto_coverage": 0.78,
+     "auto_errors": 0
+    },
+    "blur": {
+     "art_top1": 1.0,
+     "exact_top1": 0.92,
+     "auto_coverage": 0.6,
+     "auto_errors": 0
+    },
+    "motion": {
+     "art_top1": 1.0,
+     "exact_top1": 0.92,
+     "auto_coverage": 0.66,
+     "auto_errors": 0
+    },
+    "foil": {
+     "art_top1": 1.0,
+     "exact_top1": 0.94,
+     "auto_coverage": 0.78,
+     "auto_errors": 0
+    },
+    "occluded": {
+     "art_top1": 1.0,
+     "exact_top1": 0.98,
+     "auto_coverage": 0.8,
+     "auto_errors": 0
+    },
+    "hard": {
+     "art_top1": 1.0,
+     "exact_top1": 0.92,
+     "auto_coverage": 0.66,
+     "auto_errors": 0
+    }
+   }
+  },
+  "D": {
+   "name": "D \u00b7 rede gen\u00e9rica (EfficientNet-Lite0)",
+   "all": {
+    "cards": 650,
+    "art_top1": 0.9984615384615385,
+    "exact_top1": 0.9261538461538461,
+    "exact_top5": 1.0,
+    "auto_coverage": 0.5138461538461538,
+    "auto_precision": 1.0,
+    "auto_errors": 0,
+    "auto_error_upper95": 0.008929154496824679,
+    "choose_printing": 0.45384615384615384,
+    "choose_contains_truth": 1.0,
+    "not_recognised": 0.0,
+    "negatives": 140,
+    "negatives_accepted": 0,
+    "unseen_accepted": 4,
+    "ms_p50": 115.9886365003246,
+    "ms_p95": 153.81908458317267,
+    "art_risk_at_coverage": {
+     "50%": 0.0,
+     "80%": 0.0,
+     "90%": 0.0,
+     "95%": 0.0,
+     "100%": 0.0015
+    },
+    "wrong": []
+   },
+   "index_sample": {
+    "cards": 325,
+    "art_top1": 1.0,
+    "exact_top1": 0.9692307692307692,
+    "exact_top5": 1.0,
+    "auto_coverage": 0.7753846153846153,
+    "auto_precision": 1.0,
+    "auto_errors": 0,
+    "auto_error_upper95": 0.011817445441719032,
+    "choose_printing": 0.1753846153846154,
+    "choose_contains_truth": 1.0,
+    "not_recognised": 0.0,
+    "negatives": 0,
+    "negatives_accepted": 0,
+    "unseen_accepted": 2,
+    "ms_p50": 116.06761833362665,
+    "ms_p95": 153.8718657333959,
+    "art_risk_at_coverage": {
+     "50%": 0.0,
+     "80%": 0.0,
+     "90%": 0.0,
+     "95%": 0.0,
+     "100%": 0.0
+    },
+    "wrong": []
+   },
+   "reprint_sample": {
+    "cards": 325,
+    "art_top1": 0.9969230769230769,
+    "exact_top1": 0.8830769230769231,
+    "exact_top5": 1.0,
+    "auto_coverage": 0.2523076923076923,
+    "auto_precision": 1.0,
+    "auto_errors": 0,
+    "auto_error_upper95": 0.035874031710671155,
+    "choose_printing": 0.7323076923076923,
+    "choose_contains_truth": 1.0,
+    "not_recognised": 0.0,
+    "negatives": 0,
+    "negatives_accepted": 0,
+    "unseen_accepted": 2,
+    "ms_p50": 115.76388366649311,
+    "ms_p95": 153.18002266654585,
+    "art_risk_at_coverage": {
+     "50%": 0.0,
+     "80%": 0.0,
+     "90%": 0.0,
+     "95%": 0.0,
+     "100%": 0.0031
+    },
+    "wrong": []
+   },
+   "by_cond": {
+    "clean": {
+     "art_top1": 1.0,
+     "exact_top1": 0.94,
+     "auto_coverage": 0.46,
+     "auto_errors": 0
+    },
+    "tilt": {
+     "art_top1": 1.0,
+     "exact_top1": 0.98,
+     "auto_coverage": 0.6,
+     "auto_errors": 0
+    },
+    "rotate": {
+     "art_top1": 1.0,
+     "exact_top1": 0.96,
+     "auto_coverage": 0.54,
+     "auto_errors": 0
+    },
+    "warm": {
+     "art_top1": 1.0,
+     "exact_top1": 0.84,
+     "auto_coverage": 0.52,
+     "auto_errors": 0
+    },
+    "dark": {
+     "art_top1": 1.0,
+     "exact_top1": 0.94,
+     "auto_coverage": 0.62,
+     "auto_errors": 0
+    },
+    "over": {
+     "art_top1": 1.0,
+     "exact_top1": 0.94,
+     "auto_coverage": 0.42,
+     "auto_errors": 0
+    },
+    "glare": {
+     "art_top1": 1.0,
+     "exact_top1": 0.92,
+     "auto_coverage": 0.5,
+     "auto_errors": 0
+    },
+    "sleeve": {
+     "art_top1": 1.0,
+     "exact_top1": 0.96,
+     "auto_coverage": 0.58,
+     "auto_errors": 0
+    },
+    "blur": {
+     "art_top1": 1.0,
+     "exact_top1": 0.92,
+     "auto_coverage": 0.42,
+     "auto_errors": 0
+    },
+    "motion": {
+     "art_top1": 1.0,
+     "exact_top1": 0.94,
+     "auto_coverage": 0.54,
+     "auto_errors": 0
+    },
+    "foil": {
+     "art_top1": 1.0,
+     "exact_top1": 0.92,
+     "auto_coverage": 0.46,
+     "auto_errors": 0
+    },
+    "occluded": {
+     "art_top1": 1.0,
+     "exact_top1": 1.0,
+     "auto_coverage": 0.58,
+     "auto_errors": 0
+    },
+    "hard": {
+     "art_top1": 0.98,
+     "exact_top1": 0.78,
+     "auto_coverage": 0.44,
+     "auto_errors": 0
+    }
+   }
+  },
+  "E": {
+   "name": "E \u00b7 h\u00edbrido especializado (2 impress\u00f5es digitais)",
+   "all": {
+    "cards": 650,
+    "art_top1": 0.9938461538461538,
+    "exact_top1": 0.9230769230769231,
+    "exact_top5": 0.9969230769230769,
+    "auto_coverage": 0.6907692307692308,
+    "auto_precision": 1.0,
+    "auto_errors": 0,
+    "auto_error_upper95": 0.006649801081516518,
+    "choose_printing": 0.2923076923076923,
+    "choose_contains_truth": 1.0,
+    "not_recognised": 0.0,
+    "negatives": 140,
+    "negatives_accepted": 0,
+    "unseen_accepted": 2,
+    "ms_p50": 110.20263333338153,
+    "ms_p95": 147.53811935001983,
+    "art_risk_at_coverage": {
+     "50%": 0.0,
+     "80%": 0.0,
+     "90%": 0.0,
+     "95%": 0.0,
+     "100%": 0.0062
+    },
+    "wrong": []
+   },
+   "index_sample": {
+    "cards": 325,
+    "art_top1": 0.9938461538461538,
+    "exact_top1": 0.96,
+    "exact_top5": 0.9969230769230769,
+    "auto_coverage": 0.8707692307692307,
+    "auto_precision": 1.0,
+    "auto_errors": 0,
+    "auto_error_upper95": 0.010529795839263547,
+    "choose_printing": 0.11692307692307692,
+    "choose_contains_truth": 1.0,
+    "not_recognised": 0.0,
+    "negatives": 0,
+    "negatives_accepted": 0,
+    "unseen_accepted": 0,
+    "ms_p50": 111.12832266679834,
+    "ms_p95": 147.2032926001802,
+    "art_risk_at_coverage": {
+     "50%": 0.0,
+     "80%": 0.0,
+     "90%": 0.0,
+     "95%": 0.0,
+     "100%": 0.0062
+    },
+    "wrong": []
+   },
+   "reprint_sample": {
+    "cards": 325,
+    "art_top1": 0.9938461538461538,
+    "exact_top1": 0.8861538461538462,
+    "exact_top5": 0.9969230769230769,
+    "auto_coverage": 0.5107692307692308,
+    "auto_precision": 1.0,
+    "auto_errors": 0,
+    "auto_error_upper95": 0.017884715598970553,
+    "choose_printing": 0.4676923076923077,
+    "choose_contains_truth": 1.0,
+    "not_recognised": 0.0,
+    "negatives": 0,
+    "negatives_accepted": 0,
+    "unseen_accepted": 2,
+    "ms_p50": 109.56528399987778,
+    "ms_p95": 147.04510353319543,
+    "art_risk_at_coverage": {
+     "50%": 0.0,
+     "80%": 0.0,
+     "90%": 0.0,
+     "95%": 0.0,
+     "100%": 0.0062
+    },
+    "wrong": []
+   },
+   "by_cond": {
+    "clean": {
+     "art_top1": 1.0,
+     "exact_top1": 0.92,
+     "auto_coverage": 0.6,
+     "auto_errors": 0
+    },
+    "tilt": {
+     "art_top1": 1.0,
+     "exact_top1": 0.98,
+     "auto_coverage": 0.76,
+     "auto_errors": 0
+    },
+    "rotate": {
+     "art_top1": 1.0,
+     "exact_top1": 0.88,
+     "auto_coverage": 0.7,
+     "auto_errors": 0
+    },
+    "warm": {
+     "art_top1": 1.0,
+     "exact_top1": 0.9,
+     "auto_coverage": 0.62,
+     "auto_errors": 0
+    },
+    "dark": {
+     "art_top1": 0.98,
+     "exact_top1": 0.88,
+     "auto_coverage": 0.72,
+     "auto_errors": 0
+    },
+    "over": {
+     "art_top1": 1.0,
+     "exact_top1": 0.9,
+     "auto_coverage": 0.66,
+     "auto_errors": 0
+    },
+    "glare": {
+     "art_top1": 0.98,
+     "exact_top1": 0.9,
+     "auto_coverage": 0.76,
+     "auto_errors": 0
+    },
+    "sleeve": {
+     "art_top1": 1.0,
+     "exact_top1": 0.94,
+     "auto_coverage": 0.62,
+     "auto_errors": 0
+    },
+    "blur": {
+     "art_top1": 1.0,
+     "exact_top1": 0.96,
+     "auto_coverage": 0.62,
+     "auto_errors": 0
+    },
+    "motion": {
+     "art_top1": 0.98,
+     "exact_top1": 0.92,
+     "auto_coverage": 0.66,
+     "auto_errors": 0
+    },
+    "foil": {
+     "art_top1": 1.0,
+     "exact_top1": 0.94,
+     "auto_coverage": 0.76,
+     "auto_errors": 0
+    },
+    "occluded": {
+     "art_top1": 1.0,
+     "exact_top1": 0.96,
+     "auto_coverage": 0.82,
+     "auto_errors": 0
+    },
+    "hard": {
+     "art_top1": 0.98,
+     "exact_top1": 0.92,
+     "auto_coverage": 0.68,
+     "auto_errors": 0
+    }
+   }
+  }
+ }
+}
