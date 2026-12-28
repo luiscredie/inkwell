@@ -96,10 +96,20 @@ extension RGB {
     }
 }
 
-/// How much to zoom so a 63 mm card takes half the frame's short side (about 62% of what a tall phone shows) at the lens's
-/// shortest focus distance (mm). 1.2 to 2: less shows a tiny card, more makes aiming hard. Unknown distance: 1.5.
-func startZoom(focus: Double, fov: Double) -> Double {
-    guard focus > 0, fov > 0 else { return 1.5 }
-    let short = 2 * focus * tan(fov / 2 * .pi / 180) * 9 / 16
-    return min(2, max(1.2, 0.5 * short / 63))
+/// How much to zoom so a 63 mm card fills the guide (`part` of the frame's short side) a little beyond the shortest distance (mm) the
+/// lens focuses. 1.2 to 2.5; unknown distance: 2.
+func startZoom(focus: Double, fov: Double, part: Double = 0.59) -> Double {
+    guard focus > 0, fov > 0 else { return 2 }
+    let short = 2 * focus * 1.15 * tan(fov / 2 * .pi / 180) * 9 / 16
+    return min(2.5, max(1.2, part * short / 63))
+}
+
+/// The guide as drawn on the screen (`rect`, points of a `view` filled by the picture, resizeAspectFill), in frame pixels.
+public struct ScreenGuide: Equatable {
+    public var rect: SIMD4<Double>, view: SIMD2<Double>      // x y w h · width height
+    public init(rect: SIMD4<Double>, view: SIMD2<Double>) { self.rect = rect; self.view = view }
+    func quad(_ w: Double, _ h: Double) -> Quad {
+        let k = max(view.x / w, view.y / h), ox = (view.x - w * k) / 2, oy = (view.y - h * k) / 2
+        return .rect((rect.x - ox) / k, (rect.y - oy) / k, rect.z / k, rect.w / k)
+    }
 }

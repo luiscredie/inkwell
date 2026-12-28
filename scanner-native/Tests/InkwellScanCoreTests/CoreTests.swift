@@ -86,10 +86,10 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(l(["Kiersten Hale", "11/204 • EN • 11"]), "en"); XCTAssertEqual(l(["11/204 · FR · 11"]), "fr"); XCTAssertEqual(l(["11/204 - JP - 11"]), "ja"); XCTAssertEqual(l(["22/P2 • DE • 7"], ["LOR7-133", "DLPC1-22-P2"]), "de")
         XCTAssertNil(l(["12/204 • EN • 11"])); XCTAssertNil(l(["11/204 • EN • 11", "11/204 • IT • 11"])); XCTAssertNil(l(["11/204 11"])); XCTAssertNil(l([])); XCTAssertNil(l(["11/204 • ENG"]))
     }
-    func testFramingShowsTheModelAnUprightPart() {
-        func b(_ i: Int, _ w: Double, _ h: Double) -> [Double] { let q = Framing.part(i, w, h); return [q.p[0].x, q.p[0].y, q.p[2].x - q.p[0].x, q.p[2].y - q.p[0].y] }
-        XCTAssertEqual(b(0, 2160, 3840), [0, 480, 2160, 2880]); XCTAssertEqual(b(1, 2160, 3840), [0, 0, 2160, 3840]); XCTAssertEqual(b(0, 1512, 2016), [0, 0, 1512, 2016])
-        for i in 0..<Framing.count { for (w, h) in [(2160.0, 3840.0), (3840.0, 2160.0), (1000.0, 1000.0)] { let p = b(i, w, h); XCTAssertTrue(p[0] >= 0 && p[1] >= 0 && p[0] + p[2] <= w + 1e-6 && p[1] + p[3] <= h + 1e-6) } }
+    func testGuideOnTheScreenIsTheSamePlaceInTheFrame() {
+        let q = ScreenGuide(rect: [98.25, 226, 196.5, 275], view: [393, 852]).quad(2160, 3840), k = 852.0 / 3840      // the picture is wider than the screen: its sides are cut
+        XCTAssertEqual(q.center.x, 1080, accuracy: 0.01); XCTAssertEqual(q.p[0].y, 226 / k, accuracy: 0.01); XCTAssertEqual(q.width, 196.5 / k, accuracy: 0.01)
+        let p = Framing.part(q, 1.3); XCTAssertEqual(p.center.x, q.center.x, accuracy: 0.01); XCTAssertEqual((p.p[2].x - p.p[0].x) / (p.p[2].y - p.p[0].y), 0.75, accuracy: 1e-9)
     }
     func testBlurDoesNotLogTheSameCardTwice() {
         var blur = Reading(); blur.outcome = .unsure; blur.quad = .rect(0, 0, 63, 88); blur.top = ["Z"]
@@ -97,8 +97,8 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(run(a + Array(repeating: blur, count: 4) + [card("B"), card("B")]), ["A", "B"])
     }
     func testZoomStartsWhereTheMainLensFocuses() {
-        XCTAssertEqual(startZoom(focus: 240, fov: 72), 1.56, accuracy: 0.02)      // a main lens that focuses from 24 cm
-        XCTAssertEqual(startZoom(focus: 120, fov: 65), 1.2); XCTAssertEqual(startZoom(focus: 900, fov: 72), 2); XCTAssertEqual(startZoom(focus: -1, fov: 72), 1.5)
+        XCTAssertEqual(startZoom(focus: 240, fov: 72), 2.11, accuracy: 0.02)      // a main lens that focuses from 24 cm
+        XCTAssertEqual(startZoom(focus: 100, fov: 65), 1.2); XCTAssertEqual(startZoom(focus: 900, fov: 72), 2.5); XCTAssertEqual(startZoom(focus: -1, fov: 72), 2)
     }
     func testPassingFramesLogNothing() { XCTAssertEqual(run([card("A"), card("B"), card("C"), empty, card("D")]), []) }
     func testMovingCardWaits() { XCTAssertEqual(run((0..<6).map { card("A", x: Double($0) * 20) }), []) }

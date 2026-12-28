@@ -78,6 +78,8 @@ test('most of the screen is camera, standing and lying down; every control can b
     await page.setViewportSize({ width, height }); await expect.poll(async () => { const g = (await x.last('place')).glass; return g.length === 4 && g.every((r) => r.x >= 0 && r.y >= 0 && r.x + r.w <= width && r.y + r.h <= height); }).toBe(true);
     const g = (await x.last('place')).glass; expect(1 - g.reduce((a, r) => a + r.w * r.h, 0) / (width * height)).toBeGreaterThan(part);
     for (const b of await page.locator('#natHud button').all()) { const r = await b.boundingBox(); expect(r.width).toBeGreaterThanOrEqual(44); expect(r.height).toBeGreaterThanOrEqual(34); }
+    const c = (await x.last('place')).guide; expect(c.h / c.w).toBeCloseTo(1.397, 1); expect(c.w).toBeGreaterThan(width > height ? 190 : 160);      // the card's frame is clear of every control
+    for (const r of g) expect(r.x + r.w <= c.x || c.x + c.w <= r.x || r.y + r.h <= c.y || c.y + c.h <= r.y).toBe(true);
     expect(await page.evaluate(() => document.querySelector('.nat-card').scrollWidth <= document.querySelector('.nat-card').clientWidth)).toBe(true);
   }
 });

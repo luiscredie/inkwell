@@ -7,17 +7,15 @@ import CoreVideo
 public protocol CornerFinder: AnyObject { func corners(_ f: Frame, in part: Quad?) throws -> (quad: Quad, score: Float)? }
 extension CornerFinder { public func corners(_ f: Frame) throws -> (quad: Quad, score: Float)? { try corners(f, in: nil) } }
 
-/// Which part of a video frame the corner model is shown. It learned on 3:4 photos; a 9:16 frame squeezed into 3:4 makes a card
-/// nearly square and the corners land beside it. No single part is best (a big card is cut by the 3:4 middle), so an unsure
-/// frame makes the next one try another part: nothing is added to a frame's time and no limit is loosened.
-/// Real photos cut or extended to 9:16 (27/12/2026), sure at the first look: whole frame alone 46/74 and 40/70, the four parts 57/74 and 64/70, 0 wrong.
+/// How a frame is looked at when the person lines the card up with the frame drawn on the screen (the guide). The guide itself is
+/// already a good guess of the corners, and it does not care about dark rooms or coloured sleeves; the corner model, shown only what is
+/// around the guide, helps when the hand is off. An unsure frame makes the next one try another way: a frame takes no longer.
+/// Luis's recording and photos (28/12/2026, 54 + 71 pictures, guide up to 7% off, 8% small to 18% big): sure within 4 frames 96% and 96%, 0 wrong;
+/// largest lead with the right card missing from the index 0.055, with the guide over sofa and pieces of cards 0.073 (tau 0.081).
 public enum Framing {
-    static let tall = [4.0 / 3, 16.0 / 9, 1.45, 1.6]     // height over width of the part, the most useful first
-    public static let count = tall.count
-    static func part(_ i: Int, _ w: Double, _ h: Double) -> Quad {
-        if w <= h { let k = min(h, w * tall[i % count]); return .rect(0, (h - k) / 2, w, k) }
-        let k = min(w, h * [0.75, 1, 0.85, 1.2][i % count]); return .rect((w - k) / 2, 0, k, h)      // phone lying down: not measured on photos
-    }
+    static let around: [Double?] = [nil, 1.15, 1.3]      // nil: the guide's own corners
+    public static let count = around.count
+    static func part(_ g: Quad, _ k: Double) -> Quad { let h = (g.p[3].y - g.p[0].y) * k, c = g.center; return .rect(c.x - h * 3 / 8, c.y - h / 2, h * 3 / 4, h) }
 }
 
 /// scanner-lab/train_detector.py, converted by scanner-lab/convert_coreml.py: 256 × 192 RGB in 0...255 -> 4 corners in 0...1, presence logit.
@@ -121,9 +119,10 @@ public final class Recognizer {
 
     /// The art is matched on every frame; the collector line is read only when `ocr` is true (the frame that confirms a card).
     /// Without it a card with several printings is at most `choose`. `second`: may look again, a few tenths of a second, when not sure.
-    public func read(_ f: Frame, ocr: Bool = true, second: Bool = true, memory: ScoreMemory? = nil, framing: Int? = nil, quad given: Quad? = nil, hiding: Set<String> = []) throws -> Reading {
+    public func read(_ f: Frame, ocr: Bool = true, second: Bool = true, memory: ScoreMemory? = nil, guide: Quad? = nil, framing: Int = 0, quad given: Quad? = nil, hiding: Set<String> = []) throws -> Reading {
         var r = Reading(), t = DispatchTime.now(); func lap(_ k: String) { let n = DispatchTime.now(); r.ms[k] = Double(n.uptimeNanoseconds - t.uptimeNanoseconds) / 1e6; t = n }
-        var q: Quad; if let g = given { q = g } else { let c = try finder.corners(f, in: framing.map { Framing.part($0, Double(f.width), Double(f.height)) }); lap("detect"); guard let c else { memory?.clear(); return r }; q = c.quad }
+        let k = Framing.around[framing % Framing.count], own = given ?? (k == nil ? guide : nil)      // corners that need no model
+        var q: Quad; if let g = own { q = g } else { let c = try finder.corners(f, in: guide.map { Framing.part($0, k ?? 1.15) }); lap("detect"); guard let c else { if guide == nil { memory?.clear() }; return r }; q = c.quad }
         r.quad = q; r.size = [Double(f.width), Double(f.height)]; let F = Fingerprint.self, mx = F.margin * F.cardW, my = F.margin * F.cardH
         guard let H = Homography(from: .rect(mx, my, F.cardW, F.cardH), to: q) else { return r }
         let wide = Quad([[0, 0], [Double(F.cropW), 0], [Double(F.cropW), Double(F.cropH)], [0, Double(F.cropH)]].map { H.apply($0) })

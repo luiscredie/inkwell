@@ -6,7 +6,7 @@ import InkwellScanCore
 
 /// JS: const S = Capacitor.registerPlugin("InkwellScanner")
 ///   S.available() -> { available, cards, version }       S.start() / S.stop() / S.pause({ paused }) / S.torch({ on })
-///   S.place({ glass: [{ x, y, w, h, r }] })              where the page's controls are: real system glass goes under them
+///   S.place({ glass: [{ x, y, w, h, r }], guide: { x, y, w, h } })   system glass under the page's controls; the frame where the card goes
 ///   S.addListener("card", ({ id, choose, lang, ms }) => …)  a card to put on the list (choose: printings left to the person;
 ///                                                        lang: read on the card, or absent)
 ///   S.addListener("state", ({ state, id }) => …)         searching | confirming | unsure | glare | waiting, when it changes
@@ -43,7 +43,7 @@ public class InkwellScannerPlugin: CAPPlugin, CAPBridgedPlugin {
         if let d = call.getString("demo").flatMap({ Data(base64Encoded: $0) }), let i = UIImage(data: d)?.cgImage {
             DispatchQueue.main.async {
                 guard let v = self.show() else { call.reject("no view", "busy"); return }
-                v.layer.contents = i; v.layer.contentsGravity = .resizeAspectFill; v.outline(.rect(Double(i.width) * 0.2, Double(i.height) * 0.22, Double(i.width) * 0.6, Double(i.height) * 0.45), [Double(i.width), Double(i.height)], true); call.resolve()
+                v.layer.contents = i; v.layer.contentsGravity = .resizeAspectFill; v.mark(true); call.resolve()
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.notifyListeners("card", data: ["id": "LOR11-87", "choose": [String](), "lang": "en", "ms": 200]); self.notifyListeners("state", data: ["state": "glare"]) }
             }
             return
@@ -83,7 +83,7 @@ public class InkwellScannerPlugin: CAPPlugin, CAPBridgedPlugin {
     private func tell(_ e: ScanSession.Event, _ r: Reading) {
         guard camera != nil else { return }
         let done: Bool; switch e { case .logged, .waiting: done = true; default: done = false }
-        preview?.outline(r.quad, r.size, done)
+        preview?.mark(done)
         var s = "", id: String?
         switch e {
         case .logged(let i, let c): state = "waiting"
@@ -106,31 +106,41 @@ public class InkwellScannerPlugin: CAPPlugin, CAPBridgedPlugin {
             guard let o = v as? [String: Any], let x = Self.num(o["x"]), let y = Self.num(o["y"]), let w = Self.num(o["w"]), let h = Self.num(o["h"]), w > 0, h > 0 else { return nil }
             return (CGRect(x: x, y: y, width: w, height: h), min(Self.num(o["r"]) ?? 0, min(w, h) / 2))
         }
-        DispatchQueue.main.async { self.preview?.glass(g); self.turn(); call.resolve() }
+        var at: CGRect?; if let o = call.getObject("guide"), let x = Self.num(o["x"]), let y = Self.num(o["y"]), let w = Self.num(o["w"]), let h = Self.num(o["h"]), w > 20, h > 20 { at = CGRect(x: x, y: y, width: w, height: h) }
+        DispatchQueue.main.async {
+            self.preview?.glass(g); self.preview?.guide(at); self.turn()
+            if let v = self.preview?.bounds.size { self.camera?.setGuide(at.map { ScreenGuide(rect: [Double($0.minX), Double($0.minY), Double($0.width), Double($0.height)], view: [Double(v.width), Double(v.height)]) }) }
+            call.resolve()
+        }
     }
     private static func num(_ v: Any?) -> CGFloat? { (v as? NSNumber).map { CGFloat(truncating: $0) } }
     @objc func torch(_ call: CAPPluginCall) { camera?.setTorch(call.getBool("on") ?? false); call.resolve() }
 }
 
-/// The camera, the outline that follows the card, and the glass under the page's controls.
+/// The camera, the frame where the card goes (the rest a little darker), and the glass under the page's controls.
 final class PreviewView: UIView {
     override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
     var video: AVCaptureVideoPreviewLayer { layer as! AVCaptureVideoPreviewLayer }
-    private let line = CAShapeLayer(); private var panes: [UIVisualEffectView] = [], shown = false
+    private let shade = CAShapeLayer(), line = CAShapeLayer(); private var panes: [UIVisualEffectView] = [], at: CGRect?, done = false
     override init(frame: CGRect) {
         super.init(frame: frame)
-        line.fillColor = nil; line.strokeColor = UIColor.white.cgColor; line.lineWidth = 3; line.lineJoin = .round; line.opacity = 0; line.zPosition = 1; layer.addSublayer(line)
+        shade.fillRule = .evenOdd; shade.fillColor = UIColor.black.withAlphaComponent(0.35).cgColor; layer.addSublayer(shade)
+        line.fillColor = nil; line.lineWidth = 4; line.lineCap = .round; line.lineJoin = .round; line.strokeColor = UIColor.white.cgColor; line.zPosition = 1; layer.addSublayer(line)
     }
     required init?(coder: NSCoder) { nil }
 
-    func outline(_ q: Quad?, _ size: SIMD2<Double>, _ done: Bool) {
-        guard let q, size.x > 0, size.y > 0 else { if shown { shown = false; line.opacity = 0 }; return }
-        let k = max(bounds.width / size.x, bounds.height / size.y), ox = (bounds.width - size.x * k) / 2, oy = (bounds.height - size.y * k) / 2      // as resizeAspectFill draws it
-        let p = q.p.map { CGPoint(x: ox + $0.x * k, y: oy + $0.y * k) }, path = UIBezierPath(); path.move(to: p[0]); p.dropFirst().forEach(path.addLine); path.close()
-        if shown, !UIAccessibility.isReduceMotionEnabled { let a = CABasicAnimation(keyPath: "path"); a.fromValue = line.presentation()?.path ?? line.path; a.duration = 0.1; line.add(a, forKey: "path") }
-        CATransaction.begin(); CATransaction.setDisableActions(true); line.path = path.cgPath; CATransaction.commit()
-        line.strokeColor = (done ? UIColor.systemGreen : UIColor.white).cgColor; line.opacity = 0.9; shown = true
+    func mark(_ on: Bool) { if on != done { done = on; line.strokeColor = (on ? UIColor.systemGreen : UIColor.white).cgColor } }
+    func guide(_ r: CGRect?) {
+        CATransaction.begin(); CATransaction.setDisableActions(true); defer { CATransaction.commit() }
+        at = r; guard let r else { shade.path = nil; line.path = nil; return }
+        let c = r.width * 0.045, a = r.width * 0.14, all = UIBezierPath(rect: bounds); all.append(UIBezierPath(roundedRect: r, cornerRadius: c)); shade.path = all.cgPath      // a card's own corner
+        let p = UIBezierPath()
+        for (x, y, dx, dy) in [(r.minX, r.minY, 1.0, 1.0), (r.maxX, r.minY, -1, 1), (r.maxX, r.maxY, -1, -1), (r.minX, r.maxY, 1, -1)] {
+            p.move(to: CGPoint(x: x, y: y + a * dy)); p.addLine(to: CGPoint(x: x, y: y + c * dy)); p.addQuadCurve(to: CGPoint(x: x + c * dx, y: y), controlPoint: CGPoint(x: x, y: y)); p.addLine(to: CGPoint(x: x + a * dx, y: y))
+        }
+        line.path = p.cgPath
     }
+    override func layoutSubviews() { super.layoutSubviews(); if let r = at { guide(r) } }
     func glass(_ g: [(CGRect, CGFloat)]) {
         while panes.count > g.count { panes.removeLast().removeFromSuperview() }
         while panes.count < g.count { let v = Self.pane(); v.layer.zPosition = 2; addSubview(v); panes.append(v) }

@@ -9,7 +9,7 @@ public final class ScanCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDel
     public let session = AVCaptureSession()
     public var onEvent: ((ScanSession.Event, Reading) -> Void)?     // on the main thread
     private let queue = DispatchQueue(label: "br.com.inkwell.scan", qos: .userInitiated), recognizer: Recognizer
-    private var logic = ScanSession(), memory = ScoreMemory(), dimmed = false, device: AVCaptureDevice?, paused = false, lastSharp: Float = 0, skip = 0, beat = 0, framing = 0
+    private var logic = ScanSession(), memory = ScoreMemory(), dimmed = false, device: AVCaptureDevice?, paused = false, lastSharp: Float = 0, skip = 0, beat = 0, framing = 0, guide: ScreenGuide?
     public init(recognizer: Recognizer) { self.recognizer = recognizer }
 
     public func start(_ done: @escaping (Result<Void, Error>) -> Void) {
@@ -19,6 +19,8 @@ public final class ScanCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDel
         }
     }
     public func stop() { queue.async { self.session.stopRunning(); self.logic = ScanSession(); self.memory.clear(); self.dim(false) } }
+    /// Where the page wants the card. Without it the whole frame is searched.
+    public func setGuide(_ g: ScreenGuide?) { queue.async { self.guide = g } }
     public func setPaused(_ p: Bool) { queue.async { self.paused = p } }
     /// The person may hold the phone lying down: frames must come out with the card upright.
     public func setOrientation(_ v: AVCaptureVideoOrientation) { queue.async { if let c = self.session.outputs.first?.connection(with: .video) { Self.turn(c, v) } } }
@@ -35,9 +37,8 @@ public final class ScanCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDel
 
     private func configure() throws {
         guard session.inputs.isEmpty else { return }
-        // the virtual camera switches to the ultra-wide by itself when the card is too close for the main lens to focus
-        let kinds: [AVCaptureDevice.DeviceType] = [.builtInTripleCamera, .builtInDualWideCamera, .builtInWideAngleCamera]
-        guard let d = AVCaptureDevice.DiscoverySession(deviceTypes: kinds, mediaType: .video, position: .back).devices.first else { throw Problem.noCamera }
+        // the main lens alone: a virtual camera jumps to the ultra-wide when a card comes near (Luis's recording, 28/12/2026)
+        guard let d = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) else { throw Problem.noCamera }
         session.beginConfiguration(); defer { session.commitConfiguration() }
         session.sessionPreset = session.canSetSessionPreset(.hd4K3840x2160) ? .hd4K3840x2160 : .hd1920x1080     // the collector line needs the pixels
         let i = try AVCaptureDeviceInput(device: d); guard session.canAddInput(i) else { throw Problem.noCamera }; session.addInput(i)
@@ -45,20 +46,22 @@ public final class ScanCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDel
         guard session.canAddOutput(o) else { throw Problem.noCamera }; session.addOutput(o)
         if let c = o.connection(with: .video) { Self.turn(c, .portrait) }
         try d.lockForConfiguration(); defer { d.unlockForConfiguration() }
-        d.videoZoomFactor = min(max(d.minAvailableVideoZoomFactor, Self.zoom(d)), d.maxAvailableVideoZoomFactor)
+        var z = startZoom(focus: Double(d.minimumFocusDistance), fov: Double(d.activeFormat.videoFieldOfView))
+        // a 48 MP sensor has real pixels for a 4K picture at 2x, in some of its formats
+        if abs(z - 2) < 0.45, #available(iOS 16, *), let f = Self.sharpAtTwo(d) { if f != d.activeFormat { d.activeFormat = f; d.activeVideoMinFrameDuration = CMTime(value: 1, timescale: 30) }; z = 2 }
+        d.videoZoomFactor = min(max(d.minAvailableVideoZoomFactor, CGFloat(z)), d.maxAvailableVideoZoomFactor)
         if d.isFocusModeSupported(.continuousAutoFocus) { d.focusMode = .continuousAutoFocus }
         if d.isAutoFocusRangeRestrictionSupported { d.autoFocusRangeRestriction = .near }
         if d.isExposureModeSupported(.continuousAutoExposure) { d.exposureMode = .continuousAutoExposure }
         device = d
     }
 
-    /// Zoom 1 of a virtual camera is its ULTRA-WIDE lens (small, dark, soft), not the main one: that is where build 26.2 and
-    /// earlier read from. This starts on the main lens, plus the zoom that makes a card fill the frame at the shortest distance
-    /// that lens focuses. Closer than that, iOS still changes to the ultra-wide by itself (macro).
-    static func zoom(_ d: AVCaptureDevice) -> CGFloat {
-        let main = d.virtualDeviceSwitchOverVideoZoomFactors.first.map { CGFloat(truncating: $0) } ?? 1
-        let wide = d.constituentDevices.first { $0.deviceType == .builtInWideAngleCamera } ?? d
-        return main * CGFloat(startZoom(focus: Double(wide.minimumFocusDistance), fov: Double(wide.activeFormat.videoFieldOfView)))
+    @available(iOS 16, *) static func sharpAtTwo(_ d: AVCaptureDevice) -> AVCaptureDevice.Format? {
+        func ok(_ f: AVCaptureDevice.Format) -> Bool {
+            let s = CMVideoFormatDescriptionGetDimensions(f.formatDescription), t = CMFormatDescriptionGetMediaSubType(f.formatDescription)
+            return s.width == 3840 && s.height == 2160 && (t == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange || t == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange) && f.secondaryNativeResolutionZoomFactors.contains { abs($0 - 2) < 0.01 } && f.videoSupportedFrameRateRanges.contains { $0.minFrameRate <= 30 && $0.maxFrameRate >= 30 }
+        }
+        return ok(d.activeFormat) ? d.activeFormat : d.formats.first(where: ok)
     }
 
     public func captureOutput(_ output: AVCaptureOutput, didOutput b: CMSampleBuffer, from c: AVCaptureConnection) {
@@ -67,8 +70,8 @@ public final class ScanCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDel
         if device?.isAdjustingFocus == true, skip < 6 { skip += 1; return }; skip = 0
         autoreleasepool {
             let number = logic.wantsNumber, again = logic.wantsSecondLook; if !logic.wantsMemory { memory.clear() }; let past = logic.wantsMemory ? memory : nil
-            guard let r = (try? Frame.with(pb) { try recognizer.read($0, ocr: number, second: again, memory: past, framing: framing) }) ?? nil else { return }
-            if r.outcome == .none || r.outcome == .unsure { framing = (framing + 1) % Framing.count }      // stays on the part that works
+            guard let r = (try? Frame.with(pb) { f in try recognizer.read(f, ocr: number, second: again, memory: past, guide: guide?.quad(Double(f.width), Double(f.height)), framing: framing) }) ?? nil else { return }
+            if r.outcome == .none || r.outcome == .unsure { framing = (framing + 1) % Framing.count }      // stays on the way that works
             let e = logic.feed(r); if case .logged = e { memory.clear() }
             if !dimmed, logic.isStruggling, r.glare > 0.015 { dim(true) } else if dimmed, !logic.isStruggling { dim(false) }
             DispatchQueue.main.async { self.onEvent?(e, r) }
