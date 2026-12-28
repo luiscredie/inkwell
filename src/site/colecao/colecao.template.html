@@ -2575,8 +2575,8 @@ self.onmessage = async (e) => {
   // leaves open the page's reader looks at too (it also tells an empty pocket). null: not this app, or it failed: the page's alone.
   async function natPage(pg) {
     const N = NS(); if (!N?.on || !N.readPage) return null;
-    const src = pg.big || { canvas: pg.canvas, k: 1 }, L = PS().LAYOUTS[scan.layout], t0 = performance.now();
-    const got = await N.readPage({ image: src.canvas.toDataURL("image/jpeg", 0.92), quad: pg.quad.map(([x, y]) => [x * src.k, y * src.k]), cols: L.cols, rows: L.rows }); if (!got) return null;
+    const src = pg.big || { canvas: pg.canvas, k: 1 }, pic = src.last ? { last: true } : { image: src.canvas.toDataURL("image/jpeg", 0.92) }, L = PS().LAYOUTS[scan.layout], t0 = performance.now();
+    const got = await N.readPage({ ...pic, quad: pg.quad.map(([x, y]) => [x * src.k, y * src.k]), cols: L.cols, rows: L.rows }); if (!got) return null;
     const W = L.cols * SG.W, H = L.rows * SG.H, cells = PS().cells(scan.layout, W, H), open = got.pockets.map((p, i) => (p.status === "unsure" ? i : -1)).filter((i) => i >= 0);
     const old = open.length ? (await scanPockets(pg.image, pg.quad, scan.layout, open, null, scanExp())).pockets : [];
     const pockets = got.pockets.map((p, i) => {
@@ -3017,7 +3017,7 @@ self.onmessage = async (e) => {
       if (k === "close" || k === "done" || k === "list") return scan.added.length ? showReview() : $("scan").close();
       if (k === "menu") { natMenu = !natMenu; return again("menu"); }
       if (k.startsWith("mode:")) { natMenu = false; const m = k.slice(5); return m === scan.mode ? again("menu") : setScanMode(m); }
-      if (k === "shoot") { if (!b.disabled) shootPage(); return; }
+      if (k === "shoot") { if (!b.disabled) natWeb() ? shootPage() : natShoot(); return; }
       if (k === "fit") { natMenu = false; return natFit({ ...natStandGet() }); }
       if (k === "turn") { natEdit.rot = (natEdit.rot + 90) % 360; return natFit(natEdit); }
       if (k === "fitno") return natFit(null);
@@ -3043,7 +3043,7 @@ self.onmessage = async (e) => {
       ${natMenu ? `<div class="nat-menu" data-glass data-testid="nat-menu">${natModes().map(([k, l]) => (k === "lote" ? `<a href="../lote/"><i></i><span>${esc(l)}</span><small>beta</small></a>` : row(`mode:${k}`, l, k === scan.mode, k === "page" ? "<small>beta</small>" : ""))).join("")}<hr>${scan.mode === "stand" ? row("fit", P("Ajustar moldura", "Adjust the frame"), false) : ""}${row("allfoil", P("Marcar as próximas como foil", "Mark the next ones as foil"), scan.foil)}${row("reader", P("Leitor novo (teste)", "New reader (test)"), true, natMs ? `<small>${natMs} ms</small>` : "")}</div>` : ""}
       <div class="nat-low"${natMenu ? " hidden" : ""}><p class="nat-say" role="status" aria-live="polite" data-glass ${natHint ? "" : "hidden"}>${esc(natHint)}</p>
       ${natEdit ? `<div class="nat-card nat-fit" data-glass data-testid="nat-fit"><p>${esc(P("Ponha uma carta no suporte e arraste a moldura até ela. A bolinha muda o tamanho.", "Put a card on the stand and drag the frame onto it. The dot changes its size."))}</p><div><button type="button" class="plain" data-nat="turn">${esc(P("Girar", "Turn"))}</button><span><button type="button" data-nat="fitno">${esc(P("Cancelar", "Cancel"))}</button> <button type="button" class="nat-done" data-nat="fitok">${esc(P("Salvar", "Save"))}</button></span></div></div>`
-      : web ? `<div class="nat-shoot">${c ? `<span class="nat-list" data-glass><button type="button" data-nat="list" aria-label="${esc(P("Conferir a lista", "Check the list"))}">${thumb(c, "xs", a.foil)}</span>${note?.ok ? esc("≈ " + money(sv.v)) : ""}</button></span>` : "<span></span>"}<button type="button" class="nat-shutter" data-nat="shoot" data-testid="nat-shoot" aria-label="${esc(P("Fotografar página", "Take the page photo"))}"><i></i></button>${c ? `<button type="button" class="nat-done" data-nat="done">${esc(P("Conferir", "Check"))} ${scan.added.length}</button>` : "<span></span>"}</div>`
+      : scan.mode === "page" ? `<div class="nat-shoot">${c ? `<span class="nat-list" data-glass><button type="button" data-nat="list" aria-label="${esc(P("Conferir a lista", "Check the list"))}">${thumb(c, "xs", a.foil)}</span>${note?.ok ? esc("≈ " + money(sv.v)) : ""}</button></span>` : "<span></span>"}<button type="button" class="nat-shutter" data-nat="shoot" data-testid="nat-shoot" ${scan.shooting ? "disabled" : ""} aria-label="${esc(P("Fotografar página", "Take the page photo"))}"><i></i></button>${c ? `<button type="button" class="nat-done" data-nat="done">${esc(P("Conferir", "Check"))} ${scan.added.length}</button>` : "<span></span>"}</div>`
       : c ? `<div class="nat-card" data-glass data-testid="nat-card"><div class="nat-last"><button type="button" class="nat-open" data-nat="list" aria-label="${esc(P("Conferir a lista", "Check the list"))}">${thumb(c, "xs", a.foil)}</span><span class="t"><b>${a.fresh ? `<em>${esc(P("Nova", "New"))}</em> ` : ""}${esc(split(c.name)[0])}</b><small>${esc([setName(c.set), "nº " + c.num, langsOn() && a.lang ? a.lang.toUpperCase() : ""].filter(Boolean).join(" · "))}</small><small class="nat-price">${a.choose ? esc(P("escolha a impressão na revisão", "pick the printing in the review")) : p == null ? "" : esc(money(p)) + (a.foil && foilEst(a.id) ? P(" estimado", " estimated") : "")}</small></span></button>
           <span class="nat-acts">${btn("foil", P("Esta é foil", "This one is foil"), "Foil", !!a.foil)}${btn("again", Tx("+1 of this"), natSvg("plus"))}${btn("undo", Tx("Undo"), '<i class="ic i-undo"></i>')}</span></div>
         <div class="nat-sum"><span>${note?.ok ? `<b>≈ ${esc(money(sv.v))}</b>${sv.missing ? ` <small>${esc(P(`${sv.missing} sem preço`, `${sv.missing} without a price`))}</small>` : note.stale ? ` <small>${esc(P(`preços de ${note.date}`, `prices from ${note.date}`))}</small>` : ""}` : `<small>${esc(P("preços indisponíveis", "prices unavailable"))}</small>`}</span><button type="button" class="nat-done" data-nat="done">${esc(P("Conferir", "Check"))} ${scan.added.length}</button></div></div>` : ""}</div>`;
@@ -3079,16 +3079,25 @@ self.onmessage = async (e) => {
     put(); natDraw();
   }
   let natBottom = 0;
-  const natGuide = () => (scan.mode === "stand" ? (natEdit || natStandSaved() ? natStandRect(natEdit || natStandGet()) : natRoom()) : natRoom());
-  function natRoom() {   // where the card goes: the room left between the controls, always the same place, whatever the bottom card shows
+  // A binder page in the app's own camera: a real photo. The app keeps the whole of it to read; the page gets a smaller copy to show.
+  async function natShoot() {
+    if (scan.shooting || scan.pg) return; const run = camRun, t0 = performance.now(); scan.shooting = true; natHint = P("Fotografando… segure firme.", "Taking the photo… hold still."); natDraw();
+    const r = await NSX.shoot(); let img = null; if (r) { img = new Image(); img.src = r.image; try { await img.decode(); } catch { img = null; } }
+    scan.shooting = false; if (run !== camRun || scan.mode !== "page") return;
+    natHint = img ? P("Encaixe a página inteira na moldura", "Fit the whole page in the frame") : P("A foto falhou. Tente de novo.", "The photo failed. Try again."); natDraw(); if (!img) return;
+    const cv = document.createElement("canvas"); cv.width = img.naturalWidth; cv.height = img.naturalHeight; cv.getContext("2d", { willReadFrequently: true }).drawImage(img, 0, 0);
+    window.INKWELL_TRACK?.("scan_page_shot"); pageFrom(cv, r.quad, t0, { still: true, native: true }); scan.pg.big = { last: true, k: +r.k || 1 };
+  }
+  const natGuide = () => (scan.mode === "page" ? { ...natRoom(0.94, 142), cols: PS().LAYOUTS[scan.layout].cols, rows: PS().LAYOUTS[scan.layout].rows } : scan.mode === "stand" ? (natEdit || natStandSaved() ? natStandRect(natEdit || natStandGet()) : natRoom()) : natRoom());
+  function natRoom(part = 0.74, foot = 196) {   // where the card goes: the room left between the controls, always the same place, whatever the bottom card shows
     const low = $("natHud")?.querySelector(".nat-low"), top = $("natHud")?.querySelector(".nat-top")?.getBoundingClientRect(); if (!low || !top) return null;
     const W = innerWidth, H = innerHeight, side = W > H && H <= 520; if (!low.hidden) natBottom = parseFloat(getComputedStyle(low).bottom) || 0;
-    const x1 = side ? W - Math.min(380, W * 0.46) - 60 : W, y0 = side ? 12 : top.bottom + 14, y1 = H - natBottom - (side ? 8 : 196), x0 = side ? top.left + 56 : 0;
-    const w = Math.min((x1 - x0) * (side ? 0.96 : 0.74), (y1 - y0) / 1.397), h = w * 1.397; return { x: Math.round((x0 + x1 - w) / 2), y: Math.round((y0 + y1 - h) / 2), w: Math.round(w), h: Math.round(h) };
+    const x1 = side ? W - Math.min(380, W * 0.46) - 60 : W, y0 = side ? 12 : top.bottom + 14, y1 = H - natBottom - (side ? 8 : foot), x0 = side ? top.left + 56 : 0;
+    const w = Math.min((x1 - x0) * (side ? 0.96 : part), (y1 - y0) / 1.397), h = w * 1.397; return { x: Math.round((x0 + x1 - w) / 2), y: Math.round((y0 + y1 - h) / 2), w: Math.round(w), h: Math.round(h) };
   }
   function natSync() {   // where the glass goes; the picture leaves while the review is open
     const N = NSX; if (!N?.active) return;
-    const hide = !!scan.review; document.documentElement.classList.toggle("nat-cam", !hide); if (hide !== natPaused) { natPaused = hide; N.pause(hide); }
+    const hide = !!(scan.review || scan.pg); document.documentElement.classList.toggle("nat-cam", !hide); if (hide !== natPaused) { natPaused = hide; N.pause(hide); }
     const glass = hide ? [] : [...document.querySelectorAll("#natHud [data-glass]")].map((el) => { const b = el.getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height, r: parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0 }; }).filter((g) => g.w && g.h);
     const guide = hide ? null : natGuide(), k = JSON.stringify([glass, guide, !!natEdit]); if (k !== natLast) { natLast = k; N.place({ glass, ...(guide ? { guide } : {}), ...(natEdit ? { idle: true } : {}) }); }
   }
@@ -3116,22 +3125,19 @@ self.onmessage = async (e) => {
   }
   function natState({ state }) {
     if (scan.review || natEdit) return;
+    if (scan.mode === "page") return natSay(P("Encaixe a página inteira na moldura", "Fit the whole page in the frame"));
     if (state === "glare") return natSay(P("Reflexo na carta: incline um pouco", "Glare on the card: tilt it a little"));
     if (state === "confirming" || state === "waiting") { clearTimeout(natWait); natWait = 0; return natSay(""); }
     const say = () => natSay(scan.mode === "stand" ? P("Ponha uma carta no suporte", "Put a card on the stand") : P("Encaixe a carta na moldura", "Fit the card in the frame"));      // between cards, only if it takes a while
     if (!scan.added.length) say(); else if (!natWait) natWait = setTimeout(() => { natWait = 0; if (!scan.review) say(); }, 1500);
   }
-  async function startCamera() {   // native when it is on, for one card and for the stand; in every other case the page's own
+  async function startCamera() {   // native when it is on; in every other case, or if it fails, the page's own
     const N = NS(), sh = $("scan"), closing = natStop(), run = camRun, gone = () => run !== camRun || !sh.open;
     if (N && (N.on || scan.stream || N.active)) { clearInterval(scan.timer); scan.stream?.getTracks().forEach((t) => t.stop()); scan.stream = null; const v = $("scanVideo"); if (v) v.srcObject = null; $("scanTorch").hidden = true; await closing; if (gone()) return; }
     if ($("scanSize")) $("scanSize").hidden = scan.mode !== "card";
-    if (N?.on && scan.mode === "page" && await N.offered()) {   // the same screen over the page's own camera
-      if (gone()) return;
-      sh.classList.add("glassy"); natHint = P("Abrindo a câmera…", "Opening the camera…"); natDraw(); await webCamera(run); if (!gone()) natDraw(); return;
-    }
-    if (N?.on && scan.mode !== "page") {
+    if (N?.on) {
       sh.classList.add("native"); $("scanSize").hidden = true; let ok = false;
-      try { natHint = P("Abrindo a câmera…", "Opening the camera…"); natDraw(); ok = await N.open(); } catch { if (!gone()) { sh.classList.remove("native"); $("natHud")?.remove(); } if (!gone()) scanSay(Tx("The camera didn't open. Allow camera access for this site and try again."), true); return; }
+      try { natHint = P("Abrindo a câmera…", "Opening the camera…"); natDraw(); ok = await N.open(scan.mode === "page" ? { page: true } : {}); } catch { if (!gone()) { sh.classList.remove("native"); $("natHud")?.remove(); } if (!gone()) scanSay(Tx("The camera didn't open. Allow camera access for this site and try again."), true); return; }
       if (gone()) { if (run === camRun) N.close(); return; }
       if (ok) {
         natLast = ""; natPaused = false; natAwake(true); natT = setInterval(natSync, 250); natState({ state: "searching" }); natSync(); window.INKWELL_TRACK?.("scan_native_open");
@@ -3139,6 +3145,10 @@ self.onmessage = async (e) => {
         return;
       }
       sh.classList.remove("native"); $("natHud")?.remove(); $("scanSize").hidden = scan.mode !== "card"; window.INKWELL_TRACK?.("scan_native_fallback");
+      if (scan.mode === "page" && await N.offered()) {   // the same screen over the page's own camera
+        if (gone()) return;
+        sh.classList.add("glassy"); natHint = P("Abrindo a câmera…", "Opening the camera…"); natDraw(); await webCamera(run); if (!gone()) natDraw(); return;
+      }
       if (scan.mode === "stand" && !standGet()) setTimeout(standEditStart, 0);
     }
     return webCamera(run);

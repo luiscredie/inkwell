@@ -4,18 +4,20 @@ import UIKit
 
 /// Camera -> newest frame -> Recognizer -> ScanSession, all off the main thread. Frames never leave this process: only
 /// ids and corner positions come out. Late frames are dropped by AVFoundation, never queued.
-public final class ScanCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
+public final class ScanCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, AVCapturePhotoCaptureDelegate {
     public enum Problem: Error { case denied, noCamera }
     public let session = AVCaptureSession()
     public var onEvent: ((ScanSession.Event, Reading) -> Void)?     // on the main thread
     private let queue = DispatchQueue(label: "br.com.inkwell.scan", qos: .userInitiated), recognizer: Recognizer
     private var logic = ScanSession(), memory = ScoreMemory(), dimmed = false, device: AVCaptureDevice?, paused = false, lastSharp: Float = 0, skip = 0, beat = 0, framing = 0, guide: ScreenGuide?, idle = false
-    public init(recognizer: Recognizer) { self.recognizer = recognizer }
+    private let still: Bool, photo = AVCapturePhotoOutput(); private var taken: ((Data?) -> Void)?
+    /// `still`: a binder page. Nothing is read from the video; `shoot` takes a real photo.
+    public init(recognizer: Recognizer, still: Bool = false) { self.recognizer = recognizer; self.still = still }
 
     public func start(_ done: @escaping (Result<Void, Error>) -> Void) {
         AVCaptureDevice.requestAccess(for: .video) { ok in
             guard ok else { DispatchQueue.main.async { done(.failure(Problem.denied)) }; return }
-            self.queue.async { let r = Result { try self.configure(); self.session.startRunning() }; DispatchQueue.main.async { done(r) } }
+            self.queue.async { let r = Result { try self.still ? self.configureStill() : self.configure(); self.session.startRunning() }; DispatchQueue.main.async { done(r) } }
         }
     }
     public func stop() { queue.async { self.session.stopRunning(); self.logic = ScanSession(); self.memory.clear(); self.dim(false) } }
@@ -36,6 +38,44 @@ public final class ScanCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDel
         dimmed = on; d.setExposureTargetBias(on ? max(d.minExposureTargetBias, -1) : 0, completionHandler: nil); d.unlockForConfiguration()
     }
     public func setTorch(_ on: Bool) { queue.async { guard let d = self.device, d.hasTorch, (try? d.lockForConfiguration()) != nil else { return }; d.torchMode = on ? .on : .off; d.unlockForConfiguration() } }
+
+    /// The main lens, whole field, the sensor's photo format. A page filling the screen is about 33 cm away, where that lens focuses.
+    private func configureStill() throws {
+        guard session.inputs.isEmpty else { return }
+        guard let d = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) else { throw Problem.noCamera }
+        session.beginConfiguration(); session.sessionPreset = .photo
+        do {
+            let i = try AVCaptureDeviceInput(device: d); guard session.canAddInput(i), session.canAddOutput(photo) else { throw Problem.noCamera }
+            session.addInput(i); session.addOutput(photo)
+        } catch { session.commitConfiguration(); throw error }
+        session.commitConfiguration()
+        if #available(iOS 16, *) {      // up to 24 MP: 48 would take four times the memory for no more legible number
+            let sizes = d.activeFormat.supportedMaxPhotoDimensions.filter { Int($0.width) * Int($0.height) <= 25_000_000 }
+            if let best = sizes.max(by: { Int($0.width) * Int($0.height) < Int($1.width) * Int($1.height) }) { photo.maxPhotoDimensions = best }
+        }
+        if let c = photo.connection(with: .video) { Self.turn(c, .portrait) }
+        try d.lockForConfiguration(); defer { d.unlockForConfiguration() }
+        if d.isFocusModeSupported(.continuousAutoFocus) { d.focusMode = .continuousAutoFocus }
+        if d.isExposureModeSupported(.continuousAutoExposure) { d.exposureMode = .continuousAutoExposure }
+        device = d
+    }
+    /// The photo as a JPEG, turned by its EXIF orientation. nil: not a photo camera, one is already being taken, or it failed.
+    public func shoot(_ done: @escaping (Data?) -> Void) {
+        queue.async {
+            guard self.still, self.taken == nil, self.session.isRunning, self.photo.connection(with: .video) != nil else { done(nil); return }
+            self.taken = done
+            let s = AVCapturePhotoSettings(format: [AVVideoCodecKey: AVVideoCodecType.jpeg]); s.flashMode = .off; s.photoQualityPrioritization = .balanced
+            if #available(iOS 16, *) { s.maxPhotoDimensions = self.photo.maxPhotoDimensions }
+            self.photo.capturePhoto(with: s, delegate: self)
+        }
+    }
+    public func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto p: AVCapturePhoto, error: Error?) {
+        let d = error == nil ? p.fileDataRepresentation() : nil
+        queue.async { let t = self.taken; self.taken = nil; t?(d) }
+    }
+    public func photoOutput(_ output: AVCapturePhotoOutput, didFinishCaptureFor s: AVCaptureResolvedPhotoSettings, error: Error?) {
+        queue.async { let t = self.taken; self.taken = nil; t?(nil) }      // nothing left to call when the photo came
+    }
 
     private func configure() throws {
         guard session.inputs.isEmpty else { return }

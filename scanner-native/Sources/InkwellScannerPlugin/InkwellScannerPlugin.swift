@@ -13,17 +13,20 @@ import InkwellScanCore
 ///   S.addListener("state", ({ state, id }) => …)         searching | confirming | unsure | glare | waiting, when it changes
 /// The camera fills the screen UNDER the web page, which turns transparent while it is on: camera, then glass, then page.
 /// Paused hides the picture (the page is showing its review there). The page vibrates, not this plugin.
-///   S.readPage({ image, quad: [[x, y] × 4], cols, rows }) -> { pockets: [{ status, id, choose, lang, score, gap, top }], ms }
-///                                                        a binder page: a JPEG in base64 and the page's corners in its pixels
+///   S.start({ page: true })                              a binder page: nothing is read by itself, a real photo is taken with
+///   S.shoot() -> { image, width, height, quad, k }       a JPEG of at most 2400 px for the page's review; quad: the guide's corners in it;
+///                                                        k: how much larger the photo kept here is
+///   S.readPage({ image | last: true, quad: [[x, y] × 4], cols, rows }) -> { pockets: [{ status, id, choose, lang, score, gap, top }], ms }
+///                                                        a binder page: a JPEG in base64, or the last photo, and the page's corners in its pixels
 /// No camera frame crosses the bridge; a page photo comes from the page itself and stays on the phone. Nothing is written to the collection here: the page's review still does that.
 @objc(InkwellScannerPlugin)
 public class InkwellScannerPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "InkwellScannerPlugin", jsName = "InkwellScanner"
-    public let pluginMethods: [CAPPluginMethod] = ["available", "start", "stop", "pause", "place", "torch", "readPage"].map { CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise) }
+    public let pluginMethods: [CAPPluginMethod] = ["available", "start", "stop", "pause", "place", "torch", "readPage", "shoot"].map { CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise) }
     private static var shared: Recognizer?          // model and catalog: loaded once, kept while the app lives
     private static let reading = DispatchQueue(label: "br.com.inkwell.scan.page", qos: .userInitiated)
     private static let loading = DispatchQueue(label: "br.com.inkwell.scan.load")
-    private var camera: ScanCamera?, preview: PreviewView?, state = "", look: (opaque: Bool, back: UIColor?, scroll: UIColor?)?
+    private var camera: ScanCamera?, preview: PreviewView?, state = "", guide: ScreenGuide?, photo: Data?, look: (opaque: Bool, back: UIColor?, scroll: UIColor?)?
 
     /// Resources of this package: InkwellCorners.mlmodelc, card-index.bin, limits.json (made by scanner-lab/export_native.py).
     private static func recognizer() throws -> Recognizer {
@@ -42,13 +45,28 @@ public class InkwellScannerPlugin: CAPPlugin, CAPBridgedPlugin {
             do { let r = try Self.recognizer(); call.resolve(["available": true, "cards": r.index.ids.count, "version": 1]) } catch { call.resolve(["available": false, "reason": "\(error)"]) }
         }
     }
+    @objc func shoot(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            guard let g = self.guide else { call.reject("no frame", "busy"); return }
+            let use: (Data?) -> Void = { [weak self] d in
+                Self.reading.async {
+                    autoreleasepool {
+                        guard let self, let d, let im = Still.image(d, most: 2400), let full = Still.size(d), let j = UIImage(cgImage: im).jpegData(compressionQuality: 0.9) else { call.reject("no photo", "failed"); return }
+                        let w = Double(im.width), h = Double(im.height), q: [[Double]] = g.quad(w, h).p.map { [$0.x, $0.y] }
+                        DispatchQueue.main.async { self.photo = d; call.resolve(["image": "data:image/jpeg;base64," + j.base64EncodedString(), "width": im.width, "height": im.height, "quad": q, "k": Double(max(full.0, full.1)) / max(w, h)]) }
+                    }
+                }
+            }
+            if let c = self.camera { c.shoot(use) } else { use(self.photo) }      // no camera: the simulator's still picture
+        }
+    }
     @objc func readPage(_ call: CAPPluginCall) {
         let s = call.getString("image") ?? "", cols = call.getInt("cols") ?? 3, rows = call.getInt("rows") ?? 3
         let q: [SIMD2<Double>] = (call.getArray("quad") ?? []).compactMap { v in
             guard let a = v as? [Any], a.count == 2, let x = Self.num(a[0]), let y = Self.num(a[1]) else { return nil }
             return SIMD2<Double>(Double(x), Double(y))
         }
-        guard q.count == 4, (1...6).contains(cols), (1...6).contains(rows), let d = Data(base64Encoded: s.components(separatedBy: ",").last ?? "") else { call.reject("bad page", "argument"); return }
+        guard q.count == 4, (1...6).contains(cols), (1...6).contains(rows), let d = call.getBool("last") == true ? photo : Data(base64Encoded: s.components(separatedBy: ",").last ?? "") else { call.reject("bad page", "argument"); return }
         Self.reading.async {
             do {
                 let R = try Self.recognizer(), t = DispatchTime.now()
@@ -66,14 +84,14 @@ public class InkwellScannerPlugin: CAPPlugin, CAPBridgedPlugin {
         if let d = call.getString("demo").flatMap({ Data(base64Encoded: $0) }), let i = UIImage(data: d)?.cgImage {
             DispatchQueue.main.async {
                 guard let v = self.show() else { call.reject("no view", "busy"); return }
-                v.layer.contents = i; v.layer.contentsGravity = .resizeAspectFill; v.mark(true); call.resolve()
+                v.layer.contents = i; v.layer.contentsGravity = .resizeAspectFill; v.mark(true); self.photo = d; call.resolve()
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.notifyListeners("card", data: ["id": "LOR11-87", "choose": [String](), "lang": "en", "ms": 200]); self.notifyListeners("state", data: ["state": "glare"]) }
             }
             return
         }
         #endif
         DispatchQueue.global(qos: .userInitiated).async {
-            do { let r = try Self.recognizer(); DispatchQueue.main.async { self.open(r, call) } } catch { call.reject("scanner resources missing", "unavailable", error) }
+            do { let r = try Self.recognizer(); let page = call.getBool("page") ?? false; DispatchQueue.main.async { self.open(r, page, call) } } catch { call.reject("scanner resources missing", "unavailable", error) }
         }
     }
     private func turn() {      // the picture and the frames follow the way the screen is held
@@ -81,9 +99,9 @@ public class InkwellScannerPlugin: CAPPlugin, CAPBridgedPlugin {
         let v: AVCaptureVideoOrientation = o == .landscapeLeft ? .landscapeLeft : o == .landscapeRight ? .landscapeRight : o == .portraitUpsideDown ? .portraitUpsideDown : .portrait
         if let c = preview?.video.connection { ScanCamera.turn(c, v) }; cam.setOrientation(v)
     }
-    private func open(_ r: Recognizer, _ call: CAPPluginCall) {
+    private func open(_ r: Recognizer, _ page: Bool, _ call: CAPPluginCall) {
         guard camera == nil, bridge?.webView?.superview != nil else { call.reject("already open or no view", "busy"); return }
-        let cam = ScanCamera(recognizer: r); camera = cam
+        let cam = ScanCamera(recognizer: r, still: page); camera = cam
         cam.onEvent = { [weak self] e, r in self?.tell(e, r) }
         cam.start { [weak self] res in
             guard let self else { return }
@@ -119,7 +137,7 @@ public class InkwellScannerPlugin: CAPPlugin, CAPBridgedPlugin {
         if s != state { state = s; notifyListeners("state", data: id.map { ["state": s, "id": $0] } ?? ["state": s]) }
     }
     private func close() {
-        camera?.stop(); camera = nil; preview?.removeFromSuperview(); preview = nil; state = ""
+        camera?.stop(); camera = nil; preview?.removeFromSuperview(); preview = nil; state = ""; guide = nil; photo = nil
         if let l = look, let web = bridge?.webView { web.isOpaque = l.opaque; web.backgroundColor = l.back; web.scrollView.backgroundColor = l.scroll }; look = nil
     }
     @objc func stop(_ call: CAPPluginCall) { DispatchQueue.main.async { self.close(); call.resolve() } }
@@ -131,9 +149,10 @@ public class InkwellScannerPlugin: CAPPlugin, CAPBridgedPlugin {
         }
         let idle = call.getBool("idle") ?? false; var turns = 0
         var at: CGRect?; if let o = call.getObject("guide"), let x = Self.num(o["x"]), let y = Self.num(o["y"]), let w = Self.num(o["w"]), let h = Self.num(o["h"]), w > 20, h > 20 { at = CGRect(x: x, y: y, width: w, height: h); turns = Self.num(o["turns"]).map { Int($0) } ?? 0 }
+        let o = call.getObject("guide"), cols = max(1, Self.num(o?["cols"]).map { Int($0) } ?? 1), rows = max(1, Self.num(o?["rows"]).map { Int($0) } ?? 1)
         DispatchQueue.main.async {
-            self.preview?.glass(g); self.preview?.guide(at); self.turn()
-            if let v = self.preview?.bounds.size { self.camera?.setGuide(at.map { ScreenGuide(rect: [Double($0.minX), Double($0.minY), Double($0.width), Double($0.height)], view: [Double(v.width), Double(v.height)], turns: turns) }) }; self.camera?.setIdle(idle)
+            self.preview?.glass(g); self.preview?.guide(at, cols, rows); self.turn()
+            if let v = self.preview?.bounds.size { self.guide = at.map { ScreenGuide(rect: [Double($0.minX), Double($0.minY), Double($0.width), Double($0.height)], view: [Double(v.width), Double(v.height)], turns: turns) }; self.camera?.setGuide(self.guide) }; self.camera?.setIdle(idle)
             call.resolve()
         }
     }
@@ -145,26 +164,31 @@ public class InkwellScannerPlugin: CAPPlugin, CAPBridgedPlugin {
 final class PreviewView: UIView {
     override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
     var video: AVCaptureVideoPreviewLayer { layer as! AVCaptureVideoPreviewLayer }
-    private let shade = CAShapeLayer(), line = CAShapeLayer(); private var panes: [UIVisualEffectView] = [], at: CGRect?, done = false
+    private let shade = CAShapeLayer(), line = CAShapeLayer(), grid = CAShapeLayer(); private var cells = (1, 1); private var panes: [UIVisualEffectView] = [], at: CGRect?, done = false
     override init(frame: CGRect) {
         super.init(frame: frame)
         shade.fillRule = .evenOdd; shade.fillColor = UIColor.black.withAlphaComponent(0.35).cgColor; layer.addSublayer(shade)
         line.fillColor = nil; line.lineWidth = 4; line.lineCap = .round; line.lineJoin = .round; line.strokeColor = UIColor.white.cgColor; line.zPosition = 1; layer.addSublayer(line)
+        grid.fillColor = nil; grid.lineWidth = 1; grid.strokeColor = UIColor.white.withAlphaComponent(0.7).cgColor; layer.addSublayer(grid)
     }
     required init?(coder: NSCoder) { nil }
 
     func mark(_ on: Bool) { if on != done { done = on; line.strokeColor = (on ? UIColor.systemGreen : UIColor.white).cgColor } }
-    func guide(_ r: CGRect?) {
+    func guide(_ r: CGRect?, _ cols: Int = 1, _ rows: Int = 1) {      // cols × rows: the pockets of a binder page
         CATransaction.begin(); CATransaction.setDisableActions(true); defer { CATransaction.commit() }
-        at = r; guard let r else { shade.path = nil; line.path = nil; return }
-        let e = min(r.width, r.height), c = e * 0.045, a = e * 0.14, all = UIBezierPath(rect: bounds); all.append(UIBezierPath(roundedRect: r, cornerRadius: c)); shade.path = all.cgPath      // a card's own corner
+        at = r; cells = (cols, rows); guard let r else { shade.path = nil; line.path = nil; grid.path = nil; return }
+        let lines = UIBezierPath()
+        for i in 1..<max(cols, 1) where cols > 1 { let x = r.minX + r.width * CGFloat(i) / CGFloat(cols); lines.move(to: CGPoint(x: x, y: r.minY)); lines.addLine(to: CGPoint(x: x, y: r.maxY)) }
+        for i in 1..<max(rows, 1) where rows > 1 { let y = r.minY + r.height * CGFloat(i) / CGFloat(rows); lines.move(to: CGPoint(x: r.minX, y: y)); lines.addLine(to: CGPoint(x: r.maxX, y: y)) }
+        grid.path = lines.cgPath
+        let e = min(r.width, r.height) / CGFloat(max(1, min(cols, rows))), c = e * 0.045, a = min(r.width, r.height) * 0.14, all = UIBezierPath(rect: bounds); all.append(UIBezierPath(roundedRect: r, cornerRadius: c)); shade.path = all.cgPath      // a card's own corner
         let p = UIBezierPath()
         for (x, y, dx, dy) in [(r.minX, r.minY, 1.0, 1.0), (r.maxX, r.minY, -1, 1), (r.maxX, r.maxY, -1, -1), (r.minX, r.maxY, 1, -1)] {
             p.move(to: CGPoint(x: x, y: y + a * dy)); p.addLine(to: CGPoint(x: x, y: y + c * dy)); p.addQuadCurve(to: CGPoint(x: x + c * dx, y: y), controlPoint: CGPoint(x: x, y: y)); p.addLine(to: CGPoint(x: x + a * dx, y: y))
         }
         line.path = p.cgPath
     }
-    override func layoutSubviews() { super.layoutSubviews(); if let r = at { guide(r) } }
+    override func layoutSubviews() { super.layoutSubviews(); if let r = at { guide(r, cells.0, cells.1) } }
     func glass(_ g: [(CGRect, CGFloat)]) {
         while panes.count > g.count { panes.removeLast().removeFromSuperview() }
         while panes.count < g.count { let v = Self.pane(); v.layer.zPosition = 2; addSubview(v); panes.append(v) }

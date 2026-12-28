@@ -85,7 +85,7 @@ jobs:
             const demo = c.toDataURL('image/jpeg', .8).split(',')[1];
             addEventListener('error', (e) => say('error ' + e.message));
             const S = window.Capacitor.Plugins.InkwellScanner; window.Capacitor.Plugins.InkwellScanner = { available: () => S.available(), start: () => S.start({ demo }), stop: () => S.stop(), pause: (x) => S.pause(x), place: (x) => S.place(x), torch: (x) => S.torch(x), addListener: (n, h) => S.addListener(n, h) };
-            let t = setInterval(() => { const b = document.querySelector('#openScan, [data-empty-scan]'); if (b && b.offsetParent) { clearInterval(t); b.click(); setTimeout(() => { say('ready ' + !!document.getElementById('natHud') + ' ' + document.documentElement.className); setTimeout(() => { document.querySelector('#natHud [data-nat="menu"]')?.click(); setTimeout(() => say('menu'), 700); }, 7000); }, 9000); } }, 500);
+            let t = setInterval(() => { const b = document.querySelector('#openScan, [data-empty-scan]'); if (b && b.offsetParent) { clearInterval(t); b.click(); setTimeout(() => { say('ready ' + !!document.getElementById('natHud') + ' ' + document.documentElement.className); setTimeout(() => { document.querySelector('#natHud [data-nat="menu"]')?.click(); setTimeout(async () => { say('menu'); await new Promise((r) => setTimeout(r, 6000)); try { const r = await S.shoot(), p = await S.readPage({ last: true, quad: r.quad.map(([x, y]) => [x * r.k, y * r.k]), cols: 3, rows: 3 }); say('page ' + r.width + 'x' + r.height + ' k ' + r.k + ' pockets ' + p.pockets.length); } catch (e) { say('page failed ' + e.message); } }, 700); }, 7000); }, 9000); } }, 500);
           })();</script>"""
           p.write_text(s.replace('<head>', '<head>' + js, 1)); (d / 'index.html').write_text('<!doctype html><script>location.href = "colecao/index.html"</script>')
           P
@@ -95,4 +95,4 @@ jobs:
           for k in ready menu; do for i in $(seq 90); do grep -aq "SHOT $k" "$L" && break; sleep 1; done; [ $k = ready ] && sleep 1; xcrun simctl io "$D" screenshot "$RUNNER_TEMP/$k.png"; done
           grep -a "SHOT" "$L" || tail -n 40 "$L"
           for k in ready menu; do sips -Z 1100 -s format jpeg -s formatOptions 60 "$RUNNER_TEMP/$k.png" --out "$RUNNER_TEMP/$k.jpg" >/dev/null; echo "IMG $k $(base64 -i "$RUNNER_TEMP/$k.jpg" | tr -d '\n')"; done
-          grep -aq "SHOT ready true" "$L"
+          sleep 25; grep -a "SHOT page" "$L"; grep -aq "SHOT ready true" "$L" && grep -aq "SHOT page 900x1600 k 1 pockets 9" "$L"

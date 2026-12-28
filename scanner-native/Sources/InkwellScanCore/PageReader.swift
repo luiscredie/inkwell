@@ -27,10 +27,23 @@ public enum PageReader {
     }
 }
 
-/// A JPEG or PNG as a frame, valid only inside `body`.
+/// A JPEG or PNG as a frame, upright, valid only inside `body`.
 public enum Still {
+    /// Upright, no side longer than `most`.
+    public static func image(_ data: Data, most: Int = 100_000) -> CGImage? {
+        guard let src = CGImageSourceCreateWithData(data as CFData, nil), let p = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
+              let w = (p[kCGImagePropertyPixelWidth] as? NSNumber)?.intValue, let h = (p[kCGImagePropertyPixelHeight] as? NSNumber)?.intValue else { return nil }
+        let o: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: min(most, max(w, h))]
+        return CGImageSourceCreateThumbnailAtIndex(src, 0, o as CFDictionary)
+    }
+    /// Width and height once upright.
+    public static func size(_ data: Data) -> (Int, Int)? {
+        guard let src = CGImageSourceCreateWithData(data as CFData, nil), let p = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
+              let w = (p[kCGImagePropertyPixelWidth] as? NSNumber)?.intValue, let h = (p[kCGImagePropertyPixelHeight] as? NSNumber)?.intValue else { return nil }
+        return ((p[kCGImagePropertyOrientation] as? NSNumber)?.intValue ?? 1) > 4 ? (h, w) : (w, h)
+    }
     public static func with<T>(_ data: Data, _ body: (Frame) throws -> T) throws -> T? {
-        guard let src = CGImageSourceCreateWithData(data as CFData, nil), let im = CGImageSourceCreateImageAtIndex(src, 0, nil) else { return nil }
+        guard let im = image(data) else { return nil }
         let w = im.width, h = im.height; guard w > 1, h > 1, w * h <= 50_000_000 else { return nil }
         var px = [UInt8](repeating: 0, count: w * h * 4)
         return try px.withUnsafeMutableBytes { (b: UnsafeMutableRawBufferPointer) -> T? in
