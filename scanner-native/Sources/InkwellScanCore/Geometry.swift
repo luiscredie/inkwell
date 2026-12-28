@@ -95,3 +95,11 @@ extension RGB {
         return all > 0 ? Float(n) / Float(all) : 0
     }
 }
+
+/// How much to zoom so a 63 mm card takes half the frame's short side (about 62% of what a tall phone shows) at the lens's
+/// shortest focus distance (mm). 1.2 to 2: less shows a tiny card, more makes aiming hard. Unknown distance: 1.5.
+func framing(focus: Double, fov: Double) -> Double {
+    guard focus > 0, fov > 0 else { return 1.5 }
+    let short = 2 * focus * tan(fov / 2 * .pi / 180) * 9 / 16
+    return min(2, max(1.2, 0.5 * short / 63))
+}

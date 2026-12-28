@@ -4,7 +4,21 @@ import Vision
 import CoreVideo
 
 /// Finds the card's corners. The app uses the Core ML model; Vision's own rectangle finder is the comparison.
-public protocol CornerFinder: AnyObject { func corners(_ f: Frame) throws -> (quad: Quad, score: Float)? }
+public protocol CornerFinder: AnyObject { func corners(_ f: Frame, in part: Quad?) throws -> (quad: Quad, score: Float)? }
+extension CornerFinder { public func corners(_ f: Frame) throws -> (quad: Quad, score: Float)? { try corners(f, in: nil) } }
+
+/// Which part of a video frame the corner model is shown. It learned on 3:4 photos; a 9:16 frame squeezed into 3:4 makes a card
+/// nearly square and the corners land beside it. No single part is best (a big card is cut by the 3:4 middle), so an unsure
+/// frame makes the next one try another part: nothing is added to a frame's time and no limit is loosened.
+/// Real photos cut or extended to 9:16 (27/12/2026), sure at the first look: whole frame alone 46/74 and 40/70, the four parts 57/74 and 64/70, 0 wrong.
+public enum Framing {
+    static let tall = [4.0 / 3, 16.0 / 9, 1.45, 1.6]     // height over width of the part, the most useful first
+    public static let count = tall.count
+    static func part(_ i: Int, _ w: Double, _ h: Double) -> Quad {
+        if w <= h { let k = min(h, w * tall[i % count]); return .rect(0, (h - k) / 2, w, k) }
+        let k = min(w, h * [0.75, 1, 0.85, 1.2][i % count]); return .rect((w - k) / 2, 0, k, h)      // phone lying down: not measured on photos
+    }
+}
 
 /// scanner-lab/train_detector.py, converted by scanner-lab/convert_coreml.py: 256 × 192 RGB in 0...255 -> 4 corners in 0...1, presence logit.
 public final class ModelCornerFinder: CornerFinder {
@@ -14,22 +28,22 @@ public final class ModelCornerFinder: CornerFinder {
         let c = MLModelConfiguration(); c.computeUnits = units; model = try MLModel(contentsOf: url, configuration: c)
         input = try MLMultiArray(shape: [1, 3, 256, 192], dataType: .float32)
     }
-    public func corners(_ f: Frame) throws -> (quad: Quad, score: Float)? {
-        let W = Double(f.width), H = Double(f.height)
-        guard let a = f.rectify(.rect(0, 0, W, H), 192, 256) else { return nil }
+    public func corners(_ f: Frame, in part: Quad?) throws -> (quad: Quad, score: Float)? {
+        let v = part ?? .rect(0, 0, Double(f.width), Double(f.height)), O = v.p[0], W = v.p[2].x - O.x, H = v.p[2].y - O.y
+        guard let a = f.rectify(v, 192, 256) else { return nil }
         let p = input.dataPointer.assumingMemoryBound(to: Float32.self), n = 192 * 256
         for i in 0..<n { p[i] = Float(a.px[i * 3]); p[n + i] = Float(a.px[i * 3 + 1]); p[2 * n + i] = Float(a.px[i * 3 + 2]) }
         let o = try model.prediction(from: MLDictionaryFeatureProvider(dictionary: ["image": MLFeatureValue(multiArray: input)]))
         guard let q = o.featureValue(for: "corners")?.multiArrayValue, let s = o.featureValue(for: "presence")?.multiArrayValue else { return nil }
         let pr = s[0].floatValue; guard pr >= presence else { return nil }
-        let quad = Quad((0..<4).map { SIMD2(q[$0 * 2].doubleValue * W, q[$0 * 2 + 1].doubleValue * H) })
+        let quad = Quad((0..<4).map { SIMD2(O.x + q[$0 * 2].doubleValue * W, O.y + q[$0 * 2 + 1].doubleValue * H) })
         return quad.looksLikeCard ? (quad, pr) : nil
     }
 }
 
 public final class VisionCornerFinder: CornerFinder {
     public init() {}
-    public func corners(_ f: Frame) throws -> (quad: Quad, score: Float)? {
+    public func corners(_ f: Frame, in part: Quad?) throws -> (quad: Quad, score: Float)? {
         guard let cg = f.cgImage() else { return nil }
         let r = VNDetectRectanglesRequest(); r.minimumAspectRatio = 0.5; r.maximumAspectRatio = 0.95; r.minimumSize = 0.25; r.maximumObservations = 4; r.minimumConfidence = 0.4; r.quadratureTolerance = 25
         try VNImageRequestHandler(cgImage: cg).perform([r]); let W = Double(f.width), H = Double(f.height)
@@ -107,9 +121,9 @@ public final class Recognizer {
 
     /// The art is matched on every frame; the collector line is read only when `ocr` is true (the frame that confirms a card).
     /// Without it a card with several printings is at most `choose`. `second`: may look again, a few tenths of a second, when not sure.
-    public func read(_ f: Frame, ocr: Bool = true, second: Bool = true, memory: ScoreMemory? = nil, quad given: Quad? = nil, hiding: Set<String> = []) throws -> Reading {
+    public func read(_ f: Frame, ocr: Bool = true, second: Bool = true, memory: ScoreMemory? = nil, framing: Int? = nil, quad given: Quad? = nil, hiding: Set<String> = []) throws -> Reading {
         var r = Reading(), t = DispatchTime.now(); func lap(_ k: String) { let n = DispatchTime.now(); r.ms[k] = Double(n.uptimeNanoseconds - t.uptimeNanoseconds) / 1e6; t = n }
-        var q: Quad; if let g = given { q = g } else { let c = try finder.corners(f); lap("detect"); guard let c else { memory?.clear(); return r }; q = c.quad }
+        var q: Quad; if let g = given { q = g } else { let c = try finder.corners(f, in: framing.map { Framing.part($0, Double(f.width), Double(f.height)) }); lap("detect"); guard let c else { memory?.clear(); return r }; q = c.quad }
         r.quad = q; r.size = [Double(f.width), Double(f.height)]; let F = Fingerprint.self, mx = F.margin * F.cardW, my = F.margin * F.cardH
         guard let H = Homography(from: .rect(mx, my, F.cardW, F.cardH), to: q) else { return r }
         let wide = Quad([[0, 0], [Double(F.cropW), 0], [Double(F.cropW), Double(F.cropH)], [0, Double(F.cropH)]].map { H.apply($0) })

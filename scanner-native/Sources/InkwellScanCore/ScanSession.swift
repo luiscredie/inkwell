@@ -14,7 +14,7 @@ public struct ScanSession {
     private var key: [String] = [], n = 0, tries = 0, settled: [String: Int] = [:], last: SIMD2<Double>?, held: Set<String>?, gone = 0
     public init() {}
     /// The next frame may settle a card: worth reading its number.
-    public var wantsNumber: Bool { n + 1 >= votes && (held == nil || gone + 1 >= away) }
+    public var wantsNumber: Bool { n + 1 >= votes && (held == nil || gone + 2 >= 2 * away) }
     /// Frames of the card being looked for add up; those of a card already logged do not.
     public var wantsMemory: Bool { held == nil }
     /// Unsure for a while: worth changing the exposure too, if the card is burnt by a lamp.
@@ -28,7 +28,8 @@ public struct ScanSession {
         let art = r.outcome == .sure || r.outcome == .choose ? r.printings.sorted() : []
         if let h = held {
             if !h.isDisjoint(with: art) || (art.isEmpty && !h.isDisjoint(with: r.top.prefix(1))) { gone = 0; reset(); return .waiting }
-            gone += 1; if gone < away { if art.isEmpty { reset() } else { count(art, r) }; return .waiting }
+            gone += r.outcome == .unsure ? 1 : 2; if gone < 2 * away {      // an unsure frame is half a proof that the card left: a blur must not log it twice
+                if art.isEmpty { reset() } else { count(art, r) }; return .waiting }
             held = nil; gone = 0
         }
         guard !art.isEmpty, r.quad != nil else { reset(); return .searching }

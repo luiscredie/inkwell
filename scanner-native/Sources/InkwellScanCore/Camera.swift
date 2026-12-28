@@ -9,7 +9,7 @@ public final class ScanCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDel
     public let session = AVCaptureSession()
     public var onEvent: ((ScanSession.Event, Reading) -> Void)?     // on the main thread
     private let queue = DispatchQueue(label: "br.com.inkwell.scan", qos: .userInitiated), recognizer: Recognizer
-    private var logic = ScanSession(), memory = ScoreMemory(), dimmed = false, device: AVCaptureDevice?, paused = false, lastSharp: Float = 0, skip = 0, beat = 0
+    private var logic = ScanSession(), memory = ScoreMemory(), dimmed = false, device: AVCaptureDevice?, paused = false, lastSharp: Float = 0, skip = 0, beat = 0, framing = 0
     public init(recognizer: Recognizer) { self.recognizer = recognizer }
 
     public func start(_ done: @escaping (Result<Void, Error>) -> Void) {
@@ -45,10 +45,20 @@ public final class ScanCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDel
         guard session.canAddOutput(o) else { throw Problem.noCamera }; session.addOutput(o)
         if let c = o.connection(with: .video) { Self.turn(c, .portrait) }
         try d.lockForConfiguration(); defer { d.unlockForConfiguration() }
+        d.videoZoomFactor = min(max(d.minAvailableVideoZoomFactor, Self.zoom(d)), d.maxAvailableVideoZoomFactor)
         if d.isFocusModeSupported(.continuousAutoFocus) { d.focusMode = .continuousAutoFocus }
         if d.isAutoFocusRangeRestrictionSupported { d.autoFocusRangeRestriction = .near }
         if d.isExposureModeSupported(.continuousAutoExposure) { d.exposureMode = .continuousAutoExposure }
         device = d
+    }
+
+    /// Zoom 1 of a virtual camera is its ULTRA-WIDE lens (small, dark, soft), not the main one: that is where build 26.2 and
+    /// earlier read from. This starts on the main lens, plus the zoom that makes a card fill the frame at the shortest distance
+    /// that lens focuses. Closer than that, iOS still changes to the ultra-wide by itself (macro).
+    static func zoom(_ d: AVCaptureDevice) -> CGFloat {
+        let main = d.virtualDeviceSwitchOverVideoZoomFactors.first.map { CGFloat(truncating: $0) } ?? 1
+        let wide = d.constituentDevices.first { $0.deviceType == .builtInWideAngleCamera } ?? d
+        return main * CGFloat(framing(focus: Double(wide.minimumFocusDistance), fov: Double(wide.activeFormat.videoFieldOfView)))
     }
 
     public func captureOutput(_ output: AVCaptureOutput, didOutput b: CMSampleBuffer, from c: AVCaptureConnection) {
@@ -57,7 +67,8 @@ public final class ScanCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDel
         if device?.isAdjustingFocus == true, skip < 6 { skip += 1; return }; skip = 0
         autoreleasepool {
             let number = logic.wantsNumber, again = logic.wantsSecondLook; if !logic.wantsMemory { memory.clear() }; let past = logic.wantsMemory ? memory : nil
-            guard let r = (try? Frame.with(pb) { try recognizer.read($0, ocr: number, second: again, memory: past) }) ?? nil else { return }
+            guard let r = (try? Frame.with(pb) { try recognizer.read($0, ocr: number, second: again, memory: past, framing: framing) }) ?? nil else { return }
+            if r.outcome == .none || r.outcome == .unsure { framing = (framing + 1) % Framing.count }      // stays on the part that works
             let e = logic.feed(r); if case .logged = e { memory.clear() }
             if !dimmed, logic.isStruggling, r.glare > 0.015 { dim(true) } else if dimmed, !logic.isStruggling { dim(false) }
             DispatchQueue.main.async { self.onEvent?(e, r) }
