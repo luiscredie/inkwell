@@ -97,8 +97,8 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(run(a + Array(repeating: blur, count: 4) + [card("B"), card("B")]), ["A", "B"])
     }
     func testZoomStartsWhereTheMainLensFocuses() {
-        XCTAssertEqual(framing(focus: 240, fov: 72), 1.56, accuracy: 0.02)      // a main lens that focuses from 24 cm
-        XCTAssertEqual(framing(focus: 120, fov: 65), 1.2); XCTAssertEqual(framing(focus: 900, fov: 72), 2); XCTAssertEqual(framing(focus: -1, fov: 72), 1.5)
+        XCTAssertEqual(startZoom(focus: 240, fov: 72), 1.56, accuracy: 0.02)      // a main lens that focuses from 24 cm
+        XCTAssertEqual(startZoom(focus: 120, fov: 65), 1.2); XCTAssertEqual(startZoom(focus: 900, fov: 72), 2); XCTAssertEqual(startZoom(focus: -1, fov: 72), 1.5)
     }
     func testPassingFramesLogNothing() { XCTAssertEqual(run([card("A"), card("B"), card("C"), empty, card("D")]), []) }
     func testMovingCardWaits() { XCTAssertEqual(run((0..<6).map { card("A", x: Double($0) * 20) }), []) }

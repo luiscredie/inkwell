@@ -58,7 +58,7 @@ public final class ScanCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDel
     static func zoom(_ d: AVCaptureDevice) -> CGFloat {
         let main = d.virtualDeviceSwitchOverVideoZoomFactors.first.map { CGFloat(truncating: $0) } ?? 1
         let wide = d.constituentDevices.first { $0.deviceType == .builtInWideAngleCamera } ?? d
-        return main * CGFloat(framing(focus: Double(wide.minimumFocusDistance), fov: Double(wide.activeFormat.videoFieldOfView)))
+        return main * CGFloat(startZoom(focus: Double(wide.minimumFocusDistance), fov: Double(wide.activeFormat.videoFieldOfView)))
     }
 
     public func captureOutput(_ output: AVCaptureOutput, didOutput b: CMSampleBuffer, from c: AVCaptureConnection) {
