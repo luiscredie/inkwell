@@ -61,7 +61,7 @@ jobs:
           xcrun simctl install "$D" $A && xcrun simctl privacy "$D" grant camera br.com.inkwell.app
           (xcrun simctl launch --console-pty "$D" br.com.inkwell.app > "$RUNNER_TEMP/probe.log" 2>&1 &) ; for i in $(seq 60); do grep -q "PROBE end" "$RUNNER_TEMP/probe.log" && break; sleep 2; done
           grep -a "PROBE" "$RUNNER_TEMP/probe.log" || tail -n 60 "$RUNNER_TEMP/probe.log"
-          grep -aq '"available":true' "$RUNNER_TEMP/probe.log" && grep -aq '"cards":3628' "$RUNNER_TEMP/probe.log" && grep -aq '"code":"unavailable"' "$RUNNER_TEMP/probe.log"      # a simulator has no camera: start must say so, not crash
+          grep -aq '"available":true' "$RUNNER_TEMP/probe.log" && grep -aq '"cards":3629' "$RUNNER_TEMP/probe.log" && grep -aq '"code":"unavailable"' "$RUNNER_TEMP/probe.log"      # a simulator has no camera: start must say so, not crash
       - name: The real screen over a still picture (camera under the page, system glass between them)
         timeout-minutes: 10
         run: |

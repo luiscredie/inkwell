@@ -3,7 +3,7 @@
 import { test, expect } from '@playwright/test';
 const BASE = new URL('colecao/', process.env.INKWELL_URL || 'http://localhost:8080/index.html').href, ME = '11111111-1111-4111-8111-111111111111';
 test.use({ viewport: { width: 393, height: 852 }, launchOptions: { ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}), args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] } });
-async function start(page, { flag = false, plugin = true, available = true, fail = null } = {}) {
+async function start(page, { flag = false, plugin = true, available = true, fail = null, collection = {} } = {}) {
   const writes = [], errors = []; page.on('pageerror', (e) => errors.push(String(e)));
   await page.addInitScript(({ me, flag, plugin, available, fail }) => {
     localStorage.setItem('inkwell-lang', 'pt'); if (flag) localStorage.setItem('inkwell-scan-native', '1');
@@ -17,7 +17,7 @@ async function start(page, { flag = false, plugin = true, available = true, fail
   }, { me: ME, flag, plugin, available, fail });
   await page.route('**/rest/v1/**', async (r) => {
     const q = r.request(), p = new URL(q.url()).pathname.replace(/.*\/rest\/v1\//, ''); if (q.method() !== 'GET' && !p.startsWith('rpc/')) writes.push(p);
-    if (p === 'inkwell_profiles') return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ profile: 'luiscredie', updated_at: '2026-10-20T10:00:00Z', collection: {} }]) });
+    if (p === 'inkwell_profiles') return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ profile: 'luiscredie', updated_at: '2026-10-20T10:00:00Z', collection }]) });
     if (p === 'rpc/collection_lang_state') return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ revision: 1, prefs: { card_lang: 'en', card_lang_prompt: 'later' } }) });
     return p.startsWith('rpc/') ? r.fulfill({ status: 204, body: '' }) : r.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
   });
@@ -82,4 +82,11 @@ test('most of the screen is camera, standing and lying down; every control can b
     for (const r of g) expect(r.x + r.w <= c.x || c.x + c.w <= r.x || r.y + r.h <= c.y || c.y + c.h <= r.y).toBe(true);
     expect(await page.evaluate(() => document.querySelector('.nat-card').scrollWidth <= document.querySelector('.nat-card').clientWidth)).toBe(true);
   }
+});
+test('a card the collection does not have: big notice and a longer vibration, once; an owned one stays quiet', async ({ page }) => {
+  await page.addInitScript(() => { window.__vib = []; Object.defineProperty(navigator, 'vibrate', { configurable: true, value: (p) => { window.__vib.push(p); return true; } }); });
+  const x = await start(page, { flag: true, collection: { 'LOR11-87': { n: 1, f: 0 } } }); await started(x); const vib = () => page.evaluate(() => window.__vib.splice(0));
+  await vib(); await card(page, { id: 'LOR11-87' }); await expect(page.getByTestId('nat-new')).toHaveCount(0); expect(await vib()).toEqual([40]);
+  await card(page, { id: 'LOR11-86' }); await expect(page.getByTestId('nat-new')).toContainText('Carta nova!'); expect(await vib()).toEqual([40, [250, 120, 250]]); await expect(page.getByTestId('nat-card').locator('em')).toHaveText('Nova');
+  await expect(page.getByTestId('nat-new')).toHaveCount(0, { timeout: 4000 }); await card(page, { id: 'LOR11-86' }); await expect(page.getByTestId('nat-new')).toHaveCount(0); expect(await vib()).toEqual([40]); expect(x.errors).toEqual([]);
 });

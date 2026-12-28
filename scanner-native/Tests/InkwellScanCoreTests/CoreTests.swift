@@ -91,6 +91,11 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(q.center.x, 1080, accuracy: 0.01); XCTAssertEqual(q.p[0].y, 226 / k, accuracy: 0.01); XCTAssertEqual(q.width, 196.5 / k, accuracy: 0.01)
         let p = Framing.part(q, 1.3); XCTAssertEqual(p.center.x, q.center.x, accuracy: 0.01); XCTAssertEqual((p.p[2].x - p.p[0].x) / (p.p[2].y - p.p[0].y), 0.75, accuracy: 1e-9)
     }
+    func testTwoArtsOfOneCardAreOnePrinting() throws {
+        let a = Fingerprint.colourDims, b = Fingerprint.localDims; var d = Data("INKS".utf8); for v in [1, 3, a, b] { withUnsafeBytes(of: UInt32(v).littleEndian) { d.append(contentsOf: $0) } }
+        d.append(Data(repeating: 1, count: 3 * (a + b))); d.append(Data(#"{"ids":["A","B","A"],"groups":[0,1,0]}"#.utf8))
+        let m = try CardIndex(d).rank([0.5, 0.3, 0.7], [0, 0, 0]); XCTAssertEqual(m.id, "A"); XCTAssertEqual(m.printings.map(\.id), ["A"]); XCTAssertEqual(m.gap, 0.4, accuracy: 1e-6)
+    }
     func testBlurDoesNotLogTheSameCardTwice() {
         var blur = Reading(); blur.outcome = .unsure; blur.quad = .rect(0, 0, 63, 88); blur.top = ["Z"]
         let a = Array(repeating: card("A"), count: 3); XCTAssertEqual(run(a + [blur, blur, blur] + a), ["A"]); XCTAssertEqual(run(a + [Reading(), Reading()] + a), ["A", "A"])

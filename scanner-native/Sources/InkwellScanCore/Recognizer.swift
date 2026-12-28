@@ -10,12 +10,16 @@ extension CornerFinder { public func corners(_ f: Frame) throws -> (quad: Quad, 
 /// How a frame is looked at when the person lines the card up with the frame drawn on the screen (the guide). The guide itself is
 /// already a good guess of the corners, and it does not care about dark rooms or coloured sleeves; the corner model, shown only what is
 /// around the guide, helps when the hand is off. An unsure frame makes the next one try another way: a frame takes no longer.
-/// Luis's recording and photos (28/12/2026, 54 + 71 pictures, guide up to 7% off, 8% small to 18% big): sure within 4 frames 96% and 96%, 0 wrong;
-/// largest lead with the right card missing from the index 0.055, with the guide over sofa and pieces of cards 0.073 (tau 0.081).
+/// Smaller guides are tried too: people hold the phone farther away than the frame asks. A flat cloth or a card much smaller than the
+/// guide can give a wrong card a lead, but never with a real likeness: with a guide, `floor` is asked besides the lead.
+/// Luis's recording and photos (28/12/2026), guide up to 1.55x the card or beside it: 13 wrong leads without the floor, 0 with it, 97% of the right ones kept.
 public enum Framing {
-    static let around: [Double?] = [nil, 1.15, 1.3]      // nil: the guide's own corners
-    public static let count = around.count
+    enum Way { case corners(Double), model(Double) }      // the guide itself, scaled · the corner model around it
+    static let ways: [Way] = [.corners(1), .model(1.15), .corners(0.88), .model(1), .corners(0.76)]
+    public static let count = ways.count
+    static let floor: Float = 0.45
     static func part(_ g: Quad, _ k: Double) -> Quad { let h = (g.p[3].y - g.p[0].y) * k, c = g.center; return .rect(c.x - h * 3 / 8, c.y - h / 2, h * 3 / 4, h) }
+    static func scaled(_ g: Quad, _ k: Double) -> Quad { let c = g.center; return Quad(g.p.map { c + ($0 - c) * k }) }
 }
 
 /// scanner-lab/train_detector.py, converted by scanner-lab/convert_coreml.py: 256 × 192 RGB in 0...255 -> 4 corners in 0...1, presence logit.
@@ -121,23 +125,25 @@ public final class Recognizer {
     /// Without it a card with several printings is at most `choose`. `second`: may look again, a few tenths of a second, when not sure.
     public func read(_ f: Frame, ocr: Bool = true, second: Bool = true, memory: ScoreMemory? = nil, guide: Quad? = nil, framing: Int = 0, quad given: Quad? = nil, hiding: Set<String> = []) throws -> Reading {
         var r = Reading(), t = DispatchTime.now(); func lap(_ k: String) { let n = DispatchTime.now(); r.ms[k] = Double(n.uptimeNanoseconds - t.uptimeNanoseconds) / 1e6; t = n }
-        let k = Framing.around[framing % Framing.count], own = given ?? (k == nil ? guide : nil)      // corners that need no model
-        var q: Quad; if let g = own { q = g } else { let c = try finder.corners(f, in: guide.map { Framing.part($0, k ?? 1.15) }); lap("detect"); guard let c else { if guide == nil { memory?.clear() }; return r }; q = c.quad }
+        var own = given, part: Quad?      // own: corners that need no model
+        if own == nil, let g = guide { switch Framing.ways[framing % Framing.count] { case .corners(let k): own = Framing.scaled(g, k); case .model(let k): part = Framing.part(g, k) } }
+        let floor = guide == nil ? -1 : Framing.floor
+        var q: Quad; if let g = own { q = g } else { let c = try finder.corners(f, in: part); lap("detect"); guard let c else { if guide == nil { memory?.clear() }; return r }; q = c.quad }
         r.quad = q; r.size = [Double(f.width), Double(f.height)]; let F = Fingerprint.self, mx = F.margin * F.cardW, my = F.margin * F.cardH
         guard let H = Homography(from: .rect(mx, my, F.cardW, F.cardH), to: q) else { return r }
         let wide = Quad([[0, 0], [Double(F.cropW), 0], [Double(F.cropW), Double(F.cropH)], [0, Double(F.cropH)]].map { H.apply($0) })
         guard let crop = f.rectify(wide, F.cropW, F.cropH) else { return r }; lap("rectify")
         guard let first = index.scores(crop, hiding: hiding) else { return r }
         var m = index.rank(first.s, first.at), needed = limits.tau; r.glare = crop.burnt
-        if let memory { memory.add(first.s, q); if m.gap < limits.tau, memory.count > 1 { let a = index.rank(memory.mean(), first.at); if a.gap >= limits.tau { m = a; r.frames = memory.count } } }
+        if let memory { memory.add(first.s, q); if m.gap < limits.tau, memory.count > 1 { let a = index.rank(memory.mean(), first.at); if a.gap >= limits.tau, a.score >= floor { m = a; r.frames = memory.count } } }
         lap("match")
-        if m.gap < limits.tau, second, let t2 = limits.tau2 {
+        if m.gap < limits.tau || m.score < floor, second, let t2 = limits.tau2 {
             r.looks = 2; needed = t2
             if let p = SecondLook.corners(f, q, m.closest, index), let w = SecondLook.wide(p), let c = f.rectify(w, F.cropW, F.cropH), let n = index.match(c, hiding: hiding) { q = p; m = n; r.quad = p }
             lap("second")
         }
         r.gap = m.gap; r.score = m.score; r.printings = m.printings.map(\.id); r.top = m.top
-        guard m.gap >= needed else { r.outcome = .unsure; return r }
+        guard m.gap >= needed, m.score >= floor else { r.outcome = .unsure; return r }
         if ocr { r.texts = CollectorReader.read(f, q, m.placement); lap("ocr") }
         r.lang = CollectorLine.language(r.texts, among: r.printings)
         let wrong = ocr && CollectorLine.contradicts(r.texts, m.id)

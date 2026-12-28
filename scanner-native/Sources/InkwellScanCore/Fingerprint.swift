@@ -120,7 +120,8 @@ public final class CardIndex {
         let P = Fingerprint.placements, order = s.indices.sorted { s[$0] > s[$1] }, k = order[0]
         let other = order.first { group[$0] != group[k] }.map { s[$0] } ?? -1
         var arts = [Int](), seen = Set<Int>(); for i in order { if s[i] <= -1 || arts.count == SecondLook.arts { break }; if seen.insert(group[i]).inserted { arts.append(i) } }
-        return Match(id: ids[k], score: s[k], gap: s[k] - other, printings: order.lazy.filter { self.group[$0] == self.group[k] && s[$0] > -1 }.map { (self.ids[$0], s[$0]) }, top: order.prefix(5).map { ids[$0] }, placement: P[at[k]], closest: arts.map { ($0, P[at[$0]]) })
+        var once = Set<String>()      // a card with two arts has two rows: it is still one printing
+        return Match(id: ids[k], score: s[k], gap: s[k] - other, printings: order.filter { group[$0] == group[k] && s[$0] > -1 && once.insert(ids[$0]).inserted }.map { (ids[$0], s[$0]) }, top: order.prefix(5).map { ids[$0] }, placement: P[at[k]], closest: arts.map { ($0, P[at[$0]]) })
     }
     private func best(_ R: [Float], _ d: Int, _ Q: [[Float]]) -> ([Float], [Int]) {   // (cards × dims) · (dims × placements), then the best placement
         let m = Q.count; var T = [Float](repeating: 0, count: d * m), S = [Float](repeating: 0, count: n * m)

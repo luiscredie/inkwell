@@ -510,6 +510,11 @@ html.nat-cam::before { display: none !important; }   /* tokens.css paints the cl
 #scan .nat-card { width: min(100%, 440px); border-radius: 28px; padding: 12px; display: grid; gap: 8px; }
 #scan .nat-last { display: flex; align-items: center; gap: 4px; min-width: 0; } #scan .nat-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; text-align: left; } #scan .nat-open .thumb { flex: none; width: 40px; }
 #scan .nat-open .t { min-width: 0; display: grid; } #scan .nat-open b, #scan .nat-open small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #scan .nat-open b { font-size: 16px; font-weight: 600; } #scan .nat-open small { font-size: 13px; line-height: 18px; color: rgba(255,255,255,.88); } #scan .nat-open .nat-price { color: #ffe3a6; font-weight: 600; min-height: 18px; }
+#scan .nat-open em { font-style: normal; font-size: 12px; font-weight: 700; background: var(--gold, #e1c477); color: #1b1405; padding: 1px 7px; border-radius: 9px; vertical-align: 1px; }
+#scan #natNew { position: absolute; z-index: 1; pointer-events: none; display: grid; align-content: center; justify-items: center; gap: 6px; text-align: center; color: #fff; font-family: -apple-system, system-ui, sans-serif; border-radius: 14px; background: rgba(0,0,0,.62); animation: natnew 1.5s both; }
+#scan #natNew b { font-size: clamp(30px, 11vw, 46px); font-weight: 800; letter-spacing: -.02em; line-height: 1.05; color: var(--gold, #e1c477); } #scan #natNew span { font-size: 18px; font-weight: 600; }
+@keyframes natnew { 0% { opacity: 0; transform: scale(.7); } 12% { opacity: 1; transform: scale(1.06); } 20%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #scan #natNew { animation: none; } }
 #scan .nat-acts { flex: none; display: flex; align-items: center; } #scan .nat-acts button { display: grid; place-items: center; font-size: 14px; font-weight: 600; border-radius: 22px; }
 #scan .nat-acts [data-nat="foil"] { padding: 0 12px; min-height: 34px; margin: 5px 0; background: rgba(255,255,255,.16); position: relative; } #scan .nat-acts [data-nat="foil"]::after { content: ""; position: absolute; inset: -5px 0; } #scan .nat-acts [data-nat="foil"][aria-pressed="true"] { background: linear-gradient(110deg, #ffe39a, #d9c2ff 55%, #a5f0e0); color: #111; }
 #scan .nat-sum { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-left: 4px; font-size: 15px; font-variant-numeric: tabular-nums; } #scan .nat-sum small { opacity: .75; }
@@ -3544,7 +3549,7 @@ self.onmessage = async (e) => {
         <span class="nat-round" data-glass>${btn("light", Tx("Light"), natSvg("light"), !!scan.lit)}</span></div>
       ${natMenu ? `<div class="nat-menu" data-glass data-testid="nat-menu">${natModes().map(([k, l]) => (k === "lote" ? `<a href="../lote/"><i></i><span>${esc(l)}</span><small>beta</small></a>` : row(`mode:${k}`, l, k === scan.mode, k === "page" ? "<small>beta</small>" : ""))).join("")}<hr>${row("allfoil", P("Marcar as próximas como foil", "Mark the next ones as foil"), scan.foil)}${row("reader", P("Leitor novo (teste)", "New reader (test)"), true, natMs ? `<small>${natMs} ms</small>` : "")}</div>` : ""}
       <div class="nat-low"${natMenu ? " hidden" : ""}><p class="nat-say" role="status" aria-live="polite" data-glass ${natHint ? "" : "hidden"}>${esc(natHint)}</p>
-      ${c ? `<div class="nat-card" data-glass data-testid="nat-card"><div class="nat-last"><button type="button" class="nat-open" data-nat="list" aria-label="${esc(P("Conferir a lista", "Check the list"))}">${thumb(c, "xs", a.foil)}</span><span class="t"><b>${esc(split(c.name)[0])}</b><small>${esc([setName(c.set), "nº " + c.num, langsOn() && a.lang ? a.lang.toUpperCase() : ""].filter(Boolean).join(" · "))}</small><small class="nat-price">${a.choose ? esc(P("escolha a impressão na revisão", "pick the printing in the review")) : p == null ? "" : esc(money(p)) + (a.foil && foilEst(a.id) ? P(" estimado", " estimated") : "")}</small></span></button>
+      ${c ? `<div class="nat-card" data-glass data-testid="nat-card"><div class="nat-last"><button type="button" class="nat-open" data-nat="list" aria-label="${esc(P("Conferir a lista", "Check the list"))}">${thumb(c, "xs", a.foil)}</span><span class="t"><b>${a.fresh ? `<em>${esc(P("Nova", "New"))}</em> ` : ""}${esc(split(c.name)[0])}</b><small>${esc([setName(c.set), "nº " + c.num, langsOn() && a.lang ? a.lang.toUpperCase() : ""].filter(Boolean).join(" · "))}</small><small class="nat-price">${a.choose ? esc(P("escolha a impressão na revisão", "pick the printing in the review")) : p == null ? "" : esc(money(p)) + (a.foil && foilEst(a.id) ? P(" estimado", " estimated") : "")}</small></span></button>
           <span class="nat-acts">${btn("foil", P("Esta é foil", "This one is foil"), "Foil", !!a.foil)}${btn("again", Tx("+1 of this"), natSvg("plus"))}${btn("undo", Tx("Undo"), '<i class="ic i-undo"></i>')}</span></div>
         <div class="nat-sum"><span>${note?.ok ? `<b>≈ ${esc(money(sv.v))}</b>${sv.missing ? ` <small>${esc(P(`${sv.missing} sem preço`, `${sv.missing} without a price`))}</small>` : note.stale ? ` <small>${esc(P(`preços de ${note.date}`, `prices from ${note.date}`))}</small>` : ""}` : `<small>${esc(P("preços indisponíveis", "prices unavailable"))}</small>`}</span><button type="button" class="nat-done" data-nat="done">${esc(P("Conferir", "Check"))} ${scan.added.length}</button></div></div>` : ""}</div>`;
     natSync();
@@ -3572,11 +3577,21 @@ self.onmessage = async (e) => {
   }
   function natStop() {
     clearTimeout(natWait); natWait = 0;
-    clearInterval(natT); camRun++; natMenu = false; scan.lit = false; natAwake(false); document.documentElement.classList.remove("nat-cam"); $("scan").classList.remove("native"); $("natHud")?.remove(); return NSX ? NSX.close() : undefined;
+    clearInterval(natT); camRun++; natMenu = false; scan.lit = false; natAwake(false); document.documentElement.classList.remove("nat-cam"); $("scan").classList.remove("native"); $("natHud")?.remove(); $("natNew")?.remove(); return NSX ? NSX.close() : undefined;
+  }
+  const natOwned = (id) => { const w = where(id); return Object.values(w).reduce((s, x) => s + (+x?.n || 0) + (+x?.f || 0), 0); };   // every place: binder, home, decks, trades, lent
+  let natNewT = 0;
+  function natFresh(id) {   // a card (this printing) the collection does not have: big, over the frame, gone by itself
+    const g = natGuide(), c = BY.get(id); if (!g) return; $("natNew")?.remove(); clearTimeout(natNewT);
+    const el = document.createElement("div"); el.id = "natNew"; el.setAttribute("data-testid", "nat-new"); el.setAttribute("role", "status"); el.style.cssText = `left:${g.x}px;top:${g.y}px;width:${g.w}px;height:${g.h}px`;
+    el.innerHTML = `<b>${esc(P("Carta nova!", "New card!"))}</b><span>${esc(split(c.name)[0])}</span>`; $("scan").querySelector(".stage").appendChild(el); natNewT = setTimeout(() => el.remove(), 1500);
   }
   function natCard({ id, choose, lang, ms }) {
     if (scan.review || !$("scan").open) return;
-    clearTimeout(natWait); natWait = 0; natMs = ms || natMs; natHint = ""; addScanned(id, choose, LANGS.includes(lang) ? lang : null);
+    clearTimeout(natWait); natWait = 0; natMs = ms || natMs; natHint = "";
+    const ids = choose && choose.length > 1 ? choose : [id], fresh = BY.has(id) && ids.every((x) => !natOwned(x)) && !scan.added.some((a) => ids.includes(a.id) || a.choose?.some((x) => ids.includes(x)));
+    addScanned(id, choose, LANGS.includes(lang) ? lang : null);
+    if (fresh) { scan.added[scan.added.length - 1].fresh = true; navigator.vibrate?.([250, 120, 250]); natFresh(id); natDraw(); }
   }
   function natState({ state }) {
     if (scan.review) return;

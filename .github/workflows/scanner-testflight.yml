@@ -5,6 +5,7 @@ name: Scanner test build to TestFlight
 # Second build (27/12/2026): full-screen camera, screen kept on, language, glare.
 # Third build (28/12/2026): main lens instead of the ultra-wide, corner model shown 3:4 parts of the 9:16 frame.
 # Fourth build (28/12/2026): a frame for the card, main lens only.
+# Fifth build (28/12/2026): gold Ink Drop, cards smaller than the frame, new-card notice.
 # Runs only when this file changes on that branch: other pushes there never make a build.
 on:
   push:

@@ -160,6 +160,7 @@ O que vai para a App Store sai só da branch **`app`**. Cada push nela que mexe 
 - **Reflexo.** Quando um quadro sozinho não decide, a média dos últimos 4 quadros da mesma carta pode decidir, com o mesmo limite; se há branco estourado, a exposição baixa. Medido só com reflexo sintético.
 - **Idioma e foil.** O idioma vem da linha do número, quando lida; senão fica o idioma habitual. Foil não é detectado: um toque marca a última carta.
 - **Moldura, lente e zoom (28/12/2026).** A pessoa encaixa a carta na moldura: ela já é o palpite dos cantos, e o detector só ajuda ao redor dela. Só a lente principal (não troca para a ultra-wide), com zoom para a carta encher a moldura na distância em que há foco. Gravação e fotos do Luis: certeza em até 4 quadros em 96%, 0 erros.
+- **Nota mínima, tamanhos e carta nova (28/12/2026).** Com a moldura, além da vantagem sobre a segunda carta, a semelhança tem de passar de 0,45. A moldura também é tentada menor (88% e 76%). Uma carta com duas artes tem duas linhas no índice (`scanner-lab/add_art.py`), com o mesmo id. Carta que não está na coleção: vibração longa e aviso "Carta nova!".
 - **Desligado por padrão.** No app, em Coleção › Escanear › Uma carta, o botão "Leitor novo (teste)" liga e desliga. A escolha fica no aparelho (`inkwell-scan-native`). No site o botão não aparece.
 - **Só "Uma carta".** Suporte, Página e Lote continuam com o leitor atual.
 - **Se falhar** (plugin ausente, recurso ausente, sem resposta), abre o leitor atual.
