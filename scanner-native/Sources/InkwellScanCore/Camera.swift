@@ -37,8 +37,10 @@ public final class ScanCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDel
 
     private func configure() throws {
         guard session.inputs.isEmpty else { return }
-        // the main lens alone: a virtual camera jumps to the ultra-wide when a card comes near (Luis's recording, 28/12/2026)
-        guard let d = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) else { throw Problem.noCamera }
+        // one lens, never a virtual camera: that one jumps between lenses while a card is held (Luis's recording, 28/12/2026)
+        guard let main = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) else { throw Problem.noCamera }
+        let near = AVCaptureDevice.default(.builtInUltraWideCamera, for: .video, position: .back).flatMap { $0.isFocusModeSupported(.continuousAutoFocus) ? $0 : nil }
+        let d = Hold.needsNearLens(mainFocus: Double(main.minimumFocusDistance)) ? near ?? main : main
         session.beginConfiguration(); defer { session.commitConfiguration() }
         session.sessionPreset = session.canSetSessionPreset(.hd4K3840x2160) ? .hd4K3840x2160 : .hd1920x1080     // the collector line needs the pixels
         let i = try AVCaptureDeviceInput(device: d); guard session.canAddInput(i) else { throw Problem.noCamera }; session.addInput(i)
@@ -46,7 +48,7 @@ public final class ScanCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDel
         guard session.canAddOutput(o) else { throw Problem.noCamera }; session.addOutput(o)
         if let c = o.connection(with: .video) { Self.turn(c, .portrait) }
         try d.lockForConfiguration(); defer { d.unlockForConfiguration() }
-        var z = startZoom(focus: Double(d.minimumFocusDistance), fov: Double(d.activeFormat.videoFieldOfView))
+        var z = Hold.zoom(at: d == main ? Hold.distance(mainFocus: Double(d.minimumFocusDistance)) : Hold.usual, fov: Double(d.activeFormat.geometricDistortionCorrectedVideoFieldOfView))
         // a 48 MP sensor has real pixels for a 4K picture at 2x, in some of its formats
         if abs(z - 2) < 0.45, #available(iOS 16, *), let f = Self.sharpAtTwo(d) { if f != d.activeFormat { d.activeFormat = f; d.activeVideoMinFrameDuration = CMTime(value: 1, timescale: 30) }; z = 2 }
         d.videoZoomFactor = min(max(d.minAvailableVideoZoomFactor, CGFloat(z)), d.maxAvailableVideoZoomFactor)

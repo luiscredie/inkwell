@@ -96,12 +96,18 @@ extension RGB {
     }
 }
 
-/// How much to zoom so a 63 mm card fills the guide (`part` of the frame's short side) a little beyond the shortest distance (mm) the
-/// lens focuses. 1.2 to 2.5; unknown distance: 2.
-func startZoom(focus: Double, fov: Double, part: Double = 0.59) -> Double {
-    guard focus > 0, fov > 0 else { return 2 }
-    let short = 2 * focus * 1.15 * tan(fov / 2 * .pi / 180) * 9 / 16
-    return min(2.5, max(1.2, part * short / 63))
+/// Where people hold the phone, and the lens and zoom that follow from it. Luis's screenshot (28/12/2026): about 145 mm. Recent main lenses
+/// focus only from 200-240 mm, so there the ultra-wide one (which focuses from 20 mm) reads, zoomed until a 63 mm card fills the guide.
+enum Hold {
+    static let usual = 150.0      // mm
+    static func needsNearLens(mainFocus: Double) -> Bool { mainFocus > usual * 1.1 }
+    /// With the main lens: the usual distance, or a little beyond its shortest focus.
+    static func distance(mainFocus: Double) -> Double { max(usual, mainFocus * 1.15) }
+    /// `part`: the guide's width over the frame's short side.
+    static func zoom(at distance: Double, fov: Double, part: Double = 0.59) -> Double {
+        guard fov > 0 else { return 1.5 }
+        return min(2.5, max(1, part * 2 * distance * tan(fov / 2 * .pi / 180) * 9 / 16 / 63))
+    }
 }
 
 /// The guide as drawn on the screen (`rect`, points of a `view` filled by the picture, resizeAspectFill), in frame pixels.

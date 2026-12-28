@@ -101,9 +101,10 @@ final class CoreTests: XCTestCase {
         let a = Array(repeating: card("A"), count: 3); XCTAssertEqual(run(a + [blur, blur, blur] + a), ["A"]); XCTAssertEqual(run(a + [Reading(), Reading()] + a), ["A", "A"])
         XCTAssertEqual(run(a + Array(repeating: blur, count: 4) + [card("B"), card("B")]), ["A", "B"])
     }
-    func testZoomStartsWhereTheMainLensFocuses() {
-        XCTAssertEqual(startZoom(focus: 240, fov: 72), 2.11, accuracy: 0.02)      // a main lens that focuses from 24 cm
-        XCTAssertEqual(startZoom(focus: 100, fov: 65), 1.2); XCTAssertEqual(startZoom(focus: 900, fov: 72), 2.5); XCTAssertEqual(startZoom(focus: -1, fov: 72), 2)
+    func testLensAndZoomFollowTheHand() {
+        XCTAssertTrue(Hold.needsNearLens(mainFocus: 240)); XCTAssertFalse(Hold.needsNearLens(mainFocus: 150)); XCTAssertFalse(Hold.needsNearLens(mainFocus: -1))
+        XCTAssertEqual(Hold.zoom(at: 150, fov: 106), 2.10, accuracy: 0.02); XCTAssertEqual(Hold.distance(mainFocus: -1), 150); XCTAssertEqual(Hold.distance(mainFocus: 240), 276, accuracy: 0.01)
+        XCTAssertEqual(Hold.zoom(at: 150, fov: 70), 1.11, accuracy: 0.02); XCTAssertEqual(Hold.zoom(at: 900, fov: 72), 2.5); XCTAssertEqual(Hold.zoom(at: 150, fov: 0), 1.5)
     }
     func testPassingFramesLogNothing() { XCTAssertEqual(run([card("A"), card("B"), card("C"), empty, card("D")]), []) }
     func testMovingCardWaits() { XCTAssertEqual(run((0..<6).map { card("A", x: Double($0) * 20) }), []) }
