@@ -1,0 +1,32 @@
+name: App Store status (reads only)
+# Says which versions exist in App Store Connect and their state. GET requests only: creates, changes and submits nothing.
+on:
+  push:
+    branches: [ 'scanner/app-*' ]
+    paths: [ '.github/workflows/scanner-asc-status.yml' ]
+permissions:
+  contents: read
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+      APP_ID: '6847866395'
+    steps:
+      - run: |
+          python3 -m venv v && v/bin/pip -q install "pyjwt[crypto]"
+          v/bin/python - <<'P'
+          import json, os, re, time, textwrap, urllib.request, jwt
+          b = re.sub(r"-----[A-Z ]+-----|[\s\"]", "", os.environ["ASC_PRIVATE_KEY"]); pem = "-----BEGIN PRIVATE KEY-----\n" + "\n".join(textwrap.wrap(b, 64)) + "\n-----END PRIVATE KEY-----\n"
+          t = jwt.encode({"iss": os.environ["ASC_ISSUER_ID"], "iat": int(time.time()), "exp": int(time.time()) + 600, "aud": "appstoreconnect-v1"}, pem, algorithm="ES256", headers={"kid": os.environ["ASC_KEY_ID"]})
+          def get(p):
+              try: return json.load(urllib.request.urlopen(urllib.request.Request("https://api.appstoreconnect.apple.com/v1" + p, headers={"Authorization": "Bearer " + t})))
+              except urllib.error.HTTPError as e: print("STATUS", p, e.code, e.read().decode()[:300]); return {"data": [], "included": []}
+          a = os.environ["APP_ID"]; r = get(f"/apps/{a}/appStoreVersions?limit=10&include=build"); B = {i["id"]: i["attributes"]["version"] for i in r.get("included", []) if i["type"] == "builds"}
+          for v in r["data"]:
+              x = v["attributes"]; k = (v["relationships"].get("build", {}).get("data") or {}).get("id"); print("STATUS version", x["versionString"], x.get("appVersionState") or x.get("appStoreState"), "release", x.get("releaseType"), "created", x["createdDate"], "build", B.get(k))
+          for s in get(f"/reviewSubmissions?filter[app]={a}&limit=10")["data"]: print("STATUS review", s["attributes"].get("state"), s["attributes"].get("submittedDate"), s["attributes"].get("platform"))
+          P
