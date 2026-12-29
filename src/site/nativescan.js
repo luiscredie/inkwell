@@ -1,9 +1,9 @@
-/* Coleção › Escanear inside the iPhone app: the page's side of the native scanner (scanner-native/). EXPERIMENTAL.
-   Off unless localStorage "inkwell-scan-native" is "1" AND the app carries the plugin AND it says it is available; in any
-   other case open() answers false and the page goes on with the scanner it has always had. Turning it off is the rollback.
+/* Coleção › Escanear inside the iPhone app: the page's side of the native scanner (scanner-native/). It is THE scanner there
+   (Luis, 28/12/2026). On the site, on Android, in an app without the plugin, or when the camera or its resources fail, open()
+   answers false and the page's own scanner opens. Way back without a new build: localStorage "inkwell-scan-native" = "0".
 
      const N = INKWELL_NATIVESCAN({ onCard, onState });      // onCard({ id, choose: [ids] | null, lang, ms })
-     await N.offered()                                       // this app can do it: show the on/off button
+     await N.offered()                                       // this app can do it
      if (!(await N.open({ page }))) startWebCamera();                // the camera fills the screen under a transparent page
      N.place({ glass: [{ x, y, w, h, r }], guide: { x, y, w, h, turns }, idle });  N.pause(true | false);  N.torch(on);  await N.close();
      await N.readPage({ image, quad, cols, rows })            // a binder page photo: nine readings, or null (the page reads it itself)
@@ -14,10 +14,9 @@
   // timeout: the first load prepares the model on the phone (3.2 s on a cold simulator, 27/12/2026)
   function create({ onCard, onState, known = () => true, capacitor = root.Capacitor, storage = root.localStorage, timeout = 15000 }) {
     let S = null, subs = [], isOpen = false, opening = false;      // opening: closed while iOS was still asking
-    const flag = () => { try { return storage.getItem(KEY) === "1"; } catch { return false; } };
+    const flag = () => { try { return storage.getItem(KEY) !== "0"; } catch { return true; } };
     const plugin = () => (S ||= capacitor?.isNativePlatform?.() && capacitor.getPlatform?.() === "ios" ? capacitor.Plugins?.InkwellScanner || capacitor.registerPlugin?.("InkwellScanner") || null : null);
     const within = (p) => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(new Error("timeout")), timeout); })]).finally(() => clearTimeout(t)); };
-    const set = (on) => { try { if (on) storage.setItem(KEY, "1"); else storage.removeItem(KEY); } catch { /* not kept */ } };
     const offered = async () => { try { return !!(plugin() && (await within(S.available()))?.available); } catch { return false; } };
     async function close() {
       const was = isOpen; isOpen = opening = false;
@@ -48,7 +47,7 @@
       } catch { return null; }
     }
     const shoot = async () => { if (!isOpen || !S.shoot) return null; try { const r = await within(S.shoot()); return r?.image && Array.isArray(r.quad) && r.quad.length === 4 ? r : null; } catch { return null; } };
-    return { shoot, readPage, open, close, offered, set, get on() { return flag(); }, place: (b) => (isOpen ? S.place(b) : undefined), pause: (paused) => (isOpen ? S.pause({ paused }) : undefined), torch: (on) => (isOpen ? S.torch({ on }) : undefined), get active() { return isOpen; } };
+    return { shoot, readPage, open, close, offered, get on() { return flag() && !!plugin(); }, place: (b) => (isOpen ? S.place(b) : undefined), pause: (paused) => (isOpen ? S.pause({ paused }) : undefined), torch: (on) => (isOpen ? S.torch({ on }) : undefined), get active() { return isOpen; } };
   }
   root.INKWELL_NATIVESCAN = create;
 })(typeof window !== "undefined" ? window : globalThis);
