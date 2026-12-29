@@ -133,7 +133,8 @@ test('foil, language, picking a printing and removing a pending card: no jump ei
   const k2l = `${k2.split(':').slice(0, 2).join(':')}:fr`;
   a = await measure(page, k2l);
   expect(Math.abs(a.scroll - b.scroll)).toBeLessThanOrEqual(1); expect(Math.abs(a.top - b.top)).toBeLessThanOrEqual(1);
-  expect(a.focus).toMatchObject({ rev: k2l, lang: true });
+  // with a finger the focus stays on the card but not on the list box: on an iPhone that opens it again (27/12/2026)
+  expect(a.focus).toMatchObject({ rev: k2l, lang: !(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)) });
   // the pending printings sit at the top: picking one keeps the list where it is and focuses the next pending card
   await items.evaluate((e) => { e.scrollTop = 0; });
   b = await measure(page);

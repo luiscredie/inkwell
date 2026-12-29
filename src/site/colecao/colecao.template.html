@@ -2224,7 +2224,8 @@ self.onmessage = async (e) => {
     refocus(target);
   }
   // On a phone, focus on a list box opens it (iPhone app, 27/12/2026: choosing a language reopened the same menu for ever).
-  const refocus = (el) => { if (el && !(el.tagName === "SELECT" && matchMedia("(pointer: coarse)").matches)) el.focus({ preventScroll: true }); };
+  // There the focus goes to a button of the same card, so the place in the list is kept (VoiceOver); the language of all has none.
+  const refocus = (el) => { const to = el?.tagName === "SELECT" && matchMedia("(pointer: coarse)").matches ? el.closest("[data-rev],[data-pend]")?.querySelector("button") : el; to?.focus({ preventScroll: true }); };
   function showReview(redraw) {
     scan.review = true; scan.discardArmed = false; natSync();
     const stage = $("scan").querySelector(".stage"); let box = $("scanReview");
