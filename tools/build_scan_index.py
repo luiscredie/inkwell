@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Build the card-scanner index used by Coleção → Escanear.
 
-    python tools/build_scan_index.py     (after new card images arrive; takes ~2 minutes)
+    python tools/build_scan_index.py          everything again (~2 minutes)
+    python tools/build_scan_index.py --add    only the cards that have an image and no fingerprint yet: every
+                                              fingerprint already there stays byte for byte as it is
 
 For every card image in site/lorcana-card-images/images it stores a small "fingerprint" of the art:
 the card is scaled to 250×350, the art box (x 13–237, y 26–194) is split into 16×12 cells of 14 px,
@@ -15,6 +17,7 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -47,27 +50,38 @@ def fingerprint(img: Image.Image) -> np.ndarray:
     return v / np.linalg.norm(v)
 
 
-def main() -> None:
+def main(add: bool = False) -> None:
     catalog = json.loads((DATA / "cards.json").read_text(encoding="utf-8-sig"))
     known = {c["card_id"] for c in catalog["cards"]}
     ids, rows = [], []
+    old_ids: list[str] = []
+    old = b""
+    if add:
+        old_ids = json.loads((DATA / "scan-index.json").read_text(encoding="utf-8"))["ids"]
+        old = (DATA / "scan-index.bin").read_bytes()
+        assert len(old) == len(old_ids) * GX * GY * 3, "scan-index.bin and scan-index.json disagree: rebuild without --add"
+    done = set(old_ids)
     for f in sorted(IMAGES.iterdir()):
         m = re.search(r"__([A-Z0-9]+-[0-9A-Za-z-]+)\.(jpg|jpeg|png|webp|avif)$", f.name)
-        if not m or m.group(1) not in known:
+        if not m or m.group(1) not in known or m.group(1) in done:
             continue
         try:
             rows.append(fingerprint(Image.open(f)))
         except OSError:
+            print("unreadable image:", f.name)
             continue
         ids.append(m.group(1))
+    if add and not ids:
+        print("nothing to add")
+        return
     q = np.clip(np.round(np.array(rows) * 127 * GAIN), -127, 127).astype(np.int8)
-    (DATA / "scan-index.bin").write_bytes(q.tobytes())
+    (DATA / "scan-index.bin").write_bytes(old + q.tobytes())
     (DATA / "scan-index.json").write_text(json.dumps({
         "version": 1, "dims": GX * GY * 3, "grid": [GX, GY], "cell": CELL, "art": [AX, AY], "card": [250, 350],
-        "generated_at": catalog.get("generated_at"), "ids": ids,
+        "generated_at": catalog.get("generated_at"), "ids": old_ids + ids,
     }, separators=(",", ":")), encoding="utf-8")
-    print(f"{len(ids)} cards → site/data/scan-index.bin ({q.nbytes // 1024} KB)")
+    print(f"{len(old_ids) + len(ids)} cards ({len(ids)} new) → site/data/scan-index.bin ({(len(old) + q.nbytes) // 1024} KB)")
 
 
 if __name__ == "__main__":
-    main()
+    main("--add" in sys.argv[1:])
