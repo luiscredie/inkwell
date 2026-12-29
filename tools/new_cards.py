@@ -70,11 +70,13 @@ def plan(sets: list[dict], by_set: dict[str, list[dict]], cards: list[dict], rev
         for lc in by_set.get(code, []):
             num = str(lc.get("collector_number") or "").strip()
             cid = our_id(code, num) if num else None
-            if num in skip or (cid and cid.lower() in taken):
+            if (cid and cid.lower() in taken):
+                continue
+            if num in skip:
                 continue
             if our_id(code, "1") is None:   # one line for the whole set, not one per card
                 if not any(r["set"] == code for r in decide):
-                    n = len(by_set[code])
+                    n = sum(str(x.get("collector_number") or "").strip() not in skip for x in by_set[code])
                     decide.append({"set": code, "set_name": s.get("name"), "number": "", "id": None, "name": f"{s.get('name')} ({n} cartas)", "card": lc,
                                    "why": "coleção sem numeração definida no nosso catálogo"})
                 continue
