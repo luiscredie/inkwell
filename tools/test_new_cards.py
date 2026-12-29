@@ -51,6 +51,10 @@ class Plan(unittest.TestCase):
         p = run("Coconut", [lc("1"), lc("2")])
         self.assertEqual((len(p["add"]), len(p["decide"])), (0, 1))
 
+    def test_a_new_card_of_a_reviewed_unknown_set_is_seen(self):
+        rv = {"Coconut": {"numbers": ["1"]}}
+        self.assertEqual(run("Coconut", [lc("1")], reviewed=rv)["decide"], []); self.assertIn("(1 cartas)", run("Coconut", [lc("1"), lc("2")], reviewed=rv)["decide"][0]["name"])
+
     def test_reviewed(self):
         self.assertEqual(ids(run("P1", [lc("1")], "2023-08-18", reviewed={"P1": {"numbers": ["1"]}})), {"add": [], "waiting": [], "decide": []})
 

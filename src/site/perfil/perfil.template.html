@@ -356,7 +356,7 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
     const list = cards.slice().sort((a, b) => (+a.c.cost || 0) - (+b.c.cost || 0) || a.c.name.localeCompare(b.c.name));
     return `<section class="card mi-sec mi-deck" data-testid="${tid}"><div class="mi-label">${Tx(label)}</div>
       <div class="row between" style="margin:var(--sp-2) 0 var(--sp-3);gap:var(--sp-2);flex-wrap:wrap"><b style="font-size:var(--fs-h3)">${esc(L(p, deck.name))}</b>
-        <span class="small muted">${(deck.colors || []).map((i) => inkName(i)).join(" / ")} · ${esc(deck.format === "infinity" ? "Infinity" : "Core")} · ${Tx("{n} cards", { n: total })}</span></div>
+        <span class="small muted">${(deck.colors || []).map((i) => inkName(i)).join(" / ")} · ${esc({ infinity: "Infinity", coconut: "Coconut" }[deck.format] || "Core")} · ${Tx("{n} cards", { n: total })}</span></div>
       <div class="mi-key">${key.map((x) => `<figure>${thumb(x.c)}<figcaption>${x.n}× ${esc(split(x.c.name)[0])}</figcaption></figure>`).join("")}</div>
       <div class="mi-curve" aria-label="${Tx("Ink curve")}">${curve.slice(1).map((n, i) => `<span><i style="height:${Math.round((n / max) * 100)}%"></i><b>${i + 1}${i === 6 ? "+" : ""}</b></span>`).join("")}</div>
       <details class="mi-list"><summary>${Tx("See the full list")}</summary><ul>${list.map((x) => `<li><span class="cost">${esc(x.c.cost ?? "")}</span>${x.n}× ${esc(x.c.name)}</li>`).join("")}</ul></details></section>`;
@@ -630,7 +630,7 @@ const CARD_INDEX = /*@CARD_INDEX@*/;
     $("app").innerHTML = `<article class="sd" data-testid="shared-deck">
       <header class="card sd-head"><div class="mi-label">${Tx("Shared deck")}</div>
         <h2 class="sd-name" data-testid="sd-name">${esc(name)}</h2>
-        <p class="sd-sub">${(deck.colors || []).filter((i) => INKS.includes(i)).map(inkChip).join("")}<span>${esc(deck.format === "infinity" ? "Infinity" : "Core")} · ${esc(Tx("{n} cards", { n: s.total }))}</span></p>
+        <p class="sd-sub">${(deck.colors || []).filter((i) => INKS.includes(i)).map(inkChip).join("")}<span>${esc({ infinity: "Infinity", coconut: "Coconut" }[deck.format] || "Core")} · ${esc(Tx("{n} cards", { n: s.total }))}</span></p>
         ${own ? `<a class="btn small" href="../decks/?deck=${encodeURIComponent(deck.id)}" data-testid="sd-edit"><i class="ic i-edit"></i>${Tx("Edit my deck")}</a>` : ""}</header>
       <section class="card">${DV.head(s)}</section>
       <section class="card"><div class="group-head"><h3>${Tx("Cards")}</h3><span class="small muted">${Tx("Tap a card to see it large.")}</span></div>

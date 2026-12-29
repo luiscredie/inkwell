@@ -411,6 +411,50 @@ test('signed out: paste a list and see the cards, the rules used and the price',
   expect(calls.filter((c) => c.method === 'POST')).toHaveLength(0);   // nothing is saved without an account
 });
 
+test('signed out: Coconut asks for the leader, allows 3 inks, 1 copy of each and 4 of the leader\'s card', async ({ page }) => {
+  await publicSetup(page);
+  await page.goto(BASE);
+  await page.getByTestId('public-text').fill('4 Stitch - Rock Star\n2 Bend to My Will\n1 Moana - Curious Explorer\n2 Scar - Finally King');
+  await page.getByRole('button', { name: 'Coconut' }).click();
+  const issues = page.getByTestId('public-issues');
+  await expect(page.getByTestId('public-rules')).toContainText('até 3 tintas, 1 cópia de cada carta');
+  await expect(issues).toContainText('Escolha o Coconut do deck.');
+  await expect(issues).toContainText('Stitch: 4 cópias (máximo 1');
+  await page.getByTestId('coco-select').selectOption('stitch-rock-star');
+  await expect(page.getByTestId('coco-card')).toContainText('Lilo or Stitch');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);   // the picture never widens the page
+  await expect(issues).not.toContainText('Escolha o Coconut');
+  await expect(issues).not.toContainText('Stitch: 4');
+  await expect(issues).toContainText('Scar: 2 cópias (máximo 1');
+  await expect(issues).toContainText('Bend to My Will está banida no formato Coconut');
+  await expect(issues).toContainText('4 tintas (máximo 3)');
+  await page.getByTestId('coco-select').selectOption('winnie-the-pooh-hunny-wizard');
+  await expect(issues).toContainText('O deck precisa ter a tinta do Coconut: Ametista');
+  await page.reload();   // the choice stays with the list
+  await expect(page.getByTestId('coco-select')).toHaveValue('winnie-the-pooh-hunny-wizard');
+});
+
+test('Coconut: a new deck keeps its leader and inks; back to Core clears the leader; Core and Infinity decks never send one', async ({ page }) => {
+  const calls = await setup(page);
+  await page.goto(BASE);
+  await page.getByRole('button', { name: 'Novo deck' }).click();
+  await page.locator('#fName').fill('Coco');
+  await page.locator('[data-ff="coconut"]').click();
+  await page.locator('#fLeader').selectOption('belle-and-beast-certain-as-the-sun');
+  await page.locator('[data-ink-pick="Steel"]').click();
+  await page.locator('#fSave').click();
+  await expect.poll(() => saves(calls).length).toBe(1);
+  expect(saves(calls)[0].body.p_deck).toMatchObject({ name: 'Coco', format: 'coconut', leader: 'belle-and-beast-certain-as-the-sun', colors: ['Ruby', 'Sapphire', 'Steel'] });
+  await expect(page.locator('#app').getByTestId('coco-card')).toContainText('Belle & Beast - Certain as the Sun');
+  await expect(page.locator('.sub').first()).toContainText('Coconut');
+  await page.locator('#more').click();
+  await page.getByRole('menuitem', { name: 'Nome, formato e tintas' }).click();
+  await page.locator('[data-ff="core"]').click();
+  await page.locator('#fSave').click();
+  await expect.poll(() => saves(calls).length).toBe(2);
+  expect(saves(calls)[1].body.p_deck).toMatchObject({ format: 'core', leader: null, colors: ['Ruby', 'Sapphire'] });
+});
+
 test('signed out: a banned card is flagged per format, and Microbots / Dalmatian Puppy may pass 4 copies', async ({ page }) => {
   await publicSetup(page);
   await page.goto(BASE);
