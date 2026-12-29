@@ -1,0 +1,44 @@
+name: App Store 1.3 to review (once)
+# Luis asked for it on 28/12/2026. Sends version 1.3, build 27, to Apple's review and nothing else; run again, it does nothing.
+# Approved, it still waits for a person to release it.
+on:
+  push:
+    branches: [ 'scanner/app-*' ]
+    paths: [ '.github/workflows/scanner-asc-status.yml' ]
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+      APP_ID: '6847866395'
+    steps:
+      - run: |
+          python3 -m venv v && v/bin/pip -q install "pyjwt[crypto]"
+          v/bin/python - <<'P'
+          import json, os, re, sys, time, textwrap, urllib.request, urllib.error, jwt
+          b = re.sub(r"-----[A-Z ]+-----|[\s\"]", "", os.environ["ASC_PRIVATE_KEY"]); pem = "-----BEGIN PRIVATE KEY-----\n" + "\n".join(textwrap.wrap(b, 64)) + "\n-----END PRIVATE KEY-----\n"
+          def call(m, p, body=None):
+              t = jwt.encode({"iss": os.environ["ASC_ISSUER_ID"], "iat": int(time.time()), "exp": int(time.time()) + 600, "aud": "appstoreconnect-v1"}, pem, algorithm="ES256", headers={"kid": os.environ["ASC_KEY_ID"]})
+              r = urllib.request.Request("https://api.appstoreconnect.apple.com/v1" + p, method=m, data=json.dumps(body).encode() if body else None, headers={"Authorization": "Bearer " + t, "Content-Type": "application/json"})
+              try:
+                  with urllib.request.urlopen(r, timeout=60) as x: d = x.read(); return json.loads(d) if d else {}
+              except urllib.error.HTTPError as e: print("STATUS refused", m, p, e.code, " ".join(e.read().decode()[:700].split())); sys.exit(1)
+          A = os.environ["APP_ID"]
+          def versions():
+              r = call("GET", f"/apps/{A}/appStoreVersions?limit=10&include=build"); B = {i["id"]: i["attributes"]["version"] for i in r.get("included", []) if i["type"] == "builds"}
+              return [dict(id=v["id"], v=v["attributes"]["versionString"], state=v["attributes"].get("appVersionState") or v["attributes"].get("appStoreState"), release=v["attributes"].get("releaseType"), build=B.get((v["relationships"].get("build", {}).get("data") or {}).get("id"))) for v in r["data"]]
+
+          v = next(x for x in versions() if x["v"] == "1.3"); print("STATUS before", v)
+          if v["state"] == "PREPARE_FOR_SUBMISSION" and v["build"] == "27" and v["release"] == "MANUAL":
+              s = call("POST", "/reviewSubmissions", {"data": {"type": "reviewSubmissions", "attributes": {"platform": "IOS"}, "relationships": {"app": {"data": {"type": "apps", "id": A}}}}})["data"]["id"]
+              call("POST", "/reviewSubmissionItems", {"data": {"type": "reviewSubmissionItems", "relationships": {"reviewSubmission": {"data": {"type": "reviewSubmissions", "id": s}}, "appStoreVersion": {"data": {"type": "appStoreVersions", "id": v["id"]}}}}})
+              call("PATCH", f"/reviewSubmissions/{s}", {"data": {"type": "reviewSubmissions", "id": s, "attributes": {"submitted": True}}}); print("STATUS 1.3 sent for review")
+          else: print("STATUS nothing done")
+          time.sleep(20)
+          for x in versions(): print("STATUS", x)
+          P
