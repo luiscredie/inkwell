@@ -1,0 +1,45 @@
+name: Scratch - new cards rehearsal (deleted after the run)
+on:
+  push:
+    branches: [scratch/new-cards-try]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python -m pip -q install -r tools/requirements-scan.txt
+      - name: Forget 13 cards, then let the automation find them on the real Lorcast
+        run: |
+          python - <<'P'
+          import json, re, numpy as np, sys
+          sys.path.insert(0, 'tools'); import add_lorcast_cards as A
+          gone = {f'LOR14-{n}' for n in range(1, 11)} | {'DLPC1-1-RPH', 'DLPC1-2-RPH', 'DLPC1-3-RPH'}
+          D = json.loads(A.CARDS.read_text()); D['cards'] = [c for c in D['cards'] if c['card_id'] not in gone]; A.CARDS.write_text(json.dumps(D, ensure_ascii=False, indent=2) + '\n')
+          M = json.loads(A.MANIFEST.read_text()); [M.pop(g, None) for g in gone]; A.MANIFEST.write_text(json.dumps(M, ensure_ascii=False, indent=2) + '\n')
+          for f in list(A.IMAGES.iterdir()):
+              m = re.search(r'__([A-Z0-9]+-[0-9A-Za-z-]+)\.', f.name)
+              if m and m[1] in gone: f.unlink()
+          j = json.load(open('site/data/scan-index.json')); b = np.fromfile('site/data/scan-index.bin', np.int8).reshape(-1, 576); np.savez('/tmp/full.npz', ids=j['ids'], b=b)
+          k = [n for n, i in enumerate(j['ids']) if i not in gone]; b[k].tofile('site/data/scan-index.bin'); j['ids'] = [j['ids'][n] for n in k]; json.dump(j, open('site/data/scan-index.json', 'w'))
+          P
+          # set 14 is 74 days old today: for the rehearsal only, "late" is later
+          sed -i 's/^LATE = 60/LATE = 400/' tools/new_cards.py
+          mkdir /tmp/before && cp site/data/scan-index.* /tmp/before/
+          python tools/new_cards.py --report /tmp/r.json
+          python tools/build_scan_index.py --add && python tools/scan_index_check.py --strict && python tools/scan_index_compare.py /tmp/before site/data --out /tmp/c.json >/dev/null
+          python tools/build_site_pages.py >/dev/null && python tools/build_site_decks.py >/dev/null && python tools/refresh_data_manifest.py --root site >/dev/null && python tools/validate_release.py --root site | tail -1
+          python - <<'P'
+          import json, numpy as np
+          o = np.load('/tmp/full.npz'); F = dict(zip(o['ids'], o['b'].astype(float))); j = json.load(open('site/data/scan-index.json'))['ids']; b = np.fromfile('site/data/scan-index.bin', np.int8).reshape(-1, 576).astype(float)
+          I = list(F); W = np.array([F[i] for i in I]); W /= np.linalg.norm(W, axis=1, keepdims=True)
+          for i in json.load(open('/tmp/r.json'))['ids']:
+              if i not in j: continue
+              v = b[j.index(i)]; s = W @ (v / np.linalg.norm(v)); k = s.argmax(); print('NEAREST', i, '->', I[k], round(float(s[k]), 3))
+          P
+          ls -la site/lorcana-card-images/images | grep -E "LOR14-([1-9]|10)\.|RPH" | awk '{print "FILE", $5, $9}'
