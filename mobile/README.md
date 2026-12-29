@@ -151,3 +151,20 @@ O que vai para a App Store sai só da branch **`app`**. Cada push nela que mexe 
 - Mudanças no app: PR para `app`.
 - Mudanças no site que o app deve levar: primeiro na `main`; depois um PR "Sync main → app" (merge, não squash). Conflitos só nos dados gerados: `git checkout --theirs site/data-manifest.json site/data/validation-report.json`, depois `python3 tools/refresh_data_manifest.py` e `python3 tools/build_site_pages.py`.
 - `feat/mobile-capacitor` (PR #325) fica parada como histórico; não gera mais builds.
+
+## Leitor nativo de cartas (iPhone, versão 1.3)
+
+`scanner-native/` é um plugin local do Capacitor (`"inkwell-scanner": "file:../scanner-native"`). O `cap sync ios` o registra sozinho; no Android ele não existe e nada muda.
+
+- **Tela (27/12/2026).** A câmera ocupa a tela toda, por baixo da página transparente; o vidro é do sistema (Liquid Glass no iOS 26, desfoque nos anteriores), desenhado pelo plugin onde a página diz que há controles (`place({ glass })`). A tela não apaga enquanto o leitor está aberto.
+- **Reflexo.** Quando um quadro sozinho não decide, a média dos últimos 4 quadros da mesma carta pode decidir, com o mesmo limite; se há branco estourado, a exposição baixa. Medido só com reflexo sintético.
+- **Idioma e foil.** O idioma vem da linha do número, quando lida; senão fica o idioma habitual. Foil não é detectado: um toque marca a última carta.
+- **Moldura, lente e zoom (28/12/2026).** A pessoa encaixa a carta na moldura: ela já é o palpite dos cantos, e o detector só ajuda ao redor dela. Uma lente só, sem troca: a ultra-wide com zoom quando a principal não foca a 15 cm (distância medida na mão do Luis), senão a principal; o zoom faz a carta encher a moldura. Gravação e fotos do Luis: certeza em até 4 quadros em 96%, 0 erros.
+- **Nota mínima, tamanhos e carta nova (28/12/2026).** Com a moldura, além da vantagem sobre a segunda carta, a semelhança tem de passar de 0,45. A moldura também é tentada menor (88% e 76%). Uma carta com duas artes tem duas linhas no índice (`scanner-lab/add_art.py`), com o mesmo id. Carta que não está na coleção: vibração longa e aviso "Carta nova!".
+- **Suporte e página (28/12/2026).** Suporte usa o leitor nativo com moldura própria, arrastada e girada uma vez e guardada no aparelho. Página 3×3 usa o mesmo visual sobre a câmera da própria página; as nove cartas são lidas pelo leitor nativo (`readPage`), uma foto inteira por vez, no aparelho; o que ele deixa em dúvida passa pelo leitor da página.
+- **Foto da página (28/12/2026).** A página 3×3 abre a câmera nativa em modo foto (lente principal, até 24 MP) e lê a foto inteira; a página recebe só uma cópia de até 2400 px para a conferência. Se a câmera nativa falhar, volta a câmera da página.
+- **É o leitor do app** (Luis, 28/12/2026): Uma carta, Suporte e Página 3×3. Sem botão de escolha. Lote, o site e o Android continuam com o leitor da página. Volta sem nova build, por aparelho: `localStorage` `inkwell-scan-native` = `0`.
+- **Se falhar** (plugin ausente, recurso ausente, sem resposta), abre o leitor atual.
+- Nenhuma foto sai do aparelho nem passa pela página; a conferência antes de salvar é a mesma.
+- Recursos em `scanner-native/Sources/InkwellScannerPlugin/Resources/`, gerados no ramo `scanner/ng-lab` (`scanner-lab/export_native.py`). `card-index.bin` precisa ser refeito quando entram cartas novas.
+- Verificação: `node --test tools/nativescan.test.mjs`, `npx playwright test nativescan` e o workflow `scanner-app-test.yml` (simulador; não testa câmera).

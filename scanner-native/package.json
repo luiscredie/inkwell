@@ -1,0 +1,7 @@
+{
+  "name": "inkwell-scanner",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The native card scanner as a local Capacitor plugin (iOS only). mobile/package.json points here; cap sync registers it.",
+  "capacitor": { "ios": { "src": "." } }
+}

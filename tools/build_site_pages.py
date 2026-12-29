@@ -18,6 +18,7 @@ Three markers are filled in at build time, so shared code lives in one place:
   /*@PAGESCAN_JS@*/ src/site/pagescan.js Coleção: Escanear página (Scanner 2.0) geometry and pocket rules
   /*@SCANENGINE_JS@*/ src/site/scanengine.js Coleção: card-recognition engine (page and Worker)
   /*@STILLCAPTURE_JS@*/ src/site/stillcapture.js Coleção: Escanear página with a real photo (lines it up with the video frame)
+  /*@NATIVESCAN_JS@*/ src/site/nativescan.js Coleção, iPhone app only: the native scanner, off by default
   /*@CARDLANG_JS@*/ src/site/cardlang.js     Coleção: the printing language of each copy (supabase/card_langs.sql)
   /*@CARD_INDEX@*/  compact card index from site/data/cards.json (re-run after a catalog update)
   /*@APP_STATIC:name@*/  a pure static method copied verbatim from the Inkwell app (legacy/site/index.html — the retired app, kept as source, not published), so both give the same answer
@@ -145,6 +146,7 @@ def render(name: str, catalog: dict) -> str:
     html = html.replace("/*@PAGESCAN_JS@*/", (SRC / "pagescan.js").read_text(encoding="utf-8"))
     html = html.replace("/*@SCANENGINE_JS@*/", (SRC / "scanengine.js").read_text(encoding="utf-8"))
     html = html.replace("/*@STILLCAPTURE_JS@*/", (SRC / "stillcapture.js").read_text(encoding="utf-8"))
+    html = html.replace("/*@NATIVESCAN_JS@*/", (SRC / "nativescan.js").read_text(encoding="utf-8"))
     html = html.replace("/*@CARDLANG_JS@*/", (SRC / "cardlang.js").read_text(encoding="utf-8"))
     html = html.replace("/*@DECKVIEW_JS@*/", (SRC / "deckview.js").read_text(encoding="utf-8"))
     html = html.replace("/*@HANDLAB_JS@*/", (SRC / "handlab.js").read_text(encoding="utf-8"))
@@ -154,7 +156,7 @@ def render(name: str, catalog: dict) -> str:
     html = html.replace('version: "dev"', 'version: "beta"')   # Escanear lote: the footer says "Versão beta" on the site
     if PAGES[name]:
         html = html.replace("/*@CARD_INDEX@*/", json.dumps(PAGES[name](catalog), ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/"))
-    for marker in ("/*@CLOUD_JS@*/", "/*@SHELL_JS@*/", "/*@NATIVE_JS@*/", "/*@PICKER_JS@*/", "/*@AIPROMPT_JS@*/", "/*@COLLIMPORT_JS@*/", "/*@PAGESCAN_JS@*/", "/*@SCANENGINE_JS@*/", "/*@STILLCAPTURE_JS@*/", "/*@CARDLANG_JS@*/", "/*@DECKVIEW_JS@*/", "/*@HANDLAB_JS@*/", "/*@OPENING_JS@*/", "/*@THREAT_JS@*/", "/*@BATCHSCAN_JS@*/", "/*@CARD_INDEX@*/"):
+    for marker in ("/*@CLOUD_JS@*/", "/*@SHELL_JS@*/", "/*@NATIVE_JS@*/", "/*@PICKER_JS@*/", "/*@AIPROMPT_JS@*/", "/*@COLLIMPORT_JS@*/", "/*@PAGESCAN_JS@*/", "/*@SCANENGINE_JS@*/", "/*@STILLCAPTURE_JS@*/", "/*@NATIVESCAN_JS@*/", "/*@CARDLANG_JS@*/", "/*@DECKVIEW_JS@*/", "/*@HANDLAB_JS@*/", "/*@OPENING_JS@*/", "/*@THREAT_JS@*/", "/*@BATCHSCAN_JS@*/", "/*@CARD_INDEX@*/"):
         if marker in html:
             raise SystemExit(f"{name}: marker {marker} left unfilled")
     return site_html.hide_img_from_preloader(html)
