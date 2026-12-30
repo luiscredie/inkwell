@@ -1,0 +1,121 @@
+name: Inkwell Android (Google Play)
+# Builds the Android App Bundle for Google Play from the app's own copy of the site, and tries the same code on an
+# Android 16 emulator. It never talks to Google Play: the .aab is an artifact that a person uploads in Play Console.
+# Signing: the upload key lives only in the repository's secrets (tools/criar-chave-play.ps1 makes it on Luis's PC):
+#   ANDROID_UPLOAD_KEY_B64, ANDROID_UPLOAD_KEY_PASSWORD. Without them the bundle comes out unsigned, good only for a look.
+on:
+  push:
+    branches: [ 'android/**' ]
+    paths: [ 'mobile/**', 'src/**', 'site/**', '.github/workflows/mobile-play.yml' ]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version shown in the store (empty: the project's)"
+        required: false
+permissions:
+  contents: read
+concurrency:
+  group: mobile-play-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  INKWELL_TARGET: release
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      ANDROID_VERSION_CODE: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm ci
+      - run: node build-release.mjs && npx cap sync android && node check.mjs
+      - name: Version and upload key
+        env:
+          KEY_B64: ${{ secrets.ANDROID_UPLOAD_KEY_B64 }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [ -n "$VERSION" ]; then
+            [[ "$VERSION" =~ ^[0-9]+(\.[0-9]+){1,2}$ ]] || { echo "bad version"; exit 1; }
+            echo "ANDROID_VERSION_NAME=$VERSION" >> "$GITHUB_ENV"
+          fi
+          if [ -z "$KEY_B64" ] || [ -z "$KEY_PASSWORD" ]; then echo "::warning::No upload key in the secrets: the bundle will be UNSIGNED and Google Play will refuse it"; exit 0; fi
+          umask 077; f="$RUNNER_TEMP/upload.p12"; printf '%s' "$KEY_B64" | tr -d '\r\n ' | base64 -d > "$f"
+          alias=$(KP="$KEY_PASSWORD" keytool -list -keystore "$f" -storetype PKCS12 -storepass:env KP 2>/dev/null | grep -m1 PrivateKeyEntry | cut -d, -f1)
+          [ -n "$alias" ] || { echo "::error::The key file or its password is wrong"; exit 1; }
+          { echo "ANDROID_UPLOAD_KEY_FILE=$f"; echo "ANDROID_UPLOAD_KEY_ALIAS=$alias"; } >> "$GITHUB_ENV"
+      - name: App bundle
+        working-directory: mobile/android
+        env:
+          ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon bundleRelease
+      - name: What is inside
+        run: |
+          aab=android/app/build/outputs/bundle/release/app-release.aab; ls -la "$aab"
+          curl -sSL -o "$RUNNER_TEMP/bundletool.jar" https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar
+          java -jar "$RUNNER_TEMP/bundletool.jar" dump manifest --bundle "$aab" > "$RUNNER_TEMP/manifest.xml"
+          grep -oE 'uses-permission android:name="[^"]+"|versionCode="[^"]+"|versionName="[^"]+"|(min|target)SdkVersion="[^"]+"|debuggable="[^"]+"' "$RUNNER_TEMP/manifest.xml" | sort -u
+          ! grep -q 'debuggable="true"' "$RUNNER_TEMP/manifest.xml"
+          if [ -n "${ANDROID_UPLOAD_KEY_FILE:-}" ]; then jarsigner -verify "$aab" | tail -n 3; keytool -printcert -jarfile "$aab" | grep -m1 "SHA256:"; echo "SIGNED"; else echo "UNSIGNED"; fi
+          rm -f "$RUNNER_TEMP/upload.p12"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: inkwell-play-${{ github.run_number }}
+          path: mobile/android/app/build/outputs/bundle/release/app-release.aab
+          retention-days: 30
+
+  try:
+    name: try on Android ${{ matrix.api }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [36, 29]
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm ci
+      - run: node build-release.mjs && npx cap sync android
+      - run: ./gradlew --no-daemon assembleDebug
+        working-directory: mobile/android
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        timeout-minutes: 20
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          disable-animations: true
+          working-directory: mobile
+          script: bash native-play-check.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-play-check-${{ matrix.api }}
+          path: mobile/evidence/

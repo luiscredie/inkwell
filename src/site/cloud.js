@@ -72,11 +72,14 @@ window.INKWELL_STOCK = (() => {
   return api;
 })();
 // A link someone will open elsewhere (invite, profile, deck, shared collection, community, table): on the site it is the
-// page's own address; inside the iPhone app the page lives at capacitor://localhost, which opens nowhere else, so the
+// page's own address; inside the app the page lives at capacitor://localhost (iPhone) or https://localhost (Android), which opens nowhere
+// else, so the
 // link points at the same page on inkwell.com.br.
 window.INKWELL_PUBLIC_URL = (u) => {
   const a = new URL(u, location.href);
-  if (/^https?:$/.test(location.protocol)) return a.href;
+  const app = !/^https?:$/.test(location.protocol)
+    || (location.origin === "https://localhost" && !!window.Capacitor?.isNativePlatform?.());
+  if (!app) return a.href;
   return `https://inkwell.com.br${a.pathname.replace(/index\.html$/, "")}${a.search}${a.hash}`;
 };
 window.INKWELL_CLOUD = (() => {

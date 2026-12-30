@@ -98,11 +98,14 @@ window.INKWELL_STOCK = (() => {
   return api;
 })();
 // A link someone will open elsewhere (invite, profile, deck, shared collection, community, table): on the site it is the
-// page's own address; inside the iPhone app the page lives at capacitor://localhost, which opens nowhere else, so the
+// page's own address; inside the app the page lives at capacitor://localhost (iPhone) or https://localhost (Android), which opens nowhere
+// else, so the
 // link points at the same page on inkwell.com.br.
 window.INKWELL_PUBLIC_URL = (u) => {
   const a = new URL(u, location.href);
-  if (/^https?:$/.test(location.protocol)) return a.href;
+  const app = !/^https?:$/.test(location.protocol)
+    || (location.origin === "https://localhost" && !!window.Capacitor?.isNativePlatform?.());
+  if (!app) return a.href;
   return `https://inkwell.com.br${a.pathname.replace(/index\.html$/, "")}${a.search}${a.hash}`;
 };
 window.INKWELL_CLOUD = (() => {
@@ -1167,10 +1170,10 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","sets":[{"code":"D100"
   const plug = (n) => (CAP.Plugins && CAP.Plugins[n]) || null;
   const quiet = () => {};
   // an inkwell.com.br address -> the same page in the app's own copy of the site, whose page links end in index.html
-  // (mobile/build-release.mjs). null for another site; null too when the pages are served over http(s) (the dev
-  // target, or tests), unless `always` (a tapped notice: then the same path on the current origin, as before).
+  // (mobile/build-release.mjs). null for another site; the Android app's copy is served from https://localhost.
+  // null too when the pages come from another http(s) address (the dev target, or tests), unless `always` (a tapped notice: then the same path on the current origin, as before).
   const localUrl = (raw, always = false) => {
-    const copy = !/^https?:$/.test(location.protocol) || !!window.INKWELL_TEST_APP_COPY;   // the test hook: tools/native-app.spec.mjs
+    const copy = !/^https?:$/.test(location.protocol) || location.origin === "https://localhost" || !!window.INKWELL_TEST_APP_COPY;   // the test hook: tools/native-app.spec.mjs
     if (!copy && !always) return null;
     let u; try { u = new URL(raw, "https://inkwell.com.br/"); } catch { return null; }
     if (!/(^|\.)inkwell\.com\.br$/.test(u.hostname)) return null;
@@ -1342,6 +1345,19 @@ const CARD_INDEX = {"generated_at":"2026-10-19T12:50:22Z","sets":[{"code":"D100"
       }).catch(quiet);
     }
   } catch (e) { console.error("links setup failed", e); }
+
+  // 8. Android's back button (or gesture): closes what is open on top (a sheet, the scanner, the menu), then goes back a
+  //    page; with nothing left it leaves the app in the background, like other apps. The iPhone has no such button.
+  if (AP && typeof CAP.getPlatform === "function" && CAP.getPlatform() === "android") try {
+    const h = AP.addListener("backButton", (e) => {
+      const open = [...document.querySelectorAll("dialog[open]")].pop();
+      if (open) { if (open.dispatchEvent(new Event("cancel", { cancelable: true })) && open.open) open.close(); return; }
+      const menu = document.querySelector('[aria-haspopup][aria-expanded="true"]');
+      if (menu) { menu.click(); return; }
+      if (e && e.canGoBack) history.back(); else Promise.resolve().then(() => AP.minimizeApp()).catch(quiet);
+    });
+    if (h && typeof h.catch === "function") h.catch(quiet);
+  } catch (e) { console.error("back button setup failed", e); }
 
   // 7. Pull to refresh (T14, Luis 26/12/2026): the app has no reload button, so pulling a page down from its top and
   //    letting go reloads it. Not on pages where dragging is part of the page (the counter, Escanear lote, Músicas),

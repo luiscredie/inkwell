@@ -163,3 +163,19 @@ test('pull to refresh in the app: a long pull from the top reloads, a short one 
   expect(await pull(web, 130)).toBe(0);
   await ctx.close();
 });
+
+// Android's back button (30/12/2026): the window on top closes first, then the page before; at the end the app steps back.
+test('Android: back closes the open window, then goes back, then leaves the app; the iPhone has no such listener', async ({ page }) => {
+  await app(page);
+  await page.goto(at('feed/'));
+  await page.evaluate(() => { window.Capacitor.Plugins.App.minimizeApp = async () => { window.__left = true; }; const d = document.createElement('dialog'); d.id = 'probe'; document.body.append(d); d.showModal(); });
+  await page.evaluate(() => window.__appListeners.backButton({ canGoBack: false }));
+  expect(await page.evaluate(() => [document.getElementById('probe').open, !!window.__left])).toEqual([false, false]);
+  await page.evaluate(() => window.__appListeners.backButton({ canGoBack: false }));
+  await expect.poll(() => page.evaluate(() => !!window.__left)).toBe(true);
+  await page.goto(at('decks/'));
+  await page.evaluate(() => window.__appListeners.backButton({ canGoBack: true }));
+  await page.waitForURL(/\/feed\/$/);
+  const other = await page.context().newPage(); await app(other, { ios: true }); await other.goto(at('feed/'));
+  expect(await other.evaluate(() => typeof window.__appListeners?.backButton)).toBe('undefined');
+});

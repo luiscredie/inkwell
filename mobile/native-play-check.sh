@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# The store's code (release target, debug-signed) on an emulator: opens, moves between pages, follows an Inkwell link,
+# answers the back button, opens the camera page and never crashes. Talks to the WebView through its debug port.
+set -u
+APP=br.com.inkwell.app
+mkdir -p evidence
+adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+adb shell getprop ro.build.version.release > evidence/android.txt
+adb logcat -c
+adb shell am start -W -n $APP/.MainActivity
+sleep 12
+node native-play-check.mjs; R=$?
+adb logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime" -A12 | head -60 | tee evidence/crash.txt
+[ -s evidence/crash.txt ] && R=1
+exit $R

@@ -7,8 +7,9 @@ android {
         applicationId "br.com.inkwell.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // the store build sets both (.github/workflows/mobile-play.yml); Google Play refuses a versionCode it already has
+        versionCode((System.getenv("ANDROID_VERSION_CODE") ?: "1").toInteger())
+        versionName(System.getenv("ANDROID_VERSION_NAME") ?: "1.3")
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,8 +17,22 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // the upload key: only on the build machine, from the repository's secrets; without it the bundle stays unsigned
+    def uploadKey = System.getenv("ANDROID_UPLOAD_KEY_FILE")
+    if (uploadKey) {
+        signingConfigs {
+            upload {
+                storeFile file(uploadKey)
+                storeType "pkcs12"
+                storePassword System.getenv("ANDROID_UPLOAD_KEY_PASSWORD")
+                keyAlias System.getenv("ANDROID_UPLOAD_KEY_ALIAS")
+                keyPassword System.getenv("ANDROID_UPLOAD_KEY_PASSWORD")
+            }
+        }
+    }
     buildTypes {
         release {
+            if (uploadKey) signingConfig signingConfigs.upload
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
