@@ -119740,6 +119740,98 @@
       "image_url": "https://repositorio.sbrauble.com/arquivos/in/lorcana/7/6ab6d764ad658-wf0a9-8d2r0-265bcc69d0439e7bf813b38466b2fd40.jpg",
       "image_file": "images/Violet_Parr_-_Super_Resilient__DLPC1-19-PD1.jpg",
       "image_source": "ligalorcana"
+    },
+    {
+      "card_id": "LOR11-243",
+      "set_code": "LOR11",
+      "card_number": "243",
+      "name_en": "Sven - Leaping Reindeer",
+      "rarity": "SR",
+      "color": "E",
+      "image_file": "images/Sven_-_Leaping_Reindeer__LOR11-243.avif",
+      "image_url": "https://cards.lorcast.io/card/digital/large/crd_b0df331512374cf9b4cdf121239db55f.avif?1790948267",
+      "ink_cost": 4,
+      "ink_color": "Amethyst",
+      "card_type": "Character",
+      "inkable": 0,
+      "classification": "Dreamborn, Ally",
+      "strength": 2,
+      "willpower": 3,
+      "lore": 1,
+      "ability_text": "Rush (This character can challenge the turn they're played.)\nChallenger +3 (While challenging, this character gets +3 {s}.)\nEvasive (Only characters with Evasive can challenge this character.)",
+      "tags": "character; evasive; challenger; rush; uninkable",
+      "image_source": "lorcast",
+      "ability_text_raw": "Rush (This character can challenge the turn\nthey're played.)\nChallenger +3 (While challenging, this character\ngets +3 {s}.)\nEvasive (Only characters with Evasive can\nchallenge this character.)",
+      "abilities": [
+        {
+          "type": "keyword",
+          "name": "Rush",
+          "text": "Rush (This character can challenge the turn they're played.)",
+          "reminder_text": "This character can challenge the turn they're played.",
+          "ability_id": "LOR11-243-A1"
+        },
+        {
+          "type": "keyword",
+          "name": "Challenger",
+          "text": "Challenger +3 (While challenging, this character gets +3 {s}.)",
+          "parameter": "+3",
+          "reminder_text": "While challenging, this character gets +3 {s}.",
+          "ability_id": "LOR11-243-A2"
+        },
+        {
+          "type": "keyword",
+          "name": "Evasive",
+          "text": "Evasive (Only characters with Evasive can challenge this character.)",
+          "reminder_text": "Only characters with Evasive can challenge this character.",
+          "ability_id": "LOR11-243-A3"
+        }
+      ]
+    },
+    {
+      "card_id": "LOR12-243",
+      "set_code": "LOR12",
+      "card_number": "243",
+      "name_en": "Mr. Incredible - Super Strong",
+      "rarity": "L",
+      "color": "R",
+      "image_file": "images/Mr._Incredible_-_Super_Strong__LOR12-243.avif",
+      "image_url": "https://cards.lorcast.io/card/digital/large/crd_23b6a7cd2c7c4fbfa45c7a3043f41ed5.avif?1790948262",
+      "ink_cost": 5,
+      "ink_color": "Ruby",
+      "card_type": "Character",
+      "inkable": 1,
+      "classification": "Storyborn, Super, Hero",
+      "strength": 6,
+      "willpower": 4,
+      "lore": 1,
+      "ability_text": "Shift 3 {i} (You may pay 3 {i} to play this on top of one of your characters named Mr. Incredible.)\nALWAYS UNITED This character gets +2 {s} for each other character you have in play.\nLET'S DO THIS! Whenever one of your Super characters challenges another character, draw a card.",
+      "tags": "character; fighter; draw/value; shift",
+      "image_source": "lorcast",
+      "ability_text_raw": "Shift 3 {i} (You may pay 3 {i} to play this on top of one\nof your characters named Mr. Incredible.)\nALWAYS UNITED This character gets +2 {s} for each\nother character you have in play.\nLET'S DO THIS! Whenever one of your Super characters\nchallenges another character, draw a card.",
+      "abilities": [
+        {
+          "type": "keyword",
+          "name": "Shift",
+          "text": "Shift 3 {i} (You may pay 3 {i} to play this on top of one of your characters named Mr. Incredible.)",
+          "parameter": "3 {i}",
+          "reminder_text": "You may pay 3 {i} to play this on top of one of your characters named Mr. Incredible.",
+          "ability_id": "LOR12-243-A1"
+        },
+        {
+          "type": "static",
+          "name": "ALWAYS UNITED",
+          "text": "ALWAYS UNITED This character gets +2 {s} for each other character you have in play.",
+          "effect": "This character gets +2 {s} for each other character you have in play.",
+          "ability_id": "LOR12-243-A2"
+        },
+        {
+          "type": "triggered",
+          "name": "LET'S DO THIS!",
+          "text": "LET'S DO THIS! Whenever one of your Super characters challenges another character, draw a card.",
+          "effect": "Whenever one of your Super characters challenges another character, draw a card.",
+          "ability_id": "LOR12-243-A3"
+        }
+      ]
     }
   ],
   "images_updated_at": "2026-07-30T03:35:10.131448+00:00",

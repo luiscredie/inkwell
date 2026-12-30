@@ -123,6 +123,10 @@ jobs:
           python -m unittest tools/test_ligalorcana_workflow.py -v
       - name: Daily-price fetch retry suite
         run: python -m unittest tools/test_prices_from_lorcast.py
+      - name: New cards from Lorcast, what goes in and what waits
+        run: |
+          python -m pip install --disable-pip-version-check -r tools/requirements-scan.txt
+          python -m unittest tools/test_new_cards.py tools/test_scan_index_compare.py
       - name: Liga collection freshness check
         run: python -m unittest tools/test_liga_freshness.py
       - name: PT-BR translation suite

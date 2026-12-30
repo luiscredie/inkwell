@@ -40,7 +40,7 @@ IMAGES = ROOT / "site" / "lorcana-card-images" / "images"
 UA = {"User-Agent": "inkwell-catalog (github.com/luiscredie/inkwell)", "Accept": "application/json"}
 RARITY = {"Enchanted": "E", "Epic": "EP", "Iconic": "I", "Legendary": "L", "Super_rare": "SR", "Super Rare": "SR",
           "Rare": "R", "Uncommon": "U", "Common": "C", "Promo": "P"}
-INK_LETTER = {"Amber": "A", "Amethyst": "M", "Emerald": "E", "Ruby": "R", "Sapphire": "S", "Steel": "T"}
+INK_LETTER = {"Amber": "A", "Amethyst": "E", "Emerald": "M", "Ruby": "R", "Sapphire": "S", "Steel": "T"}
 
 
 def key(name: str) -> str:
@@ -56,6 +56,50 @@ def get(url: str) -> bytes:
 
 def safe(name: str) -> str:
     return re.sub(r"[^A-Za-z0-9'!.,&()_-]+", "_", name.replace(" - ", "_-_")).strip("_")
+
+
+def references(cards: list[dict]) -> dict[str, dict]:
+    """name -> the printing whose rules a new printing of the same card copies (a main-set one when there is one)."""
+    by_name: dict[str, dict] = {}
+    for c in cards:
+        if re.match(r"^LOR\d+-\d+$", c["card_id"]):
+            by_name.setdefault(key(c["name_en"]), c)
+    for c in cards:
+        by_name.setdefault(key(c["name_en"]), c)
+    return by_name
+
+
+def make_card(lc: dict, cid: str, by_name: dict[str, dict]) -> tuple[dict, dict | None]:
+    """The catalog's record of a Lorcast card, and the printing its rules came from (None: Lorcast's own text)."""
+    name = f"{lc['name']} - {lc['version']}" if lc.get("version") else lc["name"]
+    base = by_name.get(key(name))
+    if base:   # the spelling the catalog already uses (Lorcast drops accents: "Tia Victoria")
+        name = re.sub(r"\s*\(.*?\)", "", base["name_en"]).strip()
+    card = dict(base) if base else {}
+    prefix, num = cid.split("-", 1)
+    card.update({
+        "card_id": cid, "set_code": prefix, "card_number": num, "name_en": name,
+        "rarity": RARITY.get(lc.get("rarity") or "", "P"), "image_file": f"images/{safe(name)}__{cid}.avif",
+        "image_url": ((lc.get("image_uris") or {}).get("digital") or {}).get("large") or "", "image_source": "lorcast",
+    })
+    if not base:   # nothing to copy from: Lorcast's own fields, written the catalog's way ({e}, {i}, "Song")
+        inks = [i for i in (lc.get("inks") or [lc.get("ink")]) if i]
+        kinds = lc.get("type") or [""]
+        text = re.sub(r"\{([A-Z]+)\}", lambda m: m[0].lower(), lc.get("text") or "")
+        card.update({
+            "color": "D" if len(inks) > 1 else INK_LETTER.get("".join(inks), ""), "ink_color": ", ".join(sorted(inks)),
+            "ink_cost": lc.get("cost"), "card_type": "Song" if "Song" in kinds else kinds[0], "inkable": 1 if lc.get("inkwell") else 0,
+            "classification": ", ".join(lc.get("classifications") or []) or None, "strength": lc.get("strength"),
+            "willpower": lc.get("willpower"), "lore": lc.get("lore"), "ability_text": text,
+            "ability_text_raw": text, "tags": ink_tag("; ".join(k.lower() for k in kinds if k), bool(lc.get("inkwell"))), "abilities": [],
+        })
+    else:   # the copied abilities carry the old id
+        card["abilities"] = [{**ab, "ability_id": re.sub(r"^[^-]+-[^-]+", cid, ab.get("ability_id", ""))} for ab in base.get("abilities") or []]
+        # inkability from Lorcast, and the tag after it: a copied tag once said "uninkable" on 765 inkable printings (#293)
+        if "inkwell" in lc:
+            card["inkable"] = 1 if lc.get("inkwell") else 0
+        card["tags"] = ink_tag(card.get("tags"), bool(card.get("inkable")))
+    return card, base
 
 
 def main() -> int:
@@ -79,12 +123,7 @@ def main() -> int:
     data = json.loads(CARDS.read_text(encoding="utf-8"))
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8")) if MANIFEST.is_file() else {}
     have = {c["card_id"] for c in data["cards"]}
-    by_name: dict[str, dict] = {}
-    for c in data["cards"]:
-        if re.match(r"^LOR\d+-\d+$", c["card_id"]):   # a main-set printing is the reference for the rules
-            by_name.setdefault(key(c["name_en"]), c)
-    for c in data["cards"]:
-        by_name.setdefault(key(c["name_en"]), c)
+    by_name = references(data["cards"])
 
     src = json.loads(a.input.read_text(encoding="utf-8")) if a.input else json.loads(get(f"https://api.lorcast.com/v0/sets/{a.set}/cards"))
     added = []
@@ -97,31 +136,8 @@ def main() -> int:
         cid = f"{a.prefix}-{num}"
         if cid in have:
             continue
-        name = f"{lc['name']} - {lc['version']}" if lc.get("version") else lc["name"]
-        base = by_name.get(key(name))
-        img_url = ((lc.get("image_uris") or {}).get("digital") or {}).get("large") or ""
-        fname = f"images/{safe(name)}__{cid}.avif"
-        card = dict(base) if base else {}
-        ink = (lc.get("inks") or [lc.get("ink")] or [None])[0]
-        card.update({
-            "card_id": cid, "set_code": a.prefix, "card_number": num, "name_en": name,
-            "rarity": RARITY.get(lc.get("rarity") or "", "P"),
-            "image_file": fname, "image_url": img_url, "image_source": "lorcast",
-        })
-        if not base:   # nothing to copy from: Lorcast's own fields
-            card.update({
-                "color": "".join(INK_LETTER.get(i, "") for i in (lc.get("inks") or [])), "ink_color": "/".join(lc.get("inks") or [ink or ""]),
-                "ink_cost": lc.get("cost"), "card_type": (lc.get("type") or [""])[0], "inkable": 1 if lc.get("inkwell") else 0,
-                "classification": ", ".join(lc.get("classifications") or []), "strength": lc.get("strength"),
-                "willpower": lc.get("willpower"), "lore": lc.get("lore"), "ability_text": lc.get("text") or "",
-                "ability_text_raw": lc.get("text") or "", "tags": "", "abilities": [],
-            })
-        else:   # the copied abilities carry the old id
-            card["abilities"] = [{**ab, "ability_id": re.sub(r"^[^-]+-[^-]+", cid, ab.get("ability_id", ""))} for ab in base.get("abilities") or []]
-            # inkability from Lorcast, and the tag after it: a copied tag once said "uninkable" on 765 inkable printings (#293)
-            if "inkwell" in lc:
-                card["inkable"] = 1 if lc.get("inkwell") else 0
-            card["tags"] = ink_tag(card.get("tags"), bool(card.get("inkable")))
+        card, base = make_card(lc, cid, by_name)
+        name, fname, img_url = card["name_en"], card["image_file"], card["image_url"]
         if a.no_images or not img_url:   # no picture: the pages show the card without art
             card["image_file"] = ""; card["image_url"] = ""
         elif a.defer_images:
@@ -131,7 +147,7 @@ def main() -> int:
             blob = get(img_url)
             (IMAGES / Path(fname).name).write_bytes(blob)
             manifest[cid] = {"display_name": name, "image_file": fname, "image_url": img_url, "status": "downloaded",
-                             "sha256": hashlib.sha256(blob).hexdigest(), "source": c["image_source"]}
+                             "sha256": hashlib.sha256(blob).hexdigest(), "source": "lorcast"}
         data["cards"].append(card)
         added.append((cid, name, "rules from " + base["card_id"] if base else "rules from Lorcast"))
 

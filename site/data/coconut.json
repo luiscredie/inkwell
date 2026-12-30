@@ -1,0 +1,347 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-29",
+  "status": "beta",
+  "source": "Format Coconut open beta (Ravensburger, 28/07/2026). Card text read from the current card faces on 2026-12-29; rules: files.disneylorcana.com/FormatCoconut_Rules.pdf. These cards are digital only: they are not in cards.json, the collection or the scanner.",
+  "leaders": [
+    {
+      "id": "scar-finally-king",
+      "number": 1,
+      "name": "Scar - Finally King",
+      "inks": [
+        "Steel"
+      ],
+      "card_id": "LOR9-175",
+      "version": "Beta",
+      "text": "During your turn, you pay 1 {i} less for the first Ally character you play."
+    },
+    {
+      "id": "ariel-spectacular-singer",
+      "number": 2,
+      "name": "Ariel - Spectacular Singer",
+      "inks": [
+        "Amber"
+      ],
+      "card_id": "LOR1-2",
+      "version": "Beta",
+      "text": "Whenever a Princess character of yours sings a song, gain lore equal to her {l}."
+    },
+    {
+      "id": "winnie-the-pooh-hunny-wizard",
+      "number": 3,
+      "name": "Winnie the Pooh - Hunny Wizard",
+      "inks": [
+        "Amethyst"
+      ],
+      "card_id": "LOR2-59",
+      "version": "Beta",
+      "text": "Whenever you play a character without an ability, you may pay 1 {i} to draw a card."
+    },
+    {
+      "id": "stitch-rock-star",
+      "number": 4,
+      "name": "Stitch - Rock Star",
+      "inks": [
+        "Amber"
+      ],
+      "card_id": "LOR1-23",
+      "version": "Beta 1.1",
+      "text": "Once during your turn, you may play a character with cost 2 or less for free. If that character was named Lilo or Stitch, chosen character gets +1 {l} this turn."
+    },
+    {
+      "id": "ursula-deceiver-of-all",
+      "number": 5,
+      "name": "Ursula - Deceiver of All",
+      "inks": [
+        "Emerald"
+      ],
+      "card_id": "LOR3-91",
+      "version": "Beta",
+      "text": "Your characters count as having +1 cost for singing songs. Your characters named Ursula count as having +2 cost instead."
+    },
+    {
+      "id": "mickey-mouse-brave-little-tailor",
+      "number": 6,
+      "name": "Mickey Mouse - Brave Little Tailor",
+      "inks": [
+        "Ruby"
+      ],
+      "card_id": "LOR1-115",
+      "version": "Beta",
+      "text": "Mickey Mouse character cards in your hand, deck, and discard gain Shift 2 {i}."
+    },
+    {
+      "id": "mufasa-ruler-of-pride-rock",
+      "number": 7,
+      "name": "Mufasa - Ruler of Pride Rock",
+      "inks": [
+        "Sapphire"
+      ],
+      "card_id": "LOR5-150",
+      "version": "Beta 1.1",
+      "text": "Once during your turn, you may pay 5 {i} to put the top 2 cards of your deck into your inkwell facedown and exerted."
+    },
+    {
+      "id": "nick-wilde-wily-fox",
+      "number": 8,
+      "name": "Nick Wilde - Wily Fox",
+      "inks": [
+        "Sapphire"
+      ],
+      "card_id": "LOR2-154",
+      "version": "Beta",
+      "text": "You can have up to 4 copies of an item card named Pawpsicle in your deck.\nOnce during your turn, you may banish 4 of your items. If you do, gain 4 lore.",
+      "copies": {
+        "pawpsicle": 4
+      }
+    },
+    {
+      "id": "snow-white-merry-as-the-morning",
+      "number": 9,
+      "name": "Snow White - Merry as the Morning",
+      "inks": [
+        "Amethyst"
+      ],
+      "card_id": "LOR12-37",
+      "version": "Beta 1.1",
+      "text": "Once per game during your turn, you may reveal your hand. If you have a Snow White and 7 or more Seven Dwarfs character cards with different names among the cards in your hand, in your discard, and in play, this [Coconut] gains \"Your characters get +2 {l}.\""
+    },
+    {
+      "id": "donald-duck-fred-honeywell",
+      "number": 10,
+      "name": "Donald Duck - Fred Honeywell",
+      "inks": [
+        "Emerald"
+      ],
+      "card_id": "LOR11-93",
+      "version": "Beta 1.1",
+      "text": "You pay 1 {i} less to use Boost abilities and to play characters or locations with Boost."
+    },
+    {
+      "id": "mr-incredible-super-strong",
+      "number": 11,
+      "name": "Mr. Incredible - Super Strong",
+      "inks": [
+        "Ruby"
+      ],
+      "card_id": "LOR12-127",
+      "version": "Beta",
+      "text": "Whenever you play a Super character, they gain Rush this turn and you may exert chosen opposing character with less {s} than them."
+    },
+    {
+      "id": "moana-curious-explorer",
+      "number": 12,
+      "name": "Moana - Curious Explorer",
+      "inks": [
+        "Sapphire"
+      ],
+      "card_id": "LOR11-155",
+      "version": "Beta",
+      "text": "During your turn, if you have a Moana, Heihei, or Pua character in play, you may ink an additional card."
+    },
+    {
+      "id": "john-silver-greedy-treasure-seeker",
+      "number": 13,
+      "name": "John Silver - Greedy Treasure Seeker",
+      "inks": [
+        "Steel"
+      ],
+      "card_id": "LOR3-176",
+      "version": "Beta 2.1",
+      "text": "Once during your turn, whenever a character quests while at a location, you may discard your hand. If you do, draw cards equal to that character's {l}."
+    },
+    {
+      "id": "robin-hood-sneaky-sleuth",
+      "number": 14,
+      "name": "Robin Hood - Sneaky Sleuth",
+      "inks": [
+        "Emerald"
+      ],
+      "card_id": "LOR5-88",
+      "version": "Beta 1.1",
+      "text": "At the start of your first turn, you may play an item card named Robin's Bow from your collection for free.\nWhenever you play a character named Robin Hood, deal 1 damage to chosen opposing character or location."
+    },
+    {
+      "id": "tinker-bell-giant-fairy",
+      "number": 15,
+      "name": "Tinker Bell - Giant Fairy",
+      "inks": [
+        "Steel"
+      ],
+      "card_id": "LOR1-193",
+      "version": "Beta",
+      "text": "Whenever one of your other abilities or actions deals damage to an opposing character, deal 1 damage to that character."
+    },
+    {
+      "id": "sisu-emboldened-warrior",
+      "number": 16,
+      "name": "Sisu - Emboldened Warrior",
+      "inks": [
+        "Ruby"
+      ],
+      "card_id": "LOR4-124",
+      "version": "Beta",
+      "text": "All characters with more {s} than each opposing character can quest the turn they're played."
+    },
+    {
+      "id": "pocahontas-peacekeeper",
+      "number": 17,
+      "name": "Pocahontas - Peacekeeper",
+      "inks": [
+        "Amber"
+      ],
+      "card_id": "LOR11-22",
+      "version": "Beta 2.1",
+      "text": "At the end of your turn, if none of your characters challenged this turn and 1 or more quested this turn, chosen opposing character gains Adventurous until the start of your next turn and you gain 1 lore. (They can't challenge and must quest each turn if able.)"
+    },
+    {
+      "id": "dumbo-ninth-wonder-of-the-universe",
+      "number": 18,
+      "name": "Dumbo - Ninth Wonder of the Universe",
+      "inks": [
+        "Amethyst"
+      ],
+      "card_id": "LOR9-45",
+      "version": "Beta",
+      "text": "You may use the {e} abilities of your characters the turn they're played."
+    },
+    {
+      "id": "woody-and-buzz-lightyear-best-buddies",
+      "number": 19,
+      "name": "Woody & Buzz Lightyear - Best Buddies",
+      "inks": [
+        "Amber",
+        "Emerald"
+      ],
+      "card_id": "LOR13-28",
+      "version": "Beta 2",
+      "text": "Once during your turn, you may pay 1 {i} less for the next Toy character you play this turn. If you do and you have a character named Woody and a character named Buzz Lightyear in play, draw a card."
+    },
+    {
+      "id": "belle-and-beast-certain-as-the-sun",
+      "number": 20,
+      "name": "Belle & Beast - Certain as the Sun",
+      "inks": [
+        "Ruby",
+        "Sapphire"
+      ],
+      "card_id": "LOR13-132",
+      "version": "Beta 2",
+      "text": "Whenever one of your characters with cost 5 or more readies, draw a card."
+    },
+    {
+      "id": "peter-pan-and-tinker-bell-fast-friends",
+      "number": 21,
+      "name": "Peter Pan & Tinker Bell - Fast Friends",
+      "inks": [
+        "Amethyst",
+        "Ruby"
+      ],
+      "card_id": "LOR13-60",
+      "version": "Beta 2",
+      "text": "Once during your turn, you may give chosen character Evasive until the start of your next turn. If they already had Evasive, they get +1 {l} until the start of your next turn."
+    },
+    {
+      "id": "the-madrigal-family-every-generation",
+      "number": 22,
+      "name": "The Madrigal Family - Every Generation",
+      "inks": [
+        "Amber",
+        "Sapphire"
+      ],
+      "card_id": "LOR13-30",
+      "version": "Beta 2.1",
+      "text": "During your turn, whenever you remove 1 or more damage from one of your characters, you may ready them. If you do, they can't quest or challenge for the rest of this turn."
+    },
+    {
+      "id": "aladdin-and-genie-mischievous-pals",
+      "number": 23,
+      "name": "Aladdin & Genie - Mischievous Pals",
+      "inks": [
+        "Amethyst",
+        "Emerald"
+      ],
+      "card_id": "LOR13-59",
+      "version": "Beta 2.1",
+      "text": "During your turn, whenever you draw a card, if it's the third card you drew this turn, gain 1 lore. If you have a character named Aladdin and a character named Genie in play, gain 2 lore instead."
+    },
+    {
+      "id": "the-vine-towering-stalk",
+      "number": 24,
+      "name": "The Vine - Towering Stalk",
+      "inks": [
+        "Steel"
+      ],
+      "card_id": "LOR13-197",
+      "version": "Beta 2",
+      "text": "Once during your turn, for each Floodborn character you have in play, you may pay 1 {i} less for the next Floodborn character you play this turn."
+    },
+    {
+      "id": "darkwing-duck-and-launchpad-st-canards-finest",
+      "number": 25,
+      "name": "Darkwing Duck & Launchpad - St. Canard's Finest",
+      "inks": [
+        "Sapphire",
+        "Steel"
+      ],
+      "card_id": "LOR13-165",
+      "version": "Beta 2",
+      "text": "During your turn, whenever an opposing character is banished in a challenge, gain 1 lore. If they were a Villain character, gain 3 lore instead."
+    },
+    {
+      "id": "pete-bad-guy",
+      "number": 26,
+      "name": "Pete - Bad Guy",
+      "inks": [
+        "Emerald"
+      ],
+      "card_id": "LOR2-88",
+      "version": "Beta 2",
+      "text": "Whenever you play an action, if it's the second action you played this turn, chosen opposing character gains Reckless and can't challenge your characters or locations until the start of your next turn."
+    },
+    {
+      "id": "the-black-cauldron",
+      "number": 27,
+      "name": "The Black Cauldron",
+      "inks": [
+        "Amber"
+      ],
+      "card_id": "LOR10-32",
+      "version": "Beta 2",
+      "text": "Whenever one of your characters is banished, you may put that card from your discard under one of your items named The Black Cauldron faceup."
+    },
+    {
+      "id": "merida-wisp-conjurer",
+      "number": 28,
+      "name": "Merida - Wisp Conjurer",
+      "inks": [
+        "Amethyst"
+      ],
+      "card_id": "LOR13-50",
+      "version": "Beta 2",
+      "text": "Once during your turn, you may have the next character you play this turn enter play exerted.\nWhenever a character of yours enters play exerted, you may pay 1 {i} to gain 1 lore."
+    },
+    {
+      "id": "judy-hopps-uncovering-clues",
+      "number": 29,
+      "name": "Judy Hopps - Uncovering Clues",
+      "inks": [
+        "Sapphire"
+      ],
+      "card_id": "LOR10-156",
+      "version": "Beta 2.1",
+      "text": "Whenever you play a Detective character, you may look at the top card of your deck. Put it on either the top or the bottom of your deck."
+    },
+    {
+      "id": "maui-half-shark",
+      "number": 30,
+      "name": "Maui - Half-Shark",
+      "inks": [
+        "Ruby"
+      ],
+      "card_id": "LOR6-124",
+      "version": "Beta 2",
+      "text": "During your turn, you pay 1 {i} less for the first action with cost 4 or more you play."
+    }
+  ]
+}
