@@ -15,7 +15,7 @@ adb shell am start -W -n $APP/.MainActivity
 sleep 12
 python3 -m pip install -q --break-system-packages pillow >/dev/null 2>&1 || true
 SHOW=1 timeout 780 node native-play-check.mjs; R=$?
-timeout 30 adb logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime" -A12 | head -60 | tee evidence/crash.txt
+timeout 30 adb logcat -d | grep -E "FATAL EXCEPTION" -A14 | head -60 | tee evidence/crash.txt
 [ -s evidence/crash.txt ] && R=1
 # the app can also end without a Java exception: the web page's own process crashing, or the system taking memory back
 echo "--- why the app ended, if it did ---"
