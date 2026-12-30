@@ -26,3 +26,4 @@ jobs:
           $a = (& keytool -list -keystore C:\k\inkwell-upload.p12 -storetype PKCS12 -storepass $p 2>$null | Select-String PrivateKeyEntry | Select-Object -First 1).ToString().Split(',')[0]
           & jarsigner -keystore C:\k\inkwell-upload.p12 -storetype PKCS12 -storepass $p t.jar $a | Select-Object -Last 3
           & jarsigner -verify t.jar | Select-String 'jar verified'
+# v2

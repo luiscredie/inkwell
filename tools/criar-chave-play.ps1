@@ -9,7 +9,7 @@ else {
   New-Item -ItemType Directory -Force -Path $Pasta | Out-Null
   $b = New-Object byte[] 24; $r = [Security.Cryptography.RandomNumberGenerator]::Create(); $r.GetBytes($b)
   $senha = ([Convert]::ToBase64String($b)) -replace '[+/=]', 'x'
-  $rsa = [Security.Cryptography.RSA]::Create(); $rsa.KeySize = 4096
+  $rsa = New-Object Security.Cryptography.RSACng(4096)
   $req = New-Object Security.Cryptography.X509Certificates.CertificateRequest('CN=Inkwell, C=BR', $rsa, [Security.Cryptography.HashAlgorithmName]::SHA256, [Security.Cryptography.RSASignaturePadding]::Pkcs1)
   $agora = [DateTimeOffset]::UtcNow
   $cert = $req.CreateSelfSigned($agora.AddDays(-1), $agora.AddYears(30))
