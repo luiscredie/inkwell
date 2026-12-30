@@ -1,12 +1,12 @@
 // Driven by native-play-check.sh. Uses the WebView's DevTools port (debug build only) through adb.
 import { execSync } from 'node:child_process';
 import fs from 'node:fs';
-const sh = (c) => execSync(c, { encoding: 'utf8' });
+const sh = (c) => execSync(c, { encoding: 'utf8', timeout: 25000 });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const APP = 'br.com.inkwell.app';
 const res = [];
 const ok = (c, m, extra = '') => { res.push([!!c, m]); console.log(c ? 'ok  ' : 'FAIL', m, extra); };
-const shot = (n) => { try { fs.writeFileSync(`evidence/${n}.png`, execSync('adb exec-out screencap -p', { maxBuffer: 3e7 })); } catch (e) { console.log('no shot', n, e.message); } };
+const shot = (n) => { try { fs.writeFileSync(`evidence/${n}.png`, execSync('adb exec-out screencap -p', { maxBuffer: 3e7, timeout: 25000 })); if (process.env.SHOW) console.log(`IMG ${n} ` + execSync(`python3 thumb.py evidence/${n}.png`, { encoding: 'utf8' }).trim()); } catch (e) { console.log('no shot', n, e.message); } };
 let ws, id = 0; const calls = new Map();
 async function connect() {
   for (let t = 0; t < 40; t++) {
@@ -21,9 +21,9 @@ async function connect() {
   }
   throw new Error('no WebView');
 }
-const js = (expression) => new Promise((r) => { const n = ++id; calls.set(n, (d) => r(d.result?.result?.value ?? d.result?.exceptionDetails?.text)); ws.send(JSON.stringify({ id: n, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } })); setTimeout(() => { if (calls.delete(n)) r(undefined); }, 15000); });
-const until = async (expr, s = 30) => { for (let t = 0; t < s; t++) { if (await js(expr) === true) return true; await wait(1000); } return false; };
-const go = async (p) => { await js(`location.href="/${p}"; 1`); await wait(3500); await until('document.readyState==="complete"'); await wait(2500); };
+const js = (expression) => new Promise((r) => { const n = ++id; calls.set(n, (d) => r(d.result?.result?.value ?? d.result?.exceptionDetails?.text)); ws.send(JSON.stringify({ id: n, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } })); setTimeout(() => { if (calls.delete(n)) r(undefined); }, 8000); });
+const until = async (expr, s = 30) => { const end = Date.now() + s * 1000; while (Date.now() < end) { if (await js(expr) === true) return true; await wait(1000); } return false; };
+const go = async (p) => { await js(`location.href="/${p}"; 1`); await wait(3500); await connect(); await until('document.readyState==="complete"'); await wait(2500); };
 const front = () => { const w = sh('adb shell dumpsys activity activities'); return (w.match(/(?:topResumedActivity|mResumedActivity|ResumedActivity)[^\n]*/) || [''])[0].includes(APP); };
 
 await connect();
@@ -34,9 +34,15 @@ shot('1-abertura');
 const edge = await js(`(() => { const b = document.querySelector('header, .topbar, [class*=bar]'); const r = b?.getBoundingClientRect(); return JSON.stringify({ top: r && Math.round(r.top), inner: innerHeight, vv: visualViewport.height, wide: document.documentElement.scrollWidth - innerWidth, pad: getComputedStyle(document.documentElement).paddingTop }); })()`);
 console.log('edges', edge);
 ok(JSON.parse(edge || '{}').wide <= 0, 'nothing wider than the screen');
-for (const [p, n] of [['decks/index.html', '2-decks'], ['precos/index.html', '3-precos'], ['counter/index.html', '4-contador'], ['colecao/index.html', '5-colecao'], ['eventos/index.html', '6-eventos'], ['privacidade/index.html', '7-privacidade']]) {
+for (const [p, n] of [['decks/index.html', '2-decks'], ['precos/index.html', '3-precos'], ['colecao/index.html', '5-colecao'], ['eventos/index.html', '6-eventos'], ['privacidade/index.html', '7-privacidade'], ['counter/index.html', '9-contador']]) {
   await go(p); const t = await js('document.body.innerText.trim().length'); ok(t > 60, `${p} has content`, String(t)); ok((await js('document.documentElement.scrollWidth - innerWidth')) <= 0, `${p} fits the width`); shot(n);
 }
+{ // the counter draws all the time: is it alive, and how fast?
+  const fps = await js('new Promise((r) => { let n = 0; const t0 = performance.now(); (function k() { n++; performance.now() - t0 < 3000 ? requestAnimationFrame(k) : r(Math.round(n / 3)); })(); })');
+  console.log('counter: frames per second', fps);
+  try { console.log(sh('adb shell top -b -n 1 -m 6 | tail -8')); console.log(sh('adb logcat -d | grep -iE "ANR in|not responding|Capacitor/Console|chromium" | tail -25')); } catch { /* */ }
+}
+await go('feed/index.html');
 ok((await js("INKWELL_PUBLIC_URL ? INKWELL_PUBLIC_URL('../perfil/index.html?u=x') : ''")) === 'https://inkwell.com.br/perfil/?u=x', 'a link to share points at inkwell.com.br');
 // a deck list, Coconut included
 await go('decks/index.html');

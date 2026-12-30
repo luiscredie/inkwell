@@ -9,7 +9,8 @@ adb shell getprop ro.build.version.release > evidence/android.txt
 adb logcat -c
 adb shell am start -W -n $APP/.MainActivity
 sleep 12
-node native-play-check.mjs; R=$?
+python3 -m pip install -q --break-system-packages pillow >/dev/null 2>&1 || true
+SHOW=1 timeout 780 node native-play-check.mjs; R=$?
 adb logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime" -A12 | head -60 | tee evidence/crash.txt
 [ -s evidence/crash.txt ] && R=1
 exit $R
