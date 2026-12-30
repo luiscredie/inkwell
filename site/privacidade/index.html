@@ -379,7 +379,7 @@ window.INKWELL_CLOUD = (() => {
   try { lang = localStorage.getItem("inkwell-lang") || "pt"; } catch { /* */ }
   // Contact for privacy requests and removals. Empty: the page points to the report button.
   const CONTACT = "inkwell.lorcana@gmail.com";
-  const VERSION = { pt: "Versão 2 · em vigor desde 27 de outubro de 2026 (inclui eventos, localização e avisos)", en: "Version 2 · in effect since 27 October 2026 (adds events, location and notices)" };
+  const VERSION = { pt: "Versão 3 · em vigor desde 30 de dezembro de 2026 (inclui os apps e a câmera)", en: "Version 3 · in effect since 30 December 2026 (adds the apps and the camera)" };
   const contact = (pt) => CONTACT ? (pt ? `pelo e-mail <a href="mailto:${CONTACT}">${CONTACT}</a>` : `by e-mail at <a href="mailto:${CONTACT}">${CONTACT}</a>`)
     : (pt ? "pelo botão <b>Denunciar</b> em qualquer perfil ou comunidade" : "with the <b>Report</b> button on any profile or community");
   const PT = `
@@ -393,6 +393,7 @@ window.INKWELL_CLOUD = (() => {
     </ul></div>
     <h2 id="o-que-e">1. O que é o Inkwell</h2>
     <p>O Inkwell é um site gratuito feito por fã para quem joga e coleciona Disney Lorcana: coleção, decks, jogos, preços, trocas, perfis e comunidades. <b>Não tem vínculo com a Disney nem com a Ravensburger.</b> As imagens das cartas pertencem aos seus donos e são usadas de acordo com a política de conteúdo de fãs da Ravensburger.</p>
+    <p>Esta página vale para o site inkwell.com.br e para os apps Inkwell (iPhone e Android).</p>
     <h2 id="quem">2. Quem pode usar</h2>
     <p>O Inkwell é pensado para maiores de 18 anos. Recursos que mostram você a outras pessoas (perfil público, recados e comunidades) exigem que você declare ter 18 anos ou mais. Menores de 18 só devem usar o Inkwell com o acompanhamento e o consentimento dos responsáveis, e não têm acesso a esses recursos.</p>
     <h2 id="dados">3. Quais dados guardamos</h2>
@@ -404,6 +405,7 @@ window.INKWELL_CLOUD = (() => {
       <li id="conquistas"><b>Conquistas:</b> título, data, lugar, texto e uma foto que você escolher. A foto é reduzida no seu aparelho antes de enviar, e os dados de localização e da câmera saem nessa hora. Ela fica guardada de forma privada: só quem pode ver a conquista (você, seus amigos e, se ela for pública e seu perfil também, os visitantes) recebe um link temporário para ela. Apagar a conquista apaga a foto.</li>
       <li><b>Eventos:</b> os eventos do Play Hub que você marca (Vou/Talvez, inscrito, pago) e suas respostas às mesas das comunidades.</li>
       <li id="localizacao"><b>Localização, só se você pedir:</b> na página Eventos, o lugar que você usa para buscar (cidade, bairro, endereço ou CEP) fica <b>só no seu aparelho</b>. Se você marcar <i>“Salvar este lugar na minha conta”</i>, guardamos na conta um <b>ponto aproximado</b> (arredondado em cerca de 1 km), o nome do bairro ou cidade e o raio — <b>nunca a rua nem o número</b>. Serve para avisar você de eventos novos perto e para usar o mesmo lugar em outros aparelhos. Só você vê. Desmarcar apaga na hora, e ele também é apagado com a conta.</li>
+      <li id="camera"><b>Câmera, só quando você abre o scanner:</b> a imagem é lida no seu aparelho para reconhecer as cartas. Não enviamos nem guardamos essas imagens; só as cartas que você confirma entram na sua coleção.</li>
       <li><b>Avisos:</b> as notificações do sino e, se você ligar os avisos no aparelho, o endereço técnico que o navegador cria para receber notificações. Desligar no sino apaga esse registro.</li>
       <li><b>Segurança:</b> denúncias enviadas e recebidas, e quando cada carta entrou na sua coleção.</li>
       <li id="estatisticas"><b>Estatísticas de uso, sem identificar ninguém:</b> para saber se o site é útil, contamos as páginas vistas e algumas ações (por exemplo, abrir o scanner ou testar um deck). Cada aba do navegador recebe um código aleatório que some quando a aba fecha. Junto vão só: se você está com conta ou não, celular ou computador, e o nome do site de onde você veio (só o domínio). <b>Não guardamos IP, cookies, nem quem você é</b>, e não cruzamos essas páginas e ações com a sua conta. Para saber quantos membros usam o site por semana e por mês, guardamos à parte, de quem está com conta, só a conta e o dia em que abriu o site (nenhuma página ou ação), também por 90 dias; esses dias vêm em “Baixar meus dados” e somem se você excluir a conta. Navegadores com “não rastrear” (Do Not Track / Global Privacy Control) não enviam nada. Fica 90 dias e só os administradores veem os totais.</li>
@@ -424,7 +426,7 @@ window.INKWELL_CLOUD = (() => {
     <ul>
       <li><b>Acessar e baixar</b> seus dados: Meu Inkwell → Seus dados → Baixar meus dados.</li>
       <li><b>Corrigir</b>: edite seu perfil, coleção e decks quando quiser.</li>
-      <li><b>Excluir</b> sua conta e tudo ligado a ela: Meu Inkwell → Seus dados → Excluir minha conta. Comunidades que você criou passam para o membro mais antigo, ou são apagadas se ficarem vazias.</li>
+      <li><b>Excluir</b> sua conta e tudo ligado a ela: Meu Inkwell → Seus dados → Excluir minha conta. Também dá para pedir <a href="../excluir-conta/">por esta página</a>. Comunidades que você criou passam para o membro mais antigo, ou são apagadas se ficarem vazias.</li>
       <li><b>Revogar</b> o que é público: deixe o perfil privado a qualquer momento.</li>
     </ul>
     <p>Para outros pedidos, fale conosco ${contact(true)}.</p>
@@ -452,6 +454,7 @@ window.INKWELL_CLOUD = (() => {
     </ul></div>
     <h2>1. What Inkwell is</h2>
     <p>Inkwell is a free, fan-made site for Disney Lorcana players and collectors: collection, decks, games, prices, trades, profiles and communities. <b>It is not affiliated with Disney or Ravensburger.</b> Card images belong to their owners and are used under Ravensburger's fan content policy.</p>
+    <p>This page covers the site inkwell.com.br and the Inkwell apps (iPhone and Android).</p>
     <h2>2. Who can use it</h2>
     <p>Inkwell is meant for people 18 and older. Features that show you to others (public profile, recados and communities) require you to declare you are 18 or older. People under 18 should only use Inkwell with a parent's or guardian's supervision and consent, and have no access to those features.</p>
     <h2>3. What we keep</h2>
@@ -463,6 +466,7 @@ window.INKWELL_CLOUD = (() => {
       <li><b>Achievements:</b> title, date, place, text and one photo you choose. The photo is resized on your device before it is sent, which also removes location and camera data. It is stored privately: only people who can see the achievement (you, your friends and, if it and your profile are public, visitors) get a temporary link to it. Deleting the achievement deletes the photo.</li>
       <li><b>Events:</b> the Play Hub events you mark (Going/Maybe, registered, paid) and your answers to community tables.</li>
       <li><b>Location, only if you ask:</b> on Events, the place you search from (city, district, address or postcode) stays <b>on your device</b>. If you tick <i>“Keep this place in my account”</i>, we keep an <b>approximate point</b> (rounded to about 1 km), the district or city name and the radius — <b>never the street or number</b>. It is used to tell you about new events nearby and to use the same place on other devices. Only you see it. Unticking deletes it at once, and it goes with the account.</li>
+      <li><b>Camera, only when you open the scanner:</b> the picture is read on your device to recognize the cards. We don't send or keep these pictures; only the cards you confirm go into your collection.</li>
       <li><b>Notices:</b> the bell notifications and, if you turn notices on for a device, the technical address the browser creates to receive them. Turning them off in the bell deletes it.</li>
       <li><b>Safety:</b> reports sent and received, and when each card entered your collection.</li>
       <li><b>Usage statistics, identifying no one:</b> to know whether the site is useful, we count pages viewed and a few actions (for example, opening the scanner or trying a deck). Each browser tab gets a random code that disappears when the tab closes. Only this goes with it: whether you are signed in, phone or computer, and the name of the site you came from (domain only). <b>We keep no IP, no cookies and not who you are</b>, and never link those pages and actions to your account. To know how many members use the site each week and month, we keep separately, for signed-in people, only the account and the day it opened the site (no page or action), also for 90 days; those days come with "Download my data" and are erased if you delete the account. Browsers with Do Not Track / Global Privacy Control send nothing. Kept 90 days; only administrators see the totals.</li>
@@ -483,7 +487,7 @@ window.INKWELL_CLOUD = (() => {
     <ul>
       <li><b>Access and download</b> your data: My Inkwell → Your data → Download my data.</li>
       <li><b>Correct</b> it: edit your profile, collection and decks whenever you like.</li>
-      <li><b>Delete</b> your account and everything linked to it: My Inkwell → Your data → Delete my account. Communities you created pass to their longest-standing member, or are deleted if empty.</li>
+      <li><b>Delete</b> your account and everything linked to it: My Inkwell → Your data → Delete my account. You can also ask <a href="../excluir-conta/">on this page</a>. Communities you created pass to their longest-standing member, or are deleted if empty.</li>
       <li><b>Withdraw</b> what is public: make your profile private at any time.</li>
     </ul>
     <p>For anything else, contact us ${contact(false)}.</p>
