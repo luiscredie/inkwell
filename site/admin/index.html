@@ -967,7 +967,8 @@ window.INKWELL_CLOUD = (() => {
       if (open) { if (open.dispatchEvent(new Event("cancel", { cancelable: true })) && open.open) open.close(); return; }
       const menu = document.querySelector('[aria-haspopup][aria-expanded="true"]');
       if (menu) { menu.click(); return; }
-      if (e && e.canGoBack) history.back(); else Promise.resolve().then(() => AP.minimizeApp()).catch(quiet);
+      // the page's own history: the WebView's answer leaves out pages left without a tap (a link that opened the app)
+      if (window.navigation ? window.navigation.canGoBack : e && e.canGoBack) history.back(); else Promise.resolve().then(() => AP.minimizeApp()).catch(quiet);
     });
     if (h && typeof h.catch === "function") h.catch(quiet);
   } catch (e) { console.error("back button setup failed", e); }
