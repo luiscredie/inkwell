@@ -76,13 +76,18 @@ jobs:
           retention-days: 30
 
   try:
-    name: try on Android ${{ matrix.api }}
+    name: try on Android ${{ matrix.api }} (${{ matrix.part }})
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
-        api: [36, 34]   # older emulator images carry a 2019 WebView that never updates; real phones update theirs
+        # older emulator images carry a 2019 WebView that never updates; real phones update theirs. The counter's moving
+        # light takes the whole emulator down with the usual software graphics (30/12/2026), so it runs apart, with another.
+        include:
+          - { api: 36, part: app, gpu: swiftshader_indirect }
+          - { api: 34, part: app, gpu: swiftshader_indirect }
+          - { api: 34, part: counter, gpu: swangle_indirect }
     defaults:
       run:
         working-directory: mobile
@@ -105,7 +110,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
-        timeout-minutes: 30
+        timeout-minutes: 25
         with:
           api-level: ${{ matrix.api }}
           target: google_apis
@@ -113,11 +118,12 @@ jobs:
           cores: 4
           ram-size: 4096M
           emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -no-snapshot -noaudio -no-boot-anim -camera-back emulated
           disable-animations: true
           working-directory: mobile
-          script: bash native-play-check.sh
+          script: PART=${{ matrix.part }} bash native-play-check.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: android-play-check-${{ matrix.api }}
+          name: android-play-check-${{ matrix.api }}-${{ matrix.part }}
           path: mobile/evidence/

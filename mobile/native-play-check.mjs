@@ -34,13 +34,9 @@ shot('1-abertura');
 const edge = await js(`(() => { const b = document.querySelector('header, .topbar, [class*=bar]'); const r = b?.getBoundingClientRect(); return JSON.stringify({ top: r && Math.round(r.top), inner: innerHeight, vv: visualViewport.height, wide: document.documentElement.scrollWidth - innerWidth, pad: getComputedStyle(document.documentElement).paddingTop }); })()`);
 console.log('edges', edge);
 ok(JSON.parse(edge || '{}').wide <= 0, 'nothing wider than the screen');
-for (const [p, n] of [['decks/index.html', '2-decks'], ['precos/index.html', '3-precos'], ['colecao/index.html', '5-colecao'], ['eventos/index.html', '6-eventos'], ['privacidade/index.html', '7-privacidade'], ['counter/index.html', '9-contador']]) {
+if (process.env.PART !== 'counter') {
+for (const [p, n] of [['decks/index.html', '2-decks'], ['precos/index.html', '3-precos'], ['colecao/index.html', '5-colecao'], ['eventos/index.html', '6-eventos'], ['privacidade/index.html', '7-privacidade']]) {
   await go(p); const t = await js('document.body.innerText.trim().length'); ok(t > 60, `${p} has content`, String(t)); ok((await js('document.documentElement.scrollWidth - innerWidth')) <= 0, `${p} fits the width`); shot(n);
-}
-{ // the counter draws all the time: is it alive, and how fast?
-  const fps = await js('new Promise((r) => { let n = 0; const t0 = performance.now(); (function k() { n++; performance.now() - t0 < 3000 ? requestAnimationFrame(k) : r(Math.round(n / 3)); })(); })');
-  console.log('counter: frames per second', fps);
-  try { console.log(sh('adb shell top -b -n 1 -m 6 | tail -8')); console.log(sh('adb logcat -d | grep -iE "ANR in|not responding|Capacitor/Console|chromium" | tail -25')); } catch { /* */ }
 }
 await go('feed/index.html');
 ok((await js("INKWELL_PUBLIC_URL ? INKWELL_PUBLIC_URL('../perfil/index.html?u=x') : ''")) === 'https://inkwell.com.br/perfil/?u=x', 'a link to share points at inkwell.com.br');
@@ -66,6 +62,15 @@ ok(await until('document.body && document.body.innerText.length > 80', 25), 'ope
 sh('adb shell svc wifi enable'); sh('adb shell svc data enable');
 for (let i = 0; i < 12 && front(); i++) { sh('adb shell input keyevent 4'); await wait(1200); }
 ok(!front(), 'back leaves the app at the end'); ok(!!sh(`adb shell pidof ${APP} || true`).trim(), 'and the app is still alive');
+} else {
+  await go('counter/index.html'); ok(await js('!!document.querySelector("canvas.magic")') === true, 'the counter opens'); shot('9-contador');
+  { // the counter draws all the time: is it alive, and how fast?
+    const fps = await js('new Promise((r) => { let n = 0; const t0 = performance.now(); (function k() { n++; performance.now() - t0 < 3000 ? requestAnimationFrame(k) : r(Math.round(n / 3)); })(); })');
+    console.log('counter: frames per second', fps);
+    try { console.log(sh('adb shell top -b -n 1 -m 6 | tail -8')); console.log(sh('adb logcat -d | grep -iE "ANR in|not responding|Capacitor/Console|chromium" | tail -25')); } catch { /* */ }
+  }
+  await wait(20000); ok(await js('1+1') === 2, 'the counter still answers after 20 seconds'); shot('9-contador-depois');
+}
 const bad = res.filter(([c]) => !c); console.log(`${res.length - bad.length}/${res.length} checks passed`);
 fs.writeFileSync('evidence/result.txt', res.map(([c, m]) => `${c ? 'ok' : 'FAIL'} ${m}`).join('\n'));
 process.exit(bad.length ? 1 : 0);
