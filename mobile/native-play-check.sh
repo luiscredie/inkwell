@@ -6,6 +6,10 @@ APP=br.com.inkwell.app
 mkdir -p evidence
 adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 adb shell getprop ro.build.version.release > evidence/android.txt
+# the emulator's screen turns off after a minute, and Android then freezes the app: keep it on, unlocked
+adb shell settings put system screen_off_timeout 1800000
+adb shell svc power stayon true
+adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard
 adb logcat -c
 adb shell am start -W -n $APP/.MainActivity
 sleep 12
