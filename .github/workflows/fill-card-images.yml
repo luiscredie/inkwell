@@ -5,7 +5,9 @@ name: Fill missing card pictures (Lorcast)
 # to the SAME branch. Never pushes to main: the branch reaches main only through a reviewed merge.
 on:
   push:
-    branches-ignore: [main]
+    # The price robots' branches carry no new cards. A commit from here on them (as GITHUB_TOKEN) leaves their pull request
+    # waiting for a manual approval, and the prices stop (30/12/2026, PR #595).
+    branches-ignore: [main, auto/daily-prices, auto/ligalorcana-prices]
     paths: [site/data/cards.json]
   workflow_dispatch:
 
