@@ -3655,7 +3655,7 @@ self.onmessage = async (e) => {
     const pend = scan.added.filter((x) => x.choose).length, label = !ok ? P("Preços indisponíveis", "Prices unavailable") : note.stale ? P(`Preços de ${note.date}`, `Prices from ${note.date}`) : pend ? P(`Total · ${pend} a escolher`, `Total · ${pend} to pick`) : sv.missing ? P(`Total · ${sv.missing} sem preço`, `Total · ${sv.missing} without a price`) : P("Total desta leitura", "Total of this scan");
     h.innerHTML = `<div class="nat-top"><span class="nat-round" data-glass>${btn("close", Tx("Close"), '<i class="ic i-close"></i>')}</span>
         <div class="nat-tot" data-glass data-testid="nat-total"><small>${esc(label)}</small><b><i aria-hidden="true">${esc(ok ? money(sv.v) : count)}</i><span id="natTot">${esc(ok ? money(natShown) : count)}</span></b></div>
-        <span class="nat-round" data-glass>${btn("light", Tx("Light"), natSvg("light"), !!scan.lit)}</span></div>
+        <span class="nat-round${NSX?.lamp === false ? " nat-off" : ""}" data-glass>${btn("light", Tx("Light"), natSvg("light"), !!scan.lit)}</span></div>
       ${natMenu ? natMenuHtml(row, "up") : ""}
       <div class="nat-low v14"><p class="nat-say" role="status" aria-live="polite" data-glass ${natHint && !natMenu ? "" : "hidden"}>${esc(natHint)}</p>
       ${c && !natMenu ? `<div class="nat-strip"></div><div class="nat-bar" data-glass data-testid="nat-card"><div class="t"><b>${a.fresh ? `<em>${esc(P("Nova", "New"))}</em> ` : ""}${esc(split(c.name)[0])}</b><small>${a.choose ? `<span class="nat-price">${esc(P("escolha a impressão na revisão", "pick the printing in the review"))}</span>` : `${p == null ? "" : `<span class="nat-price">${esc(money(p))}${a.foil && foilEst(a.id) ? esc(P(" estimado", " estimated")) : ""}</span> · `}${esc(["nº " + c.num, langsOn() && a.lang ? a.lang.toUpperCase() : "", setName(c.set)].filter(Boolean).join(" · "))}`}</small></div>
@@ -3683,7 +3683,7 @@ self.onmessage = async (e) => {
     if (natNew() && !natEdit) return natDraw14(h, btn, row);
     h.innerHTML = `<div class="nat-top"><span class="nat-round" data-glass>${btn("close", Tx("Close"), '<i class="ic i-close"></i>')}</span>
         <span class="nat-pill" data-glass><button type="button" data-nat="menu" aria-expanded="${natMenu}" aria-label="${esc(P("Modo e opções", "Mode and options"))}">${esc(natModes().find((m) => m[0] === scan.mode)[1])}${natSvg("down")}</button></span>
-        <span class="nat-round${web && $("scanTorch").hidden ? " nat-off" : ""}" data-glass>${btn("light", Tx("Light"), natSvg("light"), !!scan.lit)}</span></div>
+        <span class="nat-round${(web ? $("scanTorch").hidden : NSX?.lamp === false) ? " nat-off" : ""}" data-glass>${btn("light", Tx("Light"), natSvg("light"), !!scan.lit)}</span></div>
       ${natMenu ? natMenuHtml(row) : ""}
       <div class="nat-low"${natMenu ? " hidden" : ""}><p class="nat-say" role="status" aria-live="polite" data-glass ${natHint ? "" : "hidden"}>${esc(natHint)}</p>
       ${natEdit ? `<div class="nat-card nat-fit" data-glass data-testid="nat-fit"><p>${esc(P("Ponha uma carta no suporte e arraste a moldura até ela. A bolinha muda o tamanho.", "Put a card on the stand and drag the frame onto it. The dot changes its size."))}</p><div><button type="button" class="plain" data-nat="turn">${esc(P("Girar", "Turn"))}</button><span><button type="button" data-nat="fitno">${esc(P("Cancelar", "Cancel"))}</button> <button type="button" class="nat-done" data-nat="fitok">${esc(P("Salvar", "Save"))}</button></span></div></div>`
@@ -3737,7 +3737,8 @@ self.onmessage = async (e) => {
     const low = $("natHud")?.querySelector(".nat-low"), top = $("natHud")?.querySelector(".nat-top")?.getBoundingClientRect(); if (!low || !top) return null;
     const W = innerWidth, H = innerHeight, side = W > H && H <= 520; if (!low.hidden) natBottom = parseFloat(getComputedStyle(low).bottom) || 0;
     const x1 = side ? W - Math.min(380, W * 0.46) - 60 : W, y0 = side ? 12 : top.bottom + 14, y1 = H - natBottom - (side ? 8 : foot), x0 = side ? top.left + 56 : 0;
-    const w = Math.min((x1 - x0) * (side ? 0.96 : part), (y1 - y0) / 1.397), h = w * 1.397; return { x: Math.round((x0 + x1 - w) / 2), y: Math.round((y0 + y1 - h) / 2), w: Math.round(w), h: Math.round(h) };
+    const tab = Math.min(W, H) >= 600 ? Math.min(W, H) * (part > 0.8 ? 0.84 : 0.6) : Infinity;   // iPad: as far from the card as with a phone (Geometry.swift, Hold), not closer because the screen is wide
+    const w = Math.min(tab, (x1 - x0) * (side ? 0.96 : part), (y1 - y0) / 1.397), h = w * 1.397; return { x: Math.round((x0 + x1 - w) / 2), y: Math.round((y0 + y1 - h) / 2), w: Math.round(w), h: Math.round(h) };
   }
   function natSync() {   // where the glass goes; the picture leaves while the review is open
     const N = NSX; if (!N?.active) return;
@@ -4466,7 +4467,7 @@ self.onmessage = async (e) => {
   const KEY = "inkwell-scan-native";
   // timeout: the first load prepares the model on the phone (3.2 s on a cold simulator, 27/12/2026)
   function create({ onCard, onState, known = () => true, capacitor = root.Capacitor, storage = root.localStorage, timeout = 15000 }) {
-    let S = null, subs = [], isOpen = false, opening = false;      // opening: closed while iOS was still asking
+    let S = null, subs = [], isOpen = false, opening = false, lamp = true;      // opening: closed while iOS was still asking
     const flag = () => { try { return storage.getItem(KEY) !== "0"; } catch { return true; } };
     const plugin = () => (S ||= capacitor?.isNativePlatform?.() && capacitor.getPlatform?.() === "ios" ? capacitor.Plugins?.InkwellScanner || capacitor.registerPlugin?.("InkwellScanner") || null : null);
     const within = (p) => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(new Error("timeout")), timeout); })]).finally(() => clearTimeout(t)); };
@@ -4486,7 +4487,7 @@ self.onmessage = async (e) => {
           const opts = (c.choose || []).filter(known);
           onCard({ id: c.id, choose: opts.length > 1 ? opts : null, lang: typeof c.lang === "string" ? c.lang : null, ms: Math.round(c.ms) || null });
         }), S.addListener("state", (s) => { if (isOpen) onState?.(s); })];
-        opening = true; await S.start(place); if (!opening) { await S.stop(); return false; } opening = false; isOpen = true; return true;     // no time limit here: iOS may be asking for the camera
+        opening = true; const got = await S.start(place); lamp = got?.lamp !== false; if (!opening) { await S.stop(); return false; } opening = false; isOpen = true; return true;     // no time limit here: iOS may be asking for the camera
       } catch (e) { await close(); if (e?.code === "denied") throw e; return false; }
     }
     async function readPage(p) {
@@ -4500,7 +4501,7 @@ self.onmessage = async (e) => {
       } catch { return null; }
     }
     const shoot = async () => { if (!isOpen || !S.shoot) return null; try { const r = await within(S.shoot()); return r?.image && Array.isArray(r.quad) && r.quad.length === 4 ? r : null; } catch { return null; } };
-    return { shoot, readPage, open, close, offered, get on() { return flag() && !!plugin(); }, place: (b) => (isOpen ? S.place(b) : undefined), pause: (paused) => (isOpen ? S.pause({ paused }) : undefined), torch: (on) => (isOpen ? S.torch({ on }) : undefined), get active() { return isOpen; } };
+    return { shoot, readPage, open, close, offered, get on() { return flag() && !!plugin(); }, place: (b) => (isOpen ? S.place(b) : undefined), pause: (paused) => (isOpen ? S.pause({ paused }) : undefined), torch: (on) => (isOpen ? S.torch({ on }) : undefined), get active() { return isOpen; }, get lamp() { return lamp; } };
   }
   root.INKWELL_NATIVESCAN = create;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -119,7 +119,7 @@ public class InkwellScannerPlugin: CAPPlugin, CAPBridgedPlugin {
             case .success:
                 guard self.camera === cam else { cam.stop(); call.reject("closed", "busy"); return }
                 guard let v = self.show() else { self.camera = nil; cam.stop(); call.reject("no view", "busy"); return }
-                v.video.session = cam.session; v.video.videoGravity = .resizeAspectFill; self.turn(); call.resolve()
+                v.video.session = cam.session; v.video.videoGravity = .resizeAspectFill; self.turn(); call.resolve(["lamp": ScanCamera.hasLamp])
             }
         }
     }

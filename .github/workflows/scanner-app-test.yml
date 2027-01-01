@@ -27,11 +27,6 @@ jobs:
       - name: Core tests
         working-directory: scanner-native
         run: set -o pipefail; INKWELL_CORE=1 swift test 2>&1 | tail -n 15
-      - name: Binder pages, drawn from the site's own images (not real photos)
-        working-directory: scanner-native
-        run: |
-          python3 -m venv "$RUNNER_TEMP/v" && "$RUNNER_TEMP/v/bin/pip" -q install numpy pillow && "$RUNNER_TEMP/v/bin/python" ../tools/pagescan_synth.py "$RUNNER_TEMP/pages" --pages 3 --seed 77 | tail -1
-          INKWELL_CORE=1 swift run -c release inkscan "$RUNNER_TEMP/pages" Sources/InkwellScannerPlugin/Resources "$RUNNER_TEMP/p.json" --pages 2>&1 | tail -n 9; exit ${PIPESTATUS[0]}
       - run: npm ci
       - run: node build-release.mjs
       - name: Capacitor sync (the committed plugin list must already be right)
@@ -49,6 +44,14 @@ jobs:
       - name: The app opens as before
         timeout-minutes: 12
         run: bash native-run-ios.sh
+      - name: The app on an iPad
+        timeout-minutes: 10
+        run: |
+          P=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in sorted(d.items(), reverse=True) if 'iOS' in k for x in v if x['name'].startswith('iPad')))")
+          xcrun simctl list devices available | grep "$P"; xcrun simctl boot "$P"; xcrun simctl bootstatus "$P" -b >/dev/null; A=build/Build/Products/Debug-iphonesimulator/App.app
+          /usr/libexec/PlistBuddy -c 'Print :UIDeviceFamily' $A/Info.plist; xcrun simctl install "$P" $A; xcrun simctl launch "$P" br.com.inkwell.app; sleep 45
+          xcrun simctl io "$P" screenshot "$RUNNER_TEMP/pad.png"; sips -Z 1200 -s format jpeg -s formatOptions 60 "$RUNNER_TEMP/pad.png" --out "$RUNNER_TEMP/pad.jpg" >/dev/null; echo "IMG pad $(base64 -i "$RUNNER_TEMP/pad.jpg" | tr -d '\n')"
+          xcrun simctl shutdown "$P"; echo "PAD=$P" >> "$GITHUB_ENV"
       - name: The plugin answers inside the app
         timeout-minutes: 10
         run: |
@@ -97,3 +100,15 @@ jobs:
           for k in ready menu; do sips -Z 1100 -s format jpeg -s formatOptions 60 "$RUNNER_TEMP/$k.png" --out "$RUNNER_TEMP/$k.jpg" >/dev/null; echo "IMG $k $(base64 -i "$RUNNER_TEMP/$k.jpg" | tr -d '\n')"; done
           for i in $(seq 240); do grep -aq "SHOT page" "$L" && break; sleep 1; done; grep -aE "SHOT (photo|page)" "$L"      # a Debug build: slow
           grep -aq "SHOT ready true" "$L" && grep -aq "SHOT photo 900x1600 k 1" "$L" && grep -aq "SHOT page pockets 9" "$L"
+      - name: The same screen on an iPad
+        timeout-minutes: 10
+        run: |
+          xcrun simctl shutdown all; xcrun simctl boot "$PAD"; xcrun simctl bootstatus "$PAD" -b >/dev/null; xcrun simctl install "$PAD" build/Build/Products/Debug-iphonesimulator/App.app; L="$RUNNER_TEMP/pad.log"
+          (xcrun simctl launch --console-pty "$PAD" br.com.inkwell.app > "$L" 2>&1 &)
+          for i in $(seq 120); do grep -aq "SHOT ready" "$L" && break; sleep 1; done; sleep 1; xcrun simctl io "$PAD" screenshot "$RUNNER_TEMP/padscan.png"; grep -a SHOT "$L"
+          sips -Z 1200 -s format jpeg -s formatOptions 60 "$RUNNER_TEMP/padscan.png" --out "$RUNNER_TEMP/padscan.jpg" >/dev/null; echo "IMG padscan $(base64 -i "$RUNNER_TEMP/padscan.jpg" | tr -d '\n')"; grep -aq "SHOT ready true" "$L"
+      - name: Binder pages, drawn from the site's own images (not real photos)
+        working-directory: scanner-native
+        run: |
+          python3 -m venv "$RUNNER_TEMP/v" && "$RUNNER_TEMP/v/bin/pip" -q install numpy pillow && "$RUNNER_TEMP/v/bin/python" ../tools/pagescan_synth.py "$RUNNER_TEMP/pages" --pages 3 --seed 77 | tail -1
+          INKWELL_CORE=1 swift run -c release inkscan "$RUNNER_TEMP/pages" Sources/InkwellScannerPlugin/Resources "$RUNNER_TEMP/p.json" --pages 2>&1 | tail -n 9; exit ${PIPESTATUS[0]}
