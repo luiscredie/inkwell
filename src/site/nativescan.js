@@ -13,7 +13,7 @@
   const KEY = "inkwell-scan-native";
   // timeout: the first load prepares the model on the phone (3.2 s on a cold simulator, 27/12/2026)
   function create({ onCard, onState, known = () => true, capacitor = root.Capacitor, storage = root.localStorage, timeout = 15000 }) {
-    let S = null, subs = [], isOpen = false, opening = false;      // opening: closed while iOS was still asking
+    let S = null, subs = [], isOpen = false, opening = false, lamp = true;      // opening: closed while iOS was still asking
     const flag = () => { try { return storage.getItem(KEY) !== "0"; } catch { return true; } };
     const plugin = () => (S ||= capacitor?.isNativePlatform?.() && capacitor.getPlatform?.() === "ios" ? capacitor.Plugins?.InkwellScanner || capacitor.registerPlugin?.("InkwellScanner") || null : null);
     const within = (p) => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(new Error("timeout")), timeout); })]).finally(() => clearTimeout(t)); };
@@ -33,7 +33,7 @@
           const opts = (c.choose || []).filter(known);
           onCard({ id: c.id, choose: opts.length > 1 ? opts : null, lang: typeof c.lang === "string" ? c.lang : null, ms: Math.round(c.ms) || null });
         }), S.addListener("state", (s) => { if (isOpen) onState?.(s); })];
-        opening = true; await S.start(place); if (!opening) { await S.stop(); return false; } opening = false; isOpen = true; return true;     // no time limit here: iOS may be asking for the camera
+        opening = true; const got = await S.start(place); lamp = got?.lamp !== false; if (!opening) { await S.stop(); return false; } opening = false; isOpen = true; return true;     // no time limit here: iOS may be asking for the camera
       } catch (e) { await close(); if (e?.code === "denied") throw e; return false; }
     }
     async function readPage(p) {
@@ -47,7 +47,7 @@
       } catch { return null; }
     }
     const shoot = async () => { if (!isOpen || !S.shoot) return null; try { const r = await within(S.shoot()); return r?.image && Array.isArray(r.quad) && r.quad.length === 4 ? r : null; } catch { return null; } };
-    return { shoot, readPage, open, close, offered, get on() { return flag() && !!plugin(); }, place: (b) => (isOpen ? S.place(b) : undefined), pause: (paused) => (isOpen ? S.pause({ paused }) : undefined), torch: (on) => (isOpen ? S.torch({ on }) : undefined), get active() { return isOpen; } };
+    return { shoot, readPage, open, close, offered, get on() { return flag() && !!plugin(); }, place: (b) => (isOpen ? S.place(b) : undefined), pause: (paused) => (isOpen ? S.pause({ paused }) : undefined), torch: (on) => (isOpen ? S.torch({ on }) : undefined), get active() { return isOpen; }, get lamp() { return lamp; } };
   }
   root.INKWELL_NATIVESCAN = create;
 })(typeof window !== "undefined" ? window : globalThis);

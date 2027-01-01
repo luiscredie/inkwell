@@ -121,7 +121,7 @@ jobs:
         env:
           APP_ID: '6847866395'
           APP_NAME: Inkwell Brasil
-          WHATS_NEW: "Novo leitor de cartas: encaixe a carta na moldura e ela entra na lista, com aviso de Carta nova e foil em um toque. Fotografe uma página de 9 cartas de uma vez. Links do Inkwell (convite, perfil, deck, coleção) abrem direto no app. Puxe a página para baixo para atualizar. O app agora funciona de pé e deitado."
+          WHATS_NEW: "Agora também no iPad. Scanner com tela nova: o preço aparece grande sobre a carta, o total sobe no topo e as últimas cartas ficam em fileira, para marcar foil, somar ou tirar qualquer uma. Ao salvar, veja o valor da coleção subir. Novo formato Coconut nos decks e cartas novas no catálogo."
         run: |
           export MARKETING_VERSION=$(grep -m1 'MARKETING_VERSION = ' ios/App/App.xcodeproj/project.pbxproj | sed -E 's/.*= ([^;]+);/\1/')
           python3 ../.github/scripts/asc_prepare_version.py

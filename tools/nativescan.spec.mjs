@@ -3,9 +3,10 @@
 import { test, expect } from '@playwright/test';
 const BASE = new URL('colecao/', process.env.INKWELL_URL || 'http://localhost:8080/index.html').href, ME = '11111111-1111-4111-8111-111111111111';
 test.use({ viewport: { width: 393, height: 852 }, launchOptions: { ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}), args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] } });
-async function start(page, { flag = true, plugin = true, available = true, fail = null, collection = {} } = {}) {
+async function start(page, { look = null, flag = true, plugin = true, available = true, fail = null, collection = {} } = {}) {
   const writes = [], errors = []; page.on('pageerror', (e) => errors.push(String(e)));
-  await page.addInitScript(({ me, flag, plugin, available, fail }) => {
+  await page.addInitScript(({ me, look, flag, plugin, available, fail }) => {
+    if (look) localStorage.setItem('inkwell-scan-look', look);
     localStorage.setItem('inkwell-lang', 'pt'); if (!flag) localStorage.setItem('inkwell-scan-native', '0');
     const exp = Math.floor(Date.now() / 1000) + 3600;
     localStorage.setItem('inkwell-counter-auth', JSON.stringify({ access_token: 'x.' + btoa(JSON.stringify({ sub: me, exp })) + '.y', refresh_token: 'r', expires_at: exp, user: { id: me, email: 'a@example.com' } }));
@@ -16,7 +17,7 @@ async function start(page, { flag = true, plugin = true, available = true, fail 
       addListener: async (n, f) => { L[n] = f; return { remove: async () => { delete L[n]; } }; } };
     window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios', Plugins: plugin ? { InkwellScanner: S } : {}, registerPlugin: () => ({ available: async () => { throw new Error('not implemented'); } }) };
     const g = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices); navigator.mediaDevices.getUserMedia = async (c) => { window.__nat.web++; return g(c); };
-  }, { me: ME, flag, plugin, available, fail });
+  }, { me: ME, look, flag, plugin, available, fail });
   await page.route('**/rest/v1/**', async (r) => {
     const q = r.request(), p = new URL(q.url()).pathname.replace(/.*\/rest\/v1\//, ''); if (q.method() !== 'GET' && !p.startsWith('rpc/')) writes.push(p);
     if (p === 'inkwell_profiles') return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ profile: 'luiscredie', updated_at: '2026-10-20T10:00:00Z', collection }]) });
@@ -40,7 +41,7 @@ test('on: cards join the list, the picture hides under the review, nothing is sa
   const x = await start(page); await started(x); expect(await web(page)).toBe(0);
   await card(page, { id: 'LOR9-201', choose: ['LOR9-201', 'LOR2-201'] }); await card(page, { id: 'LOR11-86' }); await card(page, { id: 'NOT-A-CARD' });
   expect((await list(page)).map((c) => [c.id, c.choose])).toEqual([['LOR9-201', ['LOR9-201', 'LOR2-201']], ['LOR11-86', null]]); await expect(nat(page, 'done')).toHaveText('Conferir 2');
-  await expect.poll(async () => { const c = await page.getByTestId('nat-card').boundingBox(), g = (await x.last('place')).glass.at(-1); return Math.abs(g.y - c.y) + Math.abs(g.h - c.height); }).toBeLessThan(1.5);      // the glass sits where the card is
+  await expect.poll(async () => { const c = await page.getByTestId('nat-card').boundingBox(), g = (await x.last('place')).glass.at(-2); return Math.abs(g.y - c.y) + Math.abs(g.h - c.height); }).toBeLessThan(1.5);      // the glass sits where the card is
   await nat(page, 'done').click(); await expect.poll(() => x.last('pause')).toBe(true); expect((await x.last('place')).glass).toEqual([]); await expect(page.locator('html')).not.toHaveClass(/nat-cam/);
   await card(page, { id: 'LOR11-87' }); expect((await list(page)).length).toBe(2);
   await expect(page.locator('#revAdd')).toBeDisabled(); await page.locator('#revMore').click(); await expect.poll(() => x.last('pause')).toBe(false); await expect(page.locator('html')).toHaveClass(/nat-cam/); expect(x.writes).toEqual([]); expect(x.errors).toEqual([]);
@@ -93,20 +94,20 @@ test('no plugin, not available or no start: the page scanner', async ({ browser 
 test('most of the screen is camera, standing and lying down; every control can be touched', async ({ page }) => {
   const x = await start(page); await started(x); await card(page, { id: 'LOR11-86' });
   for (const [width, height, part] of [[393, 852, 0.75], [320, 568, 0.6], [852, 393, 0.6]]) {
-    await page.setViewportSize({ width, height }); await expect.poll(async () => { const g = (await x.last('place')).glass; return g.length === 4 && g.every((r) => r.x >= 0 && r.y >= 0 && r.x + r.w <= width && r.y + r.h <= height); }).toBe(true);
+    await page.setViewportSize({ width, height }); await expect.poll(async () => { const g = (await x.last('place')).glass; return g.length === 5 && g.every((r) => r.x >= 0 && r.y >= 0 && r.x + r.w <= width && r.y + r.h <= height); }).toBe(true);
     const g = (await x.last('place')).glass; expect(1 - g.reduce((a, r) => a + r.w * r.h, 0) / (width * height)).toBeGreaterThan(part);
     for (const b of await page.locator('#natHud button').all()) { const r = await b.boundingBox(); expect(r.width).toBeGreaterThanOrEqual(44); expect(r.height).toBeGreaterThanOrEqual(34); }
     const c = (await x.last('place')).guide; expect(c.h / c.w).toBeCloseTo(1.397, 1); expect(c.w).toBeGreaterThan(width > height ? 190 : 160);      // the card's frame is clear of every control
     for (const r of g) expect(r.x + r.w <= c.x || c.x + c.w <= r.x || r.y + r.h <= c.y || c.y + c.h <= r.y).toBe(true);
-    expect(await page.evaluate(() => document.querySelector('.nat-card').scrollWidth <= document.querySelector('.nat-card').clientWidth)).toBe(true);
+    expect(await page.evaluate(() => document.querySelector('.nat-bar').scrollWidth <= document.querySelector('.nat-bar').clientWidth)).toBe(true);
   }
 });
 test('a card the collection does not have: big notice and a longer vibration, once; an owned one stays quiet', async ({ page }) => {
   await page.addInitScript(() => { window.__vib = []; Object.defineProperty(navigator, 'vibrate', { configurable: true, value: (p) => { window.__vib.push(p); return true; } }); });
   const x = await start(page, { collection: { 'LOR11-87': { n: 1, f: 0 } } }); await started(x); const vib = () => page.evaluate(() => window.__vib.splice(0));
-  await vib(); await card(page, { id: 'LOR11-87' }); await expect(page.getByTestId('nat-new')).toHaveCount(0); expect(await vib()).toEqual([40]);
-  await card(page, { id: 'LOR11-86' }); await expect(page.getByTestId('nat-new')).toContainText('Carta nova!'); expect(await vib()).toEqual([40, [250, 120, 250]]); await expect(page.getByTestId('nat-card').locator('em')).toHaveText('Nova');
-  await expect(page.getByTestId('nat-new')).toHaveCount(0, { timeout: 4000 }); await card(page, { id: 'LOR11-86' }); await expect(page.getByTestId('nat-new')).toHaveCount(0); expect(await vib()).toEqual([40]); expect(x.errors).toEqual([]);
+  await vib(); await card(page, { id: 'LOR11-87' }); await expect(page.getByTestId('nat-new-price')).toBeVisible(); await expect(page.getByTestId('nat-new-price')).not.toContainText('Carta nova!'); expect(await vib()).toEqual([40]);
+  await card(page, { id: 'LOR11-86' }); await expect(page.getByTestId('nat-new-price')).toContainText('Carta nova!'); expect(await vib()).toEqual([40, [250, 120, 250]]); await expect(page.getByTestId('nat-card').locator('em')).toHaveText('Nova');
+  await expect(page.getByTestId('nat-new-price')).toHaveCount(0, { timeout: 4000 }); await card(page, { id: 'LOR11-86' }); await expect(page.getByTestId('nat-new-price')).not.toContainText('Carta nova!'); expect(await vib()).toEqual([40]); expect(x.errors).toEqual([]);
 });
 test('binder page: the app reads the nine pockets; what it leaves open the page looks at; its failure changes nothing', async ({ page }) => {
   const x = await start(page); await page.evaluate(() => { window.__noPage = true; }); await started(x); await nat(page, 'menu').click(); await nat(page, 'mode:page').click(); await expect.poll(() => live(page)).toBe(true);
@@ -133,4 +134,41 @@ test('binder page in the app camera: a real photo, read whole by the app, checke
   await nat(page, 'shoot').click(); await expect.poll(() => page.evaluate(() => { const s = window.__inkwellScanPageState(); return !!s && !s.busy && s.pockets.filter((p) => p.status === 'ok').length; }), { timeout: 25000 }).toBe(9);
   const sent = await x.last('readPage'); expect(sent.last).toBe(true); expect(sent.image).toBeUndefined(); expect(sent.quad[0]).toEqual([180, 180]); expect((await page.evaluate(() => window.__inkwellScanPageState())).quad[0]).toEqual([100, 110]); await expect.poll(() => x.last('pause')).toBe(true); await expect(page.locator('html')).not.toHaveClass(/nat-cam/);
   await page.evaluate(() => document.getElementById('scan').oncancel(new Event('cancel', { cancelable: true }))); await expect.poll(() => x.last('pause')).toBe(false); await expect(page.locator('html')).toHaveClass(/nat-cam/); expect(x.writes).toEqual([]); expect(x.errors).toEqual([]);
+});
+// ---------- the 1.4 screen ----------
+const reais = (t) => +String(t).replace(/[^\d,]/g, '').replace(',', '.'), money = async (l) => reais(await l.textContent());
+const prices = (page, ids) => page.evaluate(async (ids) => { const p = (await (await fetch('../data/prices.json')).json()).prices; return ids.map((i) => ({ n: p[i].nl ?? p[i].n, f: p[i].fl ?? p[i].f ?? p[i].nl ?? p[i].n })); }, ids);
+test('1.4: the total on top runs to the sum; the price over the card; repeated cards are one picture with a number', async ({ page }) => {
+  const x = await start(page); await started(x); const [a, b] = await prices(page, ['LOR1-23', 'LOR1-115']), tot = page.locator('#natTot'), strip = page.getByTestId('nat-strip');
+  expect(await money(tot)).toBe(0); await expect(strip).toHaveCount(0); await card(page, { id: 'LOR1-23' }); await expect.poll(async () => await money(page.locator('#natPop b > span'))).toBeCloseTo(a.n, 2); await expect.poll(() => money(tot)).toBeCloseTo(a.n, 2);
+  await card(page, { id: 'LOR1-115' }); await card(page, { id: 'LOR1-115' }); await expect(strip.locator('button')).toHaveCount(2); await expect(strip.locator('button').first()).toHaveAttribute('data-n', '2'); await expect.poll(() => money(tot)).toBeCloseTo(a.n + 2 * b.n, 2);
+  expect(await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('#natPop b > span')).fontSize))).toBeGreaterThan(30);      // big
+  await expect(page.locator('#natPop')).toHaveCount(0, { timeout: 3000 }); await expect(nat(page, 'done')).toHaveText('Conferir 3'); expect(x.errors).toEqual([]);
+});
+test('1.4: any card of the row can be marked foil, repeated or taken off; the others stay as they are', async ({ page }) => {
+  const x = await start(page); await started(x); const ids = ['LOR1-114', 'LOR1-115', 'LOR1-113'], strip = page.getByTestId('nat-strip').locator('button'), [m] = await prices(page, ids); for (const id of ids) await card(page, { id });
+  await strip.nth(2).click(); await expect(strip.nth(2)).toHaveAttribute('aria-pressed', 'true'); await expect(page.getByTestId('nat-card')).toContainText('Maui'); await nat(page, 'foil').click(); expect((await list(page)).map((c) => c.foil)).toEqual([true, false, false]); await expect.poll(() => money(page.locator('.nat-price'))).toBeCloseTo(m.f, 2);
+  await nat(page, 'again').click(); expect((await list(page)).map((c) => [c.id, c.foil])).toEqual([['LOR1-114', true], ['LOR1-114', true], ['LOR1-115', false], ['LOR1-113', false]]); await expect(strip).toHaveCount(3); await expect(strip.nth(2)).toHaveAttribute('data-n', '2');
+  await nat(page, 'undo').click(); await expect(page.getByTestId('nat-card')).toContainText('Maui'); await nat(page, 'undo').click(); expect((await list(page)).map((c) => c.id)).toEqual(['LOR1-115', 'LOR1-113']); await expect(page.getByTestId('nat-card')).toContainText('Maleficent');
+  await strip.nth(1).click(); await card(page, { id: 'LOR1-23' }); await expect(page.getByTestId('nat-card')).toContainText('Stitch'); expect(x.errors).toEqual([]);
+});
+test('1.4: after saving, the collection value runs up by the list, then more cards; a failed save says so', async ({ page }) => {
+  const x = await start(page, { collection: { 'LOR1-115': { n: 1, f: 0 } } }); await started(x); const [s, k] = await prices(page, ['LOR1-23', 'LOR1-115']); await card(page, { id: 'LOR1-23' }); await card(page, { id: 'LOR1-115' });
+  await nat(page, 'done').click(); expect(x.writes).toEqual([]); let sent = 0; await page.route('**/rpc/apply_collection_delta*', (r) => { sent++; return r.fulfill({ status: sent === 1 ? 204 : 500, body: '' }); });
+  await page.locator('#revAdd').click(); const v = page.getByTestId('saved-value'); await expect.poll(() => money(v)).toBeCloseTo(s.n + 2 * k.n, 2); await expect(page.getByTestId('saved-note')).toContainText('em 2 cartas'); expect(sent).toBe(1);
+  await page.locator('#savedMore').click(); await expect.poll(() => x.last('pause')).toBe(false); expect(await list(page)).toEqual([]); await expect.poll(() => money(page.locator('#natTot'))).toBe(0);
+  await card(page, { id: 'LOR1-23' }); await nat(page, 'done').click(); await page.locator('#revAdd').click(); await expect(page.getByTestId('saved-note')).toContainText('Não', { timeout: 8000 }); await expect.poll(() => money(v)).toBeCloseTo(s.n + 2 * k.n, 2);
+  await page.locator('#savedDone').click(); await expect(page.locator('#scan')).not.toHaveAttribute('open', ''); expect(x.errors).toEqual([]);
+});
+test('1.4: the hint and the menu never cover the frame of the card', async ({ page }) => {
+  const x = await start(page); await started(x);
+  for (const [width, height] of [[393, 852], [375, 667], [320, 568], [852, 393]]) {
+    await page.setViewportSize({ width, height }); await page.evaluate(() => window.__nat.L.state({ state: 'glare' })); await card(page, { id: 'LOR1-23' }); await page.evaluate(() => window.__nat.L.state({ state: 'glare' })); await expect(page.locator('.nat-say')).toBeVisible(); await page.waitForTimeout(700);
+    const { glass, guide: g } = await x.last('place'); for (const r of glass) expect(r.x + r.w <= g.x || g.x + g.w <= r.x || r.y + r.h <= g.y + 1 || g.y + g.h <= r.y + 1, `${width}x${height} ${JSON.stringify([r, g])}`).toBe(true);
+    await nat(page, 'menu').click(); const m = await page.getByTestId('nat-menu').boundingBox(); expect(m.x >= 0 && m.y >= 0 && m.x + m.width <= width && m.y + m.height <= height).toBe(true); await nat(page, 'menu').click(); await expect(page.getByTestId('nat-menu')).toHaveCount(0);
+  }
+  expect(x.errors).toEqual([]);
+});
+test('1.4: the way back shows the 1.3 screen', async ({ page }) => {
+  const x = await start(page, { look: '1' }); await started(x); await card(page, { id: 'LOR11-86' }); await expect(page.locator('.nat-sum')).toBeVisible(); await expect(page.getByTestId('nat-new')).toContainText('Carta nova!'); for (const q of ['.nat-tot', '.nat-strip', '#natPop']) await expect(page.locator(q)).toHaveCount(0); expect(x.errors).toEqual([]);
 });

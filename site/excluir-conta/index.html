@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Excluir minha conta · Inkwell</title>
+<meta name="description" content="Como excluir sua conta do Inkwell e todos os seus dados, pelo app, pelo site ou por e-mail.">
+<meta name="theme-color" content="#0b192c">
+<link rel="icon" href="../ink/icon-192.png">
+<link rel="stylesheet" href="../ui/tokens.css">
+<!-- Static on purpose (no script): Google Play links here from the store (Data safety > account deletion), and it must
+     open for someone who no longer has the app. The deletion itself is delete_my_account (supabase/my_account.sql). -->
+<style>
+.del { max-width: 720px; margin: 0 auto; padding: var(--sp-6) var(--sp-4) var(--sp-8); }
+.del h2 { margin: var(--sp-8) 0 var(--sp-2); font-size: var(--fs-h2); }
+.del p, .del li { color: var(--text-2); line-height: 1.6; } .del b { color: var(--text); }
+.del ol, .del ul { padding-left: 1.3em; } .del li { margin: 6px 0; }
+.del .go { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: var(--sp-4) 0; }
+</style>
+</head>
+<body>
+<main class="del">
+  <p><a href="../feed/">← Inkwell</a></p>
+  <h1>Excluir minha conta do Inkwell</h1>
+  <p>Vale para a conta usada no site inkwell.com.br e nos apps Inkwell para iPhone e Android: é a mesma conta.</p>
+
+  <h2>Pelo app ou pelo site</h2>
+  <ol>
+    <li>Entre na sua conta e abra <b>Meu Inkwell</b> (Perfil).</li>
+    <li>Vá em <b>Seus dados</b>. Se quiser uma cópia, toque antes em <b>Baixar meus dados</b>.</li>
+    <li>Toque em <b>Excluir minha conta</b> e digite <b>EXCLUIR</b> para confirmar. A exclusão é feita na hora e não pode ser desfeita.</li>
+  </ol>
+  <p class="go"><a class="btn primary" href="../perfil/">Abrir Meu Inkwell</a></p>
+
+  <h2>Sem acesso ao app ou à conta</h2>
+  <p>Escreva para <a href="mailto:inkwell.lorcana@gmail.com?subject=Excluir%20minha%20conta%20do%20Inkwell">inkwell.lorcana@gmail.com</a>, <b>do mesmo e-mail da conta</b>, com o assunto “Excluir minha conta do Inkwell”.</p>
+
+  <h2>O que é apagado</h2>
+  <ul>
+    <li>A conta e o e-mail.</li>
+    <li>Perfil, coleção, lista de desejos, decks, partidas, trocas e empréstimos.</li>
+    <li>Recados, publicações, comentários e fotos de conquistas.</li>
+    <li>Lugar salvo em Eventos e registros de avisos.</li>
+  </ul>
+  <p>Uma comunidade que você criou passa para o membro mais antigo, ou é apagada se ficar vazia. As estatísticas de uso não identificam ninguém e somem em 90 dias.</p>
+
+  <h2 lang="en">In English</h2>
+  <p lang="en">To delete your Inkwell account and its data, sign in, open <b>My Inkwell → Your data → Delete my account</b> and type DELETE to confirm. It takes effect immediately. Without access to the app or account, write to inkwell.lorcana@gmail.com from the account's e-mail address.</p>
+
+  <p>Mais detalhes em <a href="../privacidade/">Termos e privacidade</a>.</p>
+</main>
+</body>
+</html>

@@ -37,6 +37,10 @@ public final class ScanCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDel
         guard dimmed != on, let d = device, (try? d.lockForConfiguration()) != nil else { return }
         dimmed = on; d.setExposureTargetBias(on ? max(d.minExposureTargetBias, -1) : 0, completionHandler: nil); d.unlockForConfiguration()
     }
+    /// Many iPads have no lamp: the page then shows no light button.
+    public static var hasLamp: Bool { AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back)?.hasTorch ?? false }
+    /// iPad: the app may share the screen with another one; without this iOS stops the picture there.
+    private func shareScreen() { if #available(iOS 16, *), session.isMultitaskingCameraAccessSupported { session.isMultitaskingCameraAccessEnabled = true } }
     public func setTorch(_ on: Bool) { queue.async { guard let d = self.device, d.hasTorch, (try? d.lockForConfiguration()) != nil else { return }; d.torchMode = on ? .on : .off; d.unlockForConfiguration() } }
 
     /// The main lens, whole field, the sensor's photo format. A page filling the screen is about 33 cm away, where that lens focuses.
@@ -48,7 +52,7 @@ public final class ScanCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDel
             let i = try AVCaptureDeviceInput(device: d); guard session.canAddInput(i), session.canAddOutput(photo) else { throw Problem.noCamera }
             session.addInput(i); session.addOutput(photo)
         } catch { session.commitConfiguration(); throw error }
-        session.commitConfiguration()
+        shareScreen(); session.commitConfiguration()
         if #available(iOS 16, *) {      // up to 24 MP: 48 would take four times the memory for no more legible number
             let sizes = d.activeFormat.supportedMaxPhotoDimensions.filter { Int($0.width) * Int($0.height) <= 25_000_000 }
             if let best = sizes.max(by: { Int($0.width) * Int($0.height) < Int($1.width) * Int($1.height) }) { photo.maxPhotoDimensions = best }
@@ -87,7 +91,7 @@ public final class ScanCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDel
         session.sessionPreset = session.canSetSessionPreset(.hd4K3840x2160) ? .hd4K3840x2160 : .hd1920x1080     // the collector line needs the pixels
         let i = try AVCaptureDeviceInput(device: d); guard session.canAddInput(i) else { throw Problem.noCamera }; session.addInput(i)
         let o = AVCaptureVideoDataOutput(); o.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]; o.alwaysDiscardsLateVideoFrames = true; o.setSampleBufferDelegate(self, queue: queue)
-        guard session.canAddOutput(o) else { throw Problem.noCamera }; session.addOutput(o)
+        guard session.canAddOutput(o) else { throw Problem.noCamera }; session.addOutput(o); shareScreen()
         if let c = o.connection(with: .video) { Self.turn(c, .portrait) }
         try d.lockForConfiguration(); defer { d.unlockForConfiguration() }
         var z = Hold.zoom(at: d == main ? Hold.distance(mainFocus: Double(d.minimumFocusDistance)) : Hold.usual, fov: Double(d.activeFormat.geometricDistortionCorrectedVideoFieldOfView))
