@@ -64,6 +64,12 @@ jobs:
           [[ "$SET" =~ ^[A-Za-z0-9]{1,8}$ && "$PREFIX" =~ ^[A-Z0-9]{2,8}$ ]] || { echo "bad input"; exit 1; }
           python tools/add_lorcast_cards.py --set "$SET" --prefix "$PREFIX" ${NAME:+--name "$NAME"}
 
+      - name: Scanner index of the site
+        run: |
+          python -m pip install --disable-pip-version-check -r tools/requirements-scan.txt
+          python tools/build_scan_index.py --add
+          python tools/scan_index_check.py --strict
+
       - name: Prices, pages and checks
         run: |
           python tools/prices_from_lorcast.py --rate auto

@@ -21,7 +21,7 @@ const SITE = path.resolve(HERE, '../site');
 const OUT = path.resolve(HERE, 'build/release');
 const REMOTE = 'https://inkwell.com.br/';
 const SKIP_DIRS = new Set(['lorcana-card-images', 'ai-lab', '3d-demo', 'sim', 'coach-hub', 'dlc-londres', 'sobre', 'worlds-2026']);   // none is linked from the app's pages (sobre and worlds-2026: site pages, auditoria 16/12 C3)
-const DATA_IN = ['cards.json', 'card-text.json', 'legality.json', 'meta-archetypes.json', 'scan-index.json', 'scan-index.bin'];
+const DATA_IN = ['cards.json', 'card-text.json', 'legality.json', 'coconut.json', 'meta-archetypes.json', 'scan-index.json', 'scan-index.bin'];
 const DATA_REMOTE = ['prices.json', 'prices-br.json', 'price-history.json', 'price-history-tcg.json'];
 
 fs.rmSync(OUT, { recursive: true, force: true });

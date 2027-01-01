@@ -33,7 +33,15 @@ HISTORY_DIR = ROOT / "site" / "data" / "price-history-tcg"
 RETRIES = 4       # tries per set when Lorcast cuts the answer or the connection drops
 RETRY_WAIT = 3.0   # seconds before the 2nd try; 6 before the 3rd, 9 before the 4th
 MIN_TCG = 3000   # fewer priced cards than this means Lorcast answered only in part: keep yesterday's file
-SETS = [str(n) for n in range(1, 15)] + ["P1", "P2", "P3", "P4", "D23", "cp", "DIS", "C2", "CC1", "Q3", "PD1", "RPH"]
+
+
+def main_sets() -> list[str]:
+    """Every main set the catalog has: a new one is priced from the day its cards are added."""
+    cards = json.loads((ROOT / "site" / "data" / "cards.json").read_text(encoding="utf-8-sig"))["cards"]
+    return [str(n) for n in sorted({int(c["card_id"][3:].split("-")[0]) for c in cards if re.match(r"LOR\d+-", c["card_id"])})]
+
+
+SETS = main_sets() + ["P1", "P2", "P3", "P4", "D23", "cp", "DIS", "C2", "CC1", "Q3", "PD1", "RPH"]
 
 
 def card_id(set_code: str, number: str) -> str | None:

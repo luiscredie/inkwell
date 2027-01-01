@@ -45,6 +45,9 @@
 /* Montar (edit mode): a grid of cards for the deck's inks, the deck beside it (computer) or one tap away (phone) */
 .bld { margin-bottom: var(--sp-4); scroll-margin-top: calc(var(--bar-h) + 8px); }
 .bld-bar { position: sticky; top: var(--bar-h); z-index: 6; display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) 0; background: var(--bg); }
+.coco { display: grid; gap: var(--sp-3); }
+.coco-card .thumb { flex: 0 0 92px; width: 92px; height: auto; aspect-ratio: 63 / 88; overflow: hidden; } .coco-card .thumb img { width: 100%; height: 100%; object-fit: cover; }
+.coco-card { display: flex; gap: var(--sp-3); align-items: flex-start; } .coco-card .t { display: grid; gap: var(--sp-1); min-width: 0; } .coco-card p { margin: 0; }
 .bld-bar .seg { flex: 1 1 auto; }
 .bld-bar .seg button { flex: 1 1 0; }
 /* Fase 2: the deck while it is built — one compact line under the tabs (phone), a panel atop "Meu deck" */
@@ -438,7 +441,11 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
     "Builder": "Montar deck", "My deck": "Meu deck", "Name or ability": "Nome ou habilidade", "Clear filters": "Limpar filtros", "Loading abilities…": "Carregando habilidades…",
     "None of your cards fit these filters.": "Nenhuma carta sua com esses filtros.", "Take an ink out first.": "Tire uma tinta antes de escolher outra.",
     "Copy limit": "Limite de cópias", "Other ink": "Outra tinta", "Not in Core": "Fora do Core", "Banned": "Banida", "{name} is banned in {f}.": "{name} está banida no formato {f}.", "Ink limit": "Limite de tintas", "Type at least 2 letters.": "Digite pelo menos 2 letras.", "No card found.": "Nenhuma carta encontrada.",
-    "Deck name": "Nome do deck", "Inks": "Tintas", "Pick up to 2.": "Escolha até 2.", "Create deck": "Criar deck", "Save": "Salvar", "Cancel": "Cancelar", "Close": "Fechar",
+    "Deck name": "Nome do deck", "Inks": "Tintas", "Pick up to 2.": "Escolha até 2.", "Pick up to 3.": "Escolha até 3.", "Coconut": "Coconut", "Choose a Coconut": "Escolha um Coconut", "The Coconut list didn't load. Try again later.": "A lista de Coconuts não carregou. Tente mais tarde.",
+    "The character the deck is built around: up to 4 copies of its card, 1 of every other.": "O personagem que lidera o deck: até 4 cópias da carta dele e 1 de cada uma das outras.", "Choose the deck's Coconut.": "Escolha o Coconut do deck.",
+    "The deck needs the Coconut's ink: {i}.": "O deck precisa ter a tinta do Coconut: {i}.", "Coconut (beta): every set is allowed.": "Coconut (beta): vale carta de qualquer set.", "Choose up to 3 inks": "Escolha até 3 tintas",
+    "{n} cards, 1 copy of each (up to 4 of the Coconut's).": "{n} cartas, 1 cópia de cada (até 4 da carta do Coconut).",
+    "Checked as Coconut (beta, multiplayer): every set, at least 60 cards, up to 3 inks, 1 copy of each card and up to 4 of the Coconut's. First to 25 lore wins.": "Validado no formato Coconut (beta, multijogador): todos os sets, no mínimo 60 cartas, até 3 tintas, 1 cópia de cada carta e até 4 da carta do Coconut. Vence quem chegar primeiro a 25 de lore.", "Create deck": "Criar deck", "Save": "Salvar", "Cancel": "Cancelar", "Close": "Fechar",
     "Paste a list": "Cole a lista", "One card per line, like \"4 Stitch - Rock Star\". Lists from duels.ink, Dreamborn and Lorcanito work.": "Uma carta por linha, como \"4 Stitch - Rock Star\". Listas do duels.ink, Dreamborn e Lorcanito funcionam.",
     "{n} cards recognised": "{n} cartas reconhecidas", "Not recognised: {l}": "Não reconhecidas: {l}", "Import deck": "Importar deck", "Imported deck": "Deck importado",
     "Deck overview": "Visão geral do deck", "Hide": "Recolher", "Show": "Mostrar", "Distinct": "Distintas", "Non-inkable": "Não-tintáveis", "Actions ({n} songs)": "Ações ({n} músicas)", "Items": "Itens", "Locations": "Locais",
@@ -488,7 +495,7 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
   // Same card name however it's typed: "–", "‐" or "-", "’" or "'", accents, spacing; "(Enchanted)" and the like ignored
   const nameKey = (n) => String(n || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s*\(.*?\)\s*/g, " ").replace(/[^a-z0-9]+/g, " ").trim();
   const inksOf = (c) => String(c?.ink || "").split(/[,\/-]/).map((x) => x.trim()).filter((x) => INKS.includes(x));
-  const dots = (inks, cls = "") => `<span class="inks${cls ? " " + cls : ""}">${inks.slice(0, 2).map((i) => `<i data-ink="${String(i).toLowerCase()}"></i>`).join("")}</span>`;
+  const dots = (inks, cls = "", n = 2) => `<span class="inks${cls ? " " + cls : ""}">${inks.slice(0, n).map((i) => `<i data-ink="${String(i).toLowerCase()}"></i>`).join("")}</span>`;
   const split = (name) => { const i = name.indexOf(" - "); return i > 0 ? [name.slice(0, i), name.slice(i + 3)] : [name, ""]; };
 
   // ---------- catalog ----------
@@ -502,13 +509,22 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
   let CORE_SETS = ["LOR9", "LOR10", "LOR11", "LOR12", "LOR13", "LOR14", "Q2", "DLPC2"];
   const MIN = 60, MAX_INKS = 2;
   // Bans and copy exceptions come from ../data/legality.json too (same fields the Inkwell app reads); these are the fallback.
-  let RULES = { core: { banned_full_names: ["my adventure book", "hiram flaversham - toymaker", "fortisphere"] }, infinity: { banned_full_names: ["hiram flaversham - toymaker"] } };
+  let RULES = { core: { banned_full_names: ["my adventure book", "hiram flaversham - toymaker", "fortisphere"] }, infinity: { banned_full_names: ["hiram flaversham - toymaker"] }, coconut: { banned_full_names: ["bend to my will"] } };
+  // Format Coconut (beta, multiplayer): up to 3 inks, one copy of each card, 4 of the card its Coconut names. The Coconut
+  // cards are digital only and live in ../data/coconut.json; a deck keeps the chosen one in `leader`.
+  const FORMATS = [["core", "Core"], ["infinity", "Infinity"], ["coconut", "Coconut"]], isCoco = (fmt) => fmt === "coconut";
+  const okFormat = (f) => (FORMATS.some(([k]) => k === f) ? f : "core"), maxInks = (fmt) => (isCoco(fmt) ? 3 : MAX_INKS);
+  let LEADERS = [];
+  const loadLeaders = () => fetch("../data/coconut.json").then((r) => (r.ok ? r.json() : null)).then((x) => { if (Array.isArray(x?.leaders)) LEADERS = x.leaders; }).catch(() => {});
+  const leaderOf = (d) => (isCoco(d?.format) && LEADERS.find((l) => l.id === d.leader)) || null;
   const COPY_FALLBACK = { "dalmatian puppy - tail wagger": 99, "microbots": 99 };   // their own text: "up to 99 copies" / "any number"
   const baseName = (c) => String(c?.name || "").replace(/\s*\(.*?\)\s*/g, "").trim().toLowerCase();
-  const copyLimit = (c, fmt) => { const o = RULES[fmt || "core"]?.copy_limit_overrides || {}, k = baseName(c); return +o[k] || COPY_FALLBACK[k] || 4; };
+  const copyLimit = (c, fmt, d) => { const o = RULES[fmt || "core"]?.copy_limit_overrides || {}, k = baseName(c), own = +o[k] || COPY_FALLBACK[k];
+    if (own || !isCoco(fmt)) return own || 4;
+    const l = leaderOf(d); return l && l.name.toLowerCase() === k ? 4 : l?.copies?.[k] || 1; };
   const banned = (c, fmt) => { if (!fmt) return false; const r = RULES[fmt] || {}, k = baseName(c);
     return (r.banned_card_ids || []).includes(c.id) || (r.banned_full_names || []).some((n) => String(n).toLowerCase() === k); };
-  const legal = (c, fmt) => !banned(c, fmt) && (fmt === "infinity" || !fmt || printings(c).some((p) => CORE_SETS.includes(p.set)));
+  const legal = (c, fmt) => !banned(c, fmt) && (fmt === "infinity" || isCoco(fmt) || !fmt || printings(c).some((p) => CORE_SETS.includes(p.set)));
   const kind = (c) => (c.song ? "song" : c.type === "Character" ? "char" : c.type === "Action" ? "action" : "item");
   const typeName = (c) => Tx(c.song ? "Song" : c.type || "");
   let PRICES = {}, pricesDate = null, priceSrc = "TCGplayer", PRICE_SOURCE = "", PRJ = null;   // PRJ: prices.json as loaded (null: unavailable)
@@ -604,7 +620,7 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
     const item = (ok, text, k, label, id) => `<li class="prep-i" data-testid="prep-${id}" data-ok="${ok}"><i class="ic ${ok === null ? "i-info" : ok ? "i-check" : "i-alert"}"></i><span>${esc(text)}</span>${k && ok === false ? act(k, label) : ""}</li>`;
     // the list against the deck's own format (measure), and the event's format as the Play Hub names it (Eventos keeps it in
     // the mark). The Inkwell knows no store rules, so a match is never called "legal in the event" (Conselho 19/11).
-    const evF = String(ev.snap.format || ""), evKind = /core/i.test(evF) ? "core" : /infinity/i.test(evF) ? "infinity" : /sealed|draft|pack rush/i.test(evF) ? "limited" : "";
+    const evF = String(ev.snap.format || ""), evKind = /core/i.test(evF) ? "core" : /infinity/i.test(evF) ? "infinity" : /coconut/i.test(evF) ? "coconut" : /sealed|draft|pack rush/i.test(evF) ? "limited" : "";
     const dF = d.format || "core", fmtName_ = fmtName(dF);
     let fmtOk = m.legal, fmtText;
     if (evKind === "limited") { fmtOk = null; fmtText = Tx("{e} event: decks are built at the event, so this list doesn't apply.", { e: evF }); }
@@ -729,7 +745,8 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
       CLOUD.api("listings?select=id,user_id,kind,card_id,qty,foil,price_brl&order=created_at.desc&limit=3000").catch(() => []),
       CLOUD.api("friendships?select=requester,addressee,status&status=eq.accepted").catch(() => []),
       CLOUD.api(`game_logs?select=game_id,played_at,summary,players:log->players&user_id=eq.${me.id}&order=played_at.desc&limit=400`).catch(() => { gamesOk = false; return []; }),
-      fetch("../data/legality.json").then((r) => (r.ok ? r.json() : null)).then((l) => { const ls = l?.formats?.core?.legal_sets; if (Array.isArray(ls) && ls.length) CORE_SETS = ls; if (l?.formats?.core && l?.formats?.infinity) RULES = l.formats; }).catch(() => {}),
+      fetch("../data/legality.json").then((r) => (r.ok ? r.json() : null)).then((l) => { const ls = l?.formats?.core?.legal_sets; if (Array.isArray(ls) && ls.length) CORE_SETS = ls; if (l?.formats?.core && l?.formats?.infinity) RULES = { ...RULES, ...l.formats }; }).catch(() => {}),
+      loadLeaders(),
     ]);
     profiles = (p || []).map((x) => ({ ...x, decks: Array.isArray(x.decks) ? x.decks.filter((d) => d && d.id) : [], collection: x.collection && typeof x.collection === "object" ? x.collection : {} }));
     PRJ = pr?.prices ? pr : null;
@@ -814,8 +831,11 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
       if (banned(e.c, d.format)) issues.push({ code: "BANNED", id: e.id, text: Tx("{name} is banned in {f}.", { name: e.c.name, f: fmtName(d.format) }) });
       else if (!legal(e.c, d.format)) issues.push({ code: "ROTATED", id: e.id, text: Tx("{name} is not legal in Core.", { name: e.c.name }) });
     }
-    for (const { c, q } of byName.values()) { const m = copyLimit(c, d.format); if (q > m) issues.push({ code: "COPY_LIMIT", id: c.id, text: Tx("{name}: {n} copies (max {m}, counting reprints).", { name: split(c.name)[0], n: q, m }) }); }
-    if (used.size > MAX_INKS) issues.push({ code: "MAX_INKS", text: Tx("{n} inks (max {m}).", { n: used.size, m: MAX_INKS }) });
+    for (const { c, q } of byName.values()) { const m = copyLimit(c, d.format, d); if (q > m) issues.push({ code: "COPY_LIMIT", id: c.id, text: Tx("{name}: {n} copies (max {m}, counting reprints).", { name: split(c.name)[0], n: q, m }) }); }
+    if (used.size > maxInks(d.format)) issues.push({ code: "MAX_INKS", text: Tx("{n} inks (max {m}).", { n: used.size, m: maxInks(d.format) }) });
+    if (isCoco(d.format)) { const l = leaderOf(d);   // the beta rules name one ink; for a two-ink Coconut either one counts here
+      if (!l) issues.unshift({ code: "NO_LEADER", text: Tx("Choose the deck's Coconut.") });
+      else if (known.length && !l.inks.some((i) => used.has(i))) issues.push({ code: "LEADER_INK", text: Tx("The deck needs the Coconut's ink: {i}.", { i: l.inks.map((i) => Tx(i)).join(" / ") }) }); }
     const bad = new Set(issues.map((i) => i.id).filter(Boolean));
     const dg = deckGames(d), wins = dg.filter((g) => g.win).length;
     missing.sort((a, b) => b.n - a.n || (priceOf(b.c) || 0) - (priceOf(a.c) || 0));
@@ -823,7 +843,20 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
       issues, bad, legal: total >= MIN && !issues.length, inks: [...used], games: dg, wins, wr: pct(wins, dg.length), last: dg[0]?.at || null };
   }
   const deckInks = (d, m) => ((d.colors || []).filter((x) => INKS.includes(x)).length ? d.colors.filter((x) => INKS.includes(x)) : m.inks);
-  const fmtName = (f) => Tx(f === "infinity" ? "Infinity" : "Core");
+  const fmtName = (f) => Tx(FORMATS.find(([k]) => k === f)?.[1] || "Core");
+  const fmtSeg = (attr, on, cls = "") => `<div class="seg${cls}" role="group" aria-label="${Tx("Format")}">${FORMATS.map(([k, l]) => `<button type="button" ${attr}="${k}" aria-pressed="${on === k}">${Tx(l)}</button>`).join("")}</div>`;
+  const cocoText = (l) => esc(l.text).replace(/\n/g, "<br>").replace(/\{([eils])\}/g, (_, x) => ({ e: "exert", i: "ink", l: "lore", s: "strength" })[x]);
+  // the Coconut of the deck: a choice by ink, its art (the card it names) and its text
+  function leaderBox(id, on, chosen) {
+    const l = LEADERS.find((x) => x.id === chosen), art = l && BY.get(l.card_id), sorted = LEADERS.slice().sort((a, b) => a.name.localeCompare(b.name));
+    const opts = INKS.map((i) => { const g = sorted.filter((x) => x.inks.length === 1 && x.inks[0] === i); return g.length ? `<optgroup label="${esc(Tx(i))}">${g.map((x) => opt(x)).join("")}</optgroup>` : ""; }).join("")
+      + `<optgroup label="${esc(Tx("Dual ink"))}">${sorted.filter((x) => x.inks.length > 1).map((x) => opt(x)).join("")}</optgroup>`;
+    function opt(x) { return `<option value="${esc(x.id)}" ${x.id === chosen ? "selected" : ""}>${esc(x.name + (x.inks.length > 1 ? ` (${x.inks.map((i) => Tx(i)).join(" / ")})` : ""))}</option>`; }
+    return `<div class="coco" data-testid="${on}"><label class="field">${Tx("Coconut")}<span class="hint">${esc(Tx("The character the deck is built around: up to 4 copies of its card, 1 of every other."))}</span>
+        <select id="${id}" data-testid="coco-select"><option value="">${esc(LEADERS.length ? Tx("Choose a Coconut") : Tx("The Coconut list didn't load. Try again later."))}</option>${LEADERS.length ? opts : ""}</select></label>
+      ${l ? cocoCard(l, art) : ""}</div>`;
+  }
+  const cocoCard = (l, art = BY.get(l.card_id)) => `<div class="coco-card" data-testid="coco-card">${art ? thumb(art) : ""}<div class="t"><b>${esc(l.name)}</b><span class="small muted">${dots(l.inks, "", 3)} ${esc(l.inks.map((i) => Tx(i)).join(" / "))} · ${esc(l.version)}</span><p class="small" lang="en">${cocoText(l)}</p></div></div>`;
 
   // ---------- routing: ?deck=<id>&tab=list|analysis|missing|games ----------
   const route = () => { const q = new URLSearchParams(location.search); return { deck: q.get("deck"), tab: q.get("tab") || "list", plan: q.get("view") === "plan" }; };
@@ -844,8 +877,8 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
   let LEGAL = null;   // ../data/legality.json, for the rules shown with the result
   const pubLoad = () => { try { const x = JSON.parse(localStorage.getItem(PUB_KEY) || "null");
     if (!x || x.v !== 1 || typeof x.text !== "string" || Date.now() - (+x.at || 0) > PUB_TTL) { localStorage.removeItem(PUB_KEY); return null; }
-    return { text: x.text.slice(0, 20000), format: x.format === "infinity" ? "infinity" : "core", at: +x.at }; } catch { return null; } };
-  const pubSave = (x) => { try { if (x.text.trim()) localStorage.setItem(PUB_KEY, JSON.stringify({ v: 1, text: x.text, format: x.format, at: Date.now() })); else localStorage.removeItem(PUB_KEY); } catch { /* storage off: the list stays on the page */ } };
+    return { text: x.text.slice(0, 20000), format: okFormat(x.format), leader: x.leader || null, at: +x.at }; } catch { return null; } };
+  const pubSave = (x) => { try { if (x.text.trim()) localStorage.setItem(PUB_KEY, JSON.stringify({ v: 1, text: x.text, format: x.format, leader: x.leader || null, at: Date.now() })); else localStorage.removeItem(PUB_KEY); } catch { /* storage off: the list stays on the page */ } };
   const pubDrop = () => { try { localStorage.removeItem(PUB_KEY); localStorage.removeItem(SAVE_INTENT); } catch { /* */ } };
   // "Create account and save" was pressed: after signing in (here, in another tab or by the e-mail link) the save opens by itself
   const SAVE_INTENT = "inkwell-public-deck-save", saveIntent = () => { try { const t = +localStorage.getItem(SAVE_INTENT) || 0; return Date.now() - t < 864e5; } catch { return false; } };
@@ -855,6 +888,7 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
   const lineName = (line) => String(line).trim().replace(/^(\d{1,2})\s*x?\s+/i, "");
   function rulesText(fmt) {
     if (fmt === "infinity") return Tx("Checked as Infinity: every set, at least 60 cards, up to 2 inks, up to 4 copies of each card (counting reprints).");
+    if (isCoco(fmt)) return Tx("Checked as Coconut (beta, multiplayer): every set, at least 60 cards, up to 3 inks, 1 copy of each card and up to 4 of the Coconut's. First to 25 lore wins.");
     const sets = (LEGAL?.formats?.core?.legal_sets || CORE_SETS).map((x) => (/^LOR\d+$/.test(x) ? x.replace("LOR", "") : x)).join(", ");
     return Tx("Checked as Core: sets {s}; at least 60 cards, up to 2 inks, up to 4 copies of each card (counting reprints).", { s: sets })
       + (LEGAL?.generated_at ? " " + Tx("Rules as of {d}.", { d: dateFmt(LEGAL.generated_at).replace(/\.$/, "") }) : "");
@@ -864,7 +898,7 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
     "Putting It All Together", "Bagheera - Cautious Explorer", "Basil - Tenacious Mouse", "Lexington - Small in Stature", "Mrs. Beakley - Former S.H.U.S.H. Agent",
     "Chief Bogo - Calling the Shots", "Broadway - Sturdy and Strong", "Pluto - Steel Champion", "Baloo - Friend and Guardian", "Li Shang - Valiant Leader"].map((n) => `4 ${n}`).join("\n");
   function renderPublic() {
-    const r = parseList(pub.text), d = { id: "public", name: "", format: pub.format, colors: [], cards: r.cards }, m = measure(d);
+    const r = parseList(pub.text), d = { id: "public", name: "", format: pub.format, leader: pub.leader, colors: [], cards: r.cards }, m = measure(d);
     const known = m.known.slice().sort((a, b) => a.c.cost - b.c.cost || a.c.name.localeCompare(b.c.name));
     let priced = 0, unpriced = 0, other = 0, total = 0;
     for (const e of known) { const own = ownPrice(e.c), v = priceOf(e.c); if (v == null) unpriced += e.q; else { priced += e.q; total += v * e.q; if (own == null) other += e.q; } }
@@ -893,12 +927,13 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
             <textarea class="paste" id="pText" spellcheck="false" data-testid="public-text">${esc(pub.text)}</textarea></label>
           ${!pub.text.trim() ? `<button type="button" class="btn" id="pSample" data-testid="public-sample" style="justify-self:start;white-space:normal;max-width:100%;text-align:left"><i class="ic i-decks"></i>${Tx("Try it with an example deck")}</button>`
             : pub.text === SAMPLE ? `<p class="small muted" style="margin:0" data-testid="public-sample-note"><span class="tag info">${Tx("Example deck")}</span> ${Tx("Amber/Steel, made to show the tool — not a competitive list. Change it as you like.")}</p>` : ""}
-          <div class="field">${Tx("Format")}<div class="seg" role="group" aria-label="${Tx("Format")}">${[["core", "Core"], ["infinity", "Infinity"]].map(([k, l]) => `<button type="button" data-pf="${k}" aria-pressed="${pub.format === k}">${Tx(l)}</button>`).join("")}</div></div>
+          <div class="field">${Tx("Format")}${fmtSeg("data-pf", pub.format)}</div>
+          ${isCoco(pub.format) ? leaderBox("pLeader", "public-leader", pub.leader) : ""}
         </div>
         ${pub.text.trim() ? `
         <div class="pd-sum" data-testid="public-summary">
           <div class="stat"><b class="num">${m.total}/${MIN}</b><span>${Tx("cards")}</span></div>
-          <div class="stat"><b>${m.inks.length ? dots(m.inks, "lg pair") : "—"}</b><span>${esc(m.inks.map((i) => Tx(i)).join(" · ") || Tx("no inks yet"))}</span></div>
+          <div class="stat"><b>${m.inks.length ? dots(m.inks, "lg pair", maxInks(pub.format)) : "—"}</b><span>${esc(m.inks.map((i) => Tx(i)).join(" · ") || Tx("no inks yet"))}</span></div>
           <div class="stat"><b data-testid="public-legal">${m.total >= MIN && !m.issues.length ? `<span class="tag match">${Tx("legal")}</span>` : `<span class="tag late">${Tx("not legal yet")}</span>`}</b><span>${esc(fmtName(pub.format))}</span></div>
           <div class="stat"><b class="num" data-testid="public-total">${priced ? esc(money(total)) : "—"}</b><span>${esc(Tx("estimate") + " · " + (unpriced ? Tx("{a} of {b} cards priced", { a: priced, b: priced + unpriced }) : Tx("all cards priced")))}</span></div>
         </div>
@@ -914,6 +949,7 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
       </section>`;
     const t = $("pText");
     t.oninput = () => { window.INKWELL_TRACK?.("try_deck_started"); window.INKWELL_TRACK?.("deck_paste"); pub.text = t.value; pubSave(pub); const pos = t.selectionStart; renderPublic(); const x = $("pText"); x.focus(); x.setSelectionRange(pos, pos); };
+    $("pLeader")?.addEventListener("change", (e) => { pub.leader = e.target.value || null; pubSave(pub); renderPublic(); $("pLeader").focus(); });
     document.querySelectorAll("[data-pf]").forEach((b) => b.onclick = () => { pub.format = b.dataset.pf; pubSave(pub); renderPublic(); });
     document.querySelectorAll("[data-fixq]").forEach((inp) => inp.oninput = () => { pubFix = { i: +inp.dataset.fixq, q: inp.value }; const pos = inp.selectionStart; renderPublic();
       const x = document.querySelector(`[data-fixq="${inp.dataset.fixq}"]`); x?.focus(); x?.setSelectionRange(pos, pos); });
@@ -965,13 +1001,13 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
     const row = ({ d, m }) => {
       const status = m.total < MIN ? `<span class="tag warn" title="${esc(Tx("A deck needs at least {n} cards.", { n: MIN }))}">${esc(Tx(MIN - m.total === 1 ? "list: 1 card short" : "list: {n} cards short", { n: MIN - m.total }))}</span>` : m.issues.length ? `<span class="tag late">${Tx("not legal")}</span>`
         : m.missingN ? `<span class="tag" title="${esc(Tx("What the missing copies cost at market price."))}">${esc(Tx(m.missingN === 1 ? "1 card missing · {v}" : "{n} cards missing · {v}", { n: m.missingN, v: money(m.missingValue) }))}</span>` : `<span class="tag match">${Tx("complete")}</span>`;
-      return `<a class="list-row deck-row" href="?deck=${encodeURIComponent(d.id)}" data-deck="${esc(d.id)}">${dots(deckInks(d, m), "lg pair")}
+      return `<a class="list-row deck-row" href="?deck=${encodeURIComponent(d.id)}" data-deck="${esc(d.id)}">${dots(deckInks(d, m), "lg pair", maxInks(d.format))}
         <span class="t"><span>${metaTag(metaOf(d))}${esc(d.name)}${d.public === true ? ` <span class="tag info" data-testid="deck-public">${Tx("public")}</span>` : ""}</span><span class="meta">${esc([fmtName(d.format), Tx("{a}/{b} cards", { a: m.total, b: MIN }), m.inColl != null ? Tx("{p}% in your collection", { p: m.inColl }) : "", m.missingN ? Tx(m.missingN === 1 ? "1 missing from your collection" : "{n} missing from your collection", { n: m.missingN }) : ""].filter(Boolean).join(" · "))}</span>
         <span class="meter${m.inColl === 100 ? " full" : ""}" style="--v:${m.inColl || 0}%;margin-top:8px;max-width:180px"><i></i></span></span>
         <span class="trail"><b class="num">${m.wr != null ? m.wr + "%" : "—"}</b><span class="micro muted">${esc(m.games.length ? Tx(m.games.length === 1 ? "{n} game" : "{n} games", { n: m.games.length }) : Tx("no games"))}</span>${status}</span></a>`;
     };
     $("app").innerHTML = `${head}
-      <div class="row between" style="margin-bottom:var(--sp-3);flex-wrap:wrap;gap:var(--sp-2)"><span class="row" style="gap:var(--sp-2);flex-wrap:wrap"><div class="seg" role="group" aria-label="${Tx("Format")}">${[["all", "All"], ["core", "Core"], ["infinity", "Infinity"]].map(([k, l]) => `<button type="button" data-fmt="${k}" aria-pressed="${view.fmt === k}">${Tx(l)}</button>`).join("")}</div>
+      <div class="row between" style="margin-bottom:var(--sp-3);flex-wrap:wrap;gap:var(--sp-2)"><span class="row" style="gap:var(--sp-2);flex-wrap:wrap"><div class="seg" role="group" aria-label="${Tx("Format")}">${[["all", "All"], ...FORMATS].map(([k, l]) => `<button type="button" data-fmt="${k}" aria-pressed="${view.fmt === k}">${Tx(l)}</button>`).join("")}</div>
       ${kinds ? `<div class="seg" role="group" aria-label="${Tx("Deck type")}" data-testid="kind-filter">${[["all", "All"], ["virtual", "Virtual"], ["physical", "Physical"]].map(([k, l]) => `<button type="button" data-dkind="${k}" aria-pressed="${view.kind === k}">${Tx(l)}</button>`).join("")}</div>` : ""}</span>
       ${metas.length > 1 ? `<label class="small svmeta">${Tx("Meta")} <select class="inline" id="metaF" data-testid="meta-filter"><option value="all">${Tx("All")}</option>${metas.map((x) => `<option value="${esc(x)}" ${view.meta === x ? "selected" : ""}>${esc(metaLabel(x))}</option>`).join("")}</select></label>` : ""}
       <select class="inline" id="sort" aria-label="${Tx("Sort")}">${[["recent", "Recently played"], ["wins", "Win rate"], ["name", "Name"]].map(([k, l]) => `<option value="${k}" ${view.sort === k ? "selected" : ""}>${Tx(l)}</option>`).join("")}</select></div>
@@ -1021,13 +1057,13 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
     const keep = document.activeElement?.id, caret = document.activeElement?.selectionStart;
     const when = d.updated_at ? Tx("updated {d}", { d: dateFmt(d.updated_at) }) : d.created_at ? Tx("created {d}", { d: dateFmt(d.created_at) }) : "";
     const tabs = [["list", "List"], ["analysis", "Analysis"], ["fit", "Field"], ["missing", "Missing", m.missingN], ["gala", GALA_TAB], ["games", "Games", 0], ["plan", "Plan"]];
-    $("app").innerHTML = `<div class="page-head"><div>${back}<h1 id="title">${esc(d.name)}</h1><p class="sub">${dots(inks)}${esc([fmtName(d.format), when].filter(Boolean).join(" · "))}</p>
+    $("app").innerHTML = `<div class="page-head"><div>${back}<h1 id="title">${esc(d.name)}</h1><p class="sub">${dots(inks, "", maxInks(d.format))}${esc([fmtName(d.format), when].filter(Boolean).join(" · "))}</p>
         <label class="small deckmeta">${Tx("Meta")} <select class="inline" id="metaSel" data-testid="deck-meta">${(() => { const top = Math.max(14, ...CARDS.map((c) => setNo(c.set))), chosen = d.meta || localMeta[d.id] || "", auto = autoMeta(d);
           return `<option value="" ${chosen ? "" : "selected"}>${esc(auto ? Tx("Automatic ({s})", { s: metaLabel(auto) }) : Tx("No meta"))}</option>` + Array.from({ length: top }, (_, i) => `LOR${top - i}`).map((x) => `<option value="${x}" ${chosen === x ? "selected" : ""}>${esc(metaLabel(x))}</option>`).join(""); })()}</select></label></div>
         <div class="actions"><span class="more-wrap"><button type="button" class="btn icon" id="more" aria-haspopup="menu" aria-expanded="false" aria-label="${Tx("More options")}"><i class="ic i-more"></i></button></span>
         <a class="btn" href="../sampler/?deck=${encodeURIComponent(d.id)}" data-testid="deck-song-sampler">♪ Músicas</a> <button type="button" class="btn" id="handBtn" data-testid="hand-open"><i class="ic i-cards"></i>${Tx("Test a hand")}</button>
         <button type="button" class="btn ${editing ? "" : "primary"}" id="edit" aria-pressed="${editing}"><i class="ic ${editing ? "i-check" : "i-edit"}"></i>${Tx(editing ? "Done" : "Edit list")}</button></div></div>
-      ${unsavedNotice(d)}<div class="stats-row four" data-testid="deck-stats"><div class="stat"><b>${m.total}<small>/${MIN}</small></b><span>${Tx("Cards")}</span></div>
+      ${unsavedNotice(d)}${leaderOf(d) ? `<section class="card" style="margin-bottom:var(--sp-4)">${cocoCard(leaderOf(d))}</section>` : ""}<div class="stats-row four" data-testid="deck-stats"><div class="stat"><b>${m.total}<small>/${MIN}</small></b><span>${Tx("Cards")}</span></div>
         <div class="stat"><b>${m.inColl != null ? m.inColl + "%" : "—"}</b><span>${Tx("In collection")}</span></div>
         <div class="stat"><b class="money">${havePrices() ? moneySplit(m.value) : "—"}</b><span>${Tx("Value")}</span></div>
         <div class="stat"><b class="${m.wr != null && m.wr >= 50 ? "win" : ""}">${m.wr != null ? m.wr + "%" : "—"}</b><span>${Tx("Wins")}</span></div></div>
@@ -1206,7 +1242,7 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
   // what the image shows, and nothing else (no collection, no prices, no account)
   function deckImageData(d, m, link) {
     const s = deckSummary(m);
-    return { name: d.name || "", inks: deckInks(d, m).slice(0, 2), format: fmtName(d.format),
+    return { name: d.name || "", inks: deckInks(d, m).slice(0, maxInks(d.format)), format: fmtName(d.format),
       stats: { total: s.total, distinct: s.distinct, nonInk: s.nonInk, char: s.char, action: s.action, song: s.song, item: s.item, location: s.location, avg: Math.round(s.avg * 10) / 10 },
       curve: s.curve.slice(),
       cards: ovSorted(m).map(({ c, q }) => ({ id: c.id, name: c.name, cost: c.cost, inkable: c.inkable, ink: inksOf(c)[0] || "Steel", img: c.img ? imgUrl(c) : "", q, foil: ALWAYS_FOIL.has(c.rarity), print: printLabel(c) })),
@@ -1480,10 +1516,10 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
   function canAdd(c, d, m) {
     const colors = (d.colors || []).filter((x) => INKS.includes(x)), ci = inksOf(c);
     if (colors.length && ci.length && !ci.every((i) => colors.includes(i))) return Tx("Other ink");
-    const used = new Set([...colors, ...m.inks, ...ci]); if (used.size > MAX_INKS) return Tx("Ink limit");
+    const used = new Set([...colors, ...m.inks, ...ci]); if (used.size > maxInks(d.format)) return Tx("Ink limit");
     if (banned(c, d.format)) return Tx("Banned");
     if (!legal(c, d.format)) return Tx("Not in Core");
-    let n = 0; for (const e of m.known) if (e.c.key === c.key) n += e.q; if (n >= copyLimit(c, d.format)) return Tx("Copy limit");
+    let n = 0; for (const e of m.known) if (e.c.key === c.key) n += e.q; if (n >= copyLimit(c, d.format, d)) return Tx("Copy limit");
     return "";
   }
   // ---------- Montar (edit mode): the cards that fit the deck's inks, as a grid ----------
@@ -1572,13 +1608,13 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
   function bWhy(c, d, m) {
     const sel = bInks(d, m), ci = inksOf(c);
     if (sel.length && !bFits(c, sel)) return Tx("Other ink");
-    if (!sel.length && new Set([...m.inks, ...ci]).size > MAX_INKS) return Tx("Ink limit");
+    if (!sel.length && new Set([...m.inks, ...ci]).size > maxInks(d.format)) return Tx("Ink limit");
     if (banned(c, d.format)) return Tx("Banned");
     if (!legal(c, d.format)) return Tx("Not in Core");
     return "";
   }
   function bTile(d, m, g) {
-    const c = bArt(d, g), [a, b] = split(c.name), q = bQty(d, g.key), lim = copyLimit(c, d.format), own = ownedMine(c), miss = Math.max(0, q - own), why = bWhy(c, d, m);
+    const c = bArt(d, g), [a, b] = split(c.name), q = bQty(d, g.key), lim = copyLimit(c, d.format, d), own = ownedMine(c), miss = Math.max(0, q - own), why = bWhy(c, d, m);
     return `<article class="bt${q ? " in" : ""}" data-bkey="${esc(g.key)}" data-testid="bt">
       <span class="thumb bt-img" data-card="${esc(c.id)}" data-ink="${(inksOf(c)[0] || "steel").toLowerCase()}">${c.img ? `<img src="${imgUrl(c)}" alt="${esc(c.name)}" loading="lazy" decoding="async" onerror="this.remove()">` : `<span class="bt-ph">${esc(c.name)}</span>`}</span>
       ${c.img ? `<button type="button" class="bt-zoom" data-bzoom aria-label="${esc(Tx("See the card") + " · " + a)}"><i class="ic i-eye"></i></button>` : ""}
@@ -1593,8 +1629,8 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
     const sel = bInks(d, m), chip = (i, attr, on, label) => `<button type="button" class="chipbtn" ${attr}="${i}" aria-pressed="${on}">${dots([i])}${esc(label || Tx(i))}</button>`;
     let html;
     if (B.all) html = `<p class="small muted hint">${esc(Tx("Every ink, to look around. Only cards of the deck's inks can be added."))}</p><div class="chips scroll">${INKS.map((i) => chip(i, "data-bfink", B.ink.includes(i))).join("")}</div>`;
-    else if (sel.length < 2 || B.swap) {
-      const ask = sel.length === 0 ? Tx("Choose up to 2 inks") : sel.length === 1 ? Tx("Choose the second ink") : Tx("Tap an ink to take it out, then choose another");
+    else if (sel.length < maxInks(d.format) || B.swap) {
+      const ask = isCoco(d.format) && sel.length < 3 ? Tx("Choose up to 3 inks") : sel.length === 0 ? Tx("Choose up to 2 inks") : sel.length === 1 ? Tx("Choose the second ink") : Tx("Tap an ink to take it out, then choose another");
       html = `<p class="small muted hint" data-testid="ink-ask">${esc(ask)}</p><div class="chips" data-testid="ink-pick">${INKS.map((i) => chip(i, "data-bink", sel.includes(i))).join("")}</div>
         ${B.swap ? `<button type="button" class="bld-alt" data-bswap>${Tx("Done")}</button>` : ""}`;
     } else html = `<div class="chips" data-testid="ink-filter">${sel.map((i) => chip(i, "data-bfink", B.ink.includes(i))).join("")}<button type="button" class="bld-alt" data-bswap>${Tx("Change inks")}</button></div>`;
@@ -1606,7 +1642,7 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
     const on = (arr, v) => arr.includes(v);
     const costs = [1, 2, 3, 4, 5, 6, 7].map((n) => `<button type="button" class="chipbtn" data-bcost="${n}" aria-pressed="${on(B.cost, n)}" aria-label="${esc(Tx("cost {c}", { c: n === 7 ? "7+" : n }))}">${n === 7 ? "7+" : n}</button>`).join("");
     const types = B_TYPES.map(([k, l]) => `<button type="button" class="chipbtn" data-btype="${k}" aria-pressed="${on(B.type, k)}">${Tx(l)}</button>`).join("");
-    const flags = `${d.format !== "infinity" ? `<button type="button" class="chipbtn" data-blegal aria-pressed="${B.legal}">${Tx("Legal in Core")}</button>` : ""}
+    const flags = `${(d.format || "core") === "core" ? `<button type="button" class="chipbtn" data-blegal aria-pressed="${B.legal}">${Tx("Legal in Core")}</button>` : ""}
       <button type="button" class="chipbtn" data-bowned aria-pressed="${B.owned}">${Tx("Only the ones I have")}</button>
       <button type="button" class="chipbtn" data-bmore aria-expanded="${B.more}"><i class="ic i-filter"></i>${Tx("More filters")}${B.set || B.mech.length ? ` <span class="count quiet">${(B.set ? 1 : 0) + B.mech.length}</span>` : ""}</button>`;
     const sets = (CARD_INDEX.sets || []).filter((s) => s.code && bPool().some((g) => g.sets.has(s.code))).sort((a, b) => setNo(b.code) - setNo(a.code));
@@ -1729,7 +1765,7 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
     } else el.querySelectorAll("[data-bkey]").forEach((t) => { const g = B.list?.find((x) => x.key === t.dataset.bkey); if (g) bTileNums(t, d, m, g); });
   }
   function bTileNums(t, d, m, g) {
-    const q = bQty(d, g.key), c = bPrint(d, g), lim = copyLimit(c, d.format), own = ownedMine(c), why = bWhy(c, d, m);
+    const q = bQty(d, g.key), c = bPrint(d, g), lim = copyLimit(c, d.format, d), own = ownedMine(c), why = bWhy(c, d, m);
     if (why && !q) { t.outerHTML = bTile(d, m, g); return; }
     const out = t.querySelector("[data-bn]"); if (!out) { t.outerHTML = bTile(d, m, g); return; }
     out.textContent = `${q}/${lim > 9 ? "∞" : lim}`; t.classList.toggle("in", q > 0);
@@ -1751,17 +1787,17 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
   }
   function bStep(key, delta) {
     const d = bDeck(), g = bPool().find((x) => x.key === key); if (!d || !g) return;
-    if (delta > 0) { const m = measure(d), c = bPrint(d, g); if (bWhy(c, d, m) || bQty(d, key) >= copyLimit(c, d.format)) return; setQty(d, c.id, 1); }
+    if (delta > 0) { const m = measure(d), c = bPrint(d, g); if (bWhy(c, d, m) || bQty(d, key) >= copyLimit(c, d.format, d)) return; setQty(d, c.id, 1); }
     else { const id = bInDeck(d, g)?.id; if (!id) return; setQty(d, id, -1); }
     bRedraw(false);
   }
   // the deck's inks: only a tap here changes them, and never takes a card out of the deck
   function bSetInk(ink) {
     const d = bDeck(); if (!d) return; const m = measure(d), sel = bInks(d, m);
-    let next = sel.includes(ink) ? sel.filter((i) => i !== ink) : sel.length < MAX_INKS ? [...sel, ink] : null;
+    let next = sel.includes(ink) ? sel.filter((i) => i !== ink) : sel.length < maxInks(d.format) ? [...sel, ink] : null;
     if (!next) { toast(Tx("Take an ink out first.")); return; }
     if (!before) before = JSON.parse(JSON.stringify(d));
-    d.colors = next; setInkOff(d.id, !next.length); if (next.length === MAX_INKS && !B.swap) B.ink = [];
+    d.colors = next; setInkOff(d.id, !next.length); if (next.length === maxInks(d.format) && !B.swap) B.ink = [];
     clearTimeout(saveTimer); saveTimer = setTimeout(() => flush(d), 700);
     bSave(); render();
   }
@@ -1815,8 +1851,8 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
     const sizeIssue = m.total < MIN;
     health.push(sizeIssue ? ["warn", Tx("{a}/{b} cards — add {n} more.", { a: m.total, b: MIN, n: MIN - m.total })] : null);
     for (const i of m.issues) health.push(["late", i.text]);
-    if (!sizeIssue && !m.issues.some((i) => i.code === "COPY_LIMIT")) health.push(["match", Tx("{n} cards, at most {m} copies of each.", { n: m.total, m: 4 })]);
-    if (!m.issues.some((i) => i.code === "ROTATED")) health.push(["match", d.format === "infinity" ? Tx("Infinity: every set is allowed.") : Tx("Every card is legal in Core.")]);
+    if (!sizeIssue && !m.issues.some((i) => i.code === "COPY_LIMIT")) health.push(["match", isCoco(d.format) ? Tx("{n} cards, 1 copy of each (up to 4 of the Coconut's).", { n: m.total }) : Tx("{n} cards, at most {m} copies of each.", { n: m.total, m: 4 })]);
+    if (!m.issues.some((i) => i.code === "ROTATED")) health.push(["match", d.format === "infinity" ? Tx("Infinity: every set is allowed.") : isCoco(d.format) ? Tx("Coconut (beta): every set is allowed.") : Tx("Every card is legal in Core.")]);
     health.push(early < 10 ? ["warn", Tx("Only {n} cards cost 1 or 2. Slow opening hands are more likely.", { n: early })] : ["match", Tx("{n} cards cost 1 or 2: enough early plays.", { n: early })]);
     health.push(inkable < n * 0.6 ? ["warn", Tx("Only {a} of {b} are inkable. You may run short of ink.", { a: inkable, b: n })] : ["match", Tx("{a} of {b} inkable: enough ink.", { a: inkable, b: n })]);
     const label = { match: "ok", warn: "attention", late: "problem" };
@@ -2139,7 +2175,7 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
 
   // ---------- saving ----------
   let saveTimer = null, before = null, queue = Promise.resolve();
-  const EDIT = ["cards", "colors", "name", "format", "notes", "public"];
+  const EDIT = ["cards", "colors", "name", "format", "leader", "notes", "public"];
   const editOf = (d) => Object.fromEntries(EDIT.filter((k) => d?.[k] !== undefined).map((k) => [k, JSON.parse(JSON.stringify(d[k]))]));
   // #369: edits whose save failed, per deck, kept in this browser (per account) until saved or discarded.
   // base: the deck's updated_at the edits were made on (null: never stored). On the next visit, if the stored deck
@@ -2210,7 +2246,7 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
   function flush(d, quiet) {
     const p = prof(); if (!p) return Promise.resolve();
     const snap = before; before = null;
-    const body = { id: d.id, name: d.name, format: d.format || "core", colors: (d.colors || []).length || inkOff(d.id) ? d.colors || [] : measure(d).inks.slice(0, 2), cards: d.cards || {}, notes: d.notes || "", ...(typeof d.public === "boolean" ? { public: d.public } : {}) };
+    const body = { id: d.id, name: d.name, format: d.format || "core", colors: (d.colors || []).length || inkOff(d.id) ? d.colors || [] : measure(d).inks.slice(0, maxInks(d.format)), cards: d.cards || {}, notes: d.notes || "", ...(isCoco(d.format) || "leader" in d ? { leader: isCoco(d.format) ? d.leader || null : null } : {}), ...(typeof d.public === "boolean" ? { public: d.public } : {}) };
     // what the person had when this save left: an edit made while it is on its way must survive its answer
     const sent = Object.fromEntries(EDIT.map((k) => [k, JSON.stringify(d[k])]));
     queue = queue.then(() => CLOUD.api("rpc/save_deck", { method: "POST", body: { p_profile: p.profile, p_deck: body } }))
@@ -2224,7 +2260,7 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
           if (!Object.keys(newer).length && UNSAVED[d.id]) { delete UNSAVED[d.id]; unsStore(); cleared = true; }   // what the screen shows is stored
         }
         if (cleared && !(!quiet && snap)) toast(Tx("Saved"));
-        if (!quiet && snap) toast(Tx("Saved"), () => { Object.assign(d, { cards: snap.cards, colors: snap.colors, name: snap.name, format: snap.format }, typeof d.public === "boolean" ? { public: !!snap.public } : {}); flush(d, true); render(); });
+        if (!quiet && snap) toast(Tx("Saved"), () => { Object.assign(d, { cards: snap.cards, colors: snap.colors, name: snap.name, format: snap.format, leader: snap.leader || null }, typeof d.public === "boolean" ? { public: !!snap.public } : {}); flush(d, true); render(); });
         render();
       })
       // #369: a failed save keeps the edits on screen and in this browser, marked as not saved, with "Tentar de novo"
@@ -2270,7 +2306,7 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
       return { sc, impact, un: 0, red: 0 };
     }).sort((a, b) => b.un - a.un || b.red - a.red);
     const deckRow = (d) => { const pd = P.perDeck[d.id], t = targetOf(d), m = measure(d);
-      return `<div class="list-row flat" data-plan-deck="${esc(d.id)}">${dots(deckInks(d, m), "lg pair")}<span class="t"><span>${esc(d.name)}</span><span class="meta">${esc(t ? Tx("built {b} of {t}", { b: pd?.built || 0, t }) : Tx("out of the plan"))}</span>
+      return `<div class="list-row flat" data-plan-deck="${esc(d.id)}">${dots(deckInks(d, m), "lg pair", maxInks(d.format))}<span class="t"><span>${esc(d.name)}</span><span class="meta">${esc(t ? Tx("built {b} of {t}", { b: pd?.built || 0, t }) : Tx("out of the plan"))}</span>
         <span style="margin-top:6px"><button type="button" class="chipbtn" data-prio="${esc(d.id)}" aria-pressed="${prioOf(d) > 0}">${Tx(prioOf(d) > 0 ? "Prioritized" : "Prioritize")}</button></span></span>
         <span class="trail"><span class="qty" aria-label="${Tx("Copies")}"><button type="button" data-tc="${esc(d.id)}:-1" aria-label="${esc(Tx("Remove one copy") + " · " + d.name)}" ${t <= 0 ? "disabled" : ""}>−</button><output>${t}</output><button type="button" data-tc="${esc(d.id)}:1" aria-label="${esc(Tx("Add one copy") + " · " + d.name)}" ${t >= 4 ? "disabled" : ""}>+</button></span></span></div>`; };
     $("app").innerHTML = `${head}
@@ -2610,27 +2646,30 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
   }
   const newId = () => "deck-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   function openDeckForm(d, from) {
-    const sh = $("sheet"), f = { name: d?.name || "", format: d?.format || "core", colors: [...(d?.colors || [])].filter((x) => INKS.includes(x)), pub: !!d?.public };
+    const sh = $("sheet"), f = { name: d?.name || "", format: okFormat(d?.format), leader: d?.leader || null, colors: [...(d?.colors || [])].filter((x) => INKS.includes(x)), pub: !!d?.public };
     const draw = () => {
       sh.innerHTML = `<div class="grab"></div><div class="sheet-head"><h2 id="shT">${Tx(d ? "Rename and format" : "New deck")}</h2><button type="button" class="btn ghost icon" data-close aria-label="${Tx("Close")}"><i class="ic i-close"></i></button></div>
         <div class="sheet-body"><div class="form">
           <label class="field">${Tx("Deck name")}<input id="fName" maxlength="80" value="${esc(f.name)}" autocomplete="off"></label>
-          <div class="field">${Tx("Format")}<div class="seg block" role="group" aria-label="${Tx("Format")}">${[["core", "Core"], ["infinity", "Infinity"]].map(([k, l]) => `<button type="button" data-ff="${k}" aria-pressed="${f.format === k}">${Tx(l)}</button>`).join("")}</div></div>
-          <div class="field">${Tx("Inks")}<span class="hint">${Tx("Pick up to 2.")}</span><div class="chips">${INKS.map((i) => `<button type="button" class="chipbtn" data-ink-pick="${i}" aria-pressed="${f.colors.includes(i)}"><span class="inks"><i data-ink="${i.toLowerCase()}"></i></span>${i}</button>`).join("")}</div></div>
+          <div class="field">${Tx("Format")}${fmtSeg("data-ff", f.format, " block")}</div>
+          ${isCoco(f.format) ? leaderBox("fLeader", "form-leader", f.leader) : ""}
+          <div class="field">${Tx("Inks")}<span class="hint">${Tx(isCoco(f.format) ? "Pick up to 3." : "Pick up to 2.")}</span><div class="chips">${INKS.map((i) => `<button type="button" class="chipbtn" data-ink-pick="${i}" aria-pressed="${f.colors.includes(i)}"><span class="inks"><i data-ink="${i.toLowerCase()}"></i></span>${i}</button>`).join("")}</div></div>
           <label class="switch"><span>${Tx("Show on my public profile")}<small>${Tx("People who aren't your friends see it on your profile and in the Lore Counter, when your profile is public. Friends already see all your decks.")}</small></span><input type="checkbox" role="switch" id="fPub" ${f.pub ? "checked" : ""}></label>
         </div></div>
         <div class="sheet-foot"><button type="button" class="btn ghost" data-close>${Tx("Cancel")}</button><button type="button" class="btn primary" id="fSave" ${f.name.trim() ? "" : "disabled"}>${Tx(d ? "Save" : "Create deck")}</button></div>`;
       openSheet(from);
       const nm = $("fName"); nm.oninput = () => { f.name = nm.value; $("fSave").disabled = !f.name.trim(); };
-      sh.querySelectorAll("[data-ff]").forEach((b) => b.onclick = () => { f.format = b.dataset.ff; draw(); });
+      sh.querySelectorAll("[data-ff]").forEach((b) => b.onclick = () => { f.format = b.dataset.ff; f.colors = f.colors.slice(0, maxInks(f.format)); draw(); sh.querySelector(`[data-ff="${f.format}"]`)?.focus(); });
+      $("fLeader")?.addEventListener("change", (e) => { f.leader = e.target.value || null; const l = LEADERS.find((x) => x.id === f.leader);
+        if (l) f.colors = [...new Set([...l.inks, ...f.colors])].slice(0, 3); draw(); $("fLeader").focus(); });
       $("fPub").onchange = (ev) => { f.pub = ev.target.checked; };
-      sh.querySelectorAll("[data-ink-pick]").forEach((b) => b.onclick = () => { const i = b.dataset.inkPick; f.colors = f.colors.includes(i) ? f.colors.filter((x) => x !== i) : [...f.colors, i].slice(-2); draw(); sh.querySelector(`[data-ink-pick="${i}"]`)?.focus(); });
+      sh.querySelectorAll("[data-ink-pick]").forEach((b) => b.onclick = () => { const i = b.dataset.inkPick; f.colors = f.colors.includes(i) ? f.colors.filter((x) => x !== i) : [...f.colors, i].slice(-maxInks(f.format)); draw(); sh.querySelector(`[data-ink-pick="${i}"]`)?.focus(); });
       $("fSave").onclick = async () => {
         $("fSave").disabled = true;
         const p = prof();
         const deck = d || { id: newId(), cards: {}, notes: "" };
         before = d ? JSON.parse(JSON.stringify(d)) : null;
-        Object.assign(deck, { name: f.name.trim().slice(0, 80), format: f.format, colors: f.colors });
+        Object.assign(deck, { name: f.name.trim().slice(0, 80), format: f.format, colors: f.colors }, isCoco(f.format) || deck.leader ? { leader: isCoco(f.format) ? f.leader : null } : {});
         if (f.colors.length) setInkOff(deck.id, false);
         if (f.pub || typeof deck.public === "boolean") deck.public = f.pub;
         if (!d) { p.decks.push(deck); editing = true; }
@@ -2658,14 +2697,14 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
   }
   // target: an existing deck whose list the pasted one replaces (Desfazer brings the old list back)
   function openImport(from, target, initial) {
-    const sh = $("sheet"); let name = "", text = initial?.text || "", format = initial?.format || "core";
+    const sh = $("sheet"); let name = "", text = initial?.text || "", format = okFormat(initial?.format), leader = initial?.leader || null;
     const draw = () => {
       const r = parseList(text), n = Object.values(r.cards).reduce((a, b) => a + b, 0);
       sh.className = "sheet wide";
       sh.innerHTML = `<div class="grab"></div><div class="sheet-head"><h2 id="shT">${esc(target ? Tx("Import list into {d}", { d: target.name }) : Tx("Import deck"))}</h2><button type="button" class="btn ghost icon" data-close aria-label="${Tx("Close")}"><i class="ic i-close"></i></button></div>
         <div class="sheet-body"><div class="form">
           ${target ? `<p class="small" data-testid="import-replaces">${esc(Tx("The pasted list replaces the {n} cards of {d}. You can undo it from the notice.", { n: measure(target).total, d: target.name }))}</p>` : `<label class="field">${Tx("Deck name")}<input id="iName" maxlength="80" value="${esc(name)}" placeholder="${Tx("Imported deck")}" autocomplete="off"></label>
-          <div class="field">${Tx("Format")}<div class="seg block" role="group" aria-label="${Tx("Format")}">${[["core", "Core"], ["infinity", "Infinity"]].map(([k, l]) => `<button type="button" data-if="${k}" aria-pressed="${format === k}">${Tx(l)}</button>`).join("")}</div></div>`}
+          <div class="field">${Tx("Format")}${fmtSeg("data-if", format, " block")}</div>${isCoco(format) ? leaderBox("iLeader", "import-leader", leader) : ""}`}
           <label class="field">${Tx("Paste a list")}<span class="hint">${esc(Tx("One card per line, like \"4 Stitch - Rock Star\". Lists from duels.ink, Dreamborn and Lorcanito work."))}</span><textarea class="paste" id="iText" spellcheck="false">${esc(text)}</textarea></label>
           <p class="small" id="iInfo">${esc(Tx("{n} cards recognised", { n }))}${r.bad.length ? `<br><span class="muted">${esc(Tx("Not recognised: {l}", { l: r.bad.slice(0, 5).join(" · ") + (r.bad.length > 5 ? " …" : "") }))}</span>` : ""}</p>
         </div></div>
@@ -2674,17 +2713,18 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
       $("iName")?.addEventListener("input", (e) => { name = e.target.value; });
       $("iText").oninput = (e) => { text = e.target.value; const pos = e.target.selectionStart; draw(); const t = $("iText"); t.focus(); t.setSelectionRange(pos, pos); };
       sh.querySelectorAll("[data-if]").forEach((b) => b.onclick = () => { format = b.dataset.if; draw(); });
+      $("iLeader")?.addEventListener("change", (e) => { leader = e.target.value || null; draw(); $("iLeader").focus(); });
       $("iSave").onclick = async () => {
         const p = prof(); if (!p) return;
         if (target) {
           before = JSON.parse(JSON.stringify(target));
-          target.cards = r.cards; target.colors = measure(target).inks.slice(0, 2);
+          target.cards = r.cards; target.colors = measure(target).inks.slice(0, maxInks(target.format));
           sh.close(); clearTimeout(saveTimer);
           await flush(target);
           return go(target.id, "list", true);
         }
-        const deck = { id: newId(), name: (name.trim() || Tx("Imported deck")).slice(0, 80), format, colors: [], cards: r.cards, notes: "" };
-        deck.colors = measure(deck).inks.slice(0, 2);
+        const deck = { id: newId(), name: (name.trim() || Tx("Imported deck")).slice(0, 80), format, colors: [], cards: r.cards, notes: "", ...(isCoco(format) ? { leader } : {}) };
+        deck.colors = measure(deck).inks.slice(0, maxInks(deck.format));
         p.decks.push(deck); sh.close();
         await flush(deck, true);
         if (initial) { pubDrop(); window.INKWELL_TRACK?.("deck_saved"); }   // the list tried without an account is now in the account
@@ -2798,6 +2838,7 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
       fetch(window.INKWELL_PRICES_URL || "../data/prices.json").then((r) => (r.ok ? r.json() : null)).catch(() => null),
       fetch("../data/legality.json").then((r) => (r.ok ? r.json() : null)).catch(() => null),
       (window.INKWELL_PRICES_BR ? fetch(window.INKWELL_PRICES_BR_URL || "../data/prices-br.json") : Promise.reject(new Error("MYP Cards off"))).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      loadLeaders(),
     ]).then(([pr, l, br]) => {
       if (br?.cards) BR = br;
       PRJ = pr?.prices ? pr : null;
@@ -2805,7 +2846,7 @@ textarea.paste { width: 100%; min-height: 200px; font: inherit; font-size: var(-
         const r = String(pr.usd_brl).replace(".", lang === "pt" ? "," : "."), ligaN = window.INKWELL_PRICE_LIGA_N?.(pr) || 0;
         PRICE_SOURCE = !pr.usd_brl ? "Liga Lorcana" : ligaN && window.INKWELL_PRICE_SOURCE_TEXT ? window.INKWELL_PRICE_SOURCE_TEXT(pr, r) : Tx("TCGplayer market price converted at R$ {r} per dollar", { r });   // the cards the Liga lacks: N/A (15/12/2026)
         if (BR) PRICE_SOURCE = Tx("lowest MYP Cards listing ({d}); without one, {s}", { d: dateFmt(BR.retrieved_at).replace(/\.$/, ""), s: PRICE_SOURCE }); }
-      const ls = l?.formats?.core?.legal_sets; if (Array.isArray(ls) && ls.length) { CORE_SETS = ls; LEGAL = l; }
+      const ls = l?.formats?.core?.legal_sets; if (Array.isArray(ls) && ls.length) { CORE_SETS = ls; LEGAL = l; RULES = { ...RULES, ...l.formats }; }
       if (!$("pText") || document.activeElement !== $("pText")) render(); else { const x = $("pText"), pos = x.selectionStart; render(); const y = $("pText"); y.focus(); y.setSelectionRange(pos, pos); }
     });
     return;

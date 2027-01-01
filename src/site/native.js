@@ -12,10 +12,10 @@
   const plug = (n) => (CAP.Plugins && CAP.Plugins[n]) || null;
   const quiet = () => {};
   // an inkwell.com.br address -> the same page in the app's own copy of the site, whose page links end in index.html
-  // (mobile/build-release.mjs). null for another site; null too when the pages are served over http(s) (the dev
-  // target, or tests), unless `always` (a tapped notice: then the same path on the current origin, as before).
+  // (mobile/build-release.mjs). null for another site; the Android app's copy is served from https://localhost.
+  // null too when the pages come from another http(s) address (the dev target, or tests), unless `always` (a tapped notice: then the same path on the current origin, as before).
   const localUrl = (raw, always = false) => {
-    const copy = !/^https?:$/.test(location.protocol) || !!window.INKWELL_TEST_APP_COPY;   // the test hook: tools/native-app.spec.mjs
+    const copy = !/^https?:$/.test(location.protocol) || location.origin === "https://localhost" || !!window.INKWELL_TEST_APP_COPY;   // the test hook: tools/native-app.spec.mjs
     if (!copy && !always) return null;
     let u; try { u = new URL(raw, "https://inkwell.com.br/"); } catch { return null; }
     if (!/(^|\.)inkwell\.com\.br$/.test(u.hostname)) return null;
@@ -187,6 +187,20 @@
       }).catch(quiet);
     }
   } catch (e) { console.error("links setup failed", e); }
+
+  // 8. Android's back button (or gesture): closes what is open on top (a sheet, the scanner, the menu), then goes back a
+  //    page; with nothing left it leaves the app in the background, like other apps. The iPhone has no such button.
+  if (AP && typeof CAP.getPlatform === "function" && CAP.getPlatform() === "android") try {
+    const h = AP.addListener("backButton", (e) => {
+      const open = [...document.querySelectorAll("dialog[open]")].pop();
+      if (open) { if (open.dispatchEvent(new Event("cancel", { cancelable: true })) && open.open) open.close(); return; }
+      const menu = document.querySelector('[aria-haspopup][aria-expanded="true"]');
+      if (menu) { menu.click(); return; }
+      // the page's own history: the WebView's answer leaves out pages left without a tap (a link that opened the app)
+      if (window.navigation ? window.navigation.canGoBack : e && e.canGoBack) history.back(); else Promise.resolve().then(() => AP.minimizeApp()).catch(quiet);
+    });
+    if (h && typeof h.catch === "function") h.catch(quiet);
+  } catch (e) { console.error("back button setup failed", e); }
 
   // 7. Pull to refresh (T14, Luis 26/12/2026): the app has no reload button, so pulling a page down from its top and
   //    letting go reloads it. Not on pages where dragging is part of the page (the counter, Escanear lote, Músicas),

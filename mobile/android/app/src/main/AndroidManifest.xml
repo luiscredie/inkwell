@@ -52,4 +52,7 @@
     <!-- Coleção › Escanear uses the camera through the web page (getUserMedia); Capacitor asks at first use -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <!-- Eventos › "usar minha localização": approximate only, asked when the person taps it -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
 </manifest>

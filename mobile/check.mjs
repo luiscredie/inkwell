@@ -39,6 +39,8 @@ ok(man.includes('android.permission.CAMERA'), 'Android: camera permission (Escan
 ok(/android.hardware.camera"\s+android:required="false"/.test(man), 'Android: camera not required to install');
 ok(man.includes('android:allowBackup="false"') && exists('./android/app/src/main/res/xml/data_extraction_rules.xml'), 'Android: sign-in session kept out of backups');
 ok(/android:autoVerify="true"[\s\S]*android:host="inkwell.com.br"/.test(man), 'Android: inkwell.com.br links open the app');
+ok(man.includes('ACCESS_COARSE_LOCATION') && !man.includes('ACCESS_FINE_LOCATION'), 'Android: approximate location only (Eventos)');
+ok(!read('./android/capacitor.settings.gradle').includes('push-notifications'), 'Android: no push plugin (it needs Firebase)');
 ok(!/usesCleartextTraffic="true"/.test(man), 'Android: no cleartext');
 const gradle = read('./android/app/build.gradle');
 ok(/applicationId\s+"br\.com\.inkwell\.app"/.test(gradle), 'Android: applicationId');
